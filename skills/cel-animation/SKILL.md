@@ -31,7 +31,7 @@ One page each. Read it when you get there.
 
 ## A new film, from an empty folder
 
-FILM is your folder, for example `film`. All programs lie in `scripts/` of this skill. Step 0 puts a short way to them into your folder: where a page says `chart.py make X`, type `FILM/cel chart make X`. It finds the right Python. What every file looks like: `assets/example-film`. **Take the form of the files from it, not the standard:** its people stand stiffly and too little moves.
+FILM is your folder, for example `film`. All programs lie in `scripts/` of this skill. Step 0 puts a short way to them into your folder: where a page says `chart.py make X`, type `FILM/cel chart make X`. It finds the right Python. What every file looks like: `assets/example-film`. **Copy its form, not its standard:** too little moves in it.
 
 **How much is drawn.** Every movement from beginning to end: 12 new drawings a second for whoever moves, and after the fastest moment a new one at least every second picture for 16 pictures. Over the whole picture 10 to 20 a second, because something is always alive somewhere. Nothing moves for at most 15 % of the film. So plan in the storyboard, for 6 seconds of talk, one movement that counts and one to three small ones, and in every wide picture something with its own cause: wind, water, traffic, light. `scripts/filmstats.py` measures it.
 
@@ -50,7 +50,7 @@ FILM is your folder, for example `film`. All programs lie in `scripts/` of this 
 
 `start.py where FILM` tells at any time what comes next. After every change of a storyboard run `board.py film FILM` again. Never edit `film.json` by hand.
 
-**A film of five minutes:** about 6 to 10 scenes, 45 to 70 shots, 20 to 30 set-ups, 40 to 80 movements with a chart, half of them small. Do step 5 for ALL scenes before you draw one of them well. If time gets short, make a shorter film; never hurry a movement. Let `make` run in the background while you write the next chart. Finished drawings are kept: correct one pose, and only what changed is drawn.
+**A film of five minutes:** about 6 to 10 scenes, 45 to 70 shots, 20 to 30 set-ups, 40 to 80 movements with a chart, half of them small. Do step 5 for ALL scenes before you draw one of them well. If time gets short, make a shorter film; never hurry a movement. Let `make` run in the background while you write the next chart. Finished drawings are kept: only what changed is drawn again.
 
 **Time, honestly.** A stranger with this skill made 30 seconds (six shots, six movements, 183 drawings) alone in 81 minutes on a busy computer. A drawing in ink takes 3 to 4 seconds when the computer is free. Five minutes are 1,500 to 2,500 drawings: two to four hours of computing and, with four or five helpers, about a day (calculated, not tried).
 
@@ -61,9 +61,10 @@ FILM is your folder, for example `film`. All programs lie in `scripts/` of this 
 | eyes, mouth, brows, small turns of the head | the film machine, `changes` in the storyboard |
 | a held pose | chart of the kind `pose` |
 | breathing, a nod, leaning in, a shrug, out of a finished drawing | chart of the kind `bend`: one second of work (`references/chart-words.md`) |
-| gesture, turn, sit, stand, walk, run, reach, fall | chart of that kind, with a take |
+| gesture, sit, stand, walk, run, reach, fall | chart of that kind, with a take |
 | a thing that is held, given, set down | one row with `held` (page 2) |
 | a thing that flies | `path` of a thing (`scripts/night/Night.md`) |
+| flight, a chase, a breaking wall, a shout | numbers: `references/speed-and-impact.md` |
 | two people who hold each other, animals, crowds | drawn by hand: `references/drawn-over.md`, or staged so that it is not seen |
 
 ## Seven rules
@@ -78,7 +79,7 @@ FILM is your folder, for example `film`. All programs lie in `scripts/` of this 
 
 ## Ask the client only this
 
-Length, deadline, whose voices, whether paid services are allowed, what they dislike in animation, which existing drawings are the standard. Everything else you decide, and say so. Show something in the first hour: the grey film counts.
+Length, deadline, whose voices, whether paid services are allowed, what they dislike in animation, which existing drawings are the standard. Decide everything else, and say so. Show something in the first hour: the grey film counts.
 
 ## Other jobs
 

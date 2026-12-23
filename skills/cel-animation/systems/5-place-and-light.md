@@ -56,11 +56,11 @@ How to write one: `scripts/night/Night.md`. Finished: `assets/templates/place-by
 
 ## What you must look at yourself
 
-1. Do feet stand ON the ground, with a shadow that touches them?
+1. Do feet stand ON the ground, with a shadow that touches them? Do room and people share one eye level? A room seen from above behind people seen from the front looks tilted.
 2. Cover the people. Is it a place somebody has lived in, or a stage?
 3. All shots of the place side by side: same door, same colours, same light?
 4. The first picture of the scene without a word: do we know where and when we are?
 
-An hour spent on a place counts for all its shots, so paint the few places of a five-minute film well, and invent no more than the story needs. Two or three are enough.
+An hour spent on a place counts for all its shots. Two or three are enough for five minutes.
 
 Longer: `scripts/places/Places.md` (floor plans), `references/places.md` (your own houses and streets in 3D), `references/look.md` (choosing a style), `references/look-study.md` ("like that series").
