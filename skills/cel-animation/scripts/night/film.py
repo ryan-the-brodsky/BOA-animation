@@ -523,10 +523,17 @@ def phases(shot, row):
 class Furniture(Item):
     """What a person of a take sits on or stands at. It belongs to the take, so it has the perspective of the body."""
 
-    def __init__(self, person, front, order):
+    def __init__(self, person, front, order, all_=()):
         self.person, self.front, self.order, self.away, self.plate = person, front, order, person.away, None
+        mine, others = person.row.get("enters", 0), [q.row.get("enters", 0) for q in all_ if q is not person and q.who == person.who]
+        self.stands = mine if any(x < mine for x in others) else 0, min((x for x in others if x > mine), default=10 ** 9)      # a chair is there before its person comes and stays when they go. Only the next take of the same person brings its own
+
+    def key(self, f):
+        return self.stands[0] <= f < self.stands[1]
 
     def paint(self, c, f):
+        if not self.key(f):
+            return
         p = self.person
         if self.plate is None:
             room, big = p.shot.camera.room(self.away)
@@ -1000,7 +1007,7 @@ class Shot:
             p.front = p.order + (9 if not front else .005) if p.row.get("arms_over") or not isinstance(p, Taken) else level[p.counter_layer] + 4 + i * .01 if table else p.order + .005
             items += [] if p.row.get("only_things") else [p, Front(p, p.front)]
             if isinstance(p, Taken) and p.whole.get("things"):
-                items += [Furniture(p, w, p.order + (.004 if w else -.004)) for w in (False, True) if any(t["front"] == w for t in p.whole["things"])]
+                items += [Furniture(p, w, p.order + (.004 if w else -.004), self.persons) for w in (False, True) if any(t["front"] == w for t in p.whole["things"])]
                 if p.row.get("only_things"):
                     continue
             if isinstance(p, Taken) or p.first[0].places.get("feet") is not None:

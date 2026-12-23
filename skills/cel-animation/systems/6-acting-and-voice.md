@@ -58,12 +58,12 @@ You decide:
 - Silence before the most important line is a sound too. The largest shock stops the music.
 - Music not under everything: two or three pieces in five minutes. It comes after a line or on an action, and leaves on a look.
 
-**Nobody has heard this kit, it was only measured.** A person must listen once: first music, crowds, animals, breath.
+**Nobody has heard this kit, it was only measured.** A person must listen once.
 
 ## What you must look at yourself
 
 - Sound off: is the scene understood? Then only the words, no picture: does the picture add something?
-- Whoever speaks moves with head, shoulders and hand on the most important word, and then rests. A mouth alone, in a frozen head, for more than 3.5 seconds: `check` says `mouth`, and `body` when nobody's body moves for four. But no fidgeting either: in professional talk half of the time may stand still.
+- Whoever speaks moves with head, shoulders and hand on the most important word, and then rests. A mouth alone, in a frozen head, for more than 3.5 seconds: `check` says `mouth`, and `body` when nobody's body moves for four. But no fidgeting: every movement wants something. In a quiet talk they may rest a third of the time.
 - Every close-up of a talking person, drawing by drawing: is the mouth shut at m, b, p, and does anything besides the mouth live?
 - The listeners in every two-shot: do they do something else than wait?
 

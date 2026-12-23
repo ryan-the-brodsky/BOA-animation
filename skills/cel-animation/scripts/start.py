@@ -99,8 +99,10 @@ def machine(python=None):
     free = shutil.disk_usage(Path.cwd()).free / 1e9
     if free < 2:
         bad.append(f"only {free:.1f} GB of disk are free. A film of five minutes needs about 2")
-    if not next((c for c in ("cc", "clang", "gcc") if shutil.which(c)), None) and not list((HERE / "stage").glob("fast-*")):
-        print("note: no C compiler. Everything works, but the rough tests take several times as long")
+    if not bad:                                                # the small C part is built here, once, for this processor
+        built = subprocess.run([str(python or sys.executable), "-c", f"import sys; sys.path.insert(0, {str(HERE / 'stage')!r}); import fast; sys.exit(0 if fast.lib() else 1)"], capture_output=True, text=True)
+        if built.returncode:
+            bad.append("no C compiler. Finished drawings and places need one, once. On a Mac: xcode-select --install. On Linux: apt install gcc")
     print(f"{free:.1f} GB free, {os.cpu_count()} processors, Python {'.'.join(map(str, version(str(python or sys.executable))))} at {python or sys.executable}")
     for b in bad:
         print("  -", b)

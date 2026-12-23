@@ -1,6 +1,6 @@
 """The arithmetic of the soft renderer: distances to chains of balls, soft joins, blur, paper, brush line. soft.c is compiled once, on first use, as scripts/stage/fast.py does it.
 Without a compiler (or with SOFT_NUMPY=1 in the environment, for tests) numpy draws the same picture, only slower. Change one, change the other."""
-import ctypes as C, hashlib, os, shutil, subprocess, sys, tempfile
+import ctypes as C, hashlib, os, platform, shutil, subprocess, sys, tempfile
 from functools import lru_cache
 from pathlib import Path
 import cv2, numpy as np
@@ -14,7 +14,7 @@ def lib():
     global _LIB
     if os.environ.get('SOFT_NUMPY'): return None
     if _LIB is not None: return _LIB or None
-    src = HERE / 'soft.c'; end = {'darwin': '.dylib', 'win32': '.dll'}.get(sys.platform, '.so'); tag = hashlib.sha1(src.read_bytes()).hexdigest()[:10] if src.exists() else ''
+    src = HERE / 'soft.c'; end = {'darwin': '.dylib', 'win32': '.dll'}.get(sys.platform, '.so'); tag = hashlib.sha1(src.read_bytes()).hexdigest()[:10] + '-' + platform.machine() if src.exists() else ''
     for place in (HERE, Path(tempfile.gettempdir())):
         f = place / f'soft-{tag}{end}'
         if tag and not f.exists():
@@ -22,7 +22,7 @@ def lib():
             if not cc: break
             t = f.with_name(f'{f.name}.{os.getpid()}')
             try:
-                if subprocess.run([cc, '-O3', '-shared', '-fPIC', '-ffp-contract=off', '-fno-math-errno', '-o', str(t), str(src), '-lm'], capture_output=True).returncode == 0: os.replace(t, f)
+                if subprocess.run([cc, *(['-arch', platform.machine()] if sys.platform == 'darwin' else []), '-O3', '-shared', '-fPIC', '-ffp-contract=off', '-fno-math-errno', '-o', str(t), str(src), '-lm'], capture_output=True).returncode == 0: os.replace(t, f)
                 else: t.unlink(missing_ok=True); break
             except OSError: continue
         if tag and f.exists():

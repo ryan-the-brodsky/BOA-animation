@@ -427,6 +427,16 @@ def finished_drawings(home):
     far = 1150 + (top + .03 * whole.film.h) / whole.camera.k; q = checks.cut_heads(show([one], 60, camera=[1500, far, 3000])); ok("found: the edge takes only the hair, shot, picture and side", q and "upper edge" in q[0][3] and "finished" in q[0][3], (q, top, far))
     q = checks.only_faces(show([one], n + 150)); ok("found: for six seconds only a face moves [body]", q and q[1] - q[0] > 130, q)
     ok("a picture of less than four seconds needs no change of a body", checks.only_faces(show([one], 90)) is None, checks.only_faces(show([one], 90)))
+    # a bench belongs to its take: there before she comes, gone when her next take brings its own
+    s = show([{**one, "leaves": 20}, {**one, "take": "ann-stands-up", "from": 20, "enters": 20}], 60).arrange(.25); seats = [[bool(i.key(f)) for i in s.items if isinstance(i, film.Furniture)] for f in (5, 40)]
+    ok("one bench at a time for two takes of one person", len(seats[0]) == 4 and seats[0] == [not x for x in seats[1]] and sum(seats[0]) == 2, seats)
+    s = show([{**one, "enters": 30}], 60).arrange(.25); ok("a bench stands there before its person comes", all(i.key(0) and i.key(59) for i in s.items if isinstance(i, film.Furniture)))
+    # how alive is it: she turns at the beginning, then nothing for four seconds
+    import contextlib, io
+    from night import night
+    F = film.Film(home, {"title": "shop", "shots": [{"shot": "1", "place": "shop", "frames": n + 100, "camera": [1500, 1150, 3000], "people": [{**one, "blinks": False}], "things": []}]}); out = io.StringIO()
+    with contextlib.redirect_stdout(out): code = night.alive(F, type("A", (), {"shot": []}))
+    ok("found before printing: a picture that stands still too long", code == 1 and "LOOK" in out.getvalue() and "longest stop" in out.getvalue(), out.getvalue())
     # a runner, and a camera that goes along: he stays where he is in the picture
     import gzip
     runs = json.loads(gzip.decompress((home / "takes" / "ann-turns.json.gz").read_bytes())); q = next(iter(runs["people"].values())); d = q["drawings"][0]; q["rows"], q["drawings"] = list(range(48)), []

@@ -37,7 +37,7 @@ def flat_cam(W, H): return dict(at=(0, 0, 0), right=(1, 0, 0), up=(0, -1, 0), fw
 def raster(q, T, W, H):
     """q: (x, y, distance) of every corner in points -> distance and number of the triangle seen at each point."""
     z = q[:, 2]; U = np.ascontiguousarray(np.stack([(q[:, 0] - W / 2) * z / 1000, (q[:, 1] - H / 2) * z / 1000, z], 1)); T = np.ascontiguousarray(T, 'i4'); near = np.empty((H, W), 'f4'); tid = np.empty((H, W), 'i4'); c = fast.cam(flat_cam(W, H))
-    fast.lib().raster(C.byref(c), ptr(U), C.c_int64(len(U)), ptr(T), C.c_int64(len(T)), None, ptr(near), ptr(tid)); return np.where(tid >= 0, 1 / np.maximum(near, 1e-9), np.inf).astype('f4'), tid
+    fast.need().raster(C.byref(c), ptr(U), C.c_int64(len(U)), ptr(T), C.c_int64(len(T)), None, ptr(near), ptr(tid)); return np.where(tid >= 0, 1 / np.maximum(near, 1e-9), np.inf).astype('f4'), tid
 
 
 # ---------------------------------------------------------------- long clean curves through many points

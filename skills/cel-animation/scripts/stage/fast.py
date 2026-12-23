@@ -1,5 +1,5 @@
 """The pictures of the stage without Blender, and the heavy loops of the skin: compiles fast.c once and calls it. Without a compiler everything returns None and numpy does the same more slowly (with STAGE_NUMPY=1 the loops of the skin, for tests)."""
-import ctypes as C, hashlib, os, shutil, subprocess, sys, tempfile
+import ctypes as C, hashlib, os, platform, shutil, subprocess, sys, tempfile
 from pathlib import Path
 import numpy as np
 HERE = Path(__file__).resolve().parent
@@ -14,7 +14,7 @@ def lib():
     """The compiled helper, or None. Kept beside this file (or in the temporary folder) under the name of its source's fingerprint."""
     global LIB
     if LIB is not None: return LIB or None
-    src = HERE / 'fast.c'; end = {'darwin': '.dylib', 'win32': '.dll'}.get(sys.platform, '.so'); tag = hashlib.sha1(src.read_bytes()).hexdigest()[:10] if src.exists() else ''
+    src = HERE / 'fast.c'; end = {'darwin': '.dylib', 'win32': '.dll'}.get(sys.platform, '.so'); tag = hashlib.sha1(src.read_bytes()).hexdigest()[:10] + '-' + platform.machine() if src.exists() else ''
     for place in (HERE, Path(tempfile.gettempdir())):
         f = place / ('fast-%s%s' % (tag, end))
         if tag and not f.exists():
@@ -22,12 +22,18 @@ def lib():
             if not cc: break
             t = f.with_name('%s.%d' % (f.name, os.getpid()))
             try:
-                if subprocess.run([cc, '-O3', '-shared', '-fPIC', '-o', str(t), str(src), '-lm'], capture_output=True).returncode == 0: os.replace(t, f)
+                if subprocess.run([cc, *(['-arch', platform.machine()] if sys.platform == 'darwin' else []), '-O3', '-shared', '-fPIC', '-o', str(t), str(src), '-lm'], capture_output=True).returncode == 0: os.replace(t, f)
             except OSError: continue
         if tag and f.exists():
             try: LIB = C.CDLL(str(f)); return LIB
             except OSError: pass
     LIB = False; return None
+
+
+def need():
+    """The same for work that numpy cannot do instead: finished drawings."""
+    if lib() is None: raise SystemExit('CANNOT RUN: finished drawings need a C compiler once. On a Mac: xcode-select --install. On Linux: apt install gcc')
+    return LIB
 
 
 ROOM = {}

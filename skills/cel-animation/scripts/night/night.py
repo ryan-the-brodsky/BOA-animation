@@ -8,6 +8,7 @@ FILM is a folder with film.json and the folders people, places, things, sounds. 
              night.py frame FILM 03 12             one picture, large
              night.py clip  FILM 03 [05]           one shot, or shot 03 to 05, with sound
   checking   night.py check FILM [03 ...]          heads cut, things that hover or vanish, a size twice in a row ... with shot and picture number
+             night.py alive FILM [03 ...]          how much is new in every shot, before anything is printed, beside what professional films have
              night.py moves FILM [MOVIE]           every movement of the PRINTED film, measured (movement.py): is it drawn or only pushed, does it come to rest
   a drawing  night.py faces FILM NAME              what the tool found in the drawing, and 18 faces of it
              night.py gate  FILM NAME [hands=up]   the same and the measured faults, also in another state. Then look, and answer:
@@ -140,6 +141,48 @@ def check(F, a):
     return 1 if found else 0
 
 
+def alive(F, a):
+    """New drawings a second and the time in which nothing moves, before the film is printed: small pictures, and what one cannot see does not count. The same words as in filmstats.py: nothing moves = nothing new in the last four pictures. The camera is no life."""
+    import numpy as np
+    low, high, rows, small = 10, 15, [], 480 / F.w
+    for s in [F.shot(n) for n in a.shot] or F.shots:
+        s.arrange(small)
+        new, old, last = [], None, None
+        for f in range(s.n):
+            k, u = tuple(q.key(f) for q in s.merged), s.camera.u(f) if s.camera.moves else 0
+            if old and k == old[0]:
+                new.append(False)
+            elif old and u != old[1]:                          # the camera goes: two pictures cannot be compared, so the drawings count as they are listed
+                new.append(True)
+                last = None
+            else:
+                im = np.asarray(s.picture(f, small).toarray())[..., :3].astype(np.int16)
+                new.append(last is None or int((np.abs(im - last).max(-1) > 40).sum()) >= 40)      # so the numbers lie beside those of filmstats.py for the same film
+                last = im if new[-1] else last
+            old = k, u
+        still = [not any(new[max(0, f - 3):f + 1]) for f in range(s.n)]
+        run, longest, at = 0, 0, 0
+        for f, q in enumerate(still + [False]):
+            run = run + 1 if q else 0
+            if run > longest:
+                longest, at = run, f - run + 1
+        rows.append((s, sum(new), sum(still), longest + 3 if longest else 0, max(0, at - 3)))
+        s.forget()
+    print("shot   seconds   new a second   nothing moves   longest stop")
+    said = 0
+    for s, new, still, longest, at in rows:
+        bad = longest > 2 * F.fps or 100 * still > 40 * s.n
+        said += bad
+        print(f"{s.name:6} {s.n / F.fps:7.1f} {new / s.n * F.fps:14.1f} {100 * still / s.n:13.0f} %" + (f" {longest / F.fps:10.1f} s, from picture {at}" if longest else " " * 13) + ("   LOOK" if bad else ""))
+    n = sum(r[0].n for r in rows)
+    a_, b_ = sum(r[1] for r in rows) / n * F.fps, 100 * sum(r[2] for r in rows) / n
+    low_life = not a.shot and (a_ < low or b_ > high)
+    print(f"{'LOOK' if said or low_life else 'OK'} all together {a_:.1f} new drawings a second and nothing moves for {b_:.0f} % of the time. Professional films: 16 to 20, and 4 to 14 %. Aim at {low} or more, and {high} % or less.")
+    if said or low_life:
+        print("     What helps, in this order: a small movement with a cause (somebody shifts the weight, looks up, breathes out: chart.py new bend), something of the place that lives (wind, rain, light, somebody far away), a listener who answers with the body. Not faster cuts, and no fidgeting.")
+    return 1 if said or low_life else 0
+
+
 def moves(F, a):
     """Every take in the printed film goes through movement.py: the storyboard knows where, when and how large."""
     import movement
@@ -215,10 +258,10 @@ def faces(F, a, test=False):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, usage="night.py COMMAND FILM ...")
     sub = p.add_subparsers(dest="command", required=True, metavar="COMMAND")
-    for name in "sheet frame clip print join check moves faces gate yes no".split():
+    for name in "sheet frame clip print join check alive moves faces gate yes no".split():
         q = sub.add_parser(name)
         q.add_argument("film")
-        if name in ("sheet", "print", "check"):
+        if name in ("sheet", "print", "check", "alive"):
             q.add_argument("shot", nargs="*")
         elif name == "moves":
             q.add_argument("movie", nargs="?")
@@ -245,7 +288,7 @@ def main():
         elif a.command == "join":
             print(f"OK {F.join(a.wide or F.w)}")
         else:
-            return dict(sheet=sheet, frame=frame, clip=clip, print=print_, check=check, moves=moves, faces=faces, gate=lambda F, a: faces(F, a, True))[a.command](F, a) or 0
+            return dict(sheet=sheet, frame=frame, clip=clip, print=print_, check=check, alive=alive, moves=moves, faces=faces, gate=lambda F, a: faces(F, a, True))[a.command](F, a) or 0
     except ValueError as e:                                    # said in plain words by the machine
         print(f"CANNOT RUN: {e}")
         return 2

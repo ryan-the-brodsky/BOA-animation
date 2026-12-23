@@ -16,13 +16,15 @@ Page 4 (`systems/4-movement.md`) has the way and the rules. Here are the longer 
 
 ## Walks
 
-**Walks** are one line, and no drawings: `"walk": {"mood": "tired", "way": [[0, 0], [0, -4]], "stop": true}`. Steps, weight, late arms, drawings and contacts follow from it, for every body. `way`: metres on the floor, along -y; `seen.looks` 80 lets it go to the right on screen, 0 towards us. `stop`: true (arrives at the end of the way), a picture, or false (walks through). Moods: calm, brisk, tired, sad, angry, hurried, old, proud, heavy, or `["calm", "angry", 0.4]`. `"changes": [[40, "hurried"]]`: another mood from picture 40 on. Two people never walk in step: give the second another `at` and another mood. Starting from a standstill: `chart.py new "walk from standing"`.
+**Walks** are one line, and no drawings: `"walk": {"mood": "tired", "way": [[0, 0], [0, -4]], "stop": true}`. Steps, weight, late arms, drawings and contacts follow from it, for every body. `way`: metres on the floor, along -y; `seen.looks` 80 lets it go to the right on screen, 0 towards us. `stop`: true (arrives at the end of the way), a picture, or false (walks through). Moods: calm, brisk, tired, sad, angry, hurried, old, proud, heavy, or `["calm", "angry", 0.4]`. How fast: a grown-up calm 1.1 to 1.2 metres a second, brisk 1.5 to 1.6, hurried 1.7 to 1.8. So who hurries behind somebody calm gains a metre in two seconds. `"changes": [[40, "hurried"]]`: another mood from picture 40 on. Two people never walk in step: give the second another `at` and another mood. Starting from a standstill: `chart.py new "walk from standing"`; it goes straight on, so let a person turn first (kind `turn_round`) and begin the walk in the new direction.
+
+Somebody looks around while walking: `"more": {"hyaw": [[0, 0], [20, 0], [32, 45], [60, 45], [72, 0]]}` turns the head to the left (minus: right) between these pictures. `hnod` lowers it, `twist` turns the chest.
 
 Who comes in walking and then does something else: let the walk stop (`"stop": true`), and write `"begins": "ann-walks"` into the next chart, with `{"pose": "stand"}` as its first pose. Then the first drawing is the body as the walk has left it, bone by bone, and the feet stay where they were set.
 
 **A run** is one line too: `chart.py new run otto-runs otto FILM`, `"run": {"for": 72, "on": 2, "phase": 0}`: so many pictures, for every body, one round of two steps out of a recording again and again. A grown-up makes about 2.9 metres a second. `phase` 0 to 1 is where in the round it begins; two runners never have the same. `start`: metres before (minus) or behind the mark. What this moment needs otherwise stands beside it: `"curves": {"hyaw": 40}` looks over the left shoulder.
 
-**A camera that goes along** has a new place on every picture. Then walk and run are drawn on ones too, `"on": 1`, or the figure trembles in the frame; `board.py film` says so.
+**A camera that goes along** has a new place on every picture. Then walk and run are drawn on ones too, `"on": 1`, or the figure trembles in the frame; `board.py film` says so. That is dear: two people for eight seconds are 384 drawings, about twenty minutes in ink. Give the camera short journeys.
 
 ## Several movements in a row
 

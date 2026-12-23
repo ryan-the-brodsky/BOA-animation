@@ -27,7 +27,7 @@ def lib():
         if not f.exists():
             cc = next((c for c in (os.environ.get('CC'), 'cc', 'clang', 'gcc') if c and shutil.which(c)), None)
             if not cc: raise SystemExit('places.py needs a C compiler once: on a Mac run "xcode-select --install", on Linux install gcc')
-            t = f.with_name(f'{f.name}.{os.getpid()}'); r = subprocess.run([cc, '-O3', '-ffast-math', '-shared', '-fPIC', '-o', str(t), str(src), '-lm', '-lpthread'], capture_output=True, text=True)
+            t = f.with_name(f'{f.name}.{os.getpid()}'); r = subprocess.run([cc, *(['-arch', platform.machine()] if sys.platform == 'darwin' else []), '-O3', '-ffast-math', '-shared', '-fPIC', '-o', str(t), str(src), '-lm', '-lpthread'], capture_output=True, text=True)
             if r.returncode: raise SystemExit('places.c could not be compiled:\n' + r.stderr[-1500:])
             try: os.replace(t, f)
             except OSError: continue

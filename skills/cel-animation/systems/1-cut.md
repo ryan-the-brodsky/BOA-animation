@@ -39,7 +39,7 @@ The commonest fault is to cut because a picture has stood for long. A picture th
 - **Hair:** over a whole person 6 to 12 percent of the picture stays free; a close head is free or clearly cut. Hair that touches the edge is neither (`night.py check`, [room]).
 - **Length:** on average 5 to 8 seconds in calm talk, 4 to 7 in a quarrel or comedy, 2 to 5 in action. None under 2 except LOOK, ACTION, BLOW. Longer is no fault while something new comes in it. In a scene over a minute one of 8 or more. And they differ: a 2 second look beside a 12 second talk.
 - **Homes:** over 40 seconds at least 4 of 10 cuts go back to a picture we know. No A, B, A, B, A. The whole place is seen in the first three shots.
-- **Life:** something new every 2 to 4 seconds, one thing at a time (`alive`), and not only in faces: a body changes too (`bend`, page 4).
+- **Life:** something new every 2 to 4 seconds, one thing at a time (`alive`), and not only in faces: a body changes too (`bend`, page 4). `check` adds up how long nothing moves: aim at 15 %, it speaks up at 30.
 - **Camera:** it stands. It moves to `follow`, to `reveal`, or for one `push` at the turn: 3 seconds or more, 15 percent or less, still at both ends. At most one moving shot in 8, never two in a row.
 - **Close shots:** one or two in a scene, at the turn.
 
