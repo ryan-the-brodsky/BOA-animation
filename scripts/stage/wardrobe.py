@@ -824,7 +824,7 @@ def calm_hand(p, hand, near=0):
     if p.dark is None: return 0.
     on = (p.tid >= 0) & hand[p.tid.clip(0)] & p.mask; d = p.dark > 0; share = float(d[on].mean()) if on.any() else 0.
     if near and share > .62:
-        arm = (cv2.dilate(on.astype('u1'), np.ones((2 * near + 1,) * 2, 'u1')) > 0) & p.mask & ~on
+        arm = (cv2.blur(on.astype('f4'), (2 * near + 1,) * 2) > 1e-6) & p.mask & ~on
         if arm.sum() > 50 and d[arm].mean() < .6: share = 0.; p.dark = np.where(arm, 0, p.dark).astype(p.dark.dtype)
     on = on | (cv2.dilate(on.astype('u1'), np.ones((9, 9), 'u1')) > 0) & ~p.mask
     if share < .30: p.dark = np.where(on, 0, p.dark).astype(p.dark.dtype)
@@ -926,7 +926,7 @@ def closed(S, G_of):
             p = at[n]
             if 'arm hole' not in g:      # the cloth beside the hole of the arm: folded over there it is a crease, one does not look in
                 net, m = g['net'], dict((a, b) for a, b in g['pieces'])[n]; arm = [b for a, b in g['pieces'] if a.startswith(('arm', 'sleeve'))]; g['arm hole'] = False
-                if arm: q_ = net.V[np.unique(net.T[np.any(arm, 0)])]; c_ = net.V[net.T[m]].mean(1); g['arm hole'] = np.array([np.min(((q_ - c) ** 2).sum(1)) for c in c_]) < (.10 * net.b.H / 1.8) ** 2
+                if arm: c = getattr(net, 'coarse', net); k = len(c.T); q_ = c.V[np.unique(c.T[np.any(arm, 0)[:k]])]; c_ = c.V[c.T[m[:k]]].mean(1); g['arm hole'] = np.tile(np.array([np.min(((q_ - x) ** 2).sum(1)) for x in c_]) < (.10 * net.b.H / 1.8) ** 2, len(net.T) // k)      # (a finer net has every triangle of the coarse one in four: the same answer, sixteen times as fast)
             def whole_(cov=None if g['arm hole'] is False else covered(S, q, [n, 'arm', 'sleeve'])):
                 if cov is not None: bit = q.mask & g['arm hole'][q.tid.clip(0)] & ~cov; p.mask |= bit; q.mask &= ~bit
             whole_()

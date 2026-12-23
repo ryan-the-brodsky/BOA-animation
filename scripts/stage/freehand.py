@@ -67,7 +67,12 @@ class Fine:
         s.lines = {k: wear.chains(T, v) for k, v in s.side.items()}; s.lines['rim'] = wear.rim_loops(T, n); s.rim = wear.rims(T, n); s.pinned = {}; s.N = B.normals(s.V, T); s.drapes = []; s.slack = None
     def each(s, mask): return np.tile(mask, s.many)
     def skin(s, G_, P): return grow(s.coarse.skin(G_, P), s.levels)
-    def pin(s, pts): return wear.pins(s.V, s.T, pts)
+    def pin(s, pts):
+        """Points on the net. Looked up in the coarse one, then in which of the four parts of that triangle (one round only)."""
+        if len(s.levels) != 1: return wear.pins(s.V, s.T, pts)
+        i, w = wear.pins(s.coarse.V, s.coarse.T, pts); n, e = len(s.coarse.V), s.levels[0]; key = e[:, 0] * n + e[:, 1]; at = lambda a, b: n + np.searchsorted(key, np.minimum(a, b) * n + np.maximum(a, b)); m = np.stack([at(i[:, 0], i[:, 1]), at(i[:, 1], i[:, 2]), at(i[:, 2], i[:, 0])], 1); ii, ww = m.copy(), np.stack([w[:, 0] + w[:, 1] - w[:, 2], w[:, 1] + w[:, 2] - w[:, 0], w[:, 2] + w[:, 0] - w[:, 1]], 1)
+        for k in range(3): q = w[:, k] >= .5; ii[q] = np.stack([i[:, k], m[:, k], m[:, (k + 2) % 3]], 1)[q]; ww[q] = np.stack([2 * w[:, k] - 1, 2 * w[:, (k + 1) % 3], 2 * w[:, (k + 2) % 3]], 1)[q]
+        return ii, ww
     def face(s, *a, **k): return s.coarse.face(*a, **k)
 
     def drape(s, on, pts, wide, deep, base, ends=None, gain=3.2, line=.6, most=1., of=lambda name: True, side=0):
