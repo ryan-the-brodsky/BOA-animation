@@ -9,11 +9,11 @@ Every picture is a drawing made by a program: ink line, flat paint, held until s
 
 **storyboard → timing chart → grey figure → drawn person → film machine → checks**
 
-Most faults are decided before anything is drawn, and there they cost a minute. So never skip a link, and never repair at the end what belongs to an earlier link.
+Most faults are decided before anything is drawn, and there they cost a minute. Never skip a link.
 
 ## The seven systems
 
-Each is one page: what it guarantees, its form, its program. Read a page when you get there.
+One page each. Read it when you get there.
 
 | Page | Decides |
 |---|---|
@@ -31,7 +31,9 @@ Each is one page: what it guarantees, its form, its program. Read a page when yo
 
 ## A new film, from an empty folder
 
-FILM is your folder, for example `film`. All programs lie in `scripts/` of this skill. Step 0 puts a short way to them into your folder: where a page says `chart.py make X`, type `FILM/cel chart make X`. It finds the right Python. Finished example of every file: `assets/example-film` (two people at a bus stop, 27 seconds, four shots). Look at it before you begin: `board.py plan assets/example-film/boards/1-stop.json`.
+FILM is your folder, for example `film`. All programs lie in `scripts/` of this skill. Step 0 puts a short way to them into your folder: where a page says `chart.py make X`, type `FILM/cel chart make X`. It finds the right Python. What every file looks like: `assets/example-film`. **Take the form of the files from it, not the standard:** its people stand stiffly and too little moves.
+
+**How much is drawn.** Every movement from beginning to end: 12 new drawings a second for whoever moves, and after the fastest moment a new one at least every second picture for 16 pictures. Over the whole picture 10 to 20 a second, because something is always alive somewhere. Nothing moves for at most 15 % of the film. So plan in the storyboard, for 6 seconds of talk, one movement that counts and one to three small ones, and in every wide picture something with its own cause: wind, water, traffic, light. `scripts/filmstats.py` measures it.
 
 | | Do | Done when |
 |---|---|---|
@@ -44,13 +46,13 @@ FILM is your folder, for example `film`. All programs lie in `scripts/` of this 
 | 6 | **Places,** the ones for most shots first. `places.py shelf` has fifteen floor plans; one plan gives every direction of the camera. Page 5 | sheet: feet on the ground, nothing grows out of heads |
 | 7 | **Movements.** For each: chart, `check`, `test`, correct, two readers, then `make`. Page 4 | the rough clip convinces without colours |
 | 8 | **Faces** and reactions. Page 6 | understood without sound |
-| 9 | **Check, print, readers, repair.** Page 7 | no line of `check` without an answer; both readers understand the story |
+| 9 | **Check, print, readers, repair.** Page 7 | no line of `check` without an answer; `filmstats.py` lies in the range of the studios; both readers understand the story |
 
 `start.py where FILM` tells at any time what comes next. After every change of a storyboard run `board.py film FILM` again. Never edit `film.json` by hand.
 
-**A film of five minutes:** about 6 to 10 scenes, 45 to 70 shots, 20 to 30 set-ups, 12 to 30 movements with a chart, 10 to 20 held poses. Do step 5 for ALL scenes before you draw one of them well. If time gets short, make fewer movements and make them well; hold good drawings; never hurry a movement in between. Let `make` run in the background while you write the next chart. Finished drawings are kept: stop it, go on, correct one pose, and only what changed is drawn.
+**A film of five minutes:** about 6 to 10 scenes, 45 to 70 shots, 20 to 30 set-ups, 40 to 80 movements with a chart, half of them small. Do step 5 for ALL scenes before you draw one of them well. If time gets short, make a shorter film; never hurry a movement. Let `make` run in the background while you write the next chart. Finished drawings are kept: correct one pose, and only what changed is drawn.
 
-**Time, honestly.** A stranger with this skill made 30 seconds (two people, six shots, six movements, 183 drawings) alone in 81 minutes on a busy computer. A drawing in ink takes 3 to 4 seconds when the computer is free, three times that when it is not. Five minutes are ten times as much: 1,000 to 1,800 drawings, so one to three hours of computing and, with four or five helpers who each take two scenes from chart to ink, about half a day. That last number is a calculation, nobody has done it yet.
+**Time, honestly.** A stranger with this skill made 30 seconds (six shots, six movements, 183 drawings) alone in 81 minutes on a busy computer. A drawing in ink takes 3 to 4 seconds when the computer is free. Five minutes are 1,500 to 2,500 drawings: two to four hours of computing and, with four or five helpers, about a day (calculated, not tried).
 
 ## What to do about each thing that moves
 
@@ -68,7 +70,7 @@ FILM is your folder, for example `film`. All programs lie in `scripts/` of this 
 
 1. **Look at pictures, not at code.** Open every sheet and strip. Then hands and faces, large. A tool that says OK has not looked.
 2. **Cause and trace.** Every action has a cause that one sees, and leaves its end behind.
-3. **Hold.** The drawing stands, one thing changes, then it rests. Fewer movements, and all the care for those.
+3. **Quiet, but alive.** One thing asks to be looked at, and it is drawn from beginning to end. Then it rests, while something small goes on elsewhere. Leave out what the story does not need, never the drawings in between.
 4. **Another picture or no cut.** Never cut because a shot is long or a movement is hard.
 5. **A row of poses, never one drawing on its way.** Trunk, preparation, breakdown, tail.
 6. **One place for one truth.** Colours in the cast file, times in the chart, states in the storyboard. Nothing is typed twice.
@@ -89,6 +91,7 @@ Length, deadline, whose voices, whether paid services are allowed, what they dis
 | Before a difficult action | `scripts/faults.py before "she takes the glass"`, `scripts/natural.py show GESTURE` |
 | Hands and arms in your own drawing code | `references/arms-and-hands.md`, `assets/kit` |
 | Draw a view by hand over the model | `references/drawn-over.md`, `references/clean-up.md` |
+| Seams between hand, sleeve and collar; figures in soft paint instead of ink | `references/soft-renderer.md` (`scripts/soft`) |
 | Room, street or house for many shots, built in 3D | `scripts/places/Places.md`, `references/places.md` |
 | Somebody leans, two people touch, a table is in the way | `references/bodies-in-3d.md`, `references/natural-poses.md` |
 | A drawn transition between two scenes | `references/transitions.md` |
@@ -107,9 +110,9 @@ Give out links of the chain, not scenes: one helper boards, one paints places, o
 ## If something does not work
 
 - `CANNOT RUN` and `LOOK` say what is missing in words. Read all of it before you change anything.
-- The programs do not know a case of yours? Put the reason in `meant` (storyboard, shot or whole scene) or `without` (chart). A reason is a sentence of the story, not "it is all right".
+- The programs do not know a case of yours? Put the reason in `meant` (storyboard) or `without` (chart), as a sentence of the story.
 - Three tries and the movement is still wrong: stage it differently. Another angle, the moment before, the moment after, the face of the one who sees it. Say so in the report.
-- New kind of fault? First ask which of the seven systems should have stopped it, and add the test there. A longer list of faults is not a cure.
+- New kind of fault? Ask which of the seven systems should have stopped it, and add the test there.
 - On a new computer run `scripts/selftest_boards.py draw` and `scripts/selftest_night.py` once.
 
 ## Handing over

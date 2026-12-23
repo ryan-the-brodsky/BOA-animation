@@ -2,10 +2,6 @@
 
 **A plugin that lets a coding agent make hand-drawn 2D animation.** Every picture is a drawing made by a program: ink line, flat paint, held until something changes. No image generator, no video model, no puppets that are pushed around.
 
-![Four shots from the example film](skills/cel-animation/assets/example-film/out/sheet.jpg)
-
-![She stands up: every drawing is new](docs/she-stands-up.gif)
-
 It was written while one director made two animated films with Claude Opus 5.6 and GPT-6.3 Astra. The director's notes became rules, and the rules became programs that refuse work which breaks them.
 
 ## Install
@@ -53,12 +49,22 @@ One chain, and each link has a form and a program that says no:
 | Film machine | faces that speak, camera, light, sound, print | a drawing nobody has looked at |
 | Checks | what the finished file shows | stiff bodies, popping things, light that pumps |
 
+## How much is drawn
+
+We measured seven professional films and our own beside them, movement by movement. What we found became limits in the programs:
+
+- **Every movement is drawn from beginning to end.** Whoever moves more than a third of a head gets a new drawing. Nobody is pushed across the picture as one stiff piece, and the timing chart refuses it before anything is drawn.
+- **Twelve new drawings a second for a person who moves,** more while something is fast. Preparation, the way itself, and the settling afterwards all count. The professional fall we measured has 17 drawings in less than a second.
+- **A movement ends slowly.** For 16 pictures after the fastest moment there is a new drawing at least every second picture, and trunk, arm, hand, hair and cloth arrive one after another.
+- **Something is always alive.** The professional films have 16 to 20 new drawings a second over the whole picture, and nothing moves for only 4 to 14 percent of the time. `filmstats.py` puts your film beside theirs.
+
 ## What was built for it
 
 These programs exist nowhere else, which is why they are in here. Anything you can install with one command is not.
 
 - **A posable 3D body without Blender** (`stage`): people of any age and build with fixed limbs, about twenty times faster than calling Blender for each pose, because the slow part is 150 lines of C.
 - **An ink renderer** (`stage`): turns that body into one drawn figure with an even line, clothes that hang and swing, and hands with five fingers.
+- **A seam pass** (`soft`): fingers, hand and cuff, or sleeve and shoulder, drawn as separate parts come out as one shape with one outline and one shadow. It brings a second renderer with it, softer, as if painted on paper.
 - **A painter for places** (`places`): a floor plan in metres becomes a room or street, seen by any camera at any hour.
 - **A film machine** (`night`): storyboards become a film with sound; only what has changed is drawn again.
 - **Measuring tools** for any film file: stiff bodies, popping things, pumping light, jumping grain, and 37 numbers beside seven professional films.
@@ -69,7 +75,7 @@ These programs exist nowhere else, which is why they are in here. Anything you c
 
 - Two people who hold each other, animals and crowds have to be drawn by hand in code.
 - It has no taste. It keeps the known faults out; whether a scene is worth watching is up to whoever directs it.
-- Nobody has made a five minute film with it yet. Its own example film moves less than professional films do.
+- Nobody has made a five minute film with it yet. The small example inside shows what each file looks like. It is not a model for how much should move.
 - Voices are yours to bring. Without any, the figures mumble.
 
 ## Contents

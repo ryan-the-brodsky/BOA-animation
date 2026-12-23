@@ -9,9 +9,9 @@ What separates us from a studio is not the number of drawings in a second. It is
 1. **Watch it first.** A recording (`scripts/natural.py show GESTURE`) or a film you may use. How do people do it?
 2. **`chart.py new KIND ann-NAME ann FILM`** writes the usual drawings, spacing and order of parts. `chart.py kinds` lists them all; `pose` is one held drawing.
 3. **Fill in** the cause, what is left behind, a sentence and a pose for each key.
-4. **`chart.py check`, then `chart.py test`**: a rough strip and a clip, in seconds; when several programs draw, `wait_turn.py` in front. Look at every drawing. **Correct the movement HERE**, where a round costs seconds. Three or four rounds are normal.
+4. **`chart.py check`, then `chart.py test`**: a rough strip and a clip, in seconds; when several programs draw, `wait_turn.py` in front. Look at every drawing. **Correct the movement HERE**, where a round costs seconds.
 5. Two readers get the strip without your chart: "Which part is ahead here? Which is behind? Where is the weight?"
-6. **`chart.py make`**: the same poses, dressed, in ink, 3 to 10 seconds for a drawing; it says how long it will take. **Every finished drawing is kept** (`takes/kept`): a stopped make goes on, one changed pose draws only what changed. So do not be afraid to correct. Then `chart.py large`: heads and hands.
+6. **`chart.py make`**: the same poses, dressed, in ink, 3 to 10 seconds for a drawing; it says how long it will take. **Every finished drawing is kept** (`takes/kept`): a stopped make goes on, one changed pose draws only what changed. Then `chart.py large`: heads and hands.
    Whatever hangs free (arms that hold nothing, head, trunk, hair, skirt) swings on after the stop by itself.
 7. In the storyboard: `{"who": "ann", "take": "ann-NAME", "from": 12, "stands": [x, y], "then": [[96, "ann-nods"]]}`. `from`: the picture of the shot on which the take begins; until then its first drawing waits. `then`: what follows in the same shot. After the print: `night.py moves FILM`.
 
@@ -31,7 +31,7 @@ What separates us from a studio is not the number of drawings in a second. It is
 | `things` | furniture: a name from `stage/`, or `{"box": [...], "at": [...], "colour": "..."}` |
 | `without` | what is missing on purpose, with the reason: `{"windup": "she does not see it coming"}` |
 
-**Say where a hand goes, not how the arm bends.** Whole paragraphs with examples: `references/chart-words.md`.
+**Say where a hand goes, not how the arm bends.** Examples: `references/chart-words.md`.
 
 | You want | Write |
 |---|---|
@@ -63,7 +63,7 @@ Found by measuring: 46 movements chosen by hand and 72 out of whole films, half 
 
 **Few movements, each at full speed.** In six of seven professional films a movement crosses 21 to 28 percent of the height of the picture in a second, in ours 11 to 18: the way was the same, it took .8 instead of .5 seconds. A slow gesture is a gesture nobody means.
 
-**More drawings a second is not the cure:** both sides have about 12. How sure these numbers are: `references/numbers.md`.
+**It is not the number alone:** while somebody moves, both sides draw about 12 a second. The difference is where the drawings lie, and that something always lives (`references/numbers.md`).
 
 ![How much changes from drawing to drawing](pictures/4-spacing.jpg)
 
@@ -77,12 +77,12 @@ One level down, from the teaching of the trade, also tested by `chart.py`: a pre
 - **Last:** hair, cloth and thing arrive after the body.
 - **Rest:** it stands 12 pictures, a face or gesture 24.
 
-Not everything moves. A quiet scene has two or three movements that count; they get all the drawings. Between them the drawing is held and the face lives.
+**Quiet, but alive.** One thing at a time. Six seconds of talk have one movement that counts (15 to 25 drawings) and one to three small ones out of it: a nod on the stressed word, weight onto the other foot, a breath (kind `bend`, 4 to 8 drawings, a second of work). In a wide picture the place lives too.
 
 ## After the print
 
-`night.py moves FILM` measures every movement of the printed film and lays the strips of the doubtful ones into `out/moves` (`filmcheck.py all` does it too). One movement in any film: `python3 scripts/movement.py FILM.mp4 FIRST LAST head=PIXELS chart=charts/NAME.json from=PICTURE strip=out.jpg`: is each new drawing really new, does it lie where the chart says, does anything change after the largest step? It finds suspects, it does not judge: it raised an alarm in 10 of 36 professional movements, and 11 of 36 of ours passed. So look at its strip.
+`night.py moves FILM` measures every movement of the printed film and lays the strips of the doubtful ones into `out/moves` (`filmcheck.py all` does it too). One movement in any film: `python3 scripts/movement.py FILM.mp4 FIRST LAST head=PIXELS chart=charts/NAME.json from=PICTURE strip=out.jpg`: is each new drawing really new, does it lie where the chart says, does anything change after the largest step? It only finds suspects (10 of 36 professional movements got an alarm), so look at its strip.
 
 **What it cannot do yet:** two bodies that hold each other, cloth that is pulled by a hand, animals. Draw those by hand (`references/drawn-over.md`).
 
-**Where numbers come from:** `scripts/movement-table.csv` (recordings of real people, and what teachers of the trade publish). Planted faults: `scripts/selftest_boards.py`.
+**Where numbers come from:** `scripts/movement-table.csv`.

@@ -312,7 +312,7 @@ class Outfit:
         else: s.rules += [('low', 'top'), ('legL', 'top'), ('legR', 'top')]
         s.rules += [('neck', 'top')]
         if isinstance(s.look['tie'], (str, dict)) and collar: s.tie(s.look['tie'] if isinstance(s.look['tie'], str) else s.look['tie']['colour'])
-        if kind == 'dress': s.under('top'); s.leg_end = hem + .10; z0 = R - .005 * g; s.flowing(G_, 'top', s.flaring(net.hang, z0, hem, .16 * loose), z0, hem)
+        if kind == 'dress': s.lies_under('top'); s.leg_end = hem + .10; z0 = R - .005 * g; s.flowing(G_, 'top', s.flaring(net.hang, z0, hem, .16 * loose), z0, hem)
 
     def dress(s, hem, slv, nf, room, ar, sp, soft, loose):
         """Close to the body down to the waist, wide below it."""
