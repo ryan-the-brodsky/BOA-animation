@@ -284,6 +284,18 @@ def the_page(home):
     return F
 
 
+def from_nothing(home):
+    """The way of somebody who begins: start.py makes the folder, the storyboard becomes the table, a picture comes out. What start.py writes into about.json for the helpers must not stop the film machine."""
+    new, shelf = home.parent / "new", HERE.parent / "assets" / "example-film"
+    call = lambda f, *a: subprocess.run([sys.executable, "-B", str(HERE / f), *map(str, a)], capture_output=True, text=True)
+    call("start.py", "film", new, "New")
+    (new / "boards" / "1-first.json").unlink(missing_ok=True)
+    for name in ("boards", "cast", "places", "stage", "charts", "takes"):
+        shutil.copytree(shelf / name, new / name, dirs_exist_ok=True)
+    a, b = call("board.py", "film", new), run("frame", new, "101", 10, "--wide", 320)
+    ok("a film begun with start.py goes through board.py to a first picture", a.returncode == 0 and b[0] == 0 and list((new / "out").glob("101*.png")), (a.stdout + a.stderr)[-300:] + b[1][-300:])
+
+
 def recordings(home):
     """A line with a recording: found with and without its ending, the mouth follows it, and nobody mumbles."""
     t = np.arange(sound.RATE) / sound.RATE
@@ -546,6 +558,7 @@ def main():
             print(run("sheet", home, "--out", keep / "night-demo.jpg")[1].strip())
         by_pictures(home, F)
         the_page(home)
+        from_nothing(home)
         recordings(home)
         words(home)
         weather()

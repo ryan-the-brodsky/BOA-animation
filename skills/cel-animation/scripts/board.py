@@ -292,8 +292,12 @@ def one_after_the_other(r):
     return out
 
 
+HELPERS = ('checkers', 'mode')      # settings in about.json for those who work on the film. The film machine does not know them
+
+
 def film(home):
     home = Path(home); files = sorted((home / 'boards').glob('*.json')); about = load(home / 'about.json') if (home / 'about.json').exists() else {}
+    about = {k: v for k, v in about.items() if k not in HELPERS}
     if not files: raise Wrong(f'there are no boards in {home / "boards"}')
     faults, before = sum(check(f) for f in files), None
     for f in files:                                            # one scene hands its people over to the next
