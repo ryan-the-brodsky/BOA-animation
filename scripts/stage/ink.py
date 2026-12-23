@@ -142,13 +142,23 @@ def fewer(p, least):
     return np.array(p)
 
 
+def tips(p, short):
+    """A tongue of shade ends in a point, never in a short straight edge: the two corners of such an end become one."""
+    i = 0
+    while len(p) > 4 and i < len(p):
+        a, b, c, d = (p[(i + j) % len(p)] for j in range(4)); u, v, w = b - a, c - b, d - c; n = np.linalg.norm(v)
+        if n < short and u @ w < -.5 * np.linalg.norm(u) * np.linalg.norm(w) and min(np.linalg.norm(u), np.linalg.norm(w)) > n and (u[0] * v[1] - u[1] * v[0]) * (v[0] * w[1] - v[1] * w[0]) > 0: p = p.copy(); p[(i + 1) % len(p)] = (b + c) / 2; p = np.delete(p, (i + 2) % len(p), 0)
+        else: i += 1
+    return p
+
+
 def angular(mask, eps, least, off=(0, 0), few=0):
     """A shadow with straight edges and points. few: how much of its small notches goes (fewer)."""
     path = sk.Path(); path.setFillType(sk.PathFillType.kEvenOdd); con, tree = cv2.findContours(mask.astype('u1'), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
     for c, h in zip(con, tree[0] if tree is not None else ()):
         if cv2.contourArea(c) < least: continue
         p = cv2.approxPolyDP(soft(c[:, 0].astype(float), 2., True).astype('f4')[:, None], eps, True)[:, 0]
-        if few and len(p) > 3: p = fewer(p, few * eps * eps)
+        if few and len(p) > 3: p = tips(fewer(p, few * eps * eps), 3.2 * eps)
         if len(p) > 2: p = p + np.array(off); path.moveTo(*map(float, p[0])); [path.lineTo(*map(float, q)) for q in p[1:]]; path.close()
     return path
 
@@ -162,8 +172,10 @@ def pointed(lit, mask, sig, wide, share, seen=None):
     def whole(x, r, thin, least):
         x = opened(x, wide * share); slim = x & (opened(x, thin) == 0); n, lab = cv2.connectedComponents(slim)      # what is thin and runs along the outline goes
         if n > 1: L = np.bincount(lab[edge], minlength=n); A = np.bincount(lab.ravel(), minlength=n); D = np.bincount(lab[cv2.dilate((m & (x == 0)).astype('u1'), np.ones((3, 3), 'u1')) > 0], minlength=n); bad = (A < 1.5 * thin * L) & (L > 2 * thin) & (D > .5 * L); bad[0] = False; x = x & ~bad[lab]
-        n, lab = cv2.connectedComponents(x.astype('u1')); ok = np.zeros(n, bool); ok[lab[cv2.distanceTransform(x.astype('u1'), cv2.DIST_L2, 3) >= r]] = True; size = np.bincount(lab.ravel(), minlength=n); ok &= ((np.bincount(lab[edge], minlength=n) > 0) & (size > least * area)) | (size > .08 * area); ok[0] = False; return ok[lab]
-    light = whole(m & (l >= 0), wide * 1.1, wide * 1.9, .05); d = whole(m & ~light, wide * .95, wide * 1.0, .012) | full & ~m & (l < 0); return cv2.resize(d[1:-1, 1:-1].astype('u1'), (w, h), interpolation=cv2.INTER_NEAREST) > 0
+        n, lab = cv2.connectedComponents(x.astype('u1')); ok = np.zeros(n, bool); ok[lab[cv2.distanceTransform(x.astype('u1'), cv2.DIST_L2, 3) >= r]] = True; size = np.bincount(lab.ravel(), minlength=n); ok &= ((np.bincount(lab[edge], minlength=n) > 0) & (size > least * area)) | (size > .08 * area); ok[0] = False
+        if least > .05: size = size * ok; ok &= (size > .15 * area) | (size > .4 * size.max()); ok &= size.sum() > .2 * area      # light: one or two large pieces, or the thing is dark altogether
+        return ok[lab]
+    light = whole(m & (l >= 0), wide * 1.1, wide * 1.9, .08); d = whole(m & ~light, wide * .95, wide * 1.0, .02) | full & ~m & (l < 0); return cv2.resize(d[1:-1, 1:-1].astype('u1'), (w, h), interpolation=cv2.INTER_NEAREST) > 0
 
 
 def threads(E):

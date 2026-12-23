@@ -2,7 +2,7 @@
 
 **Guarantees:** true proportions, whole arms, real hands, one outline, the same person in every drawing. **Form:** one file for each person, and poses by aims. **Program:** the stage refuses joints that cannot do it; `chart.py` prints what is too far; the hand form finds wrong hands.
 
-Bodies are never drawn from memory. A 3D figure with fixed bones is posed, dressed and then drawn: one calm shade, an even line, hair as a mass. The model itself is never in the film.
+Bodies are never drawn from memory. A 3D figure with fixed bones is posed, dressed and then drawn.
 
 ## A person: `cast/ann.json`
 
@@ -25,21 +25,27 @@ Bodies are never drawn from memory. A 3D figure with fixed bones is posed, dress
 | `holds` | what stays in the hand for the WHOLE take, with fingers that close round it: `{"right": {"kind": "cup"}}` (cup, glass, phone, folder, book) needs the hand shape in the pose: `"right hand": {"to": [..], "shape": "round a cup"}` (`round a phone`, `on a folder`, `on a book`). What is taken or put down is a thing of the film instead (`held`, page 2) |
 | `beard`, `glasses`, `hat`, `belt` | beard `style`: full, moustache, stubble; glasses `style`: round, square; hat `kind`: cap, knitted; each with a `colour`. `belt` is only a colour |
 
-Six costumes to copy from: `assets/costumes/` (coat, dress, jacket, skirt, suit, uniform).
+Costumes to copy from: `assets/costumes/`.
 
-Choose the face as a caricaturist does: one or two words that differ from everybody else in the film.
+Choose one or two face words that differ from everybody else in the film.
 
-**Seen so far** standing and sitting, not in a whole walk: coat, skirt, dress. Try the walk before the storyboard counts on it.
+**Not yet seen in a whole walk:** coat, skirt, dress. Try it first.
 
-Colours are one value; the shade is made from it. **Make a sheet first:** `chart.py new pose ann-sheet ann FILM`, then `chart.py make` and `chart.py large` (person, head and both hands, as on a desk). Look, repair, and get the client's yes before a shot is drawn. Two people of one film differ in height, outline and main colour, so that one knows them as black shapes.
+Colours are one value; the shade is made from it. **Make a sheet first:** `chart.py new pose ann-sheet ann FILM`, then `chart.py make` and `chart.py large` (person, head, both hands). Look, repair, and get the client's yes before a shot is drawn. Two people of one film differ in height, outline and main colour, so that one knows them as black shapes.
 
 ![Six people made from cast files](pictures/3-six-people.jpg)
 
+## Drawn, not traced
+
+A 3D model lies under every person, and nobody may see it. Arms like tubes, cloth like a skin, thin slivers of shade and folds that start nowhere give it away. So the stage draws an arm with its muscle and a corner at the elbow, sleeves that hang, a third of the person in a few large pieces of shade, folds from where cloth pulls. How strongly: `"drawn"` in the person file, from 0 (the bare model) to 1 (usual). `chart.py large` measures it and warns: LOOKS TRACED.
+
+![The same man: the bare model with a line round it, and drawn](pictures/3-drawn-not-traced.jpg)
+
 ## A pose
 
-A held pose in a shot is a chart of its own (`chart.py new pose ben-waits ben FILM`). `"seen": {"looks": -50}`: to which side of the screen the person looks, minus is left. Two people who talk look at each other.
+A held pose in a shot is a chart of its own (`chart.py new pose ben-waits ben FILM`). `"seen": {"looks": -50}`: to which side of the screen the person looks, minus is left.
 
-**Rest must look like rest.** A pose that stands for ten seconds is looked at longer than any movement. Take one from the shelf by its name and change what you need: `{"pose": "sits, one hand on the seat", "head": {"turn": 26}}`. There are: sits, hands on the thighs; sits, one hand on the seat; sits, hands between the knees; sits, leans back; stands, weight on one leg; stands, one hand on the hip; stands, hands folded in front (`scripts/stage/rests.json`). Both hands should be seen, the arms not parallel.
+**Rest must look like rest.** Take a pose from the shelf by its name and change what you need: `{"pose": "sits, one hand on the seat", "head": {"turn": 26}}`. There are: sits, hands on the thighs; sits, one hand on the seat; sits, hands between the knees; sits, leans back; stands, weight on one leg; stands, one hand on the hip; stands, hands folded in front. Both hands should be seen, the arms not parallel.
 
 ![People at rest, all from the shelf](pictures/3-rests.jpg)
 
@@ -58,14 +64,14 @@ Say what the body DOES, not its angles: this hand lies there, the eyes look ther
 
 ## The five questions for every hand
 
-A reader answers them from the picture, without saying "good" or "bad": **Whose hand is it? Left or right? Do we see back or palm? Where does the thumb point? What does it hold, and what carries the weight?** Then the answers are compared with what was ordered (`assets/templates/hand-reader.md`). Ask two readers of different make. This form is why hands stopped going wrong.
+A reader answers them from the picture, without saying "good" or "bad": **Whose hand is it? Left or right? Do we see back or palm? Where does the thumb point? What does it hold, and what carries the weight?** Then the answers are compared with what was ordered (`assets/templates/hand-reader.md`). Ask two readers of different make.
 
 ## Look at it, large
 
 ![chart.py large: the person, the head, both hands](pictures/3-large.jpg)
 
-`chart.py large FILE [PICTURE ...]` shows head and hands bigger than your own. Neck between jaw and collar? Both eyes at the same point? Five fingers, thumb on the right side? Sleeve grows out of the shoulder? A repair goes into the pose or the person file, never over the picture: then all other drawings get it too.
+`chart.py large FILE [PICTURE ...]` shows head and hands bigger than your own. Neck between jaw and collar? Both eyes at the same point? Five fingers, thumb on the right side? Sleeve grows out of the shoulder? A repair goes into the pose or the person file, never over the picture.
 
-**Not possible yet:** two people who hold each other in one drawing overlap only as wholes, one in front of the other. For a hug, choose a view in which one covers the other, or draw it by hand.
+**Not possible yet:** two people who hold each other. For a hug, choose a view in which one covers the other, or draw it by hand.
 
-More: `references/arms-and-hands.md` (thumbs, who may touch what), `references/bodies-in-3d.md`, `references/natural-poses.md`. Tests: `scripts/stage/test_body.py`.
+More: `references/arms-and-hands.md`, `references/bodies-in-3d.md`, `references/natural-poses.md`. Tests: `scripts/stage/test_body.py`.

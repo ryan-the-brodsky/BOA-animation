@@ -86,7 +86,7 @@ class Wearer:
         m = sk.Matrix()
         m.setScale(1 / k, 1 / k)
         m.postTranslate(float(lo[0]), float(lo[1]))
-        texts, number, ops = [], {}, []
+        texts, number, ops, shade = [], {}, [], []
 
         def text(p):
             q = sk.Path(p)
@@ -104,6 +104,8 @@ class Wearer:
             if inside is not None:
                 clip = inside if clip is None else sk.Op(clip, inside, sk.PathOp.kIntersect_PathOp) or inside
             clip = None if clip is None else text(clip)
+            if id(q) in paint.sheet.tint:
+                shade.append([paint.sheet.tint[id(q)], len(ops)])
             if q[0] in ("fill", "clip"):
                 ops.append([part, "fill", clip, text(shape), rest[0], 0])
             else:
@@ -124,7 +126,7 @@ class Wearer:
                 if white is None or i < white or i > iris[-1]:
                     ops[i][0] = "face"
         lo_, hi_ = np.array(lo, float), np.array(lo) + np.array([paint.sheet.W, paint.sheet.H]) / k
-        return dict(paths=texts, ops=ops, box=[round(float(v), 1) for v in (*lo_, *hi_)])
+        return dict(paths=texts, ops=ops, shade=shade, box=[round(float(v), 1) for v in (*lo_, *hi_)])
 
 
 _engine = []

@@ -113,7 +113,7 @@ def light(sun, view, much):
     c = view.R @ sun; return unit(np.array([c[0] * (1 + .25 * much), c[1], c[2] * (1 - .45 * much)]) @ view.R)
 
 
-SHADE = (.27, .37)      # so much of a person lies in shade: the drawn figures that were measured had 29 to 35 percent
+SHADE = (.27, .55)      # so much of a person lies in shade: the drawn figures that were measured had 29 to 35 percent, one who turns away from the light has more
 def expose(pieces, much):
     """How dark it must be before a place is painted dark: so that about a third lies in shade, wherever the person looks. The threshold slides with the pose, it never jumps. A garment also has its own share, or a shirt towards the light would have none."""
     def shift(ps):
@@ -134,3 +134,54 @@ def heavier(path, k, sun, view):
     if not k: return path
     import skia as sk
     a = sk.Path(path); c = view.R @ sun; a.offset(float(-np.sign(c[0]) * k), float(k)); return a
+
+
+# ---------------------------------------------------------------- drawing after drawing
+def quiet(drawings, longest=3, least=5.):
+    """No piece of shade blinks. Every drawing is lit for itself, so a patch of light or shade can come for one, two or three drawings and go again. Where the drawings before and after such a moment agree, it is painted as they are. drawings: those of ONE person in a take, one after the other, changed in place; least: half the width of a patch that counts, a head has 110. Returns how many patches went."""
+    import cv2
+    import skia as sk
+    import dressed
+    import ink
+
+    def raster(path, box):
+        w, h = box[2] - box[0], box[3] - box[1]; s = sk.Surface(w, h); c = s.getCanvas(); c.clear(0xff000000); c.translate(-box[0], -box[1]); c.drawPath(path, sk.Paint(Color=0xffffffff, AntiAlias=True)); return s.toarray()[:, :, 0] > 127
+    rows = []                                                  # for each drawing: name of a garment -> where it is, what of it is dark, seen from its own middle
+    for d in drawings:
+        row = {}
+        for name, i in d.get('shade', ()):
+            clip, shape = (dressed.path(d['paths'][k]) for k in d['ops'][i][2:4]); b = clip.getBounds()
+            if name in row or b.width() < 4 or b.height() < 4: continue
+            box = [int(b.left()) - 2, int(b.top()) - 2, int(b.right()) + 3, int(b.bottom()) + 3]; on = raster(clip, box); y, x = np.nonzero(on)
+            if len(y): row[name] = dict(op=i, clip=clip, box=box, mid=np.round([box[0] + x.mean(), box[1] + y.mean()]).astype(int), on=on, dark=raster(shape, box) & on, was=d['ops'][i][3])
+        rows.append(row)
+
+    def like(a, b, what):
+        """Picture `what` of the garment a, laid over the garment b."""
+        dx, dy = (np.array(a['box'][:2]) - a['mid']) - (np.array(b['box'][:2]) - b['mid']); h, w = b['on'].shape; return cv2.warpAffine(a[what].astype('u1'), np.float32([[1, 0, dx], [0, 1, dy]]), (w, h), flags=cv2.INTER_NEAREST) > 0
+    disc, n, patches = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * int(least) + 1,) * 2), len(rows), {}
+    for long in range(1, longest + 1):
+        for i in range(1, n - long):
+            for name in rows[i]:
+                q = [rows[j].get(name) for j in range(i - 1, i + long + 1)]
+                if any(x is None for x in q): continue
+                b = q[1]; on = b['on'].copy(); dark = [like(x, b, 'dark') for x in q]
+                for x in q: on &= like(x, b, 'on')
+                blink = on & (dark[0] == dark[-1])
+                for x in dark[1:-1]: blink &= x != dark[0]
+                blink = cv2.morphologyEx(blink.astype('u1'), cv2.MORPH_OPEN, disc)
+                if not blink.any(): continue
+                for j in range(i, i + long):                   # the whole patch goes, not only what overlaps
+                    a = rows[j][name]; m = like(dict(b, blink=blink), a, 'blink'); to = like(q[0], a, 'dark')
+                    for here, tone in ((a['dark'].copy(), False), (a['dark'].copy(), True), (to, False), (to, True)):      # a patch that is too much goes, one that is missing comes from the drawing before
+                        k, lab = cv2.connectedComponents((a['on'] & (here == tone)).astype('u1')); all_, hit = np.bincount(lab.ravel(), minlength=k), np.bincount(lab[m], minlength=k); most = hit > .5 * all_; most[0] = False; patch = most[lab]; new = tone if here is to else not tone
+                        if (patch & (a['dark'] != new)).any(): a['dark'][patch] = new; patches.setdefault((j, name), []).append((patch, new))
+    for (j, name), ps in patches.items():
+        d, a = drawings[j], rows[j][name]; shape = dressed.path(d['paths'][a['was']])
+        for patch, dark in ps:
+            p = ink.angular(cv2.dilate(patch.astype('u1'), np.ones((5, 5), 'u1')) > 0, 1.5, 4, a['box'][:2]); p = sk.Op(p, a['clip'], sk.PathOp.kIntersect_PathOp) or p; shape = sk.Op(shape, p, sk.PathOp.kUnion_PathOp if dark else sk.PathOp.kDifference_PathOp) or shape
+        new = dressed._svg(shape); d['paths'] = [*d['paths'], new]; d['ops'] = [[*o[:3], len(d['paths']) - 1, *o[4:]] if o[1] == 'fill' and o[3] == a['was'] and o[2] is not None and o[2] != o[3] else o for o in d['ops']]
+        for x in rows[j].values():
+            if x['was'] == a['was'] and x is not a: x['was'] = len(d['paths']) - 1      # a shirt and its sleeves share one shape
+        a['was'] = len(d['paths']) - 1
+    return len(patches)

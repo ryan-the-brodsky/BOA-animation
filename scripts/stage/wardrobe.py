@@ -814,15 +814,18 @@ def handed(S, p, dg, hand, px):
             thumb.append(q)
     out += [(q, 1., .35) for q in sorted(thumb, key=size)[-2:] if size(q) > .55 * max(map(size, thumb))]
     for l in border([1, 2, 3, 4], [0], .010): l = ink.soft(ink.even(l, 2.), 6., False); len(l) > 5 and len(l) * 2 > 1.2 * fw and apart(l) and out.append((l, 1., .8))
-    m2 = cv2.resize(form.astype('u1') * 255, (x1 - x0, y1 - y0), interpolation=cv2.INTER_AREA) > 100; share = calm_hand(p, hand); d2 = p.dark; new = m2 & ~p.mask
+    m2 = cv2.resize(form.astype('u1') * 255, (x1 - x0, y1 - y0), interpolation=cv2.INTER_AREA) > 100; share = calm_hand(p, hand, int(45 * S.u) if S.much else 0); d2 = p.dark; new = m2 & ~p.mask
     if d2 is not None and new.any(): d2 = np.where(new, cv2.dilate(d2.astype('u1'), np.ones((2 * int(.3 * fw / k) + 3,) * 2, 'u1')), d2)
     p.hand = dict(mask=m2, dark=d2, share=share, path=path, lines=[(l / k + [x0, y0], a, b) for l, a, b in out], fw=fw / k, eps=.45 * fw / k, form=form, lab=lab, k=k, off=(x0, y0)); return p.hand
 
 
-def calm_hand(p, hand):
-    """On a hand the shadow is one large shape or none: small patches of light or shadow between the fingers go to what is around them."""
+def calm_hand(p, hand, near=0):
+    """On a hand the shadow is one large shape or none: small patches of light or shadow between the fingers go to what is around them. near: so far (pixels) one looks at the forearm: a dark hand on an arm in the light would be a glove."""
     if p.dark is None: return 0.
     on = (p.tid >= 0) & hand[p.tid.clip(0)] & p.mask; d = p.dark > 0; share = float(d[on].mean()) if on.any() else 0.
+    if near and share > .62:
+        arm = (cv2.dilate(on.astype('u1'), np.ones((2 * near + 1,) * 2, 'u1')) > 0) & p.mask & ~on
+        if arm.sum() > 50 and d[arm].mean() < .6: share = 0.; p.dark = np.where(arm, 0, p.dark).astype(p.dark.dtype)
     on = on | (cv2.dilate(on.astype('u1'), np.ones((9, 9), 'u1')) > 0) & ~p.mask
     if share < .30: p.dark = np.where(on, 0, p.dark).astype(p.dark.dtype)
     elif share > .62: p.dark = np.where(on, 1, p.dark).astype(p.dark.dtype)
@@ -1092,7 +1095,7 @@ def sewn(S, p, by, later=None, gap=0, before=()):
 
 def shadow(p, u, eps, least, mask=None, dark=None, by=0):
     """The shadow of a piece with straight edges; it reaches a little over the edge of the piece, so that no sliver of light stays there."""
-    r = int(max(6 * u, 0 if not getattr(p, 'how', {}).get('points') else 1.9 * eps)) | 1; k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (r, r)); d = np.pad((p.dark if dark is None else dark).astype('u1'), r); m = np.pad(p.mask if mask is None else mask, r); k5 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(5 * u) | 1,) * 2); d = d | (cv2.morphologyEx(d | (~m).astype('u1'), cv2.MORPH_CLOSE, k5) & m.astype('u1') & cv2.dilate(d, k5)); d = np.where(m, d, cv2.dilate(d, k)); return ink.angular(d, eps, least, p.off - r - by, few=2.2 * bool(getattr(p, 'how', {}).get('points')))
+    r = int(max(6 * u, 0 if not getattr(p, 'how', {}).get('points') else 1.9 * eps)) | 1; k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (r, r)); d = np.pad((p.dark if dark is None else dark).astype('u1'), r); m = np.pad(p.mask if mask is None else mask, r); k5 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(5 * u) | 1,) * 2); d = d | (cv2.morphologyEx(d | (~m).astype('u1'), cv2.MORPH_CLOSE, k5) & m.astype('u1') & cv2.dilate(d, k5)); d = np.where(m, d, cv2.dilate(d, k)); return ink.angular(d, eps, least, p.off - r - by, few=5. * bool(getattr(p, 'how', {}).get('points')))
 
 
 OVER = (('arm', 'sleeve', .012), ('top', 'low', .05), ('top', 'belt', .05), ('leg', 'low', .03), ('arm', 'armc', .016), ('low', 'top', .05), ('sleeve', 'coat', .05), ('coat', 'low', .05))
@@ -1218,7 +1221,7 @@ def draw(skin, st, view, W, H, unit_, face={}, pen=1.15, sun=drawn.SUN):
     for x in 'LR': S.below('arm' + x, 'sleeve' + x); S.below('sock' + x, 'low' + x); S.below('shoe' + x, 'low' + x); S.below('sleeve' + x + ' inside', 'arm' + x); S.below('low' + x + ' inside', 'shoe' + x, 'sock' + x)
     for a, c in o.rules: [S.below(i, j) for i in (wide(a) or [a]) for j in (wide(c) or [c])]
     S.below('neck', 'head', 'cap'); S.below('head', 'cap'); S.below('cap inside', 'head', 'neck'); S.below('top inside', 'neck'); S.below('top', 'head')
-    S.look(); closed(S, G_of); tucked_in(S, skin.bare); calm(S) and tucked(S); px = view.f / max(.35, float((P['head'] - view.at) @ view.R[2])) * o.h; [behind(S, *q, size=.03 * px * (q[0] == 'collar') + .008 * px * q[0].startswith(('thing', 'strap', 'dial'))) for q in o.hide]; quiet(S, 'head', 'neck', .035 * px); quiet(S, 'top', 'neck', .025 * px); quiet(S, 'collar', 'top', .030 * px); rounded(S, 'collar', .016 * px); S.head = px; filled(S); calm(S) and crumbs(S, px); pile = S.order(); calm(S) and unseen(S, pile); settled(S, pile, px); S.part = 'body'; S.names = {}; ops = []; contour = []; again = None; first = {}; bent = {}
+    S.look(); closed(S, G_of); tucked_in(S, skin.bare); calm(S) and tucked(S); px = view.f / max(.35, float((P['head'] - view.at) @ view.R[2])) * o.h; [behind(S, *q, size=.03 * px * (q[0] == 'collar') + .008 * px * q[0].startswith(('thing', 'strap', 'dial'))) for q in o.hide]; quiet(S, 'head', 'neck', .035 * px); quiet(S, 'top', 'neck', .025 * px); quiet(S, 'collar', 'top', .030 * px); rounded(S, 'collar', .016 * px); S.head = px; filled(S); calm(S) and crumbs(S, px); pile = S.order(); calm(S) and unseen(S, pile); settled(S, pile, px); S.part = 'body'; S.names, S.tint = {}, {}; ops = []; contour = []; again = None; first = {}; bent = {}
     def named(l, a): l.append(a); S.names[id(a)] = S.part      # S.names: id of every painted shape -> the part it belongs to: body, armL, armR, hair, hat, beard, face, eye1 (own left), eye-1, iris1, iris-1, brow1, brow-1, mouth, glasses
     def do(kind, *a): named(ops, (kind,) + a)
     hairy = lambda p: p.name.startswith('cap')
@@ -1234,7 +1237,7 @@ def draw(skin, st, view, W, H, unit_, face={}, pen=1.15, sun=drawn.SUN):
         if n in ('head', 'beard'): p.shade = shadow(p, u, p.how['eps'] * u, p.how.get('least', 60) * u * u); bent[n] = p, path, Bend(S, p, st, o); contour.append(('bent', n + ' edge')); ops.append(('bent', n)); n == 'beard' and ops.append(('bent', 'mouth')); n == 'head' and o.cap is None and [ear(S, st, o, do, w, u, view, q) for q in (1, -1)]; done.append((p, start, len(ops))); continue
         seamy or named(contour, ('line', heavy(path), w * 1.7)); do('fill', path, p.tone[0])
         if n.startswith('shoe') and 'inside' not in n: shoe(S, p, o, st, do, path, w, u)
-        elif p.dark is not None: p.shade = getattr(S, 'common', {}).get(n) or shadow(p, u, min(p.how['eps'] * u, p.hand['eps']) if getattr(p, 'hand', None) else p.how['eps'] * u, p.how.get('least', 60) * u * u, M_, D_, by); do('clip', path if not (seamy and hasattr(p, 'reach')) else without(gaps, ink.outline(M_ | (np.pad(p.reach, by) > 0) | ((cv2.dilate(M_.astype('u1'), np.ones((5, 5), 'u1')) & p.mates) > 0), err=.62 * u, least=30 * u * u, off=p.off - by, holes=False)), p.shade, p.tone[1])
+        elif p.dark is not None: p.shade = getattr(S, 'common', {}).get(n) or shadow(p, u, min(p.how['eps'] * u, p.hand['eps']) if getattr(p, 'hand', None) else p.how['eps'] * u, p.how.get('least', 60) * u * u, M_, D_, by); do('clip', path if not (seamy and hasattr(p, 'reach')) else without(gaps, ink.outline(M_ | (np.pad(p.reach, by) > 0) | ((cv2.dilate(M_.astype('u1'), np.ones((5, 5), 'u1')) & p.mates) > 0), err=.62 * u, least=30 * u * u, off=p.off - by, holes=False)), p.shade, p.tone[1]); S.tint[id(ops[-1])] = n      # (which garment this shade belongs to: freehand.quiet)
         if n == 'cap': cap(S, p, do, path, w, u, st, o)
         if g and 'inside' not in n: on_cloth(S, p, g, st, do, path, w, u)
         if seamy:

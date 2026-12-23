@@ -11,5 +11,5 @@ thing-in-air thing-wrong-layer thing-one-drawing thing-vanishes thing-moves-firs
 move-no-weight move-floaty move-jerk-end move-sticks-out move-drawing-changes move-shake-strobes move-wall-drifts
 light-unsafe-flash light-flicker light-wrong-hour light-dull-screen
 check-missing-question check-called-intended check-read-nothing check-wrong-correction check-all-pass check-only-small
-look-painted-skin look-lines-for-nothing
+look-painted-skin look-lines-for-nothing look-traced
 work-sheet-first work-source-as-style
