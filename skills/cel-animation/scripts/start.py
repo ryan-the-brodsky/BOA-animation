@@ -16,6 +16,12 @@ CEL = """#!/bin/sh
 # Every program of the skill, with the right Python: cel board check .   cel chart make charts/x.json   cel night sheet .
 here=$(cd "$(dirname "$0")" && pwd)
 skill="%s"
+if [ ! -f "$skill/start.py" ]; then       # an update puts the skill into a new folder: take the newest copy there is
+  c="${CLAUDE_CONFIG_DIR:-$HOME/.claude}" x="${CODEX_HOME:-$HOME/.codex}"
+  new=$(ls -t "$c"/plugins/cache/*/*/*/skills/cel-animation/scripts/start.py "$x"/plugins/cache/*/*/*/skills/cel-animation/scripts/start.py "$c"/skills/cel-animation/scripts/start.py "$x"/skills/cel-animation/scripts/start.py "$HOME"/.agents/skills/cel-animation/scripts/start.py 2>/dev/null | head -1)
+  [ -n "$new" ] || { echo "the cel-animation skill is no longer in $skill. Write its scripts folder into $0"; exit 2; }
+  skill=${new%%/start.py}
+fi
 first="%s"                                # the Python that began this film
 for python in "$here/.venv/bin/python" "$here/../.venv/bin/python" "$first"; do [ -x "$python" ] && break; done
 libs="%s"                                 # where that first Python found its packages, if not in its own folder

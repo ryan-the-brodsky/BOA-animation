@@ -1,0 +1,13 @@
+{
+  "name": "boa-animation",
+  "owner": { "name": "ryan-the-brodsky" },
+  "description": "Hand-drawn 2D cel animation for coding agents",
+  "plugins": [
+    {
+      "name": "boa-animation",
+      "source": "./",
+      "description": "Hand-drawn 2D cel animation, drawn in code: from the storyboard to the finished film with sound",
+      "category": "design"
+    }
+  ]
+}

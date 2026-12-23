@@ -3,8 +3,8 @@ __pycache__/
 .DS_Store
 .venv/
 .uv/
-scripts/stage/fast-*
-scripts/soft/soft-*
-scripts/places/places-*
+skills/cel-animation/scripts/stage/fast-*
+skills/cel-animation/scripts/soft/soft-*
+skills/cel-animation/scripts/places/places-*
 out/strips/
 *.part.mp4

@@ -1,0 +1,9 @@
+{
+  "name": "boa-animation",
+  "displayName": "BOA Animation",
+  "description": "Hand-drawn 2D cel animation, drawn in code. Storyboards and timing charts that refuse weak cuts and stiff movement, posable people with clothes and correct hands, painted places, faces that speak, sound, and checks for any film file.",
+  "author": { "name": "ryan-the-brodsky", "url": "https://github.com/ryan-the-brodsky" },
+  "homepage": "https://github.com/ryan-the-brodsky/BOA-animation",
+  "repository": "https://github.com/ryan-the-brodsky/BOA-animation",
+  "keywords": ["animation", "cel-animation", "2d", "storyboard", "cartoon", "film", "skia"]
+}
