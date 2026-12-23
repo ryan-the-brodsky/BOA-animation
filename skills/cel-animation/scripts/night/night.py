@@ -10,7 +10,7 @@ FILM is a folder with film.json and the folders people, places, things, sounds. 
   checking   night.py check FILM [03 ...]          heads cut, things that hover or vanish, a size twice in a row ... with shot and picture number
              night.py alive FILM [03 ...]          how much is new in every shot, before anything is printed, beside what professional films have
              night.py moves FILM [MOVIE]           every movement of the PRINTED film, measured (movement.py): is it drawn or only pushed, does it come to rest
-  a drawing  night.py faces FILM NAME              what the tool found in the drawing, and 18 faces of it
+  a drawing  night.py faces FILM NAME              what the tool found in the drawing, and 21 faces of it
              night.py gate  FILM NAME [hands=up]   the same and the measured faults, also in another state. Then look, and answer:
              night.py yes   FILM NAME              or:  night.py no FILM NAME "the thumb is on the wrong side"
   printing   night.py print FILM [03 ...]          every shot that has changed, then the film. With numbers: only these shots

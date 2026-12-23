@@ -16,7 +16,7 @@ python3 scripts/night/night.py frame FILM 05 40    one picture, large
 python3 scripts/night/night.py clip  FILM 04 06    three shots with sound, half size
 python3 scripts/night/night.py check FILM          what is usually wrong, with shot and picture number: at most five unusual things first, then one line for each kind
 python3 scripts/night/night.py moves FILM          every movement of the printed film: drawn or only pushed, does it come to rest
-python3 scripts/night/night.py gate  FILM ann      18 faces of one drawing, and its faults
+python3 scripts/night/night.py gate  FILM ann      21 faces of one drawing, and its faults
 python3 scripts/night/night.py print FILM          every shot that has changed, then the film
 ```
 
@@ -122,7 +122,7 @@ What is not named stays as it was drawn.
 
 | Word | Values |
 |---|---|
-| `mouth` | rest seal teeth fv small open wide round purse tongue. A line of speech sets them by itself |
+| `mouth` | rest seal teeth fv small open wide round purse tongue shout yell. A line of speech sets them by itself. **Words in CAPITALS in a sentence with "!" are shouted** (`"says": "GO, GO! Out of here."`): the mouth opens three times as far, upright, with both rows of teeth and the tongue, and the head goes back before the shout and forward with it |
 | `smile` | -1 to 1 |
 | `lids`, `squint` | 0 as drawn, 1 shut, -0.25 wide open; 0 to 1, the lower lids come up |
 | `brow` | rest angry worried surprised doubt, or `["angry", 0.5]` |
@@ -184,7 +184,7 @@ def draw(c, state):
 
 **A picture from another program** works too: `ann.png` with a clear background, `ann.STATE.png` for a state, `ann.front.png` (same size) for the arms on the table, and `ann.json`: `{"head": {"crown": [310, 90], "chin": [330, 410], "tilt": 4}, "feet": [[250, 1900]], "grip": [400, 900]}`. It is held as it is. Its face cannot act.
 
-**The gate.** `gate` tries 18 faces and measures. Then look at the sheet, large, and answer `yes` or `no "why"`. The yes belongs to the files of the drawing: change one of them, and it is gone.
+**The gate.** `gate` tries 21 faces and measures. Then look at the sheet, large, and answer `yes` or `no "why"`. The yes belongs to the files of the drawing: change one of them, and it is gone.
 
 ## Draw a place and a thing
 

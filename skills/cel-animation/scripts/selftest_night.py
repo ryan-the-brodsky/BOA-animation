@@ -50,6 +50,16 @@ def numbers(F):
     ok("lips shut on m and b", m[min(m)][0] == "seal" and [q for q, _ in m.values()].count("seal") >= 2, m)
     ok("the same blinks on every computer, never at a cut", acting.blinks(240, "a") == acting.blinks(240, "a") and all(10 <= f < 228 for f in acting.blinks(240, "a")) and acting.blinks(240, "a"), acting.blinks(240, "a"))
     face = gate.Trial(F.home, "mira", 100).face
+    m = acting.mouths("GO, GO! Out of the house now.", [(10, 60)], lambda f: 1., 70); names = [m[f][0] for f in sorted(m)]
+    ok("a word in capitals with an exclamation mark is shouted, the rest of the line is spoken", names[:4].count("shout") >= 2 and not {"shout", "yell"} & set(names[len(names) // 2:]) and not any(acting.shouted("Is the TV on?")), names)
+    m = acting.mouths("Oh", [(10, 34)], lambda f: 1., 40); k = [m[f][1] for f in sorted(m)]
+    ok("a long sound closes with every drawing and is never one frozen mouth", len(k) >= 8 and all(a > b for a, b in zip(k[1:7], k[2:8])), k)
+    size = lambda q: np.ptp(np.asarray(q), axis=0); from night.face import numbers as told
+    for name, upright in (("round", .8), ("shout", 1.3), ("yell", .4), ("wide", .4)):
+        hole, teeth, below, tongue, *_ = face.opening(told(dict(mouth=name), face), 1); w, h = size(hole)
+        ok(f"the mouth of \"{name}\" is no empty hole: teeth, tongue" + (", lower teeth" if below is not None else ""), teeth is not None and tongue is not None and h > upright * w and (name not in ("shout", "yell") or below is not None), (w, h, teeth is not None, tongue is not None))
+    cry = acting.play(dict(blinks=False), 48, face, {20: ("shout", 1.), 22: ("shout", .9)}, "a"); nod = [cry[f // 2][0]["nod"] for f in (12, 16, 20, 22, 30, 34)]
+    ok("the head goes back before a shout, forward with it, and comes to rest", nod[0] == 0 > nod[1] and nod[2] > 0 and nod[3] == max(nod) and nod[5] == 0, nod)
     now = lambda f, **row: acting.play(dict(blinks=False, **row), 48, face, {}, "a", 20)[f // 2][0]
     heard = dict(changes=[["hears", dict(listen="against")]])
     ok("a listener changes when the word is heard, with one drawing in between", now(18, **heard)["smile"] == 0 > now(20, **heard)["smile"] > now(22, **heard)["smile"], [now(f, **heard)["smile"] for f in (18, 20, 22)])

@@ -62,7 +62,7 @@ These read only finished pictures and sound, so it does not matter which program
 | `night/night.py alive FILM [SHOT ...]` | Before printing: new drawings a second and how long nothing moves, for every shot and the film, beside professional films |
 | `night/night.py check FILM [SHOT ...]` | Before printing: a face cut by the frame, a wrong size, something that hovers, grows out of a head or vanishes at a cut, nearly the same picture after a cut, a movement that is cut off, with shot and picture number |
 | `night/night.py print FILM [SHOT ...]`, `join FILM` | Prints the shots that have changed, and joins the film with its sound |
-| `night/night.py gate FILM NAME`, `faces`, `yes`, `no FILM NAME "why"` | A held drawing whose face acts: 18 faces on one sheet and the faults that can be measured. Then somebody looks and answers. The test of the whole machine: `selftest_night.py`, under a minute |
+| `night/night.py gate FILM NAME`, `faces`, `yes`, `no FILM NAME "why"` | A held drawing whose face acts: 21 faces on one sheet and the faults that can be measured. Then somebody looks and answers. The test of the whole machine: `selftest_night.py`, under a minute |
 | `natural.py list`, `show GESTURE`, `find "words"`, `POSE.json [--as GESTURE] [--picture OUT.jpg]` | How recorded people make a gesture, and whether anybody would stand like a given pose. Not a picture check: it reads joints in space. `references/natural-poses.md` |
 | `screening.py MASTER OUTDIR FILM.json [limit=29]` | The page for the viewer's phone |
 | `selftest.py`, `selftest_measure.py` | Test the tools themselves, a minute and ten seconds |

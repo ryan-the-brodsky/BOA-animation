@@ -11,18 +11,32 @@ from .face import CHANGES, MOUTHS, mix, numbers
 # letters to mouths. Not a phonetic truth, but the eye asks for three things only: shut lips on m b p, a round mouth on o and u, an open one on loud vowels
 LETTERS = [("sh|ch|s|z|c|x|j", "teeth", 1.), ("ph|f|v", "fv", 1.), ("m|b|p", "seal", 1.), ("th|l", "tongue", 1.), ("oo|ou|ow|qu|u|w", "purse", 1.4), ("oa|o", "round", 1.6),
            ("ee|ea|y", "teeth", 1.4), ("ai|ay|au|a", "wide", 1.7), ("i", "open", 1.4), ("e", "small", 1.2), ("[a-z]", "small", .8), (r"[.!?;:]", "rest", 2.6), (",", "rest", 1.6), (r"\s+", None, .3)]
-FIRST = "seal wide open round fv purse teeth small tongue rest".split()      # when two sounds fall into one drawing, the one named first is drawn
+FIRST = "seal shout yell wide open round fv purse teeth small tongue rest".split()      # when two sounds fall into one drawing, the one named first is drawn
+CRY = {-6: -2., -4: -3.5, -2: -4., 0: 4., 2: 6., 4: 5., 6: 3.5, 8: 2., 10: 1.}      # degrees the head goes back before a shout, and forward with it
+SHOUT = dict(round="shout", wide="yell", open="yell", small="open")      # what a mouth becomes in a word that is shouted
+
+
+def shouted(text):
+    """For every letter of a line: is it shouted? A word in CAPITALS whose sentence ends with an exclamation mark: "GO, GO! Out of here." """
+    out = []
+    for sentence in re.findall(r"[^.!?]*[.!?]*", text):
+        loud = "!" in sentence
+        for word in re.findall(r"\s+|\S+", sentence):
+            letters = re.sub(r"[^A-Za-z]", "", word)
+            out += [loud and len(letters) > 1 and letters.isupper()] * len(word)
+    return out
 
 
 def mouths(text, stretches, loud, n, lead=1):
     """One mouth for every frame of a line. stretches: the parts of the line in which there is a voice, as frames. loud(f): 0 ... 1. Back: {frame: (mouth, strength)}."""
     parts = []
     rest = text.lower().strip()
+    cries = shouted(text.strip())
     while rest:
         for letters, mouth, long in LETTERS:
             m = re.match(letters, rest)
             if m:
-                parts.append((mouth, long))
+                parts.append((SHOUT.get(mouth, mouth) if cries[len(cries) - len(rest)] else mouth, long))
                 rest = rest[m.end():]
                 break
         else:
@@ -44,9 +58,11 @@ def mouths(text, stretches, loud, n, lead=1):
     for mouth, long in parts:
         a, b = when(at) - lead, when(at + long) - lead
         at += long
-        for slot in range(int(a) // 2 * 2, max(int(np.ceil(b)), int(a) + 1), 2):
+        for i, slot in enumerate(range(int(a) // 2 * 2, max(int(np.ceil(b)), int(a) + 1), 2)):
             if mouth and 0 <= slot < n and (slot not in found or FIRST.index(mouth) < FIRST.index(found[slot][0])):
-                k = 1. if mouth in ("seal", "rest", "teeth", "fv") else .55 + .5 * loud(slot + lead)
+                k = 1. if mouth in ("seal", "rest", "teeth", "fv") else .85 + .2 * loud(slot + lead) if mouth in ("shout", "yell") else .55 + .5 * loud(slot + lead)
+                if i > 1 and mouth not in ("seal", "rest"):    # a long sound is not one frozen mouth: it closes a little with every drawing
+                    k *= max(.3, .87 ** (i - 1))
                 found[slot] = mouth, round(min(k, 1.05), 2)
     return found
 
@@ -95,6 +111,8 @@ def play(row, n, face, talk, seed, hears=None):
     if told is True:
         told = blinks(n, seed, [f for f, (m, k) in talk.items() if m in ("wide", "open") and k > .95])
     shut = {f + d: k for f in (told or ()) for d, k in ((0, .55), (2, 1.), (4, .5))}
+    cries = [f for f, (m, _) in sorted(talk.items()) if m in ("shout", "yell")] if getattr(face, "mouth", None) else []
+    beat = {f + d: k for f in cries if not any(f - 9 < q < f for q in cries) for d, k in CRY.items()}      # the head shouts too
     out = []
     for f in range(0, n, 2):
         i = max(j for j, (when, _, _) in enumerate(steps) if when <= f)
@@ -108,6 +126,8 @@ def play(row, n, face, talk, seed, hears=None):
             now = {**now, "mouth": {**mix(MOUTHS["rest"], MOUTHS[m], k), "blunt": MOUTHS[m]["blunt"], "full": MOUTHS[m]["full"]}}
         if f in shut:
             now = {**now, "lids": max(now["lids"], shut[f])}
+        if f in beat:
+            now = {**now, "nod": now["nod"] + beat[f]}
         out.append((now, steps[i][2]))
     return out
 

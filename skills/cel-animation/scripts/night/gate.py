@@ -13,10 +13,10 @@ from .drawing import HEAD, Drawing, Wrong, files_of, find, play, surface
 from .effects import paint
 from .face import Face, numbers
 
-TRIES = [("as drawn", {}), ("open", dict(mouth="open")), ("wide", dict(mouth="wide", brow="surprised", lids=-.2)), ("round", dict(mouth="round")), ("seal", dict(mouth="seal")), ("teeth, angry", dict(mouth="teeth", brow="angry")),
+TRIES = [("as drawn", {}), ("open", dict(mouth="open")), ("wide", dict(mouth="wide", brow="surprised", lids=-.2)), ("round", dict(mouth="round")), ("shouts", dict(mouth="shout", brow="angry")), ("yells", dict(mouth="yell", brow="angry")), ("oo", dict(mouth="purse")), ("seal", dict(mouth="seal")), ("teeth, angry", dict(mouth="teeth", brow="angry")),
          ("half shut", dict(lids=.5)), ("shut", dict(lids=1)), ("looks left", dict(look=[-1, 0])), ("looks right", dict(look=[1, 0])), ("looks down", dict(look=[0, 1])), ("worried", dict(brow="worried", smile=-.6)),
          ("smile", dict(smile=1, squint=.4)), ("turned left, nods", dict(turn=-8, nod=4)), ("turned right", dict(turn=8)), ("interest", dict(listen="interest")), ("against", dict(listen="against")), ("hurt", dict(listen="hurt"))]
-MUST_CHANGE = {"open", "wide", "round", "teeth, angry", "shut", "looks left", "looks right", "smile"}
+MUST_CHANGE = {"open", "wide", "round", "shouts", "yells", "oo", "teeth, angry", "shut", "looks left", "looks right", "smile"}
 
 
 class Trial:
@@ -113,7 +113,7 @@ def faults(trial):
             out.append(f"\"{name}\" changes {int((moved & ~head).sum())} points outside the head. Is something in a part of the head that belongs to the body?")
         if name in MUST_CHANGE and moved.sum() < 25 and not (("eye" if name in ("shut", "looks left", "looks right") else "mouth") == "eye" and not f.eyes or f.mouth is None):
             out.append(f"\"{name}\" changes nothing. Something lies over the face, or the parts are named wrong")
-        if name in ("open", "wide") and f.mouth is not None:
+        if name in ("open", "wide", "shouts", "yells") and f.mouth is not None:
             hole = f.opening(numbers(words, f), 1)[0]
             skin = next((o.path for o in f.skin if o.path.getBounds().height() > 90 * f.mm), None)
             if skin is not None and np.mean([skin.contains(float(a), float(b)) for a, b in hole]) < .93:

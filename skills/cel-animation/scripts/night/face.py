@@ -19,19 +19,22 @@ import skia as sk
 from .drawing import HEAD, Clip, Op, filled, outlines, play
 
 # width of the drawn mouth. up, low: how far the lips open from the line between them. jaw: the chin goes down.
-# teeth, tongue: how much of them shows. blunt, full: the shape of the ends. drop: the corners go down
-MOUTHS = dict(
-    rest=dict(width=1., up=0., low=0., jaw=0., teeth=0., tongue=0., blunt=2.3, full=.72, drop=0.),
-    seal=dict(width=.94, up=0., low=0., jaw=-1.2, teeth=0., tongue=0., blunt=2.3, full=.72, drop=0.),          # m b p
-    teeth=dict(width=1.02, up=2.4, low=4.2, jaw=2., teeth=9., tongue=0., blunt=3.2, full=.72, drop=0.),        # s z ch ee
-    fv=dict(width=.92, up=3.2, low=1.6, jaw=1., teeth=9., tongue=0., blunt=2.4, full=.72, drop=0.),
-    small=dict(width=.80, up=2.2, low=5.4, jaw=4.5, teeth=2.6, tongue=0., blunt=2.4, full=.72, drop=1.2),
-    open=dict(width=.76, up=4.4, low=13., jaw=11.5, teeth=4.6, tongue=4.6, blunt=2.3, full=.72, drop=4.2),
-    wide=dict(width=.79, up=5.4, low=21., jaw=19., teeth=6., tongue=7., blunt=2.4, full=.66, drop=5.4),
-    round=dict(width=.52, up=5.6, low=9.6, jaw=9., teeth=0., tongue=0., blunt=2., full=.5, drop=2.4),          # o
-    purse=dict(width=.33, up=2.6, low=3.8, jaw=1.5, teeth=0., tongue=0., blunt=2., full=.5, drop=0.),          # u w
-    tongue=dict(width=.82, up=3.2, low=8.5, jaw=7., teeth=4., tongue=8.2, blunt=2.3, full=.8, drop=2.),        # l th
-)
+# teeth, below, tongue: how much of the upper teeth, the lower teeth and the tongue shows. blunt, full: the shape of the ends. drop: the corners go down. pout: lips pushed forward
+# Measured on studio shouts: an O stands upright, almost twice as high as wide, a fifth of the head. From the top: teeth 9, dark 37, tongue 42, lower teeth 9 percent. An empty hole looks like a mistake
+MOUTHS = {n: dict(dict(up=0., low=0., jaw=0., teeth=0., below=0., tongue=0., blunt=2.3, full=.72, drop=0., pout=0.), **q) for n, q in dict(
+    rest=dict(width=1.),
+    seal=dict(width=.94, jaw=-1.2),                                                                 # m b p
+    teeth=dict(width=1.02, up=2.4, low=4.2, jaw=2., teeth=9., blunt=3.2),                           # s z ch ee
+    fv=dict(width=.92, up=3.2, low=1.6, jaw=1., teeth=9., blunt=2.4),
+    small=dict(width=.80, up=2.2, low=5.4, jaw=4.5, teeth=2.6, blunt=2.4, drop=1.2),
+    open=dict(width=.76, up=4.4, low=13., jaw=11.5, teeth=4.6, tongue=6., drop=4.2),
+    wide=dict(width=.79, up=5.4, low=21., jaw=19., teeth=6., tongue=10., below=2., blunt=2.4, full=.66, drop=5.4),
+    round=dict(width=.46, up=6., low=13., jaw=10.5, teeth=2.8, tongue=7.6, blunt=2., full=.5, drop=1.8),          # o
+    purse=dict(width=.30, up=.9, low=1.5, jaw=.8, blunt=2., full=.5, pout=1.),                     # u w: lips, not a hole
+    tongue=dict(width=.82, up=3.2, low=8.5, jaw=7., teeth=4., tongue=8.2, full=.8, drop=2.),        # l th
+    shout=dict(width=.52, up=11., low=32., jaw=23., teeth=4.2, tongue=18., below=4., blunt=2.7, full=.46, drop=2.),              # a shouted o
+    yell=dict(width=.92, up=8., low=24., jaw=18., teeth=6., tongue=11.5, below=6.5, blunt=2.8, full=.6, drop=2.6),              # a shouted a e i
+).items()}
 # inner end, middle, outer end of a brow: (towards the nose, down)
 BROWS = dict(
     rest=((0, 0), (0, 0), (0, 0)),
@@ -335,7 +338,7 @@ class Face:
         return self.mouth is not None and s["mouth"]["up"] + s["mouth"]["low"] > .7
 
     def opening(self, s, pen):
-        """The open mouth: the hole, the teeth, the tongue, and the lines of both lips."""
+        """The open mouth: the hole, the teeth, the lower teeth, the tongue with its middle line, the lines of both lips, and what pushed lips add around them."""
         m, z = s["mouth"], self.mm
         u = np.linspace(-1, 1, 41)
         half = np.where(u < 0, self.centre, 1 - self.centre) * self.mouth.length
@@ -352,8 +355,25 @@ class Face:
         k = np.clip(1 - np.abs(u / .86) ** 4, 0, 1)
         teeth = np.vstack([lay(up - z), lay(np.maximum(up, up + m["teeth"] * z * k))[::-1]]) if m["teeth"] > .5 else None
         k = np.sqrt(np.clip(1 - (u / .74) ** 2, 0, 1)) * (1 - .10 * bell(u / .12))
-        tongue = np.vstack([lay(low - m["tongue"] * z * k), lay(low + z)[::-1]]) if m["tongue"] > .5 else None
-        return hole, teeth, tongue, stroke(lay(up), pen), stroke(lay(low), pen * .72)
+        tongue = middle = None
+        if m["tongue"] > .5:
+            back = low - m["tongue"] * z * k
+            tongue = np.vstack([lay(back), lay(low + z)[::-1]])
+            if m["tongue"] > 5.:                               # one short line down its middle, thin at the end
+                v = np.linspace(0, 1, 9)
+                one = np.interp(.04, u, a), np.interp(.04, u, back), np.interp(.04, u, low)
+                line = self.mouth.world(np.full(9, one[0]), one[1] + (one[2] - one[1]) * (.02 + .42 * v)) + np.outer(np.full(9, np.interp(.04, u, dx) * m["width"]), self.mouth.e)
+                middle = stroke(line + self._on_head(line, s), pen * .55)
+        k = np.clip(1 - np.abs(u / .80) ** 3, 0, 1)
+        below = np.vstack([lay(low - m["below"] * z * k), lay(low + z)[::-1]]) if m["below"] > .5 else None
+        lips = None
+        if m["pout"] > .3:                                     # the lips themselves, pushed forward: a bow above, fuller below
+            b = np.clip(self.centre + u * 1.45 * m["width"] * half / self.mouth.length, 0, 1)
+            r, mid = np.sqrt(np.clip(1 - u ** 2, 0, 1)), self.mouth.line(b) + dy
+            wide = lambda v: (lambda p: p + self._on_head(p, s))(self.mouth.world(b, v) + np.outer(dx * m["width"], self.mouth.e))
+            over, under = wide(mid - (4.8 * r - 1.1 * bell(u / .22)) * z * m["pout"]), wide(mid + 6.2 * r * z * m["pout"])
+            lips = np.vstack([over, under[::-1]]), stroke(over, pen * .5), stroke(under, pen * .62)
+        return hole, teeth, below, tongue, middle, stroke(lay(up), pen), stroke(lay(low), pen * .72), lips
 
     def lid_shape(self, eye, s):
         """The skin that the lids lay over the eye, upper and lower."""
@@ -426,17 +446,25 @@ class Face:
     def _paint_mouth(self, c, s):
         told = self.told
         ink = self.after_mouth.paint
-        hole, teeth, tongue, upper, lower = self.opening(s, told.get("pen", 1.9 * self.mm))
+        hole, teeth, below, tongue, middle, upper, lower, lips = self.opening(s, told.get("pen", 1.9 * self.mm))
         colour = lambda k, usual: sk.Paint(AntiAlias=True, Color=int(told.get(k, usual), 16) | 0xff000000)
+        if lips is not None:                                   # skin with a little more blood in it
+            flesh = colour("lips", "b1524f")
+            flesh.setAlphaf(.40)
+            c.drawPath(filled([lips[0]]), flesh)
         c.save()
         c.clipPath(filled([hole]), True)
-        c.drawPath(filled([hole]), colour("inside", "43191f"))
+        c.drawPath(filled([hole]), colour("inside", "4d1419"))
         if tongue is not None:
-            c.drawPath(filled([tongue]), colour("tongue", "b1605e"))
+            c.drawPath(filled([tongue]), colour("tongue", "b1524f"))
+        if middle is not None:
+            c.drawPath(filled([middle]), colour("tongue line", "7a2c30"))
+        if below is not None:
+            c.drawPath(filled([below]), colour("lower teeth", "dcd4c7"))
         if teeth is not None:
             c.drawPath(filled([teeth]), colour("teeth", "efe9de"))
         c.restore()
-        for line in (upper, lower):
+        for line in (upper, lower, *(lips[1:] if lips else ())):
             c.drawPath(filled([line]), ink)
 
     @staticmethod
