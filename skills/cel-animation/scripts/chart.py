@@ -670,6 +670,10 @@ def make(file, quick=False):
                 q["head"], q["floor"] = scale23, [[round(float(z), 1) for z in here(np.array(x) * [1, 1, 0])[:2]] for x, on in down if on]
                 out["people"][w]["rows"].append(t)
                 out["people"][w]["drawings"].append(q)
+        import freehand
+        for w, q in out["people"].items():                     # no piece of shade comes for a moment and goes again
+            if looks[w].get("drawn", 1) and len(every) > 2:
+                freehand.quiet(q["drawings"])
     for t in every if quick else ():
         now = {n: got[n][t] for n in names}
         sc.people, sc.things = now, []
@@ -1400,8 +1404,12 @@ def main(a):
         t = f.parent.parent / "takes" / (f.stem + ".json.gz")
         if not t.exists():
             raise Wrong(f"{t} is missing. First chart.py make (or test) {rest[0]}")
-        large(json.loads(gzip.decompress(t.read_bytes())), t.with_name(f.stem + "-large.jpg"), [int(x) for x in rest[1:]] or None)
+        take = json.loads(gzip.decompress(t.read_bytes()))
+        large(take, t.with_name(f.stem + "-large.jpg"), [int(x) for x in rest[1:]] or None)
         print(f"Look at {t.with_name(f.stem + '-large.jpg')}")
+        import traced
+        for line in traced.tell(take):
+            print("  " + line)
         return 0
     if word in ("make", "test"):
         def one(f):

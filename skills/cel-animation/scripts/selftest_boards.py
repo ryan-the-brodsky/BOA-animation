@@ -424,6 +424,31 @@ def goals(folder):
         ok("a thing that nobody has put anywhere is told", "spoon" in str(e), e)
 
 
+def drawn_not_traced(folder):
+    """The same man as the stage draws him and as the bare model with a line round it: only one of them looks traced. And no piece of shade blinks."""
+    import gzip
+    import traced
+    home = Path(folder) / "traced"
+    for d in ("cast", "charts"):
+        (home / d).mkdir(parents=True)
+    man = {"body": {"who": "slim man"}, "skin": "d9a077", "eyes": "4a3524", "hair": {"style": "short", "colour": "6b4a2c"}, "top": {"kind": "tshirt", "colour": "d0a13c"}, "bottom": {"kind": "trousers", "colour": "4b4f5e"}, "shoes": {"kind": "shoe", "colour": "3a2f2a"}}
+    for who, more in (("drawn", {}), ("model", {"drawn": 0})):
+        (home / "cast" / f"{who}.json").write_text(json.dumps({**man, **more}))
+        (home / "charts" / f"{who}.json").write_text(json.dumps({"who": who, "kind": "pose", "seen": {"looks": -40}, "drawings": [{"at": 0, "is": "rest", "pose": {"pose": "stand", "left arm": {"front": 4, "out": 9, "bend": 16}, "right arm": {"front": 0, "out": 8, "bend": 12}}}]}))
+        with contextlib.redirect_stdout(io.StringIO()):
+            chart.make(home / "charts" / f"{who}.json")
+        said = " ".join(traced.tell(json.loads(gzip.decompress((home / "takes" / f"{who}.json.gz").read_bytes()))))
+        ok("found: a person who is only the model with a line round it" if more else "a person of the stage does not look traced", ("LOOKS TRACED" in said) == bool(more), said)
+    import freehand
+    square = lambda x, y, z: f"M{x} {y}L{x + z} {y}L{x + z} {y + z}L{x} {y + z}Z"
+
+    def shirt(x, *holes):
+        return dict(paths=[square(x, 0, 200), "E" + f"M{x + 80} 0L{x + 200} 0L{x + 200} 200L{x + 80} 200Z" + "".join(square(x + a, b, 40) for a, b in holes)], ops=[["body", "fill", None, 0, "3f927f", 0], ["body", "fill", 0, 1, "31685e", 0]], shade=[["top", 1]])
+    row = [shirt(0), shirt(5, (120, 100)), shirt(10), shirt(15), shirt(20, (120, 30)), shirt(25, (120, 30)), shirt(30, (120, 30)), shirt(35, (120, 30))]
+    gone = freehand.quiet(row)
+    ok("a patch of light that one drawing has goes, one that stays stays", gone == 1 and [len(q["paths"]) for q in row] == [2, 3] + [2] * 6 and row[1]["paths"][2].count("M") == 1, [q["paths"][q["ops"][1][3]] for q in row])
+
+
 def giving(folder):
     """From hand to hand: he finds the bag in her hand, takes it at another place than she, his hand comes up and does not swing through below, and nobody floats when the weight changes."""
     import numpy as np
@@ -498,5 +523,6 @@ with tempfile.TemporaryDirectory() as t:
         draws(t)
         goals(t)
         giving(t)
+        drawn_not_traced(t)
 print(f"{len(bad)} FAULTS: {'; '.join(bad)}" if bad else "ALL GOOD")
 sys.exit(bool(bad))

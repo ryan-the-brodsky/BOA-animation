@@ -10,7 +10,7 @@ KINDS = {k: v.split() for k, v in KINDS.items()}
 MORE = {("top", "sleeve"): ["long", "short", "none"], ("top", "neck"): ["round", "v", "high", "collar"], ("hair", "style"): HAIR, ("beard", "style"): ["full", "moustache", "stubble"], ("glasses", "style"): ["round", "square"],
         ("watch", "side"): ["left", "right"], **{("face", k): v for k, v in FACE.items()}, **{(k, "kind"): v for k, v in KINDS.items()}}
 HOLDS = "cup glass phone folder book tray".split()
-FIELDS = "body skin eyes hair top bottom shoes belt coat tie beard glasses hat face sock watch holds apron legs".split()
+FIELDS = "body skin eyes hair top bottom shoes belt coat tie beard glasses hat face sock watch holds apron legs drawn".split()
 FREE = ("name", "note", "voice", "about")                      # may stand there, nobody draws them
 
 
@@ -34,6 +34,7 @@ def wrong(look, name="this person"):
     for hand, q in (look.get("holds") or {}).items():
         if hand not in ("left", "right", "both"): out.append(f"{name}, holds: {hand!r} is no hand. There are: left, right, both")
         elif isinstance(q, dict) and q.get("kind") not in HOLDS: out.append(f"{name}, holds: {q.get('kind')!r} is not known. There are: {', '.join(HOLDS)}. Anything else is a thing of the film: \"held\", page 2")
+    if (v := look.get("drawn")) is not None and (isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 1): out.append(f"{name}, drawn: {v!r} is no number from 0 (the plain model with a line round it) to 1 (as somebody draws, usual)")
     for field in ("skin", "eyes", "tie", "belt", "sock"):
         v = look.get(field)
         if isinstance(v, str) and not (len(v) == 6 and all(c in "0123456789abcdefABCDEF" for c in v)): out.append(f"{name}, {field}: {v!r} is no colour. A colour is six signs without #, for example \"4a3428\"")
