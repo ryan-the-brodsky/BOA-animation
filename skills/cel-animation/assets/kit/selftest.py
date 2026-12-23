@@ -359,6 +359,41 @@ def timing_tests():
     return out
 
 
+def look_tests():
+    """A film brings its own colours in a look.json. What is wrong in it is said in words, and finished strips notice the change."""
+    out, keep, args = [], dict(vars(style.S)), sys.argv
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "look.json"
+        try:
+            f.write_text('{"like": "noir", "line": 2, "shadow": ["223344", 0.5], "paint": {"wool": "112233", "Ann": {"coat": "445566"}}}')
+            style.S.use(f)
+            if (style.S.line, style.S.second, style.S.shadow, *map(pen.hexa, ("wool", "coat", "lamp"))) != (2, 0, ("223344", .5), "112233", "445566", style.LOOKS["noir"]["paint"]["lamp"]):
+                out.append("look.json: the look is not the one that stands there")
+            a, b = style.S.stamp(), style.S.stamp({"wool"})
+            f.write_text(f.read_text().replace("445566", "445567"))
+            style.S.use(f)
+            if a == style.S.stamp() or b != style.S.stamp({"wool"}):
+                out.append("look.json: stamp() does not notice a new colour, or notices one that is not asked for")
+            for text, word in (('{"lines": 1}', "'lines'"), ('{"paint": {"coat": "112233", "Ann": {"coat": "445566"}}}', "twice"), ('{"paint": {"coat": "red"}}', "six digits"), ('{"shadow": "112233"}', "how much"), ('{"like": "blue"}', "'blue'"), ('{"like" "warm"}', "cannot be read")):
+                f.write_text(text)
+                try:
+                    style.S.use(f)
+                    out.append(f"look.json: {text} is not refused")
+                except (ValueError, KeyError) as e:
+                    if word not in str(e):
+                        out.append(f"look.json: {text} is refused, but the reason does not name {word}: {e}")
+            (Path(d) / "places").mkdir()
+            sys.argv = ["look.py", "a word", f"{d}/places"]
+            if style.of_film() != f:
+                out.append(f"look.json: not found from a file of the film ({style.of_film()})")
+        finally:
+            sys.argv = args
+            vars(style.S).clear()
+            vars(style.S).update(keep)
+    lost = {n: sorted(set(style.LOOKS["warm"]["paint"]) - set(v["paint"])) for n, v in style.LOOKS.items()}
+    return out + [f"the look {n} has no colour {', '.join(v)}" for n, v in lost.items() if v]
+
+
 def press_tests():
     """After a change, are the right strips out of date, and only those?"""
     out, used = [], {}
@@ -418,7 +453,7 @@ def main():
         faults = faults_of(name)
         print(f"  {'BAD ' if faults else 'ok  '} demo: {name:14s} {faults[0][2] if faults else 'nothing found, as it should be'}")
         bad += [name] if faults else []
-    for title, test in (("elbows", elbow_tests), ("walk", walk_tests), ("spine", spine_tests), ("marks", lambda: marks.test(loud=False)), ("timing", timing_tests), ("sound", sound_tests), ("press", press_tests)):
+    for title, test in (("elbows", elbow_tests), ("walk", walk_tests), ("spine", spine_tests), ("marks", lambda: marks.test(loud=False)), ("timing", timing_tests), ("sound", sound_tests), ("look", look_tests), ("press", press_tests)):
         v = test()
         print(f"  {'BAD ' if v else 'ok  '} {title:20s} {'; '.join(v) or 'finds its planted faults, leaves the demo alone'}")
         bad += v

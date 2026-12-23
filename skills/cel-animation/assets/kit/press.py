@@ -112,7 +112,7 @@ def signature(used, size):
                 todo += [(g, m, True) for m in have if m.split(".")[0] in names]
     missing = [u for u in used if "<" not in u[1] and u[1] not in got[u[0]][0]]
     loose = [f"{f} {t}" for f in files for t in got[f][1]]
-    return hashlib.sha1("\n".join(sorted(set(text)) + loose + [repr(sorted(missing)), repr(size), style.LOOK]).encode()).hexdigest()
+    return hashlib.sha1("\n".join(sorted(set(text)) + loose + [repr(sorted(missing)), repr(size), style.S.stamp()]).encode()).hexdigest()
 
 
 # ------------------------------------------------------------------ strips
@@ -123,7 +123,7 @@ def pieces():
 
 def folder(w):
     """Where the strips of this size and this look lie, so that a small test never overwrites the large print."""
-    return HERE / "strips" / f"{w}-{style.LOOK}"
+    return HERE / "strips" / f"{w}-{style.S.name}"
 
 
 def status(w):

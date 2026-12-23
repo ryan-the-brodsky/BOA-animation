@@ -22,7 +22,7 @@ def hexa(c):
     """A colour name, or a number like 'c23b3b', as six hex digits."""
     c = S.ink if c == "ink" else S.paint.get(c, c)
     if len(c) != 6 or c.strip("0123456789abcdefABCDEF"):
-        raise KeyError(f"no colour called {c!r} in style.py; there are ink, {', '.join(S.paint)}")
+        raise KeyError(f"no colour called {c!r} in the look {S.name!r} (style.py, or look.json of the film); there are ink, {', '.join(S.paint)}")
     return c
 
 

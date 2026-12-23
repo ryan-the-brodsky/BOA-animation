@@ -39,6 +39,7 @@ places/kitchen.py  a place in layers, or kitchen.json with one PNG for each laye
 things/cup.py      a thing, or cup.png with cup.json
 sounds/            recordings (any format), and code.py with sounds made by code
 *.py               your own helpers for the drawings, for example the head of a person that several drawings share
+look.json          what the colour names of the drawing kit mean in this film, and how its line looks (assets/kit/README.md, "Change the look")
 approved.json      who has said yes to which drawing. The program writes it
 out/               everything that is made. Delete it whenever you like
 ```
