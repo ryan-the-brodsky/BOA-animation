@@ -39,7 +39,7 @@ Colours are one value; the shade is made from it. **Make a sheet first:** `chart
 
 A 3D model lies under every person, and nobody may see it. Arms like tubes, cloth like a skin, thin slivers of shade and folds that start nowhere give it away. So the stage draws an arm with its muscle and a corner at the elbow, sleeves that hang, a third of the person in a few large pieces of shade, folds from where cloth pulls. How strongly: `"drawn"` in the person file, from 0 (the bare model) to 1 (usual). `chart.py large` measures it and warns: LOOKS TRACED.
 
-![The same man: the bare model with a line round it, and drawn](pictures/3-drawn-not-traced.jpg)
+![Three people, each twice: the bare model with a line round it, and drawn](pictures/3-drawn-not-traced.jpg)
 
 ## A pose
 
