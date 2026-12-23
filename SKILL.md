@@ -95,6 +95,7 @@ Length, deadline, whose voices, whether paid services are allowed, what they dis
 | Many shots with a team of helpers | `references/team.md`, `references/one-night.md`, `references/whole-film.md` |
 | Readers and critics of several makers | `references/critics.md`, `references/judging.md` |
 | Longer about acting, sound, printing | `references/acting.md`, `references/sound.md`, `references/printing.md` |
+| A case study, documentary or explainer with real clips and words on the picture | the chain as usual. A line whose `who` is nobody in the scene is a narrator, and may run over cuts. Clips and titles are not part of the film machine: plan their shots in the storyboard like all others, and lay them over the print with ffmpeg |
 | A project of many weeks: who is who | `scripts/bible.py`, `references/project-folder.md` |
 
 All commands: `scripts/README.md`. Texts to hand out to helpers: `assets/templates/README.md`.

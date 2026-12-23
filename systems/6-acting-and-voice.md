@@ -8,7 +8,7 @@
 2. What do they see or hear that **changes** something? That is the moment. It becomes a beat of the storyboard.
 3. Who listens, and when does it hurt them? Show the listener then.
 
-Give talking people something to do that has to do with the scene: a table that is laid, a bus that does not come.
+Give talking people something to do: a table that is laid, a bus that does not come.
 
 ## One change at a time
 
@@ -28,15 +28,16 @@ Hold the end. A reaction needs 24 pictures to be read, and a face that has just 
 
 ## Faces
 
-`mouth`, `smile`, `lids`, `squint`, `brow`, `look`, `turn`, `nod`, `listen`: the values stand in `scripts/night/Night.md`, "A face". Mix them. Thick brows and a bent head already look angry: give such a face `"brow": "worried"` or lift the head. One person's anger is a smile with hard brows. Both eyes look at the same thing, and that thing is where the picture says it is. People blink every 3 to 6 seconds, and when they turn their eyes away. The program does it. Turn a speaker at least a little to us: in a full profile the open mouth stays inside the outline.
+`mouth`, `smile`, `lids`, `squint`, `brow`, `look`, `turn`, `nod`, `listen`: the values stand in `scripts/night/Night.md`, "A face". Mix them. Thick brows and a bent head look angry: give such a face `"brow": "worried"` or lift the head. One person's anger is a smile with hard brows. Both eyes look at the same thing, and that thing is where the picture says it is. People blink every 3 to 6 seconds, and when they turn their eyes away. The program does it. Turn a speaker at least a little to us: in a full profile the open mouth stays inside the outline.
 
 ## Voices
 
 1. **Recording first, drawing after it.** Time belongs to the voices. Write the lines, record or make them, put the files into `sounds/`, and plan the storyboard with their real lengths.
 2. No recording yet? A line without a file gets a mumbling voice of about the right length. Good enough for the timing, never for delivery. On a Mac `say -v NAME -o line.aiff "Text"` gives a scratch voice with words.
-3. Whose voices, and may a paid service be used? Ask the client. Never clone a voice without the person's consent.
-4. In the storyboard: `"lines": [{"who": "ann", "first": 160, "stop": 208, "text": "Was that the last one?", "file": "ann-1.wav"}]`. Mouths follow the recording.
-5. Short lines. What a face can say needs no words. Read the scene without the words: is it still clear?
+3. **A narrator** is a line whose `who` is nobody in the scene. It may run over a cut. Show what the voice does not say.
+4. Whose voices, may a paid service be used? Ask the client. Never clone a voice without consent.
+5. In the storyboard: `"lines": [{"who": "ann", "first": 160, "stop": 208, "text": "Was that the last one?", "file": "ann-1.wav"}]`. Mouths follow the recording.
+6. Short lines. Read the scene without the words: is it still clear?
 
 ## Sound
 
