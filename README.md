@@ -10,7 +10,7 @@ It was written while one director made two animated films with Claude Opus 5.6 a
 
 ## Install
 
-One line in a terminal, then start a new session and ask for a film.
+One line in a terminal (it downloads about 45 MB), then start a new session and ask for a film.
 
 **Claude Code**
 
@@ -25,6 +25,8 @@ codex plugin marketplace add ryan-the-brodsky/BOA-animation && codex plugin add 
 ```
 
 This repository is private for now, so you need read access and a git that is signed in to GitHub (`gh auth login`, then `gh auth setup-git`).
+
+To get the newest version later: `claude plugin marketplace update boa-animation && claude plugin update boa-animation@boa-animation`, or `codex plugin marketplace upgrade boa-animation`.
 
 Any other agent that reads skills: copy the folder `skills/cel-animation` to where it looks for them.
 
