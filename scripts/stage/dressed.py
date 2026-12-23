@@ -134,7 +134,7 @@ def engine():
     """The version of everything that draws: a changed program or body makes new drawings."""
     if not _engine:
         h = hashlib.sha1(f"{sk.__version__} {np.__version__}".encode())
-        for n in ("ink", "wear", "drawn", "wardrobe", "dressed", "doll", "body", "bodies", "plain"):
+        for n in ("ink", "wear", "drawn", "wardrobe", "freehand", "dressed", "doll", "body", "bodies", "plain"):
             h.update((Path(__file__).resolve().parent / f"{n}.py").read_bytes())
         _engine.append(h.hexdigest())
     return _engine[0]

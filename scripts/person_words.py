@@ -10,7 +10,7 @@ KINDS = {k: v.split() for k, v in KINDS.items()}
 MORE = {("top", "sleeve"): ["long", "short", "none"], ("top", "neck"): ["round", "v", "high", "collar"], ("hair", "style"): HAIR, ("beard", "style"): ["full", "moustache", "stubble"], ("glasses", "style"): ["round", "square"],
         ("watch", "side"): ["left", "right"], **{("face", k): v for k, v in FACE.items()}, **{(k, "kind"): v for k, v in KINDS.items()}}
 HOLDS = "cup glass phone folder book tray".split()
-FIELDS = "body skin eyes hair top bottom shoes belt coat tie beard glasses hat face sock watch holds apron legs".split()
+FIELDS = "body skin eyes hair top bottom shoes belt coat tie beard glasses hat face sock watch holds apron legs drawn".split()
 FREE = ("name", "note", "voice", "about")                      # may stand there, nobody draws them
 
 

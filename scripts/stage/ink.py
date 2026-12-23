@@ -142,6 +142,14 @@ def angular(mask, eps, least, off=(0, 0)):
     return path
 
 
+def pointed(l, mask, wide, share):
+    """Shade as somebody draws it: a piece that is nowhere as wide as a pencil's width of its size is left out whole, or the light between two pieces filled in whole; what stays keeps its thin points."""
+    k = lambda r: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * max(1, int(round(r))) + 1,) * 2)
+    def whole(a, r):
+        a = cv2.morphologyEx(np.pad(a.astype('u1'), 1), cv2.MORPH_OPEN, k(wide * share)); n, lab, info, _ = cv2.connectedComponentsWithStats(a); d = cv2.distanceTransform(a, cv2.DIST_L2, 3); most = np.zeros(n); np.maximum.at(most, lab[::2, ::2].ravel(), d[::2, ::2].ravel()); ok = most >= r; ok[0] = False; return ok[lab][1:-1, 1:-1]
+    light = whole(mask & (l >= 0), wide * 1.1); return whole(mask & ~light, wide * .95).astype('u1')
+
+
 def threads(E):
     """Thin lines of points -> ordered polylines (x, y)."""
     left = set(zip(*np.nonzero(E))); out = []; near = [(-1, 0), (0, 1), (1, 0), (0, -1), (-1, -1), (-1, 1), (1, 1), (1, -1)]; nb = lambda p: [(p[0] + a, p[1] + b) for a, b in near if (p[0] + a, p[1] + b) in left]
@@ -208,7 +216,7 @@ class Sheet:
     def light_on(s, p, ys, xs, q, smap, fine):
         """How much light falls on these points of the piece p."""
         tt = p.tid[ys, xs]; A = p.q[p.T[tt]]; x, y = xs + .5, ys + .5; d = (A[:, 1, 1] - A[:, 2, 1]) * (A[:, 0, 0] - A[:, 2, 0]) + (A[:, 2, 0] - A[:, 1, 0]) * (A[:, 0, 1] - A[:, 2, 1]); d = np.where(np.abs(d) < 1e-9, 1e-9, d); a = ((A[:, 1, 1] - A[:, 2, 1]) * (x - A[:, 2, 0]) + (A[:, 2, 0] - A[:, 1, 0]) * (y - A[:, 2, 1])) / d; b = ((A[:, 2, 1] - A[:, 0, 1]) * (x - A[:, 2, 0]) + (A[:, 0, 0] - A[:, 2, 0]) * (y - A[:, 2, 1])) / d; w = np.clip(np.stack([a, b, 1 - a - b], 1), 0, 1)
-        N = (p.N[p.T[tt]] * w[..., None]).sum(1); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9; X = (p.V[p.T[tt]] * w[..., None]).sum(1); lam = N @ s.sun; lam = np.where(p.face[tt], lam, -lam); U = X + N * .012 - q['at']; u, v, z = U @ q['right'], U @ q['up'], U @ q['fwd']; iu, iv = np.floor(fine / 2 + u * q['f']).astype(int).clip(0, fine - 1), np.floor(fine / 2 - v * q['f']).astype(int).clip(0, fine - 1); near = -smap[iv, iu]
+        N = (p.N[p.T[tt]] * w[..., None]).sum(1); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9; X = (p.V[p.T[tt]] * w[..., None]).sum(1); lam = N @ p.how.get('sun', s.sun); lam = np.where(p.face[tt], lam, -lam); U = X + N * .012 - q['at']; u, v, z = U @ q['right'], U @ q['up'], U @ q['fwd']; iu, iv = np.floor(fine / 2 + u * q['f']).astype(int).clip(0, fine - 1), np.floor(fine / 2 - v * q['f']).astype(int).clip(0, fine - 1); near = -smap[iv, iu]
         hid = (near < z - .014) & p.how.get('shadowed', True); return np.where(hid, np.minimum(lam, -.25), lam)
 
     def shade(s, edge):
@@ -221,6 +229,7 @@ class Sheet:
             Y_, X_ = np.nonzero(p.mask); lit = np.zeros(p.mask.shape, 'f4')
             for i in range(0, len(Y_), PART): ys, xs = Y_[i:i + PART], X_[i:i + PART]; lit[ys, xs] = s.light_on(p, ys, xs, q, smap, fine) - edge - p.how.get('dim', 0)
             p.lit = lit
+        s.expose()
         for p in s.p:
             if p.how.get('flat'): continue
             lit, mask = p.lit, p.mask; mates = [q for q in s.p if q is not p and p.how.get('mates') and q.how.get('mates') == p.how['mates']]      # a sleeve and its shirt are one cloth: shaded together, and each goes a little way under the other
@@ -229,7 +238,11 @@ class Sheet:
                 if x1 <= x0 or y1 <= y0: continue
                 A, B_ = (np.s_[y0 - r.box[1]:y1 - r.box[1], x0 - r.box[0]:x1 - r.box[0]] for r in (p, q)); more = q.mask[B_] & ~mask[A]; lit, mask = lit.copy(), mask.copy(); lit[A] = np.where(more, q.lit[B_], lit[A]); mask[A] |= more
             own = p.mask if not mates else (cv2.dilate(p.mask.astype('u1'), np.ones((3, 3), 'u1')) > 0) & mask; p.big = own
-            sig = p.how.get('blur', 2.2) * s.u; k = cv2.GaussianBlur(mask.astype('f4'), (0, 0), sig); l = cv2.GaussianBlur(np.clip(lit, -.5, .5), (0, 0), sig) / np.maximum(k, 1e-3); d = (l < 0) & mask; disc = lambda r: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * int(r * s.u) + 1,) * 2); thin = p.how.get('thin', 3.); light = cv2.morphologyEx((mask & ~d).astype('u1'), cv2.MORPH_OPEN, disc(thin)); d = cv2.morphologyEx((mask & (light == 0)).astype('u1'), cv2.MORPH_OPEN, disc(thin * .8)); p.dark = (cv2.dilate(d, np.ones((3, 3), 'u1')) > 0) & (cv2.dilate(own.astype('u1'), np.ones((3, 3), 'u1')) > 0)      # no slivers of light or shadow
+            sig = p.how.get('blur', 2.2) * s.u; k = cv2.GaussianBlur(mask.astype('f4'), (0, 0), sig); l = cv2.GaussianBlur(np.clip(lit, -.5, .5), (0, 0), sig) / np.maximum(k, 1e-3); d = (l < 0) & mask; disc = lambda r: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * int(r * s.u) + 1,) * 2); thin = p.how.get('thin', 3.); light = cv2.morphologyEx((mask & ~d).astype('u1'), cv2.MORPH_OPEN, disc(thin)); d = cv2.morphologyEx((mask & (light == 0)).astype('u1'), cv2.MORPH_OPEN, disc(thin * .8));
+            if p.how.get('points'): d = pointed(l, mask, thin * s.u, p.how['points'])
+            p.dark = (cv2.dilate(d, np.ones((3, 3), 'u1')) > 0) & (cv2.dilate(own.astype('u1'), np.ones((3, 3), 'u1')) > 0)      # no slivers of light or shadow
+
+    def expose(s): pass      # (wardrobe.py: how much of the person lies in shade)
 
     def order(s):
         """From the back to the front: rules first, then distance where two pieces cover each other, the largest cover first."""
