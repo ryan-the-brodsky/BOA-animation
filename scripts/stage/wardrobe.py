@@ -1191,6 +1191,7 @@ def one(c, q):
 
 class Sheet(ink.Sheet):
     """What lies outside the picture or at the lens itself gets no window: else a head right beside the lens asks for a window of gigabytes. It still throws its shadow."""
+    much = 0.      # how far the drawing goes from the bare model (freehand.py)
     def look(s, edge=.12):
         m = 60 * s.u
         for p in s.p:
@@ -1205,7 +1206,7 @@ class Sheet(ink.Sheet):
 
 def draw(skin, st, view, W, H, unit_, face={}, pen=1.15, sun=drawn.SUN):
     """st: what Dressed.to gave. view, W, H: a sheet around the figure. unit_: points for one point of the place."""
-    o = skin.o; b = o.b; S = Sheet(view, W, H, sun, unit_); S.c = o.c; S.calm = getattr(o, 'calm', False); S.much = much = getattr(o, 'drawn', 0.); S.sun = freehand.light(S.sun, view, much); heavy = lambda path: freehand.heavier(path, w * .42 * much, S.sun, view); V2, N2, T2, _ = B.fine(b, st['V'], 1); u = unit_; w = pen * u; P, G = st['P'], st['G']; G_of = {}; big = max(1., view.f / max(.35, float((P['spine01'] - view.at) @ view.R[2])) / (440 * u)) ** .8      # near to the lens shadows get larger pieces, not more of them
+    o = skin.o; b = o.b; S = Sheet(view, W, H, sun, unit_); S.c = o.c; S.calm = getattr(o, 'calm', False); S.much = much = getattr(o, 'drawn', 0.); S.lamp = S.sun; S.sun = freehand.light(S.sun, view, much); heavy = lambda path: freehand.heavier(path, w * .42 * much, S.sun, view); V2, N2, T2, _ = B.fine(b, st['V'], 1); u = unit_; w = pen * u; P, G = st['P'], st['G']; G_of = {}; big = max(1., view.f / max(.35, float((P['spine01'] - view.at) @ view.R[2])) / (440 * u)) ** .8      # near to the lens shadows get larger pieces, not more of them
     add = S.add; S.add = lambda name, V, T, tone, **q: add(name, V, T, tone, **{**q, 'eps': q.get('eps', 4.) * big * (1 + .35 * much * (name not in ('head', 'beard'))), 'blur': q.get('blur', 2.2) * big, 'thin': q.get('thin', 3.) * big, **({'points': 1 - .66 * much} if much and name not in ('head', 'beard') else {})})
     for x in 'LR':
         S.add('arm' + x, V2, T2[skin.T['arm' + x]], S.c.skin, N=N2, eps=5., blur=4., least=140); S.add('leg' + x, V2, T2[skin.T['leg' + x]], S.c.skin, N=N2, eps=7., blur=6., least=250); S.below('leg' + x, 'sock' + x)
@@ -1470,7 +1471,7 @@ def ear(S, st, o, do, w, u, view, q):
 
 def features(S, p, skin, st, f, do, path, w, u, view, do_mouth, J=0., bearded=None):
     """The face of a grown-up, designed once from the front in heights of the head: (to the own left, up from the chin). It lies on the skin and turns with it."""
-    o = skin.o; X = skin.face(st['V']); G, P = st['G']['head'], st['P']['head']; N = B.normals(X, skin.hT); eye = (view.at - P) @ G; az = float(np.degrees(np.arctan2(eye[0], -eye[1]))); far = -1 if az > 0 else 1; near = -far; a = abs(az); m_ = o.m; h = o.h; c0 = m_['chin'][2]; Z_ = lambda n: (m_[n][2] - c0) / h; fem = o.sex == 'f'; young = o.age < 16; own = o.look['face']; lines = own.get('lines', float(np.clip((o.age - 38) / 30, 0, 1))); lit = 1 if (G.T @ S.sun)[0] > 0 else -1; dark = S.c.skin[1]
+    o = skin.o; X = skin.face(st['V']); G, P = st['G']['head'], st['P']['head']; N = B.normals(X, skin.hT); eye = (view.at - P) @ G; az = float(np.degrees(np.arctan2(eye[0], -eye[1]))); far = -1 if az > 0 else 1; near = -far; a = abs(az); m_ = o.m; h = o.h; c0 = m_['chin'][2]; Z_ = lambda n: (m_[n][2] - c0) / h; fem = o.sex == 'f'; young = o.age < 16; own = o.look['face']; lines = own.get('lines', float(np.clip((o.age - 38) / 30, 0, 1))); lit = 1 if (G.T @ S.lamp)[0] > 0 else -1; dark = S.c.skin[1]
     bt, bh, ba = BROWS[own.get('brows', 'thin' if fem or young else 'normal')]; ew, eh = EYES[own.get('eyes', 'large' if fem or young else 'normal')]; lw, lf = LIPS[own.get('lips', 'normal')]; nn = NOSE[own.get('nose', 'normal')]; cheek = own.get('cheek', 'normal'); lf = lf + (.8 if fem else 0); ez = (Z_('eye inner.L') + Z_('eye outer.L')) / 2 - .002; bz = Z_('brow') + .010 + bh + (.012 if fem else 0); nz = Z_('nose base') - nn.get('down', 0); mz = Z_('mouth') - .006
     smile = max(0, f['corner']); open_px = .054 * eh * h * view.f / max(.35, float((P - view.at) @ view.R[2])) / u if calm(S) else 99.; more = float(np.clip((open_px - 4.5) / 5.5, 0, 1))      # small faces: a lash line, white and a small iris; very small ones only the lash line and a short stroke; never a filled oval
     def put(pts):

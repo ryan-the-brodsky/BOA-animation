@@ -130,7 +130,8 @@ def expose(pieces, much):
     ps = [p for p in pieces if not p.how.get('flat') and p.how.get('shadowed', True) and not p.name.startswith(('cap', 'shoe', 'sock', 'neck', 'thing'))]; whole = shift(ps); sets = {}
     for p in ps: p.name.startswith(('arm', 'leg')) and not p.name.startswith('armc') or sets.setdefault(p.how.get('mates') or p.name[:3], []).append(p)
     own = {id(p): shift(q) for q in sets.values() for p in q}
-    for p in ps: p.lit = (p.lit + much * (.45 * whole + .55 * own.get(id(p), whole))) * p.mask
+    for p in ps:
+        if p.name not in ('head', 'beard'): p.lit = (p.lit + much * (.45 * whole + .55 * own.get(id(p), whole))) * p.mask      # (a face keeps its quiet light: on a cheek more shade is a hole)
 
 
 # ---------------------------------------------------------------- the line
