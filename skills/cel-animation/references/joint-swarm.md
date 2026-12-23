@@ -1,20 +1,20 @@
-# The swarm: every arm, every hand, by somebody who did not draw it
+# The swarm: every arm, hand and neck, by somebody who did not draw it
 
-Hands and joints are the first thing a client sees and the last thing the maker sees. What beat them was no better drawing, but a rule: **every arm and hand of every person, in every drawing that stands, is looked at by an independent checker with narrow questions, after every redraw, before printing. Never by whoever drew it, and never by one reader for the whole picture.**
+Hands and joints are the first thing a client sees and the last thing the maker sees. What beat them was no better drawing, but a rule: **every arm, hand and neck of every person, in every drawing that stands, is looked at by an independent checker with narrow questions, after every redraw, before printing. Never by whoever drew it, and never by one reader for the whole picture.**
 
 We know because we forgot it. One dinner scene with four people was checked once in this way, then drawn anew, and after that only its makers looked at it, on small sheets. It went out with 30 arms that had to be drawn again: forearms stuck onto the side of a sleeve, a hand beside the end of its cuff, a cuff on the elbow. The client saw it at once.
 
 ## Three commands
 
 ```
-cel swarm film  FILM            cuts out every arm and hand, says what the checkers will cost
+cel swarm film  FILM            cuts out every arm, hand and neck, says what the checkers will cost
 cel swarm run   FILM            starts them, prints what they used
 cel swarm judge FILM            FILM/out/swarm/faults.csv, and faults-1.jpg ... with everything that was named, large
 ```
 
 A film made with this skill knows its own joints, so nobody has to look for them. For any other film: `swarm.py new`, `points`, `run`, `make`, then the same (top of `scripts/swarm.py`).
 
-After a repair call `film` again with the shots you have changed: `cel swarm film FILM 103 104`. Only arms and hands that look different are asked again.
+After a repair call `film` again with the shots you have changed: `cel swarm film FILM 103 104`. Only what looks different is asked again. One kind alone, for example all necks of a finished film: add `only=neck`; several people then share a page.
 
 **What to do with the list.** `FAULT`: open the chart or the pose and draw the whole person anew from a true pose. Do not move single pieces: an arm that is wrong underneath stays wrong under a clean line. `look`: enlarge it and decide. `one weak sign`: nothing, unless you see it too. About one name in ten is a good drawing. If you call a named arm good, enlarge it first and write down why. We once overruled five in a row out of habit, and the scene failed.
 
@@ -31,6 +31,7 @@ Measured on that dinner: 28 drawings, 73 people, 216 different arms and hands. O
 | `full` | 21 | about 770,000 | 28, with older questions | 9, with older questions | |
 | our first try, usual helpers, ten narrow pages for each person | 45 | 3,300,000 | 23 | 5 | 4 minutes |
 
+- **The table and the next line are for arms and hands.** The neck costs about 1,000 tokens more for each person in each drawing and round, a quarter to a third (calculated from the pages below). Every level asks for it.
 - **As a rule:** 3,500 tokens for each person in each drawing with `light`, 7,000 with `normal`. A film of 73 seconds with one to three people in a shot has 63 of them: 211,000 tokens. Five minutes of the same kind: about 0.9 million for one round over the whole film, 1.7 million for `normal` (calculated, not tried). Somebody with a small subscription will notice that. The questions were written on the dinner itself, so expect a little less from a new scene.
 - **Small subscription:** `light`, only for shots with new drawings, `tokens=150000` at a time. The most doubtful arms and the drawings that stand longest come first, the rest waits for the next call. Then one `normal` round for the two or three scenes with most hands.
 - **Large subscription:** `light` after every redraw, `normal` before a scene is printed.
@@ -42,6 +43,26 @@ The usual words for a film stand in its `about.json`:
 ```json
 "checkers": {"level": "light", "tokens": 300000, "effort": "medium", "model": "sonnet", "at_once": 5}
 ```
+
+## Necks: measured, and less sure than the arms
+
+The checkers let a head pass that floated over an open collar, because nobody had asked them about necks. Now each person has one picture from the hair to the chest and eight questions. The one that finds most: *go straight down from the ear; do you stay on the neck?*
+
+Tried on 34 pictures of another film: 15 faulty necks of one man, 40 good ones of thirteen people, `light`, `only=neck`. The questions were written while looking at the same pictures.
+
+| Round | Faulty necks named, of 15 | Good necks named, of 40 |
+|---|---|---|
+| first words | 11 | 1 |
+| second words | 14 | 6 |
+| the words of today | 15 (12 before we gave the collar more weight, after this round) | 2, and one not answered |
+| the words of today, again, only ten of the hardest pictures | **0 of 5** | 0 of 5 |
+
+So one round can miss necks that another round names. What follows from it:
+
+- A faulty neck comes from the body or the costume, so it is in every drawing of that person. One is named: look at all of them.
+- Before a scene is printed, ask all necks once more (`cel swarm film FILM only=neck again`, then `run` and `judge`: what any round names counts; tried only in the self test), and look at each person once yourself, large.
+- Seven of eight faults that we planted were named (long as a pipe, beside the collar, sunk into the chest, a loose patch), with the second words. The question about the shoulder line never found a real fault, the one about the chin only signs.
+- We have not measured the neck questions on a page together with arms and hands, as `film` asks them.
 
 ## Why it is cheap now
 

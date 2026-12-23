@@ -75,7 +75,7 @@ FILM is your folder, for example `film`. All programs lie in `scripts/` of this 
 4. **Another picture or no cut.** Never cut because a shot is long or a movement is hard.
 5. **A row of poses, never one drawing on its way.** Trunk, preparation, breakdown, tail.
 6. **One place for one truth.** Colours in the cast file, times in the chart, states in the storyboard. Nothing is typed twice.
-7. **A stranger decides.** Whoever made it no longer sees it. Every arm and hand goes through `scripts/swarm.py`, again after every redraw (`references/joint-swarm.md`). Say what nobody has checked, watched or heard.
+7. **A stranger decides.** Whoever made it no longer sees it. Every arm, hand, neck goes through `scripts/swarm.py`, again after every redraw (`references/joint-swarm.md`). Say what nobody has checked, watched or heard.
 
 ## Ask the client only this
 

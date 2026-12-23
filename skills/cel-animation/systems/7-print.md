@@ -6,7 +6,7 @@
 
 1. `night.py sheet FILM`: the film as one picture for each shot. Read it like a comic.
 2. `night.py check FILM`: at most five unusual questions first, the rest one line for each kind, and one sheet with all of them (`out/questions.jpg`). None may stay without an answer. Repair it, or write the reason into `meant` in the storyboard.
-3. **The swarm.** `swarm.py film FILM`, then `run`, then `judge`: every arm and every hand of every person is looked at by small checkers who did not draw them. It says first what that costs; level and limit stand in `about.json`. A `FAULT` is drawn anew from a true pose, never mended. Again after every redraw: only what has changed is asked. `references/joint-swarm.md`.
+3. **The swarm.** `swarm.py film FILM`, then `run`, then `judge`: every arm, hand and neck of every person is looked at by small checkers who did not draw them. It says first what that costs; level and limit stand in `about.json`. A `FAULT` is drawn anew from a true pose, never mended. Again after every redraw: only what has changed is asked. `references/joint-swarm.md`.
 4. `night.py print FILM` (1920 x 1080; `"frame": [1280, 720]` in `about.json` for a quick one): only shots that have changed are made anew. In two parts at once if the computer has room.
 5. Look at the **printed file**, not at the preview: `filmcheck.py all OUT/film.mp4` runs every test once, measures every movement, makes the sheets and the form. Then `strobe.py OUT/film.mp4` (light that pumps, paper that jumps), and `filmstats.py` once for the whole film: how far is it from a studio, and why?
 6. Two readers of different make, with different pictures (below).

@@ -1,6 +1,6 @@
 ---
 name: drawing-checker
-description: "Looks at pictures of drawn arms and hands and answers one page of questions about them with letters. Give it one page from FILM/out/swarm/tasks (made by the cel-animation skill's scripts/swarm.py) and nothing else: \"Read PAGE and do exactly what it says.\" Never tell it what is wrong or who drew it."
+description: "Looks at pictures of drawn arms, hands and necks and answers one page of questions about them with letters. Give it one page from FILM/out/swarm/tasks (made by the cel-animation skill's scripts/swarm.py) and nothing else: \"Read PAGE and do exactly what it says.\" Never tell it what is wrong or who drew it."
 tools: Read, Write
 model: sonnet
 effort: medium

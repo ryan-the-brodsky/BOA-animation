@@ -19,6 +19,7 @@ STEP, STEP_WITH_ANGLE, ANGLE = 1.5, 1.25, 30      # times larger or smaller; deg
 STAY, SPREAD = .2, .45                             # share of cuts that stay in one painting; standard deviation of the lengths through their average
 STILL, SMALL_MOVE = .3, 14                         # share of a scene in which, by the plan, nothing moves; pictures that a small event lasts
 KNEE, GROUND = 2.2, .6                             # heads over the floor; heads of floor that must be seen under the middle of a shoe
+HEAD, HIGHER, LENS = .23, .3, (1.3, 11)            # metres of a head; metres somebody may stand higher or lower than the others (a kerb, a child, a hat); heads over the floor at which a camera can be, if the painting has no horizon
 SAME_SIZE, SAME_SPOT = 1.38, .35                  # two cameras of one painting: less than so many times larger, and moved by less than this part of the width
 SCENE = {'scene', 'sentence', 'kind', 'people', 'key', 'line', 'fps', 'beats', 'setups', 'lines', 'shots', 'sounds', 'music', 'note', 'states', 'meant'}
 SETUP = {'place', 'painting', 'what', 'heads', 'angle', 'master', 'close', 'favours', 'aside', 'line', 'camera', 'people', 'things', 'light', 'blur', 'depth', 'state', 'effects', 'wind', 'still', 'note'}
@@ -115,6 +116,47 @@ def behind_a_counter(home, setup, shot, who):
     except Exception: return False                             # no such place yet: the question stays
 
 
+def on_the_floor(row, states):
+    """Does this person stand on the common floor? Who sits, kneels, lies, flies, or "stands on the stairs" does not."""
+    how = str(states.get(row['who'], {}).get('posture', '')).lower()
+    return 'stand' in how and (' on ' not in how or 'floor' in how or 'ground' in how)
+
+
+def floors(home, setup, shot, states):
+    """Who stands on the same floor and is about as tall has the eyes at the height of the camera, near or far. So for everybody (feet - horizon) / head is the same number: the height of the camera in heads.
+    [(who, metres higher than the others, times too tall, how many stand there)]"""
+    rows = [q for q in {q['who']: q for q in reversed(rows_of(setup, shot, 'people', 'who'))}.values() if 'stands' in q and on_the_floor(q, states)]
+    if len(rows) < 2: return []
+    eye = high = None
+    sys.path[:0] = [str(Path(__file__).resolve().parent)]
+    try:
+        from night import film as machine
+        place = machine.Place(home, painting(setup))
+        if not place.missing: eye, high = place.eye, place.head
+    except Exception: pass                                     # no such place yet, or no packages: then the form alone
+    size, cam = {}, setup.get('camera')
+    for q in rows:
+        k = q.get('size') or (high / float(q.get('away', 1)) if high else setup['heads'].get(q['who'], 0) * cam[2] * 9 / 16 if isinstance(cam, list) else 0)
+        if k: size[q['who']] = k
+    feet_at = {q['who']: q['stands'][1] for q in rows if q['who'] in size}; who = sorted(size, key=size.get)
+    if len(who) < 2: return []
+    middle = lambda v: sorted(v)[len(v) // 2] if len(v) % 2 else sum(sorted(v)[len(v) // 2 - 1:len(v) // 2 + 1]) / 2
+    if eye is None:                                            # no horizon: is there any camera that could see these people on one floor?
+        pairs = [(a, b) for i, a in enumerate(who) for b in who[i + 1:]]; level = 1.6 / HEAD
+        fits = lambda a, b: LENS[0] < (feet_at[b] - feet_at[a]) / (size[b] - size[a]) < LENS[1] if size[b] > 1.15 * size[a] else abs(feet_at[a] - feet_at[b]) * HEAD < HIGHER * size[a]
+        wrong = [p for p in pairs if not fits(*p)]
+        if not wrong: return []
+        eyes = {w: feet_at[w] - level * size[w] for w in who}; odd = max(who, key=lambda w: (sum(w in p for p in wrong), -eyes[w]))      # of two, the higher one is asked
+        eye = middle([eyes[w] for w in who if w != odd])       # the usual camera: as high as the eyes of the others
+    camera = {w: (feet_at[w] - eye) / size[w] for w in who}; left, out = list(who), []
+    while len(left) > 1:                                       # the one who fits least is named and taken out, then the others are compared
+        usual = {w: middle([camera[v] for v in left if v != w]) for w in left}
+        odd = max(left, key=lambda w: abs(camera[w] - (usual[w] if len(left) > 2 else 1.5 / HEAD)))      # of two, the one whom a camera at the usual height does not see like this
+        if abs(usual[odd] - camera[odd]) * HEAD <= HIGHER: break
+        out.append((odd, (usual[odd] - camera[odd]) * HEAD, usual[odd] / camera[odd] if camera[odd] > .5 else 9, len(who))); left.remove(odd)
+    return out
+
+
 def seen_by(setup, shot):
     """Where the camera of a shot ends."""
     return shot.get('to') or setup.get('camera')
@@ -126,7 +168,7 @@ def check(path):
     fault = lambda where, text: out.append(('FAULT', where, text))
     look = lambda where, text: out.append(('LOOK', where, text))
     lines = b.get('lines', []); main = [s for s in shots if not S[s['setup']].get('aside')]
-    seconds = lambda s: (s['stop'] - s['first']) / fps
+    seconds = lambda s: (s['stop'] - s['first']) / fps; stood = set()
 
     for i, s in enumerate(shots):
         n = f"{i + 1} {s['setup']}"; new = S[s['setup']]; at = s['first']; t = seconds(s)
@@ -161,6 +203,11 @@ def check(path):
         for who, high in feet(new, s):
             if behind_a_counter(Path(path).resolve().parent.parent, new, s, who): continue
             fault(n, f'the lower edge cuts the {"feet" if high > -.6 else "shin"} of {who}. Show whole shoes with ground under them (look lower, for example "camera": [{seen_by(new, s)[0]:g}, {seen_by(new, s)[1] + (GROUND - high) * new["heads"][who] * new["camera"][2] * 9 / 16 + 3:.0f}, {seen_by(new, s)[2]:g}], or wider), or cut above the knee')
+        for who, up, tall, more in floors(Path(path).resolve().parent.parent, new, s, ledger(b)[1](at + 2)) + floors(Path(path).resolve().parent.parent, new, s, ledger(b)[1](s['stop'] - 1)):
+            if (who, s['setup']) in stood: continue
+            stood.add((who, s['setup'])); others = 'the others' if more > 2 else 'the other'; times = f'{tall:.1f} times as tall' if tall < 5 else 'far too tall'
+            look(n, f'{who} stands {up:.1f} m higher than {others} or is {times}: is there something under these feet? If yes, say so in "states": "posture": "stands on the stairs". If not, change "stands" or "away"' if up > 0 else
+                 f'{who} stands {-up:.1f} m lower than {others} or is only {tall:.1f} times as tall: does the floor go down there? If yes, say so in "states": "posture": "stands on the lower step". If not, change "stands" or "away"')
         # 5 length; 6 inside a sentence
         if t < 2 and why not in ('BLOW', 'LOOK', 'ACTION'): fault(n, f'{t:.1f} s is under 2 s')
         for l in lines:

@@ -28,6 +28,7 @@ These faults lie between two shots. Each picture is right, so nobody who looks a
 
 | Test | Who |
 |---|---|
+| Somebody stands higher or lower than the others, as if on another floor. Who really does gets it into `posture`: "stands on the stairs" | `board.py check` |
 | `from` is what the ledger says at that moment | `board.py check` |
 | One thing is not in two people's hands | `board.py check` |
 | Everybody in a picture has a state | `board.py check` |

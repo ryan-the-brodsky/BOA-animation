@@ -127,18 +127,23 @@ def main(d):
     (f / "joints.json").write_text(json.dumps(J))
     code, said = ask("make", f)
     book = json.loads((f / "asked.json").read_text())
-    check("every arm and every hand of every person once, and the same drawing not twice", code == 0 and len(book) == 12 and sum(b["also"] == ["two"] for b in book) == 4, (said, [(b["file"], b["also"]) for b in book]))
+    check("every arm, hand and neck of every person once, and the same drawing not twice", code == 0 and len(book) == 15 and sum(b["also"] == ["two"] for b in book) == 5 and sum(b["kind"] == "neck" for b in book) == 3, (said, [(b["file"], b["also"]) for b in book]))
     check("one page for each person, and the price before anything starts", "2 pages for 2 checkers" in said and "tokens" in said and not asked(), said)
     cuts = {(b["key"], b["kind"]): cv2.imread(str(f / "cuts" / b["file"])) for b in book}
     check("the whole shoulder and the finger tips are in every picture of an arm", all(seen(i, SHOULDER) and seen(i, TIP) for (_, k), i in cuts.items() if k == "arm"), [k for k, i in cuts.items() if k[1] == "arm" and not (seen(i, SHOULDER) and seen(i, TIP))])
     check("the hand is in every picture of a hand", all(seen(i, TIP) for (_, k), i in cuts.items() if k == "hand"))
+    check("hair, chin and both shoulders are in every picture of a neck", all(seen(i, SHOULDER) and i.shape[0] > 400 for (_, k), i in cuts.items() if k == "neck"), {k: i.shape for k, i in cuts.items()})
     page = (f / "tasks" / "r1a-ann.md").read_text()
+    check("the page asks about the neck too", "## Questions for the pictures whose name ends with neck" in page and "- ann-one-neck: " in page and "(ann's neck)" in page, page[-900:])
     check("the page says whose arm, from which side, and where its hand lies", "ann's right arm; this arm comes from the left side, its hand is about" in page and "ann's left hand; its sleeve comes from the right side" in page, page[-900:])
 
     # checkers and judge
     plant.write_text(json.dumps({
         "ann-one-right-arm": {"forearm": "half of that or less", "cuff": "it lies beside that end"},              # two strong signs
         "ann-one-left-arm": {"elbow": "a wide bow"},                                                              # one strong sign
+        "ann-one-neck": {"below_ear": "only a wedge of skin", "collar": "it stands off"},                          # a strong sign and one that is worth a look
+        "ann-two-neck": {"collar": "it stands off"},
+        "ben-one-neck": {"chin": "the edge of the collar"},
         "ann-two-right-hand": {"lie": "bend another way"},                                                        # one weak sign
         "ben-one-left-hand": {"faces": "back", "points": "down", "thumb": "to the left edge"}}))                   # the back of a hand that hangs, thumb at the left edge: a left one
     code, said = ask("run", f, "effort=low", "at_once=2")
@@ -150,6 +155,7 @@ def main(d):
     code, said = ask("judge", f)
     r = result(f)
     check("two strong signs are a fault, one is worth a look, a weak one stays a sign", code == 1 and [r[k]["state"] for k in (("one", "ann", "right"), ("one", "ann", "left"), ("two", "ann", "right"))] == ["FAULT", "look", "one weak sign"], r)
+    check("a neck is judged by itself, not with the arms", [r[k]["state"] for k in (("one", "ann", "neck"), ("two", "ann", "neck"), ("one", "ben", "neck"))] == ["FAULT", "look", "one weak sign"] and "2 arms" not in said and "8 arms and 4 necks" in said, (said, r))
     check("a forearm that is too short is measured without a reader, and alone it is only a sign", r[("one", "ben", "right")]["state"] == "one weak sign" and "of the upper arm" in r[("one", "ben", "right")]["signs"], r)
     check("the same drawing in another picture is named with it", r[("one", "ben", "right")]["also"] == "two" and ("two", "ben", "right") not in r, r)
     check("a left hand on the left arm is right", ("one", "ben", "left") not in r, r)
@@ -162,13 +168,45 @@ def main(d):
     code, said = ask("make", f, "normal")
     book = json.loads((f / "asked.json").read_text())
     again = [b for b in book if b["round"] == 2]
-    check("after a repair only what looks different is asked, in two rounds", {("ben-two-right", "arm"), ("ben-two-right", "hand")} <= {(b["key"], b["kind"]) for b in again} and len(again) <= 3 and all(b["pages"] == ["r2a-ben", "r2b-ben"] for b in again), (said, [(b["key"], b["kind"], b["pages"]) for b in again]))
+    check("after a repair only what looks different is asked, in two rounds", {("ben-two-right", "arm"), ("ben-two-right", "hand")} <= {(b["key"], b["kind"]) for b in again} and len(again) <= 4 and all(b["pages"] == ["r2a-ben", "r2b-ben"] for b in again), (said, [(b["key"], b["kind"], b["pages"]) for b in again]))
     plant.write_text(json.dumps({"ben-two-right-hand": {"faces": "back", "points": "down", "thumb": "to the left edge"}, "r2b-ben ben-two-right-arm": {"cuff": "it lies beside that end"}}))
     ask("run", f)
     code, said = ask("judge", f)
     r = result(f)
     check("three plain answers show a left hand on the right arm", "looks like a left hand on the right arm" in r[("two", "ben", "right")]["signs"] and r[("two", "ben", "right")]["state"] == "FAULT", r)
     check("one of two rounds is enough to be named", r[("two", "ben", "right")]["checkers"] == "2" and "it lies beside that end" in r[("two", "ben", "right")]["signs"], r)
+
+    # necks alone: people share a page. A neck that is known is measured
+    q = d / "necks"
+    ask("new", q, d / "own" / "one.png", d / "own" / "two.png")
+    swarm.write_rows(q, R)
+    N = json.loads(json.dumps(J))
+    N["one"]["ann"].update(neck_l=[222, 160], neck_r=[238, 160], right=None, left=None)                            # thinner than a third of the head, and nobody knows the shoulders
+    N["two"]["ben"].update(chin=[640, 690])                                                                        # the neck lies below the picture
+    (q / "joints.json").write_text(json.dumps(N))
+    code, said = ask("make", q, "only=neck")
+    book = json.loads((q / "asked.json").read_text())
+    page = (q / "tasks" / "r1a-necks.md").read_text()
+    check("only=neck: one page for all people, and nothing else is asked", code == 0 and {b["kind"] for b in book} == {"neck"} and len(book) == 3 and "1 pages for 1 checkers" in said and "of 2 people" in page and "(ben's neck; somebody in blue)" in page and "arms are not" not in said, (said, page[-500:]))
+    plant.write_text("{}")
+    ask("run", q)
+    ask("judge", q)
+    r = result(q)
+    check("a neck as thin as a stick is measured without a reader", r[("one", "ann", "neck")]["state"] == "one weak sign" and "heads wide" in r[("one", "ann", "neck")]["signs"], r)
+    code, said = ask("make", q, "only=neck")
+    check("the same necks are not asked twice by themselves", "0 necks to look at" in said, said)
+    code, said = ask("make", q, "only=neck", "again")
+    check("again: the same necks once more, on a new page", "3 necks to look at" in said and (q / "tasks" / "r2a-necks.md").exists() and (q / "answers" / "r1a-necks.json").exists(), said)
+    plant.write_text(json.dumps({"r2a-necks ann-two-neck": {"below_ear": "only a wedge of skin"}}))
+    ask("run", q)
+    ask("make", q, "only=neck", "again")
+    check("and a third time", (q / "tasks" / "r3a-necks.md").exists() and len(json.loads((q / "asked.json").read_text())) == 3)
+    plant.write_text("{}")
+    ask("run", q)
+    ask("judge", q)
+    r = result(q)
+    check("what one of the rounds has named stays named", r[("two", "ann", "neck")]["state"] == "look" and r[("two", "ann", "neck")]["checkers"] == "1", r)
+    check("a kind that does not exist is refused", ask("make", q, "only=foot")[0] == 2)
 
     # a limit, missing answers, levels, wrong words
     g = d / "limit"
@@ -179,7 +217,7 @@ def main(d):
     book = json.loads((g / "asked.json").read_text())
     check("the limit: the most doubtful arm goes first, the rest waits and is named", {b["key"] for b in book} == {"ben-one-right"} and "more wait" in said, (said, [b["key"] for b in book]))
     code, said = ask("make", g, "tokens=1000000", "normal")
-    check("the next call brings the rest", len(json.loads((g / "asked.json").read_text())) >= 14 and "more wait" not in said, said)
+    check("the next call brings the rest", len(json.loads((g / "asked.json").read_text())) >= 17 and "more wait" not in said, said)
     a, b = ((g / "tasks" / f"r2{x}-ann.md").read_text() for x in "ab")
     order = lambda t: re.findall(r"^- (\S+-arm): ", t, re.M)
     check("the second round sees the pictures in another order and does not know of the first", len(order(a)) == 4 and order(b) == order(a)[::-1] and "r2a" not in b, (order(a), order(b)))
@@ -217,7 +255,7 @@ def main(d):
     got = swarm.joints(p, swarm.rows(p))
     check("points from the ruler lie where they were drawn", code == 0 and max(swarm.far(got["one", "ann"][s][j], J["one"]["ann"][s][j]) for s in swarm.SIDES for j in swarm.JOINTS) < 1.5 and got["one", "ben"]["right"]["wrist"] is None, got)
     code, said = ask("make", p)
-    check("and the arms are cut out by them", code == 0 and len(json.loads((p / "asked.json").read_text())) == 8, said)
+    check("and the arms are cut out by them", code == 0 and len(json.loads((p / "asked.json").read_text())) == 10, said)
 
     # a film made with this skill: pictures and joints by themselves
     home = d / "example"

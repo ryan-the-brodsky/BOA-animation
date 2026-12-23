@@ -33,6 +33,29 @@ def words(b, folder):
     return out.getvalue()
 
 
+def floor(clean, home):
+    """Everybody on one floor: near and far, with the horizon of a painting and without, and the exceptions."""
+    (home / "boards").mkdir(parents=True); (home / "places").mkdir()
+    up = clean["states"]["start"]["ben"]
+
+    def said(with_place, *people, **states):
+        for f in (home / "places").glob("*.json"): f.unlink()
+        if with_place: shutil.copy(FILM / "places" / "stop_wide.json", home / "places")
+        b = copy.deepcopy(clean); a = b["setups"]["A"]; b["states"] = {"start": {w: {**up, "posture": states.get(w, "stands")} for w in ("ann", "ben", *(q[0] for q in people))}, "changes": []}
+        a["people"] = [{"who": w, "take": w, "stands": [1000 + 700 * i, y], "away": away} for i, (w, y, away) in enumerate(people)]; a["heads"] = {w: 204.9 / away / (3780 * 9 / 16) for w, _, away in people}
+        for s in b["shots"]: s.pop("people", None)
+        return [x for x in words(b, home / "boards").splitlines() if "stands 0" in x or "stands 1" in x or "stands 2" in x]
+    far = lambda away, lift=0: round(702 + 1203 / away - lift * 204.9 / .23 / away)      # the floor of this painting, "away" times as far; lift in metres
+    for place in (True, False):
+        how = "with the horizon of the painting" if place else "without a horizon"
+        ok(f"near and far on one floor, {how}: no word", not said(place, ("ann", 1905, 1), ("ben", far(2), 2), ("cleo", far(1.4), 1.4)), said(place, ("ann", 1905, 1), ("ben", far(2), 2), ("cleo", far(1.4), 1.4)))
+        q = said(place, ("ann", 1905, 1), ("ben", far(1.5, .9), 1.5), ("cleo", 1905, 1), ("dora", 1890, 1)); ok(f"found, {how}: one of four stands 0.9 m higher", len(q) == 1 and "ben stands 0.9 m higher than the others" in q[0] and "3.0 times as tall" in q[0] or not place and len(q) == 1 and "ben stands" in q[0] and "higher" in q[0], q)
+        q = said(place, ("ann", 1905, 1), ("ben", 1905 - 700, 1)); ok(f"found, {how}: one of two, equally large", len(q) == 1 and "ben stands 0.8 m higher than the other " in q[0], q)
+    q = said(True, ("ann", 1905, 1), ("ben", 1905, 2)); ok("found: somebody far away with the feet of somebody near", len(q) == 1 and "ben stands" in q[0] and "lower" in q[0], q)
+    for how in ("sits", "kneels", "stands on the stairs", "flies"): ok(f"who {how} is not asked", not said(True, ("ann", 1905, 1), ("ben", 1205, 1), ben=how), said(True, ("ann", 1905, 1), ("ben", 1205, 1), ben=how))
+    ok("who stands on the floor is asked", len(said(True, ("ann", 1905, 1), ("ben", 1205, 1), ben="stands on the floor")) == 1)
+
+
 def boards(folder):
     clean = json.loads((FILM / "boards" / "1-stop.json").read_text(encoding="utf-8"))
     ok("the board of the example has no fault", "FAULT" not in words(clean, folder) and "REFUSED" not in words(clean, folder), words(clean, folder))
@@ -71,6 +94,7 @@ def boards(folder):
     low = copy.deepcopy(b); low["setups"]["A"].update(camera=[float(x) for x in number.split(",")]); ok("the camera that the program proposes shows the shoes", "edge cuts" in said and "edge cuts" not in words(low, folder), said)
     b["meant"] = {"edge cuts the feet": "the puddle he stands in is seen in the next picture"}; said = words(b, folder); ok("an exception of the scene with a reason is no fault, and is printed", "MEANT" in said and "FAULT" not in said and "puddle" in said, said)
     b["meant"] = {"edge cuts the feet": "fine"}; ok("\"fine\" is no reason", "REFUSED" in words(b, folder))
+    floor(clean, Path(folder) / "floor")
     b = copy.deepcopy(clean); b.update(meant={"ping-pong": "they really play a game of tennis"}); ok("found: a reason for something that is not there", "Take the row away" in words(b, folder))
     b = copy.deepcopy(clean); f = 3 * [0]
     b["shots"][-1]["stop"] += 24 * 60; b["shots"][-1]["alive"] = [[k, "something"] for k in range(500, 640 + 24 * 60, 72)]; said = words(b, folder); ok("long pictures in which something happens are no fault", "average shot" in said and not any("average shot" in l and "FAULT" in l for l in said.splitlines()), said)
