@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests the film machine and the person tool on the small film in scripts/test-film (its people are only for the test, never a norm for drawing): numbers, pictures, a small print, and planted faults that the checks must find.
 
-  selftest_night.py [--keep FOLDER]     under a minute. Needs numpy, skia-python and ffmpeg. It works on a copy. --keep leaves the small film and its sheet there"""
+  selftest_night.py [--keep FOLDER]     about a minute. Needs numpy, skia-python and ffmpeg. It works on a copy. --keep leaves the small film and its sheet there"""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()
 import copy
@@ -458,8 +458,8 @@ def life(home):
         return print(f"  not tested: places that live ({e})")
     w = L.Wind("yard", .5)
     t = np.arange(0, 240, 1 / 24)
-    near, far = w(t), w(t, 14.)
-    ok("the wind is calm half of the time, a gust comes at least every ten seconds, and it is two seconds later fourteen metres away",
+    near, far = w(t), w(t, 2 * L.SPEED)
+    ok("the wind is calm half of the time, a gust comes at least every ten seconds, and it is two seconds later where the wind needs two seconds to",
        .45 < (near < .1).mean() < .85 and all(near[i:i + 240].max() > .3 for i in range(0, len(t) - 240, 48)) and np.abs(near[:-48] - far[48:]).max() < 1e-6, ((near < .1).mean(), near.max()))
     ph = [(q, i) for q in (0., .33, .67, 1.) for i in range(3)]
     for start in (0, 7):
@@ -493,11 +493,15 @@ def life(home):
     ok("a gust is a new drawing of the tree, not the old one moved", slid > .5 * apart > 0, slid / max(apart, 1))
 
     row = {"shot": "91", "place": "yard_wide", "frames": 96, "camera": [960, 540, 1920]}
-    F = film.Film(home, {"title": "yard", "shots": [row, {**row, "shot": "92", "still": True}, {**row, "shot": "93", "state": {"wind": 0}}]})
+    talks = {**row, "shot": "94", "people": [{"who": "mira", "stands": [1500, 982], "away": .985}], "says": [{"who": "mira", "says": "On the table. Gently.", "at": 30}]}
+    F = film.Film(home, {"title": "yard", "voices": json.loads((home / "film.json").read_text(encoding="utf-8")).get("voices", {}), "shots": [talks, row, {**row, "shot": "92", "still": True}, {**row, "shot": "93", "state": {"wind": 0}}]})
     keys = {n: [F.shot(n).arrange(.25).key(f) for f in range(96)] for n in ("91", "92", "93")}
     new = {n: sum(a != b for a, b in zip(k, k[1:])) for n, k in keys.items()}
     level = lambda n: max(q.row["phases"][q.key(f)][0] for q in F.shot(n).items if isinstance(q, film.Alive) and q.row["kind"] == "tree" for f in range(96))
     ok("it lives without a word: more than eight new drawings a second, no more than twelve; \"still\" stops it, \"wind\": 0 keeps the trees calm", 32 <= new["91"] <= 48 and new["92"] == 0 and level("93") == 0 < level("91"), (new, level("91"), level("93")))
+    s = F.shot("94").arrange(.25)
+    behind = [q for q in s.items if isinstance(q, film.Alive) and q.quiet()]
+    ok("the tree behind a speaking face keeps still, the others do not", 0 < len(behind) < 4 and all(len({q.key(f) for f in range(min(q.quiet()) + 12, max(q.quiet()))}) == 1 for q in behind if q.row["kind"] == "tree"), [(q.name, [q.key(f) for f in sorted(q.quiet())]) for q in behind])
     a, b = (picture(F.shot("91"), f) for f in (0, 60))
     ok("and one sees it", (np.abs(a - b).max(2) > 12).mean() > .004, (np.abs(a - b).max(2) > 12).mean())
 

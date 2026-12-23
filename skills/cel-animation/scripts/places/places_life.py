@@ -56,13 +56,13 @@ def grass(a, V, q, turn, way):
 
 
 def cloth(a, V, q, turn, way):
-    """edge: the hanging rim of an awning. sheet: washing on its line. curtain: it swells into the room."""
+    """edge: the hanging rim of an awning. sheet: washing on its line. curtain: it swells before the window, and hardly into the room, where a kettle stands."""
     R = a['R']; p = (V - a['at']) @ R; x, y, z = p.T; v = np.clip((a['top'] - z) / a['long'], 0, 1.3); w = way @ R; t = TAU * turn / TURNS; k = a['kind']
     if k == 'edge': n = np.sin(TAU * x / 1.15 - t * np.sign(w[0] or 1)) + .45 * np.sin(TAU * x / .52 - t + 1); g = (.014 + .062 * q) * v; y = y + g * n - .05 * q * v; z = z + a['long'] * v * q * (.10 + .10 * n); x = x + .05 * q * v * w[0]
     if k == 'sheet':
         s = np.sign(w[1] or 1) * max(abs(w[1]), .45); th = s * (q * (.62 + .20 * np.cos(1.3 * x - t)) * (.75 + .25 * v) + (.10 + .20 * q) * np.sin(TAU * .55 * v - t + 1.2 * x)); r = v * a['long']; y = y + r * np.sin(th); z = a['top'] - r * np.cos(th)
     if k == 'curtain':
-        s = np.sign(x) + (x == 0); f = v ** 1.15; b = np.sin(np.pi * np.clip(v, 0, 1) * .62) ** 1.4; y = y - q * (.22 + .05 * np.cos(4 * v - t + s)) * b - (.010 + .02 * q) * f * (1 + np.sin(3.1 * v * 2 - t + 5 * x)); x = x - s * (.15 * q * b + (.006 + .012 * q) * f * np.sin(4.4 * v - t))
+        s = np.sign(x) + (x == 0); f = v ** 1.15; b = np.sin(np.pi * np.clip(v, 0, 1) * .62) ** 1.4; y = y - q * (.16 + .04 * np.cos(4 * v - t + s)) * b * np.clip(1 - v, 0, 1) - (.004 + .008 * q) * f * (1 + np.sin(3.1 * v * 2 - t + 5 * x)); x = x - s * (.15 * q * b + (.006 + .012 * q) * f * np.sin(4.4 * v - t))
     return a['at'] + np.stack([x, y, z], 1) @ R.T
 
 

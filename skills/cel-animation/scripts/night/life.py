@@ -1,13 +1,13 @@
 """What lives by itself in a place: one wind for the whole shot, and the phases of trees, grass, cloth and water that it plays.
 
-The wind is calm, and every few seconds a gust comes. It crosses the ground at 7 m a second, so what stands to windward moves first. Trees, leaves and smoke of a shot all go with the same wind. The
+The wind is calm, and every few seconds a gust comes. It crosses the ground at 9 m a second, so what stands to windward moves first. Trees, leaves and smoke of a shot all go with the same wind. The
 first gust comes early, so that a short shot lives too. No two gusts are alike. A phase is held for two to four pictures in a gust, much longer when it is calm, and nobody changes in step with the others.
 Which phase lies there when is worked out for the whole shot before the first picture is painted; so the same film is printed twice alike."""
 import numpy as np
 
 from .acting import hash_of
 
-SPEED, GAP, LONG = 7., (3.6, 6.8), (1.5, 2.8)                   # metres a second; from one gust to the next, and how long each lasts, in seconds
+SPEED, GAP, LONG = 9., (4.2, 7.6), (1.5, 2.8)                   # metres a second; from one gust to the next, and how long each lasts, in seconds
 SLOW = dict(tree=(.22, .55), bush=(.12, .35), grass=(.08, .30), edge=(.05, .25), sheet=(.12, .45), curtain=(.30, .80))        # how fast each kind gives way, and comes back
 HOLD = dict(tree=((4, 6), (4, 4, 6, 2), (4, 4, 2, 6)), bush=((4, 6), (4, 4, 2, 6), (4, 2, 4)), grass=((4, 6), (4, 4, 6), (4, 2, 4)), edge=((4, 6), (4, 2, 4), (2, 4, 2)),
             sheet=((4, 6), (4, 4, 6), (4, 2, 4)), curtain=((6, 8), (6, 4, 6), (4, 6)))      # pictures for each phase, one of these: in a light wind, a fresh one, a strong one. All on twos
@@ -40,9 +40,10 @@ def words(row, place):
     return float(own.get("wind", own.get("force", .5))), bool(own.get("still", False))
 
 
-def play(kind, phases, n, start, fps, wind, along, name, quiet=(), many=1):
+def play(kind, phases, n, start, fps, wind, along, name, quiet=(), many=1, taken=None):
     """The number of the phase for every picture of a shot, or None where it is not seen. quiet: pictures on which it has to keep still, because somebody speaks before it.
     many: how much lives in this picture. The more there is, the longer each one rests, or a park would be restless.
+    taken: how many others change on each picture. Of a few moments that would do, the one is taken at which nobody else moves: so little is enough to keep a picture alive.
     Everything changes on twos, on the same pictures of the film; how long one phase stays is never the same for long, or it would be a clock."""
     r, lead, on = np.random.default_rng(hash_of(f"{name} {start}")), 3 * fps, start % 2
     out, f = [], -on - 2 * int(r.integers(0, 4))
@@ -68,6 +69,7 @@ def play(kind, phases, n, start, fps, wind, along, name, quiet=(), many=1):
             f += long + 2 * int(r.integers(5 * fps, 9 * fps))
         return out
     blows, give, back = wind((start + np.arange(-lead, n + 1)) / fps, along), *(1 / (s * fps) for s in SLOW[kind])
+    free = lambda hold: min((hold() for _ in range(4)), key=lambda j: taken[f + j] if taken is not None and 0 <= f + j < len(taken) else 0)
     lv, felt = 0., []
     for w in blows:                                            # a crown is heavy: it gives way slowly and comes back more slowly
         lv += (w - lv) * min(1., give if w > lv else back)
@@ -80,7 +82,7 @@ def play(kind, phases, n, start, fps, wind, along, name, quiet=(), many=1):
         if near != at and abs(levels[near] - felt[f + lead]) + .05 < abs(levels[at] - felt[f + lead]):
             at += 1 if near > at else -1                       # never two steps at once: that would be a jump
         at = max(0, min(at, old - 1)) if silent else at
-        hold = int(r.choice(HOLD[kind][min(2, (at - 1) * 3 // max(1, len(levels) - 1))])) if at else 2 * int(r.integers(5, 12) * min(max(1., many / 6), 2.5))
+        hold = free(lambda: int(r.choice(HOLD[kind][min(2, (at - 1) * 3 // max(1, len(levels) - 1))]))) if at else free(lambda: 2 * int(r.integers(5, 12) * min(max(.6, (many / 11) ** 1.5), 1.6) * (1.8 if kind == "grass" else 1)))
         if at == 0:                                            # calm. A gust that comes in the meantime is not slept through
             hold = next((j for j in range(4 if old else 2, hold, 2) if f + j < n and nearest(f + j)), hold)
         out += [(f + j, find[levels[at], turn]) for j in range(hold)]

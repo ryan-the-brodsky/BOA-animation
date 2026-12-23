@@ -232,10 +232,17 @@ class Alive(Item):
         return out
 
     def key(self, f):
-        if self.now is None:
-            s, q = self.shot, self.row
-            self.now = life.play(q["kind"], [tuple(v) for v in q["phases"]], s.n, s.start % 2, s.film.fps, s.wind, q.get("along", 0.), f"{s.place.name} {s.name} {self.name}", self.quiet(), sum(isinstance(p, Alive) for p in s.items or ()))
+        if self.now is None:                                   # all at once and always in this order: each looks for a moment at which nobody else moves
+            all_ = [p for p in self.shot.items or () if isinstance(p, Alive)]
+            taken = np.zeros(self.shot.n)
+            for p in all_ if self in all_ else [self]:
+                p.plan(len(all_), taken)
+                taken[1:] += [a != b for a, b in zip(p.now, p.now[1:])]
         return self.now[min(max(f, 0), len(self.now) - 1)]
+
+    def plan(self, many, taken):
+        s, q = self.shot, self.row
+        self.now = life.play(q["kind"], [tuple(v) for v in q["phases"]], s.n, s.start % 2, s.film.fps, s.wind, q.get("along", 0.), f"{s.place.name} {s.name} {self.name}", self.quiet(), many, taken)
 
     def _paint_all(self):
         q, s = self.row, self.shot
