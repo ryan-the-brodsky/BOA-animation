@@ -73,7 +73,7 @@ class Piece:
 
 def pieces(p, c, lay, way):
     """All that lives and is seen by this camera. Small far things become one piece for each part of the picture; the meadow is cut into five strips, so a gust can cross it."""
-    G, e = p.G, c['eye']; W, H = c['W'], c['H']; k = W / 3840 if W < 3840 else 1; out, small = [], {}; nt = len(G['T']); see = lambda V: (lambda q, z: np.stack([e.cx + q @ c['r3'] * e.k / z, e.cy - q[:, 2] * e.k / z, z], 1))(V - np.array(e.at), np.maximum((V - np.array(e.at)) @ c['f3'], .05))
+    G, e = p.G, c['eye']; W, H = c['W'], c['H']; k = c['one'] / 3840; out, small = [], {}; nt = len(G['T']); see = lambda V: (lambda q, z: np.stack([e.cx + q @ c['r3'] * e.k / z, e.cy - q[:, 2] * e.k / z, z], 1))(V - np.array(e.at), np.maximum((V - np.array(e.at)) @ c['f3'], .05))
     for a in G['alive']:
         nm = lay[a['thing']]
         if nm is None or nm == 'people' or a['kind'] not in STRONG and a['kind'] != 'water': continue
@@ -85,10 +85,10 @@ def pieces(p, c, lay, way):
                 m = near & (np.floor(q[:, 0] / W * n).clip(0, n - 1) == i)
                 if m.sum() > 12: mask = np.zeros(nt, bool); mask[a['t'][0]:a['t'][1]] = m; b = S[np.unique(T[m])]; out.append(Piece('grass', nm, [a], mask, [b[:, 0].min(), b[:, 1].min(), b[:, 0].max(), b[:, 1].max()], float(np.median(b[:, 2])), float((V[np.unique(T[m])] @ way).mean())))
             continue
-        S = S[S[:, 2] > .3]
+        S = S[S[:, 2] > .3]; l_, r_ = (lambda q: (q[0], q[0] + q[1]))(c['beyond'].get(nm, (0, W)))
         if len(S) < 3: continue
         b = [S[:, 0].min(), S[:, 1].min(), S[:, 0].max(), S[:, 1].max()]
-        if b[2] < 0 or b[0] > W or b[3] < 0 or b[1] > H or b[3] - b[1] < 26 * k or b[2] - b[0] < 26 * k: continue
+        if b[2] < l_ or b[0] > r_ or b[3] < 0 or b[1] > H or b[3] - b[1] < 26 * k or b[2] - b[0] < 26 * k: continue
         mask = np.zeros(nt, bool); mask[a['t'][0]:a['t'][1]] = True; q = Piece(a['kind'], nm, [a], mask, b, float(np.median(S[:, 2])), float((V @ way).mean()))
         if a['kind'] in ('tree', 'bush') and b[2] - b[0] < 520 * k: small.setdefault((nm, a['kind'], int((b[0] + b[2]) / 2 // (760 * k)), int(q.far // 30)), []).append(q)
         else: out.append(q)
@@ -96,17 +96,20 @@ def pieces(p, c, lay, way):
     return sorted(out, key=lambda q: -q.far)
 
 
-def paint(p, c, sc, lay, out, ss, put=None):
-    """{layer: the layer without what lives}, and the rows for the film machine, each with a strip of its phases. put(number, strip) saves a strip at once and answers with the words for its row: all of them together are too much for the memory."""
+def paint(p, c, sc, lay, out, ss, ground, put=None):
+    """{layer: the layer without what lives}, and the rows for the film machine, each with a strip of its phases. ground(back): the copy of the ground that lies over the back. put: a Saver."""
     import places_paint as P
-    G, e = p.G, c['eye']; force, w2 = wind(p.plan); c['f3'], c['r3'] = np.array([*c['f'], 0.]), np.array([*c['r'], 0.]); W, H = c['W'], c['H']; k = W / 3840 if W < 3840 else 1
+    G, e = p.G, c['eye']; force, w2 = wind(p.plan); c['f3'], c['r3'] = np.array([*c['f'], 0.]), np.array([*c['r'], 0.]); W, H = c['W'], c['H']; k = c['one'] / 3840; span = lambda nm: (lambda q: (q[0], q[0] + q[1]))(c['beyond'].get(nm, (0, W)))
     a_, b_ = w2 @ c['r'], w2 @ c['f']; way = (c['r3'] * np.sign(a_ or 1) * max(abs(a_), .62) + c['f3'] * b_ * .8); way /= np.linalg.norm(way)      # it always blows a little across the picture, or nobody would see it
     Q = pieces(p, c, lay, np.array([*w2, 0.])); living = np.any([q.mask for q in Q], 0) if Q else np.zeros(len(G['T']), bool); in_ = lambda *n: np.array([x in n for x in lay])[G['thing']]; group = lambda nm: ('back', 'ground') if nm in ('back', 'ground') else (nm,)
     bare, rows = {}, []; base_V, base_F = G['V'], G['F']; V, F = base_V.copy(), base_F.copy(); names = {}
     for q in Q:                                                      # first the layer as it is without them
-        g = group(q.layer); pad = 12 * k; x0, y0, x1, y1 = [int(v) for v in (max(0, q.box[0] - pad), max(0, q.box[1] - pad), min(W, q.box[2] + pad), min(H, q.box[3] + pad))]
+        g = group(q.layer); pad = 12 * k; l_, r_ = span(q.layer); x0, y0, x1, y1 = [int(v) for v in (max(l_, q.box[0] - pad), max(0, q.box[1] - pad), min(r_, q.box[2] + pad), min(H, q.box[3] + pad))]
         if x1 - x0 < 4 or y1 - y0 < 4: continue
-        nm = g[0]; bare.setdefault(nm, out[nm].copy()); bare[nm][y0:y1, x0:x1] = sc.paint(P.window(e, x0, y0, x1 - x0, y1 - y0), in_(*g) & ~living, ss, calm=s_calm(p, c, nm))
+        nm = g[0]; bare[nm] = bare[nm] if nm in bare else put.read(nm) if put else out[nm].copy(); bare[nm][y0:y1, x0 - l_:x1 - l_] = sc.paint(P.window(e, x0, y0, x1 - x0, y1 - y0), in_(*g) & ~living, ss, calm=s_calm(p, c, nm))
+    if put:
+        for nm in list(bare): im = bare.pop(nm); put.bare(nm, im); put.bare('ground', ground(im)) if nm == 'back' else None
+    elif 'back' in bare: bare['ground'] = ground(bare['back'].copy())
     try:
         for q in Q:
             g = group(q.layer); hides = in_(*g) & ~living; frames, boxes = phases(q.kind), None; bent = []
@@ -117,7 +120,7 @@ def paint(p, c, sc, lay, out, ss, put=None):
                         v0, v1 = a['v']; T = G['T'][a['t'][0]:a['t'][1]] - v0; vf = np.zeros(v1 - v0, int); vf[T.ravel()] = np.repeat(G['frame'][a['t'][0]:a['t'][1]], 3); now.append((v0, v1, *bend(a, G, base_V[v0:v1], vf, lv, turn, way)))
                     pts = np.concatenate([new[np.unique(G['T'][a['t'][0]:a['t'][1]][q.mask[a['t'][0]:a['t'][1]]] - a['v'][0])] for a, (_, _, new, _) in zip(q.rows, now)]); z = np.maximum((pts - np.array(e.at)) @ c['f3'], .3); x = e.cx + (pts - np.array(e.at)) @ c['r3'] * e.k / z; y = e.cy - (pts[:, 2] - e.at[2]) * e.k / z; b = [x.min(), y.min(), x.max(), y.max()]
                 boxes = b if boxes is None else [min(boxes[0], b[0]), min(boxes[1], b[1]), max(boxes[2], b[2]), max(boxes[3], b[3])]; bent.append(now)
-            pad = 8 * k; x0, y0, x1, y1 = [int(v) for v in (max(0, boxes[0] - pad), max(0, boxes[1] - pad), min(W, boxes[2] + pad), min(H, boxes[3] + pad))]
+            pad = 8 * k; l_, r_ = span(q.layer); x0, y0, x1, y1 = [int(v) for v in (max(l_, boxes[0] - pad), max(0, boxes[1] - pad), min(r_, boxes[2] + pad), min(H, boxes[3] + pad))]
             if x1 - x0 < 4 or y1 - y0 < 4: continue
             ew = P.window(e, x0, y0, x1 - x0, y1 - y0); strip = []
             for (lv, turn), now in zip(frames, bent):
@@ -150,15 +153,15 @@ ON = ('table', 'desk', 'counter', 'workbench', 'stove', 'kitchen', 'sideboard') 
 def stirs(p, c, sc, lay, out, order):
     """Rows for the effects of the film machine: what smokes, steams, burns and ticks in this picture, birds in an open sky, leaves on the ground when the plan has "leaves". Few of each, in the colours of the hour."""
     import places_paint as P
-    G, e, W, H, hr = p.G, c['eye'], c['W'], c['H'], sc.hour; k, f, m_, inside = W / 3840, max(1, W // 480), c['px'] * c['D'], p.kind == 'room'; dark, falls = hr.get('lamps', 0) > .6, sc.L.wet > .3 or sc.L.snow > .3 or c['hour'] in ('rain', 'snow')
+    G, e, W, H, hr = p.G, c['eye'], c['W'], c['H'], sc.hour; k, f, m_, inside = c['one'] / 3840, max(1, H // 270), c['px'] * c['D'], p.kind == 'room'; dark, falls = hr.get('lamps', 0) > .6, sc.L.wet > .3 or sc.L.snow > .3 or c['hour'] in ('rain', 'snow')
     away = dict(order); head = .23 * c['px']; w2 = wind(p.plan)[1]; side = 1 if w2 @ c['r'] >= 0 else -1; e8 = P.eye(e.at, e.r, e.u, e.f, e.k / f, e.cx / f, e.cy / f, W // f, H // f); seen, rows, found = {}, [], {}
     def far(nm):                                                     # how far away is what this layer shows, small
         g = ('back', 'ground') if nm in ('back', 'ground') else (nm,)
         if g not in seen: seen[g] = sc.who(e8, np.array([x in g for x in lay])[G['thing']])[0]
         return seen[g]
     def paint_(x0, y0, x1, y1):                                      # the mean colour of the painting there
-        x0, y0, x1, y1 = [int(v) for v in (max(0, min(W - 9, x0)), max(0, min(H - 9, y0)), max(9, min(W, x1)), max(9, min(H, y1)))]; b = out['sky'][y0:y1:3, x0:x1:3, :3]
-        for n, _ in order[1:]: b = P.over(b, out[n][y0:y1:3, x0:x1:3])
+        z = out['sky'].shape[1] / W; x0, y0, x1, y1 = [int(v * z) for v in (max(0, min(W - 9, x0)), max(0, min(H - 9, y0)), max(9, min(W, x1)), max(9, min(H, y1)))]; b = out['sky'][y0:y1:3, x0:x1:3, :3]
+        for n, _ in order[1:]: o = int(-c['beyond'].get(n, [0])[0] * z); b = P.over(b, out[n][y0:y1:3, x0 + o:x1 + o:3])
         return b.reshape(-1, 3).mean(0)
     hexa = lambda v: '%02x%02x%02x' % tuple(int(np.clip(q, 0, 255)) for q in v); size = lambda metres, m, nm: round(metres * m * away[nm] / head, 3)
     for s in G['spots']:
@@ -175,21 +178,24 @@ def stirs(p, c, sc, lay, out, order):
     for d, s, nm, x, y, m in near('tick')[:2]:
         a, b = (p.put(c, np.array(q)) - (x, y, d) for q in (s['twelve'], s['three'])); row('tick', nm, x, y, hand=[[round(float(v), 2) for v in q[:2]] for q in (a, b)]) if np.hypot(*a[:2]) > 11 * k else None
     if not inside and not dark and not falls:                        # birds need a piece of open sky
-        open_ = np.max([out[n][::f, ::f, 3] for n, _ in order[1:]], 0)[:max(8, int(e.cy / f) - 8)] < 40; line = np.nonzero(open_.mean(1) > .14)[0]
+        z = max(1, round(f * out['sky'].shape[1] / W)); open_ = np.max([out[n][::z, ::z, 3] for n, _ in order[1:] if n not in c['beyond']], 0)[:max(8, int(e.cy / f) - 8)] < 40; line = np.nonzero(open_.mean(1) > .14)[0]
         if len(line) > .07 * H / f: y0, y1 = line[0] * f + .02 * H, min(line[-1] * f, line[0] * f + .24 * H); b = paint_(0, y0, W, y1); rows.append(dict(effect='birds', layer='sky', area=[0, round(y0), W, round(y1)], size=round(max(.42 * m_ / 60, 24 * k) * away['sky'] / head, 3), slant=side, amount=4, colour=hexa(b + (np.array([57, 66, 79]) - b) * .5)))
     if not inside and p.plan.get('leaves') and not falls:            # and leaves lie where the ground is seen, up to sixteen metres away
         y0 = max(e.cy + c['high'] * m_ / 16, e.cy + 12 * k); b = paint_(0, y0, W, H); lit = np.clip(b / 160, .22, 1.1)
-        if H - y0 > .06 * H: rows.append(dict(effect='gust', layer='ground', area=[0, round(y0), W, H], slant=side, amount=int(np.clip(14 * np.sqrt(float(p.plan['leaves'])) * c['wide'] / 5, 10, 40)), colour=hexa(np.array([200, 121, 47]) * lit), dark=hexa(np.array([143, 74, 34]) * lit)))
+        if H - y0 > .06 * H: rows.append(dict(effect='gust', layer='ground', area=[0, round(y0), W, H], slant=side, amount=int(np.clip(14 * np.sqrt(float(p.plan['leaves'])) * W / c['px'] / 5, 10, 60)), colour=hexa(np.array([200, 121, 47]) * lit), dark=hexa(np.array([143, 74, 34]) * lit)))
     p.deep = (np.clip(np.log(np.clip(far('back'), .5, 120) / .5) / np.log(240), 0, 1) * 255).round().astype('u1'); return rows
 
 
-def saver(folder, name, write):
-    """The phases of each piece go into one picture, NAME.life0.webp and so on."""
-    def put(i, strip): im, across = sheet(strip); f = folder / f'{name}.life{i}.webp'; write(f, im); return dict(file=f.name, across=across)
-    return put
+class Saver:
+    """Puts every picture into the folder as soon as it is painted, and keeps a small one: all of them together are too much for the memory. The phases of a piece go into one picture, NAME.life0.webp and so on."""
+    def __init__(s, folder, name, write): s.folder, s.name, s.write = folder, name, write
+    def layer(s, n, im): import cv2; s.write(s.folder / f'{s.name}.{n}.png', im); return cv2.resize(im, (im.shape[1] // 2, im.shape[0] // 2), interpolation=cv2.INTER_AREA)
+    def bare(s, n, im): s.write(s.folder / f'{s.name}.{n}.alive.png', im)
+    def read(s, n): import cv2; return cv2.cvtColor(cv2.imread(str(s.folder / f'{s.name}.{n}.png'), -1), cv2.COLOR_BGRA2RGBA)
+    def __call__(s, i, strip): im, across = sheet(strip); f = s.folder / f'{s.name}.life{i}.webp'; strip.clear(); s.write(f, im); return dict(file=f.name, across=across)
 
 
 def save(folder, name, p, facts, write):
-    """The layers without what lives (NAME.LAYER.alive.png), the rows for the film machine, and NAME.deep.png: how far away everything on the ground is, so that a leaf goes behind a tree."""
-    bare, rows = p.life; [write(folder / f'{name}.{n}.alive.png', im) for n, im in bare.items()]; facts['alive'] = [row for row, _ in rows]; force, w2 = wind(p.plan); c = p.last[0]
+    """The rows for the film machine, and NAME.deep.png: how far away everything on the ground is, so that a leaf goes behind a tree."""
+    rows = p.life[1]; facts['alive'] = [row for row, _ in rows]; force, w2 = wind(p.plan); c = p.last[0]
     facts['wind'] = dict(force=force, way=1 if w2 @ c['r'] >= 0 else -1); write(folder / f'{name}.deep.png', np.repeat(p.deep[:, :, None], 3, 2)); facts['deep'] = f'{name}.deep.png'

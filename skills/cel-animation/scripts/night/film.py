@@ -82,7 +82,9 @@ class Place:
                 raise Wrong(f"place {self.name}: the picture {self.name}.{layer}.png is missing")
             im = open_picture(file)
             c.save()
-            c.scale(self.w / im.width(), self.h / im.height())
+            x, w = told.get("beyond", {}).get(layer, (0, self.w))      # a near layer of a painting that goes along is longer than the others
+            c.translate(x, 0)
+            c.scale(w / im.width(), self.h / im.height())
             c.drawImage(im, 0, 0)
             c.restore()
         return draw

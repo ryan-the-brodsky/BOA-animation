@@ -114,16 +114,16 @@ class Place:
 
     # ------------------------------------------------------------ cameras
     def camera(s, view, W=3840, H=2160):
-        """A level camera: uprights stay upright. One metre at the distance of the people is 3840 / wide points."""
+        """A level camera: uprights stay upright. One metre at the distance of the people is 3840 / wide points. "goes": 7: the picture is seven metres longer, to the right (-7: to the left), seen from the middle of the way."""
         v = dict(s.plan.get('views', {}).get(view, {})) if isinstance(view, str) else dict(view)
         if not v: fault(f'no view is called "{view}". There are: {", ".join(s.plan.get("views", {}))}')
-        at = s.spot(v['from']); to = s.spot(v.get('to', [(s.box[0] + s.box[2]) / 2, (s.box[1] + s.box[3]) / 2])); f = to - at; f = f / (np.linalg.norm(f) or 1); r = np.array([f[1], -f[0]]); high = float(v.get('high', 1.35)); D = float(v.get('distance', (to - at) @ f)); wide = float(v.get('wide', 0)) or (D * 36 / v['lens'] if 'lens' in v else 3.84); px = W / wide; hz = v.get('horizon'); cy = min(max(H * 1950 / 2160 - high * px, H * .278), H * .52)
+        at = s.spot(v['from']); to = s.spot(v.get('to', [(s.box[0] + s.box[2]) / 2, (s.box[1] + s.box[3]) / 2])); f = to - at; f = f / (np.linalg.norm(f) or 1); r = np.array([f[1], -f[0]]); high = float(v.get('high', 1.35)); D = float(v.get('distance', (to - at) @ f)); wide = float(v.get('wide', 0)) or (D * 36 / v['lens'] if 'lens' in v else 3.84); px = W / wide; go = float(v.get('goes', 0)); one = W; W = 2 * round(W * (1 + abs(go) / wide) / 2); at = at + r * go / 2; hz = v.get('horizon'); cy = min(max(H * 1950 / 2160 - high * px, H * .278), H * .52)
         for n, m in s.marks.items():                                 # nobody whom the camera looks at loses the top of the head
             q = s.spot(n) - at; z = q @ f
-            if z > .6 * D and abs(q @ r) < wide * z / D * .5: cy = max(cy, H * .075 + (s.tall(n) - high) * px * D / z)
+            if z > .6 * D and abs(q @ r) < (wide + abs(go)) * z / D * .5: cy = max(cy, H * .075 + (s.tall(n) - high) * px * D / z)
         cy = hz * H if hz else min(cy, H * .66)
         import places_paint as P; e = P.eye((*at, high), (*r, 0), (0, 0, 1), (*f, 0), px * D, W * v.get('middle', .5), cy, W, H)
-        return dict(eye=e, at=at, f=f, r=r, high=high, D=D, wide=wide, px=px, W=W, H=H, view=v, hour=v.get('hour', s.plan.get('hour', 'day')))
+        return dict(eye=e, at=at, f=f, r=r, high=high, D=D, wide=wide, px=px, W=W, H=H, one=one, goes=go, view=v, hour=v.get('hour', s.plan.get('hour', 'day')))
 
     def tall(s, n):
         """how high the top of the head of a mark is"""
@@ -187,23 +187,28 @@ class Place:
     def paint(s, view, size=(3840, 2160), ss=2, people=False, say=True, hour=None, focus=None, life=False):
         """{layer: picture}, and what the film machine must know. life: also what moves, in s.life: the layers without it, and its phases (or a function that saves them)."""
         import cv2, places_paint as P
-        t0 = time.time(); c = s.camera(view, *size); hour = hour or c['hour']; c['hour'] = hour; e = c['eye']; k = size[0] / 3840; to = c['at'] + c['f'] * c['D']; sc = s.scene(hour, to if focus is None else np.array(focus, float)); lay, own, who = s.layers(c); use = lambda *n: np.array([x in n for x in lay])[s.G['thing']]; H = sc.hour; out = {}; order = []
+        t0 = time.time(); c = s.camera(view, *size); hour = hour or c['hour']; c['hour'] = hour; e = c['eye']; k = c['one'] / 3840; keep_ = life.layer if hasattr(life, 'layer') else lambda n, im: im; to = c['at'] + c['f'] * c['D']; sc = s.scene(hour, to if focus is None else np.array(focus, float)); sc.unit = c['one'] / 1920 if c['goes'] else None; lay, own, who = s.layers(c); use = lambda *n: np.array([x in n for x in lay])[s.G['thing']]; H = sc.hour; out = {}; order = []
         out['sky'] = P.sky(e, H, s.plan.get('sky', s.name)); order.append(('sky', 9.)); t1 = time.time()
         if s.kind != 'room' and (sc.L.wet > 0 or any(t['kind'] in ('water', 'pond', 'fountain') and lay[i] for i, t in enumerate(s.G['things']))): sc.reflect(e, use('back', 'far', *own, *(['people'] if people else [])), out['sky'])
         else: sc.L.mirror = None
-        if use('far').any(): out['far'] = sc.paint(e, use('far'), ss, calm=s.heads(c, .42)); order.append(('far', 4.5 if s.kind == 'room' else 5.))
+        out['sky'] = keep_('sky', out['sky'])
+        if use('far').any(): out['far'] = keep_('far', sc.paint(e, use('far'), ss, calm=s.heads(c, .42))); order.append(('far', 4.5 if s.kind == 'room' else 5.))
         g = np.array([x == 'ground' for x in lay]); calm = s.heads(c, .42); im = sc.paint(e, use('back', 'ground'), ss, calm=calm); q = P.eye(e.at, e.r, e.u, e.f, e.k, e.cx, e.cy, e.W, e.H); far_, tid = sc.who(q, use('back', 'ground')); floor = (tid >= 0) & g[s.G['thing'][tid.clip(0)]]; r = max(3, round(7 * k)) | 1; keep = cv2.erode(floor.astype('u1'), np.ones((r, r), 'u1'))
         near = far_ < c['D'] * 1.55; soft = cv2.GaussianBlur((keep * near).astype('f4'), (0, 0), 1.2 * k + .3); gr = im.copy(); gr[:, :, 3] = (gr[:, :, 3] * soft).astype('u1'); gr[cv2.dilate(gr[:, :, 3], np.ones((9, 9), 'u1')) == 0] = 0;      # nothing is stored where nothing is seen
-        mid = np.median(far_[(tid >= 0) & ~floor]) / c['D'] if ((tid >= 0) & ~floor).any() else 1.4; out['back'] = im; order.append(('back', round(float(np.clip(mid, 1.08, 2.6)), 2))); out['ground'] = gr; order.append(('ground', 1.))
+        mid = np.median(far_[(tid >= 0) & ~floor]) / c['D'] if ((tid >= 0) & ~floor).any() else 1.4; out['back'] = keep_('back', im); order.append(('back', round(float(np.clip(mid, 1.08, 2.6)), 2))); out['ground'] = keep_('ground', gr); order.append(('ground', 1.)); c['beyond'] = {}; del im, gr, keep, near, soft, far_, floor
         if people: out.update(s.grey(c, sc, ss))
         for nm, d in sorted(own.items(), key=lambda q: -q[1]):
-            a = sc.paint(e, use(nm), ss)
-            if (a[:, :, 3] > 40).mean() > .0004: out[nm] = a; order.append((nm, round(float(np.clip(d / c['D'], .2, .99)), 3)))
-        facts = s.facts(c, order, who, sc, lay); s.last = c, lay, out, facts; s.life = {}, []
+            a_ = round(float(np.clip(d / c['D'], .2, .99)), 3); more = round(.7 * (1 / max(a_, .3) - 1) * abs(c['goes']) * c['px'])      # what is near slides faster: it needs a longer picture, where the way ends
+            a = sc.paint(P.window(e, -more if c['goes'] < 0 else 0, 0, c['W'] + more, c['H']) if more else e, use(nm), ss)
+            if (a[:, :, 3] > 40).mean() > .0004:
+                order.append((nm, a_)); out[nm] = keep_(nm, a)
+                if more: c['beyond'][nm] = [-more if c['goes'] < 0 else 0, c['W'] + more]
+            del a
+        facts = s.facts(c, order, who, sc, lay); facts.update({'beyond': c['beyond']} if c['beyond'] else {}); s.last = c, lay, out, facts; s.life = {}, []
         if life:
-            bare, rows = life_.paint(s, c, sc, lay, out, ss, life if callable(life) else None)
-            if 'back' in bare:                                       # the ground lies over the back: it needs the same places without trees and grass
-                g_ = np.array([x == 'ground' for x in lay]); alive = np.zeros(len(s.G['T']), bool); [alive.__setitem__(slice(*a['t']), True) for a in s.G['alive']]; f_, t_ = sc.who(q, use('back', 'ground') & ~alive); keep = cv2.erode(((t_ >= 0) & g_[s.G['thing'][t_.clip(0)]]).astype('u1'), np.ones((r, r), 'u1')); soft = cv2.GaussianBlur((keep * (f_ < c['D'] * 1.55)).astype('f4'), (0, 0), 1.2 * k + .3); gr = bare['back'].copy(); gr[:, :, 3] = (gr[:, :, 3] * soft).astype('u1'); gr[cv2.dilate(gr[:, :, 3], np.ones((9, 9), 'u1')) == 0] = 0; bare['ground'] = gr
+            def ground(b):                                           # the ground lies over the back: it needs the same places without trees and grass
+                g_ = np.array([x == 'ground' for x in lay]); alive = np.zeros(len(s.G['T']), bool); [alive.__setitem__(slice(*a['t']), True) for a in s.G['alive']]; f_, t_ = sc.who(q, use('back', 'ground') & ~alive); keep = cv2.erode(((t_ >= 0) & g_[s.G['thing'][t_.clip(0)]]).astype('u1'), np.ones((r, r), 'u1')); soft = cv2.GaussianBlur((keep * (f_ < c['D'] * 1.55)).astype('f4'), (0, 0), 1.2 * k + .3); b[:, :, 3] = (b[:, :, 3] * soft).astype('u1'); b[cv2.dilate(b[:, :, 3], np.ones((9, 9), 'u1')) == 0] = 0; return b
+            bare, rows = life_.paint(s, c, sc, lay, out, ss, ground, life if callable(life) else None)
             s.life = bare, rows; facts['effects'] = facts.get('effects', []) + life_.stirs(s, c, sc, lay, out, order)
         for t in [*s.quiet(c, out, facts, tid), *s.covered(c, out, facts)] if say else (): print('  LOOK ' + t, flush=True)
         if say: print(f'{s.name} {view if isinstance(view, str) else ""} {hour}: {s.solid} things, {len(s.G["T"])} triangles, layers {", ".join(n for n, _ in order)}; {time.time() - t0:.1f} s', flush=True)
@@ -239,12 +244,12 @@ class Place:
             for o, w in facts['marks'].items():
                 g = c['px'] / w['away']
                 if o != n and .15 < w['away'] < m['away'] - .1 and abs(m['head'][0] - w['stands'][0]) < .27 * g and 0 < m['head'][0] < c['W'] and s.tall(o) > c['high']: say.append(f'{n}: {o} stands before the face. Move the camera to the side')
-            x, y0 = m['head']; y1 = m['stands'][1]; k = c['px'] * c['D'] / (m['away'] * c['D']); front = [q for q, a in facts['layers'] if a < 1 and a < m['away'] - .01 and q in out]
+            x, y0 = m['head']; y1 = m['stands'][1]; k = c['px'] * c['D'] / (m['away'] * c['D']); front = [q for q, a in facts['layers'] if a < 1 and a < m['away'] - .01 and q in out]; z = out['sky'].shape[1] / c['W']; far0 = lambda q: c['beyond'].get(q, [0])[0]
             for part, (a, b, d, e) in dict(head=(x - .13 * k, x + .13 * k, y0 - .17 * k, y0 + .17 * k), body=(x - .2 * k, x + .2 * k, y0 + .2 * k, y1)).items():
                 a, b, d, e = max(0, int(a)), min(c['W'], int(b)), max(0, int(d)), min(c['H'], int(e))
                 if b - a < 4 or e - d < 4: continue
                 for q in front:
-                    v = float((out[q][d:e, a:b, 3] > 128).mean())
+                    v = float((out[q][int(d * z):int(e * z) + 1, int((a - far0(q)) * z):int((b - far0(q)) * z) + 1, 3] > 128).mean())
                     if v > (.12 if part == 'head' else .8): say.append(f'{n}: {q} covers {v:.0%} of the {part}. Move the camera or the mark, or write "hide": ["{q.replace("_", " ")}"] into the view')
         return say
 
@@ -278,7 +283,7 @@ class Place:
             if c['hour'] == w or float(getattr(sc.L, n_)) > .3 and s.plan.get('falls', True):
                 if s.kind != 'room': fx = [dict(effect=w, layer='back', area=[0, 0, W, H], size=.6, amount=130), dict(effect=w, layer=names[-1], area=[0, 0, W, H])]
                 elif 'far' in names: fx = [dict(effect=w, layer='far', area=[0, 0, W, H], size=.4, amount=130)]
-        return dict(size=[W, H], head=round(.23 * c['px'], 1), eye=round(c['eye'].cy), layers=[[n, a] for n, a in order], ledges=led, high=tall, singles=singles, **({'effects': fx} if fx else {}), light=dict(warm=lift(hr['light'], .45), cold=lift(hr['shade'], .25), angle=round(angle), strength=.55), marks=marks, made=dict(by='places.py', place=s.name, hour=c['hour'], camera=dict(at=[round(float(x), 3) for x in (*c['at'], c['high'])], to=[round(float(x), 3) for x in (*(c['at'] + c['f'] * c['D']), c['high'])], distance=round(c['D'], 3), points_for_a_metre=round(c['px'], 1))))
+        return dict(size=[W, H], head=round(.23 * c['px'], 1), eye=round(c['eye'].cy), layers=[[n, a] for n, a in order], ledges=led, high=tall, singles=singles, **({'effects': fx} if fx else {}), light=dict(warm=lift(hr['light'], .45), cold=lift(hr['shade'], .25), angle=round(angle), strength=.55), marks=marks, made=dict(by='places.py', place=s.name, hour=c['hour'], camera=dict(at=[round(float(x), 3) for x in (*c['at'], c['high'])], to=[round(float(x), 3) for x in (*(c['at'] + c['f'] * c['D']), c['high'])], distance=round(c['D'], 3), points_for_a_metre=round(c['px'], 1), **({'goes': c['goes']} if c['goes'] else {}))))
 
     def facing(s, p):
         f = p.get('faces', 'south'); f = {'south': 0, 'east': 90, 'north': 180, 'west': 270}.get(f, f)
@@ -337,7 +342,10 @@ def flat(layers, facts):
     im = layers['sky'][:, :, :3]; order = [n for n, _ in facts['layers']]; last = max(i for i, (_, a) in enumerate(facts['layers']) if a >= 1); after = {}
     for n, q in sorted(facts['marks'].items(), key=lambda t: -t[1]['away']): after.setdefault(q.get('in_front_of') or order[last], []).append('people ' + n)
     for n in order:
-        if n != 'sky': im = P.over(im, layers[n])
+        if n != 'sky':
+            q = layers[n]; w = im.shape[1]; a = facts.get('beyond', {}).get(n)
+            if a: x = round(-a[0] * w / facts['size'][0]); q = q[:, x:x + w]
+            im = P.over(im, q)
         for q in after.get(n, []): im = P.over(im, layers[q]) if q in layers else im
     return im
 
@@ -444,11 +452,9 @@ def main(a):
     import cv2
     for view in (list(plan.get('views', {})) if a[1] == 'all' else [a[1]]):
         nm = '_'.join([name, view.replace(' ', '_'), *([hour] if hour and hour != plan.get('hour') else [])]); d = film / 'places'; None if small else [q.unlink() for e in ('png', 'webp') for q in d.glob(f'{nm}.*.{e}')]
-        size = (1920, 1080) if small else (3840, 2160); out, facts = p.paint(view, size, hour=hour, life=False if small else life_.saver(d, nm, save)); half = {n: im if small else cv2.resize(im, (1920, 1080), interpolation=cv2.INTER_AREA) for n, im in out.items()}; c = p.camera(view, 1920, 1080); half.update(p.grey(c, next(iter(p.scenes.values()))))
-        save(looks_ / f'{nm}.jpg', flat(half, facts))
+        size = (1920, 1080) if small else (3840, 2160); out, facts = p.paint(view, size, hour=hour, life=False if small else life_.Saver(d, nm, save)); c = p.camera(view, 1920, 1080); out.update(p.grey(c, next(iter(p.scenes.values()))))
+        save(looks_ / f'{nm}.jpg', flat(out, facts))
         if small: print(looks_ / f'{nm}.jpg'); continue
-        for n, im in out.items():
-            if not n.startswith('people '): save(d / f'{nm}.{n}.png', im)
         life_.save(d, nm, p, facts, save)
         (d / f'{nm}.json').write_text(json.dumps(facts, indent=1)); print(f'{d / nm}.json: in the board "place": "{name}", "painting": "{nm}", in the film table "place": "{nm}". Marks: ' + '; '.join(f'{k} stands {m["stands"]}, away {m["away"]}' + (f', in front of {m["in_front_of"]}' if 'in_front_of' in m else '') for k, m in facts['marks'].items()))
 
