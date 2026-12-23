@@ -144,7 +144,7 @@ def check(F, a):
 def alive(F, a):
     """New drawings a second and the time in which nothing moves, before the film is printed: small pictures, and what one cannot see does not count. The same words as in filmstats.py: nothing moves = nothing new in the last four pictures. The camera is no life."""
     import numpy as np
-    low, high, rows, small = 10, 15, [], 480 / F.w
+    low, high, rows, small = 14, 15, [], 480 / F.w
     for s in [F.shot(n) for n in a.shot] or F.shots:
         s.arrange(small)
         new, old, last = [], None, None

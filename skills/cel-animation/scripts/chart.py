@@ -176,6 +176,11 @@ def check(c, made=None):
         if deep and not str((c.get("without") or {}).get("sunk", "")).strip():
             t, _, share = max(deep, key=lambda q: q[2])
             say(f"the {side} hand is inside the body on {len(deep)} drawings, on picture {t} {share * 100:.0f} percent of it. Bring it further out: \"off\": [side, forward, up] in metres")
+        short = [q for q in (made or {}).get("short", ()) if q[1] == side]
+        if short and not str((c.get("without") or {}).get("short", "")).strip():
+            t, _, share = min(short, key=lambda q: q[2])
+            say(f"the {side} forearm points at us on {len(short)} drawing{'s' if len(short) > 1 else ''}, on picture {t} one sees only {share:.2f} of the upper arm's length of it: the hand will seem to sit on the elbow. "
+                "Turn the person a little to the side, bring the hand further across or out, or \"elbow\": \"out\". Is it meant (a fist into the camera)? \"without\": {\"short\": \"...\"}")
     if is_pose(c):
         return bad
     for k in ("because", "leaves"):
@@ -702,7 +707,7 @@ def make(file, quick=False):
         clip(out, folder / f"{name}.mp4")
     gone = {w: (np.subtract(out["points"][w][str(union[-1])]["hips"], out["points"][w][str(union[0])]["hips"]) * size[n] / scale23 * .23)[0] for n, w in zip(names, who)}
     far = "".join(f". {w} goes {abs(x):.1f} m to the {'right' if x > 0 else 'left'}: {abs(x) * 1000:.0f} points in a place with HEAD 230" for w, x in gone.items() if abs(x) > .4)
-    bad = never + [b for n, q in zip(names, all_) for b in check(q, {**out["points"][q["who"]], "air": about, **_alive([got[n][t] for t in sorted({r["at"] for r in q["drawings"]} | set(tail))], sorted({r["at"] for r in q["drawings"]} | set(tail)), tail, size[n], here, np)})]
+    bad = never + [b for n, q in zip(names, all_) for b in check(q, {**out["points"][q["who"]], "air": about, **_alive([got[n][t] for t in sorted({r["at"] for r in q["drawings"]} | set(tail))], sorted({r["at"] for r in q["drawings"]} | set(tail)), tail, size[n], here, np, eye)})]
     print(f"{'LOOK' if bad else 'OK'} {name}: {len(union) + len(tail)} drawings" + (f", the last {len(tail)} while arms, hair and cloth come to rest" if tail else "") + (" (ROUGH, run make before the film)" if quick else "") + far + f". Look at {folder / name}.jpg" + (" and .mp4" if len(union) > 1 else ""))
     for b in bad:
         print("  -", b)
@@ -1145,7 +1150,22 @@ def _sunk(p, np):
     return out
 
 
-def _alive(people, at, late, head, here, np):
+def _short(p, here, eye, np):
+    """Forearms that point at the camera: (side, length one sees, in lengths of the upper arm). In a line drawing nobody can read them: the hand seems to grow out of the elbow."""
+    out = []
+    for x, side in ((".L", "left"), (".R", "right")):
+        S, E, W = (np.array(p.P[k + x], float) for k in ("upperarm01", "lowerarm01", "wrist"))
+        across = np.cross(eye - E, (0, 0, 1.))
+        across *= .1 / np.linalg.norm(across)
+        q = lambda P: np.array(here(P)[:2], float)
+        metre = np.linalg.norm(q(E + across) - q(E)) / .1
+        share = float(np.linalg.norm(q(W) - q(E)) / (metre * np.linalg.norm(E - S)))
+        if share < limits_()["short"] and np.linalg.norm(W - eye) < np.linalg.norm(E - eye) - .5 * np.linalg.norm(W - E):
+            out.append((side, share))
+    return out
+
+
+def _alive(people, at, late, head, here, np, eye):
     """Does the trunk take part, is there a step in which the person is only pushed, how large is the largest step, and what comes after it? late: drawings in which only hair and cloth move."""
     turn = lambda a, b: float(np.degrees(np.arccos(np.clip((np.trace(a.T @ b) - 1) / 2, -1, 1))))
     trunk = max((turn(p.G[k], people[0].G[k]) for p in people for k in ("root", "spine01")), default=0)
@@ -1158,7 +1178,8 @@ def _alive(people, at, late, head, here, np):
         if far > .2 and np.abs(way - way.mean(0)).max() < lim:
             card.append((t, u, far))
     low = [(t, float(p.mesh()[:, 2].min())) for t, p in zip(at, people)]
-    out = dict(trunk=trunk, card=card, hang=[(t, z) for t, z in low if z > limits_()["hang"]], sunk=[(t, *q) for t, p in zip(at, people) for q in _sunk(p, np)])
+    out = dict(trunk=trunk, card=card, hang=[(t, z) for t, z in low if z > limits_()["hang"]], sunk=[(t, *q) for t, p in zip(at, people) for q in _sunk(p, np)],
+               short=[(t, *q) for t, p in zip(at, people) for q in _short(p, here, eye, np)])
     if len(people) > 4:                                        # the same two numbers as in movement.py, from the joints and not from the picture
         go = np.array([np.linalg.norm(b - a, axis=1).mean() for a, b in zip(seen, seen[1:])])
         i, end = int(go.argmax()), np.array(at[1:])

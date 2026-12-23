@@ -31,11 +31,12 @@ name=${1:-help}
 file="$skill/$name.py"
 for place in night stage places; do [ -f "$file" ] || file="$skill/$place/$name.py"; done
 if [ ! -f "$file" ]; then
-  echo "cel PROGRAM ...: board, chart, night, start, movement, filmcheck, natural, faults, places, soundkit, wait_turn ... (all: $skill/README.md)"
+  echo "cel PROGRAM ...: board, chart, night, swarm, start, movement, filmcheck, natural, faults, places, soundkit, wait_turn ... (all: $skill/README.md)"
   exit 2
 fi
 exec "$python" -B "$file" "$@"
 """
+CHECKERS = {"level": "light", "tokens": 300000, "effort": "medium", "model": "sonnet", "at_once": 5}      # how much the swarm may use (swarm.py, references/joint-swarm.md); the client decides
 FOLDERS = ("boards", "cast", "charts", "stage", "takes", "places", "things", "people", "sounds")
 
 
@@ -117,7 +118,7 @@ def film(folder, title):
         return 1
     for name in FOLDERS:
         (f / name).mkdir(parents=True, exist_ok=True)
-    (f / "about.json").write_text(json.dumps({"title": title, "voices": {}, "rooms": {}, "beds": []}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    (f / "about.json").write_text(json.dumps({"title": title, "voices": {}, "rooms": {}, "beds": [], "checkers": CHECKERS}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     done = subprocess.run([sys.executable, str(HERE / "board.py"), "new", "1-first", str(f)], capture_output=True, text=True)
     print((done.stdout + done.stderr).strip())
     (f / "cel").write_text(CEL % (HERE, sys.executable, os.environ.get("PYTHONPATH", "")), encoding="utf-8")

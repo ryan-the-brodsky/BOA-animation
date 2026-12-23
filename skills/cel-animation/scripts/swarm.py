@@ -1,0 +1,661 @@
+#!/usr/bin/env python3
+"""swarm.py: every arm and every hand of every person, looked at by somebody who did not draw it. Small checkers answer narrow questions with letters; this program judges.
+Page: references/joint-swarm.md (when, what each level finds and costs). Nothing that costs anything starts before "run".
+
+A film made with this skill (it knows all joints by itself):
+  swarm.py film  FILM [SHOT ...] [WORDS]       cuts out every arm and hand: held drawings, and every sixth drawing of a movement. Says what the checkers will cost
+  swarm.py run   FILM [WORDS]                  starts the checkers, prints the tokens they really used
+  swarm.py judge FILM                          FILM/out/swarm/faults.csv and faults-1.jpg ...
+
+Any other film or picture, in a folder of its own:
+  swarm.py new    FOLDER FILM.mp4 N [N ...]    takes the pictures N out of a film (or: new FOLDER A.png B.png). Then fill in people.csv, one line for EVERY person in EVERY picture:
+                                               wears = a few words, x0 y0 x1 y1 = box from the hair to below the hands, seen = front or back
+  swarm.py points FOLDER, then run FOLDER      a checker reads the places of the joints. Your own program knows them? Then write FOLDER/joints.json instead (below)
+  swarm.py make   FOLDER [WORDS]               cuts out, writes the pages, says what they will cost. Then run and judge as above
+
+WORDS   light     one round, one checker for each person: while you repair, and for a small subscription (usual)
+        normal    a second round by checkers who do not know the first: before a scene is printed
+        full      a third round: before a film goes to the client, if tokens do not matter
+        off       nobody. Then look at every arm yourself, enlarged, and say in the report that nobody else did
+        tokens=300000   at most so many tokens at a time. What is most doubtful and stands longest comes first, the rest waits for the next call of film or make
+        effort=medium   model=sonnet   at_once=5
+The usual words of a film stand in its about.json: "checkers": {"level": "light", "tokens": 300000, "effort": "medium", "model": "sonnet", "at_once": 5}
+
+A drawing that is the same as another one is asked only once. After a repair call film (or make) again with the same folder: only arms and hands that have changed are asked again.
+No Claude Code? Give each page in tasks/ to a helper of your own with nothing but: "Read PAGE and do exactly what it says."
+joints.json: {"PICTURE": {"PERSON": {"hair_top": [x, y], "chin": [x, y], "right": {"shoulder": [x, y], "elbow": .., "wrist": .., "tips": ..}, "left": {..}}}}, in pixels of the picture;
+right is the person's own right, null is what is not in the picture.
+Ends with 0 = OK, 1 = LOOK (something was named, or answers are missing), 2 = CANNOT RUN."""
+if __name__ == "__main__":                                     # the Python that has the packages
+    import right_python; right_python.go()
+import csv
+import json
+import re
+import shutil
+import subprocess
+import sys
+import time
+from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+FORM = json.loads((HERE.parent / "assets" / "swarm-form.json").read_text(encoding="utf-8"))["pages"]
+SIDES, JOINTS, KINDS = ("right", "left"), ("shoulder", "elbow", "wrist", "tips"), ("arm", "hand")
+COLUMNS = ["picture", "person", "wears", "x0", "y0", "x1", "y1", "seen", "stands"]
+SIZE = {"arm": 700, "hand": 560, "points": 800}                # the longest side of a picture for a checker
+EDGE = 44                                                      # white frame with a ruler, for reading points
+MOST = 48                                                      # pictures for one checker; with more it gets careless
+USUAL = {"level": "light", "tokens": 300000, "effort": "medium", "model": "sonnet", "at_once": 5}
+ROUNDS = {"off": 0, "light": 1, "normal": 2, "full": 3}
+START, SMALL = 49000, 5000                                     # tokens before a checker has looked at anything: a usual helper, the small one of this skill
+PAGE, ANSWER = 1500, 190                                       # tokens that a checker writes for a page, and for each picture
+LOOKS = {"FAULT": 0, "look": 1, "one weak sign": 2}
+
+
+class Wrong(Exception):
+    """Something the caller has to put right: CANNOT RUN."""
+
+
+# -------------------------------------------------------------------- small things
+def read(f, other=None):
+    try:
+        return json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return other
+
+
+def rows(d):
+    f = d / "people.csv"
+    if not f.exists():
+        raise Wrong(f"{f} is missing. First: film, or new")
+    with open(f, encoding="utf-8", newline="") as h:
+        return [{**r, "box": [int(float(r[k])) for k in ("x0", "y0", "x1", "y1")], "stands": int(r.get("stands") or 1)} for r in csv.DictReader(h)]
+
+
+def write_rows(d, R):
+    with open(d / "people.csv", "w", encoding="utf-8", newline="") as h:
+        w = csv.DictWriter(h, COLUMNS, extrasaction="ignore")
+        w.writeheader()
+        w.writerows(R)
+
+
+def people(R):
+    return list(dict.fromkeys(r["person"] for r in R))
+
+
+def settings(d, words):
+    """What this project allows: about.json of the film, then the words of the command."""
+    out = dict(USUAL)
+    for p in (d, *d.parents):
+        if (p / "about.json").exists():
+            out.update((read(p / "about.json") or {}).get("checkers", {}))
+            break
+    rest = []
+    for w in words:
+        k, eq, v = w.partition("=")
+        if w in ROUNDS:
+            out["level"] = w
+        elif eq and k in out:
+            out[k] = int(v) if isinstance(USUAL[k], int) else v
+        elif eq:
+            raise Wrong(f"I do not know the word {k!r}. There are: {', '.join(ROUNDS)}, {', '.join(k + '=' for k in USUAL if k != 'level')}")
+        else:
+            rest.append(w)
+    if out["level"] not in ROUNDS:
+        raise Wrong(f'"level" is one of {", ".join(ROUNDS)}, not {out["level"]!r}')
+    return out, rest
+
+
+def far(a, b):
+    return float(np.hypot(a[0] - b[0], a[1] - b[1]))
+
+
+def cut(i, box, size):
+    """A piece of a picture, how much it was enlarged, and its corner. The box may stick out of the picture."""
+    H, W = i.shape[:2]
+    x0, y0, x1, y1 = (int(round(v)) for v in box)
+    x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, W), min(y1, H)
+    k = size / max(x1 - x0, y1 - y0, 1)
+    return cv2.resize(i[y0:y1, x0:x1], None, fx=k, fy=k, interpolation=cv2.INTER_CUBIC if k > 1 else cv2.INTER_AREA), k, (x0, y0)
+
+
+def ruler(i):
+    """The piece in a white frame with numbers on all four sides, so that a reader can name a point."""
+    h, w = i.shape[:2]
+    o = np.full((h + 2 * EDGE, w + 2 * EDGE, 3), 255, "u1")
+    o[EDGE:EDGE + h, EDGE:EDGE + w] = i
+    for k in range(0, max(h, w) + 1, 50):
+        n = 14 if k % 100 == 0 else 7
+        if k <= w:
+            for a, b in ((EDGE - n, EDGE), (EDGE + h, EDGE + h + n)):
+                cv2.line(o, (EDGE + k, a), (EDGE + k, b), (0, 0, 0), 2)
+        if k <= h:
+            for a, b in ((EDGE - n, EDGE), (EDGE + w, EDGE + w + n)):
+                cv2.line(o, (a, EDGE + k), (b, EDGE + k), (0, 0, 0), 2)
+        if k % 100:
+            continue
+        t = str(k)
+        s = cv2.getTextSize(t, 0, .5, 1)[0][0]
+        if k <= w:
+            for y in (22, EDGE + h + 34):
+                cv2.putText(o, t, (EDGE + k - s // 2, y), 0, .5, (0, 0, 0), 1, cv2.LINE_AA)
+        if k <= h:
+            for x in (2, EDGE + w + 16):
+                cv2.putText(o, t, (x, EDGE + k + 5), 0, .45, (0, 0, 0), 1, cv2.LINE_AA)
+    return o
+
+
+# -------------------------------------------------------------------- pictures and joints
+def new(d, what):
+    (d / "pictures").mkdir(parents=True, exist_ok=True)
+    n = 0
+    if what and Path(what[0]).suffix.lower() in (".mp4", ".mov", ".mkv", ".webm"):
+        c = cv2.VideoCapture(what[0])
+        for k in what[1:]:
+            c.set(cv2.CAP_PROP_POS_FRAMES, int(k))
+            ok, i = c.read()
+            n += bool(ok and cv2.imwrite(str(d / "pictures" / f"{k}.png"), i))
+    else:
+        for f in what:
+            i = cv2.imread(f)
+            n += bool(i is not None and cv2.imwrite(str(d / "pictures" / f"{Path(f).stem}.png"), i))
+    if not n:
+        raise Wrong("no picture could be read")
+    if not (d / "people.csv").exists():
+        write_rows(d, [])
+    print(f"OK {n} pictures in {d / 'pictures'}. Now one line in {d / 'people.csv'} for EVERY person in EVERY picture, also those at the edge who only listen. Then: points")
+    return 0
+
+
+def film(d, home, shots, every=6, hold=8):
+    """Pictures and joints out of the film machine: every drawing that stands, and every sixth one of a movement. Grey stand-ins and people who come from another program are left out, and named."""
+    if str(HERE) not in sys.path:
+        sys.path.insert(0, str(HERE))
+    from night import film as machine
+    F = machine.Film(home)
+    if unknown := set(shots) - {s.name for s in F.shots}:
+        raise Wrong(f"there is no shot {', '.join(sorted(unknown))}")
+    (d / "pictures").mkdir(parents=True, exist_ok=True)
+    chosen = [s for s in F.shots if not shots or s.name in shots]
+    mine = {s.name for s in chosen}
+    R = [r for r in rows(d) if r["picture"].rpartition("_")[0] not in mine] if (d / "people.csv").exists() else []
+    J = {k: v for k, v in (read(d / "joints.json") or {}).items() if k.rpartition("_")[0] not in mine}
+    for f in (d / "pictures").glob("*.png"):
+        if f.stem.rpartition("_")[0] in mine:
+            f.unlink()
+    other = set()
+
+    def place(m, q):
+        p = m.mapXY(float(q[0]), float(q[1]))
+        return [round(float(p.x()), 1), round(float(p.y()), 1)]
+
+    for s in chosen:
+        s.arrange(1.)
+        want = defaultdict(list)
+        for p in s.persons:
+            if not isinstance(p, machine.Taken) or "wanted" in p.row:
+                other.add(f"{p.who} in {s.name}")
+                continue
+            runs = []                                          # [first picture, picture after the last, drawing]
+            for f in range(s.n):
+                if runs and runs[-1][2] == p.number(f):
+                    runs[-1][1] = f + 1
+                else:
+                    runs.append([f, f + 1, p.number(f)])
+            n = 0
+            for a, z, _ in runs:
+                n = 0 if z - a >= hold else n + 1
+                if z - a >= hold or n % every == every // 2:
+                    want[(a + z) // 2].append((p, z - a))
+        for f, who in sorted(want.items()):
+            name, seen = f"{s.name}_{f:03d}", []
+            for p, stands in who:
+                if (q := _joints_of(p, s, f, F, place)) is not None:
+                    J.setdefault(name, {})[p.who] = q[0]
+                    seen.append(dict(zip(COLUMNS, [name, p.who, _wears(home, p.who), *q[1], "front", stands])))
+            if seen:
+                s.picture(f, 1.).save(str(d / "pictures" / f"{name}.png"))
+                R += seen
+        s.forget()
+    write_rows(d, R)
+    (d / "joints.json").write_text(json.dumps(J), encoding="utf-8")
+    print(f"{len(J)} pictures with {len(R)} people out of {len(chosen)} shots" + (f"\nNobody looks at these, they have no finished drawing yet: {'; '.join(sorted(other))}" if other else ""))
+
+
+def _joints_of(p, shot, f, F, place):
+    """Joints of one person on one picture and the box round them, or None if no arm is to be seen."""
+    m = shot.camera.matrix(p.away, shot.camera.u(f))
+    big = m.getScaleX() * p.size
+    x, y = place(m, p.head_now(f))
+    out = {"hair_top": [x, y - .56 * big], "chin": [x, y + .47 * big]}
+    for w in SIDES:
+        q = {j: (p.at_frame(f"{w} {j}", f) or [None])[0] for j in JOINTS[:3]}
+        q = {j: place(m, v) if v else None for j, v in q.items()}
+        grip = place(m, p.at_frame("grip", f, w)[0])
+        q["tips"] = [round(b + 1.8 * (a - b), 1) for a, b in zip(grip, q["wrist"])] if q["wrist"] else grip
+        inside = any(v and 0 < v[0] < F.w and 0 < v[1] < F.h for v in (q["elbow"], q["wrist"]))
+        own = SIDES[w == "right"] if p.row.get("mirror") else w      # a person laid the other way round: the right arm becomes a left one
+        out[own] = q if inside and _to_be_seen(p, f, w) else None
+    if not (out["right"] or out["left"]):
+        return None
+    P = [v for w in SIDES if out[w] for v in out[w].values() if v] + [out["hair_top"], out["chin"]]
+    x, y = [v[0] for v in P], [v[1] for v in P]
+    return out, [round(v) for v in (min(x) - .5 * big, min(y) - .3 * big, max(x) + .5 * big, max(y) + .3 * big)]
+
+
+def _to_be_seen(p, f, side):
+    """Is enough of this arm in front of the body?"""
+    from night import drawing as D
+    e = side[0].upper()
+    told = p.told["drawings"][p.number(f)]
+    v = D.visible(p.drawing({"_d": p.number(f)})[0].ops, {f"arm{e}", f"sleeve{e}", f"hand{e}"}, D.sk.Matrix(), D.sk.Rect.MakeLTRB(-9999, -9999, 9999, 9999), .25)
+    return v is not None and (v.image.toarray()[..., 3] > 128).sum() * 16 > .25 * told["head"] ** 2
+
+
+def _wears(home, who):
+    """What a stranger needs to know this person in a picture."""
+    c = read(home / "cast" / f"{who}.json", {})
+    top = " and ".join(c[k]["kind"] for k in ("top", "over", "coat", "jacket") if isinstance(c.get(k), dict) and c[k].get("kind"))
+    return " ".join(x for x in (c.get("body", {}).get("who", ""), f"with a {top}" if top else "") if x)
+
+
+RULES = ["## Rules", "1. In your FIRST step open all pictures of the list at the end, all together in one turn: one Read call for each.",
+         '2. Describe what is DRAWN, not what would make sense. Do not excuse anything: "it is foreshortened", "it is the style" or "it is probably hidden" count only if you can see it. '
+         "Do not look for faults either: most drawings may be right.",
+         '3. Look at each picture for itself. "cannot tell" is better than a guess.', "4. Open no other files, ask nobody, write nothing else.", ""]
+
+
+def _page(d, name, lines):
+    for f in ("tasks", "answers"):
+        (d / f).mkdir(exist_ok=True)
+    (d / "tasks" / f"{name}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (d / "answers" / f"{name}.json").unlink(missing_ok=True)
+
+
+def points(d):
+    """Pages for the places of the joints, when no program knows them."""
+    R, names = rows(d), []
+    if not R:
+        raise Wrong(f"{d / 'people.csv'} has no line yet: one for EVERY person in EVERY picture")
+    (d / "cuts").mkdir(exist_ok=True)
+    for r in R:
+        i = cut(_picture(d, r), r["box"], SIZE["points"])[0]
+        cv2.imwrite(str(d / "cuts" / f"{r['person']}-{r['picture']}-points.jpg"), ruler(i), [cv2.IMWRITE_JPEG_QUALITY, 90])
+    for n, a in enumerate(range(0, len(R), 40)):
+        names.append(f"points-{n + 1}")
+        _page(d, names[-1], [
+            "# The places of the joints", "",
+            "Each picture shows one person in a frame with rulers. Read the places of the joints from the rulers: [x, y], x from the ruler above, y from the ruler at the left.", "", *RULES, "## What to write",
+            "For each picture ten places in this order: top of the hair; chin; then the RIGHT shoulder, elbow, wrist, finger tips; then the LEFT shoulder, elbow, wrist, finger tips. "
+            "Right is the right side of the PERSON: if the face looks at us, it is at the left edge of the picture. \"Shoulder\" is the joint inside the round of the shoulder, "
+            "\"wrist\" the place where the hand begins, \"tips\" the end of the longest finger. null for what cannot be seen and cannot be placed.", "",
+            '{"NAME": [[x, y], [x, y], [x, y], null, ...], "NEXT NAME": [...], ...}', "",
+            f"Write this one JSON object with the Write tool into {d / 'answers' / (names[-1] + '.json')}. Then reply with one line: how many pictures.", "", "## Pictures",
+            *[f"- {r['person']}-{r['picture']} ({r['wears']}): {d / 'cuts' / (r['person'] + '-' + r['picture'] + '-points.jpg')}" for r in R[a:a + 40]]])
+    _cost(d, names, len(R) * (SIZE["points"] + 88) * (.8 * SIZE["points"] + 88) / 750, len(R))
+    print("Then: run, then: make")
+    return 0
+
+
+def _picture(d, r):
+    i = cv2.imread(str(d / "pictures" / f"{r['picture']}.png"))
+    if i is None:
+        raise Wrong(f"the picture {d / 'pictures' / (r['picture'] + '.png')} is missing")
+    return i
+
+
+def joints(d, R):
+    """{(picture, person): places}, in pixels of the picture: from joints.json, or from the pages of the points."""
+    J = {(str(n), w): a for n, q in (read(d / "joints.json") or {}).items() for w, a in q.items()}
+    for f in sorted((d / "answers").glob("points-*.json")):
+        A = read(f, {})
+        for r in R:
+            v = A.get(f"{r['person']}-{r['picture']}")
+            if not v or (r["picture"], r["person"]) in J:
+                continue
+            i, (x0, y0, x1, y1) = _picture(d, r), r["box"]
+            x0, y0 = max(x0, 0), max(y0, 0)
+            k = SIZE["points"] / max(min(x1, i.shape[1]) - x0, min(y1, i.shape[0]) - y0)
+            v = [[q[0] / k + x0, q[1] / k + y0] if q and None not in q else None for q in (list(v) + [None] * 10)[:10]]
+            J[r["picture"], r["person"]] = {"hair_top": v[0], "chin": v[1], "right": dict(zip(JOINTS, v[2:6])), "left": dict(zip(JOINTS, v[6:10]))}
+    return J
+
+
+# -------------------------------------------------------------------- the pages for the checkers
+def pieces(big, a):
+    """The pictures of one person: (arm or hand, side, picture, where in it the hand lies). An arm is cut out from the chin to the finger tips, so that the whole shoulder is in it."""
+    H = big.shape[0]
+    for s in SIDES:
+        P = {j: np.array(((a or {}).get(s) or {})[j], float) for j in JOINTS if ((a or {}).get(s) or {}).get(j)}
+        E = [P[j] for j in ("wrist", "tips") if j in P]
+        if "elbow" in P or "wrist" in P:
+            A = np.array([*P.values(), *([a["chin"]] if a.get("chin") else [])], float)
+            lo, hi = A.min(0), A.max(0)
+            m = max(.04 * H, .13 * max(hi - lo))
+            if "elbow" not in P and "shoulder" in P:           # nobody saw the elbow: show more on the outer side and below, there it must be
+                more = .5 * max(hi - lo)
+                out = np.sign(P["shoulder"][0] - (a.get("chin") or P["wrist"])[0])
+                lo = np.minimum(lo, [lo[0] + more * min(out, 0), lo[1]])
+                hi = np.maximum(hi, [hi[0] + more * max(out, 0), hi[1] + .6 * more])
+            c, half = (lo + hi) / 2, np.maximum((hi - lo) / 2 + m, .11 * H)
+            i, k, corner = cut(big, (*(c - half), *(c + half)), SIZE["arm"])
+            if min(i.shape[:2]) > 60:
+                yield "arm", s, i, ((sum(E) / len(E) - corner) * k / i.shape[1::-1]).tolist() if E else None
+        if E:
+            c = sum(E) / len(E)
+            m = max(1.15 * far(E[0], E[-1]), .085 * H) + 0
+            if -m < c[0] < big.shape[1] + m and -m < c[1] < H + m:
+                b = 400
+                yield "hand", s, cut(cv2.copyMakeBorder(big, b, b, b, b, cv2.BORDER_REPLICATE), (*(c + b - m), *(c + b + m)), SIZE["hand"])[0], None
+
+
+def starts(r, side, a):
+    """At which side of the picture does this arm start? From the joints, else from the way the person faces."""
+    s, o = (((a or {}).get(w) or {}).get("shoulder") for w in (side, SIDES[side == "right"]))
+    c, top = (a or {}).get("chin"), (a or {}).get("hair_top")
+    if s and (o or c) and abs(s[0] - (o or c)[0]) > .12 * (abs(c[1] - top[1]) if c and top else 100):
+        return "left" if s[0] < (o or c)[0] else "right"
+    return "left" if (side == "right") == (r.get("seen") != "back") else "right"
+
+
+def _print(i):
+    return cv2.resize(i, (40, 40), interpolation=cv2.INTER_AREA).astype(int)
+
+
+def _same(a, b):
+    q = np.abs(np.array(a) - np.array(b))
+    return q.mean() < 2.2 and q.max() < 40
+
+
+def _tokens(pages, seen, crops, start=SMALL):
+    """All new tokens, read and written, of so many checkers. Fitted to our own runs: 511,000 and 49,000 measured, 505,000 and 62,000 foretold."""
+    out = PAGE * pages + ANSWER * crops
+    return round(1.05 * (pages * start + seen + out) + out, -3), round(out, -3)
+
+
+def _cost(d, names, seen, crops):
+    all_, out = _tokens(len(names), seen, crops)
+    print(f"{len(names)} pages for {len(names)} checkers in {d / 'tasks'}: {' '.join(names)}")
+    print(f"This will cost about {all_:,.0f} tokens, {out:,.0f} of them written, with the small checkers that `run` starts. "
+          f"With usual helpers about {_tokens(len(names), seen, crops, START)[0]:,.0f}, because each of them reads its whole setup first.")
+
+
+def make(d, s):
+    R = rows(d)
+    J, book = joints(d, R), read(d / "asked.json", [])
+    if not J:
+        raise Wrong("nobody knows the places of the joints yet: points, then run, or write joints.json")
+    rounds, number = ROUNDS[s["level"]], 1 + max([b["round"] for b in book], default=0)
+    if not rounds:
+        print("OK the checkers are off for this film. Look at every arm and hand yourself, enlarged, and say in the report that nobody else did")
+        return 0
+    (d / "cuts").mkdir(exist_ok=True)
+    known, groups, hidden, twins = len(book), defaultdict(list), [], 0
+    for r in R:
+        a, found = J.get((r["picture"], r["person"])), set()
+        big = _picture(d, r)
+        for kind, side, i, hand in pieces(big, a):
+            found.add((kind, side))
+            p = _print(i)
+            old = next((b for b in book if (b["person"], b["kind"], b["side"]) == (r["person"], kind, side) and _same(b["print"], p)), None)
+            if old:
+                old["also"] = sorted({*old["also"], r["picture"]} - {old["picture"]})
+                twins += 1
+                continue
+            key = f"{r['person']}-{r['picture']}-{side}"
+            f = f"r{number}-{key}-{kind}.jpg"
+            cv2.imwrite(str(d / "cuts" / f), i, [cv2.IMWRITE_JPEG_QUALITY, 91])
+            b = dict(round=number, key=key, person=r["person"], picture=r["picture"], side=side, kind=kind, file=f, at=starts(r, side, a), hand=hand, wears=r["wears"],
+                     print=p.tolist(), also=[], pages=[], size=i.shape[:2])
+            book.append(b)
+            groups[r["person"], r["picture"], side].append(b)
+        hidden += [f"{r['person']} {r['picture']} {w}" for w in SIDES if ("arm", w) not in found]
+    # the most doubtful first, then what stands longest; what does not fit into the budget waits
+    stands = {(r["person"], r["picture"]): r["stands"] for r in R}
+    first = sorted(groups, key=lambda g: (-len(measured(J.get((g[1], g[0])), g[2])), -stands[g[0], g[1]]))
+    fresh, seen = [], 0.
+    for g in first:
+        more = sum(b["size"][0] * b["size"][1] / 750 for b in groups[g])
+        many = len({b["person"] for b in fresh + groups[g]}) + (len(fresh) + len(groups[g])) // MOST
+        if fresh and rounds * _tokens(many, seen + more, len(fresh) + len(groups[g]))[0] > int(s["tokens"]):
+            continue
+        fresh += groups[g]
+        seen += more
+    taken = {id(b) for b in fresh}
+    later = [b for b in book[known:] if id(b) not in taken]
+    for b in later:
+        (d / "cuts" / b["file"]).unlink(missing_ok=True)
+    book = [b for b in book if b["round"] != number or id(b) in taken]
+    fresh.sort(key=lambda b: [r["picture"] for r in R].index(b["picture"]))
+    names = []
+    for t in range(rounds):
+        for w in people(R):
+            mine = [b for b in fresh if b["person"] == w][::-1 if t % 2 else 1]                 # the second round sees them in another order
+            for n, a in enumerate(range(0, len(mine), MOST)):
+                names.append(f"r{number}{'abc'[t]}-{w}" + (f"-{n + 1}" if len(mine) > MOST else ""))
+                _questions(d, names[-1], w, mine[a:a + MOST])
+    (d / "asked.json").write_text(json.dumps(book), encoding="utf-8")
+    print(f"OK {s['level']}: {len(fresh)} arms and hands to look at. {twins} are the same as one that was asked before, {len(hidden)} arms are not in the picture"
+          + (": " + "; ".join(hidden[:8]) + (" ..." if len(hidden) > 8 else "") if hidden else ""))
+    if later:
+        print(f"{len(later)} more wait, they do not fit into tokens={s['tokens']}. Run, judge, then call this again for the rest")
+    if names:
+        _cost(d, names, seen * rounds, len(fresh) * rounds)
+        print("Then: run")
+    return 0
+
+
+def _questions(d, name, w, mine):
+    kinds = [k for k in KINDS if any(b["kind"] == k for b in mine)]
+    T = [f"# {w}: {' and '.join({'arm': 'the arms', 'hand': 'the hands'}[k] for k in kinds)}", "",
+         f"You look at {len(mine)} pictures of drawings of one person, {w} ({mine[0]['wears']}), and answer the same questions for each, with letters.", "", *RULES]
+    for k in kinds:
+        T += [f"## Questions for the pictures whose name ends with {k}", FORM[k]["about"], ""]
+        for n, q in enumerate(FORM[k]["ask"]):
+            T += [f"{n + 1}. {q['ask']}", *[f"   {chr(65 + m)} {a}" for m, (a, _) in enumerate(q["answers"])]]
+        T += ["", 'Answer: ["what you see there, at most 8 words", ' + ", ".join(f'"{n + 1}"' for n in range(len(FORM[k]["ask"]))) + "], with the letter of your answer in the place of each number.", ""]
+    T += ["## What to write", '{"NAME": ["...", "A", ...], "NEXT NAME": [...], ...}, one line for each picture, with the names as in the list.',
+          f"Write this one JSON object with the Write tool into {d / 'answers' / (name + '.json')}. Then reply with one line: how many pictures.", "", "## Pictures"]
+    for k in kinds:
+        for b in mine:
+            if b["kind"] == k:
+                where = f"this arm comes from the {b['at']} side" + (f", its hand is about {round(100 * b['hand'][0])} % from the left and {round(100 * b['hand'][1])} % from the top" if b["hand"] else "") \
+                    if k == "arm" else f"its sleeve comes from the {b['at']} side"
+                T.append(f"- {b['key']}-{k}: {d / 'cuts' / b['file']} ({w}'s {b['side']} {k}; {where})")
+    for b in mine:
+        b["pages"].append(name)
+    _page(d, name, T)
+
+
+# -------------------------------------------------------------------- the checkers
+AGENT = {"drawing-checker": {
+    "description": "Looks at pictures of drawn arms and hands and answers one page of questions about them with letters.", "tools": ["Read", "Write"],
+    "prompt": "You look at drawings and answer the questions of one page. You did not make the drawings and you do not know who did. You describe what is drawn, picture by picture, and take your "
+              "answers from the lists on the page. You do not repair, praise or explain anything.\n\nWork in three steps. First read the page. Then open all its pictures in one single turn, one Read "
+              "call for each. Then write the one file the page asks for, and reply with the one line it asks for."}}
+
+
+def run(d, s):
+    """One small checker for each page without an answer: a session of its own with nothing in it, no tools but two, no skills, no settings. That is why it is cheap."""
+    left = [f.stem for f in sorted((d / "tasks").glob("*.md")) if read(d / "answers" / f"{f.stem}.json") is None]
+    if not left:
+        print("OK every page is answered. Then: judge")
+        return 0
+    tool = shutil.which("claude")
+    if not tool:
+        raise Wrong('the command "claude" is not here. Give each page to a helper of your own with nothing but: "Read PAGE and do exactly what it says."\n' + "\n".join(str(d / "tasks" / f"{n}.md") for n in left))
+    began = time.time()
+
+    def one(n):
+        r = subprocess.run([tool, "-p", f"Read {d / 'tasks' / (n + '.md')} and do exactly what it says.", "--agents", json.dumps(AGENT), "--agent", "drawing-checker", "--tools", "Read,Write",
+                            "--allowedTools", "Read,Write", "--permission-mode", "acceptEdits", "--model", s["model"], "--effort", s["effort"], "--setting-sources", "", "--strict-mcp-config",
+                            "--disable-slash-commands", "--no-session-persistence", "--output-format", "json"], cwd=d, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        try:
+            a = json.loads(r.stdout)
+        except ValueError:
+            a = {"is_error": True, "result": (r.stderr or r.stdout).strip()[-300:]}
+        good = not a.get("is_error") and read(d / "answers" / f"{n}.json") is not None
+        print(f"   {n}: " + ("answered" if good else f"NO ANSWER. {str(a.get('result'))[:200]}"), flush=True)
+        return a if good else None
+
+    with ThreadPoolExecutor(max(1, int(s["at_once"]))) as pool:
+        A = list(pool.map(one, left))
+    good, u = [a for a in A if a], Counter()
+    for a in good:
+        q = a.get("usage", {})
+        u.update(new=q.get("input_tokens", 0) + q.get("cache_creation_input_tokens", 0), again=q.get("cache_read_input_tokens", 0), out=q.get("output_tokens", 0))
+    price = sum(a.get("total_cost_usd", 0) for a in good)
+    print(f"{'OK' if len(good) == len(A) else 'LOOK'} {len(good)} of {len(A)} pages answered in {time.time() - began:.0f} seconds. Used: {u['new'] + u['out']:,} tokens, {u['out']:,} of them written; "
+          f"{u['again']:,} more were read again from the store, they count a tenth" + (f". Without a subscription: {price:.2f} dollars" if price else "") + (". Then: judge" if good else ""))
+    return 0 if len(good) == len(A) else 1
+
+
+# -------------------------------------------------------------------- the judge
+TURN = {"up": 0, "to the right edge of the picture": 90, "down": 180, "to the left edge of the picture": 270}
+HAND = {("back", 270): "right", ("back", 90): "left", ("palm", 90): "right", ("palm", 270): "left"}
+
+
+def hand_of(a):
+    """Is this a left or a right hand? Worked out from three plain answers: which side of it we see, where it points, where the thumb is. Asked directly, readers guess."""
+    p, t = TURN.get(a.get("points")), TURN.get(a.get("thumb"))
+    if p is None or t is None or (t - p) % 180 == 0:
+        return ""
+    return HAND.get((a.get("faces"), (t - p) % 360), "")
+
+
+def measured(a, side):
+    """Signs that need no reader. A sign alone is no fault: an arm that points at us is short."""
+    q, v, out = (a or {}).get(side) or {}, a or {}, []
+    upper, fore, hand = (far(q[i], q[j]) if q.get(i) and q.get(j) else 0 for i, j in zip(JOINTS, JOINTS[1:]))
+    head = far(v["hair_top"], v["chin"]) if v.get("hair_top") and v.get("chin") else 0
+    if upper and fore and fore < .45 * upper:
+        out.append(f"the forearm has {fore / upper:.2f} of the length of the upper arm")
+    if hand and head and hand > 1.1 * head:
+        out.append(f"the hand is {hand / head:.2f} heads long")
+    return out
+
+
+def judge(d):
+    R = rows(d)
+    J, book = joints(d, R), read(d / "asked.json", [])
+    if not book:
+        raise Wrong("nothing was asked yet: film or make, then run")
+    now, last = {(r["picture"], r["person"]) for r in R}, {}
+    for b in book:                                             # what was asked last about a place counts
+        for n in (b["picture"], *b["also"]):
+            last[n, b["person"], b["side"], b["kind"]] = b["round"]
+    signs, seen, missing, odd = defaultdict(list), {}, [], []
+    for b in book:
+        who, asks = (b["person"], b["side"]), FORM[b["kind"]]["ask"]
+        here = [n for n in (b["picture"], *b["also"]) if (n, b["person"]) in now and last[(n, *who, b["kind"])] == b["round"]]
+        if not here:
+            continue
+        for g in b["pages"]:
+            a = (read(d / "answers" / f"{g}.json") or {}).get(f"{b['key']}-{b['kind']}")
+            if not isinstance(a, list) or len(a) != len(asks) + 1:
+                missing.append(f"{g}: {b['key']}-{b['kind']}")
+                continue
+            got = {}
+            for q, v in zip(asks, a[1:]):
+                m = ord(str(v).strip()[:1].upper() or "?") - 65
+                if not 0 <= m < len(q["answers"]):
+                    odd.append(f"{g}: {b['key']} {q['id']} {v!r}")
+                    continue
+                got[q["id"]], weight = q["answers"][m]
+                if weight:
+                    signs[(here[0], *who)].append((weight, g, b["kind"], got[q["id"]]))
+            if b["kind"] == "hand" and hand_of(got) not in ("", b["side"]):
+                signs[(here[0], *who)].append((1.5, g, "hand", f"it looks like a {hand_of(got)} hand on the {b['side']} arm"))
+            for n in here:
+                seen[(n, *who)] = here
+    for (n, w), a in J.items():
+        for s in SIDES if (n, w) in now else ():
+            for text in measured(a, s):
+                signs[(seen.get((n, w, s)) or [n])[0], w, s].append((1, "measured", "measured", text))
+    out = []
+    for (n, w, s), L in signs.items():
+        strong = {(g, text) for weight, g, _, text in L if weight == 2}
+        weak = sum(weight for weight, _ in {(weight, text) for weight, _, _, text in L if weight < 2})
+        state = "FAULT" if len(strong) > 1 or strong and weak else "look" if strong or weak >= 1.5 else "one weak sign"
+        out.append(dict(state=state, picture=n, person=w, side=s, checkers=len({g for _, g, _, _ in L} - {"measured"}),
+                        signs=" | ".join(dict.fromkeys(f"{kind}: {text}" for _, _, kind, text in sorted(L, key=lambda x: -x[0]))), also=" ".join(x for x in seen.get((n, w, s), []) if x != n)))
+    out.sort(key=lambda r: (LOOKS[r["state"]], r["person"], r["picture"], r["side"]))
+    with open(d / "faults.csv", "w", encoding="utf-8", newline="") as h:
+        c = csv.DictWriter(h, ["state", "picture", "person", "side", "checkers", "signs", "also"])
+        c.writeheader()
+        c.writerows(out)
+    C, n = Counter(r["state"] for r in out), sheets(d, book, [r for r in out if r["state"] != "one weak sign"])
+    bad = C["FAULT"] + C["look"]
+    print(f"{'LOOK' if bad or missing else 'OK'} {2 * len(R)} arms of {len(R)} people: {C['FAULT']} faults, {C['look']} to look at, {C['one weak sign']} with one weak sign: {d / 'faults.csv'}")
+    for w in people(R):
+        if q := Counter(r["state"] for r in out if r["person"] == w):
+            print(f"   {w}: " + ", ".join(f"{q[k]} {k}" for k in LOOKS if q[k]))
+    if missing:
+        print(f"{len(missing)} answers are missing, nobody has looked there: " + "; ".join(missing[:8]) + (" ..." if len(missing) > 8 else ""))
+    if odd:
+        print(f"{len(odd)} letters are not in the list: " + "; ".join(odd[:5]))
+    if n:
+        print(f"Now look at {d / 'faults-1.jpg'}" + (f" to faults-{n}.jpg" if n > 1 else "") + " yourself, large. About one name in ten is a good drawing. If you want to call a named arm good, enlarge it first and write down why")
+    return 1 if bad or missing else 0
+
+
+def sheets(d, book, L, wide=460, across=4, down=3):
+    """Everything that was named, large, with the name above it: for the eye of the director."""
+    for f in d.glob("faults-*.jpg"):
+        f.unlink()
+    cells = []
+    for r in L:
+        b = next((b for k in KINDS for b in reversed(book) if (b["person"], b["kind"], b["side"]) == (r["person"], k, r["side"]) and r["picture"] in (b["picture"], *b["also"])), None)
+        i = cv2.imread(str(d / "cuts" / b["file"])) if b else None
+        if i is None:
+            continue
+        k = wide / max(i.shape[:2])
+        i = cv2.resize(i, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
+        o = np.full((wide + 30, wide, 3), 255, "u1")
+        o[30:30 + i.shape[0], :i.shape[1]] = i
+        cv2.putText(o, f"{r['person']} {r['picture']} {r['side']}  {r['state']}", (6, 21), 0, .55, (0, 0, 190) if r["state"] == "FAULT" else (60, 60, 60), 2, cv2.LINE_AA)
+        cells.append(o)
+    pages = [cells[a:a + across * down] for a in range(0, len(cells), across * down)]
+    for n, c in enumerate(pages):
+        c = c + [np.full_like(c[0], 255)] * (-len(c) % across)
+        cv2.imwrite(str(d / f"faults-{n + 1}.jpg"), np.vstack([np.hstack(c[a:a + across]) for a in range(0, len(c), across)]), [cv2.IMWRITE_JPEG_QUALITY, 90])
+    return len(pages)
+
+
+# -------------------------------------------------------------------- the words
+def main(words):
+    if len(words) < 2 or words[0] not in ("film", "new", "points", "make", "run", "judge"):
+        print(__doc__)
+        return 2
+    what, where = words[0], Path(words[1]).resolve()
+    home = where if (where / "film.json").exists() else None
+    d = where / "out" / "swarm" if home else where
+    try:
+        if what == "new":
+            return new(d, words[2:])
+        s, rest = settings(d, words[2:])
+        if rest and what != "film":
+            raise Wrong(f"I do not know the word {rest[0]!r}")
+        if what == "film":
+            if not home:
+                raise Wrong(f"{where} has no film.json. For films that were not made with this skill: new")
+            if s["level"] != "off":
+                film(d, home, rest)
+            return make(d, s) if s["level"] != "off" else make_nothing()
+        return points(d) if what == "points" else make(d, s) if what == "make" else run(d, s) if what == "run" else judge(d)
+    except Wrong as e:
+        print(f"CANNOT RUN {e}")
+        return 2
+
+
+def make_nothing():
+    print("OK the checkers are off for this film. Look at every arm and hand yourself, enlarged, and say in the report that nobody else did")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

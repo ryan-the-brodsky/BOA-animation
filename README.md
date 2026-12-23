@@ -68,8 +68,25 @@ These programs exist nowhere else, which is why they are in here. Anything you c
 - **A painter for places** (`places`): a floor plan in metres becomes a room or street, seen by any camera at any hour.
 - **A film machine** (`night`): storyboards become a film with sound; only what has changed is drawn again.
 - **Measuring tools** for any film file: stiff bodies, popping things, pumping light, jumping grain, and 37 numbers beside seven professional films.
-- **A form for hands**, with single questions (left or right? palm or back? where does the thumb point?) instead of "is this good?". In our film it found ten wrong hands in about 80 finished drawings. Eight of those had passed every check before.
+- **A swarm for arms and hands** (`swarm`): every arm and every hand of every person is cut out and shown to small checkers who did not draw it. They answer narrow questions with letters (left or right? palm or back? does the hand sit at the end of the sleeve?), and a program judges. In a dinner scene with four people it found 27 of the 30 arms that had to be drawn again. Its makers had let all of them pass.
 - **A library of 156 kinds of faults**, 100 of them with a picture of wrong beside right. An agent looks one up instead of reading about all.
+
+## What it uses of your subscription
+
+Films made by agents need many tokens, and the swarm is the part that surprises people. So it is a setting, it tells you its price before it starts, and it stops at a limit.
+
+| Level | When | A dinner scene: 28 drawings, 73 people |
+|---|---|---|
+| `light`, the usual one | while you repair, and for a small subscription | 260,000 tokens, finds 19 to 26 of 30 bad arms |
+| `normal` | before a scene is printed | 510,000 tokens, finds 27 |
+| `full` | before a film goes out, if tokens do not matter | about 770,000 tokens |
+| `off` | | nobody but the maker looks at the hands |
+
+One light round over a film of five minutes is about 0.9 million tokens (calculated from a film of 73 seconds). You set it in the film's `about.json`, or just tell your agent: "Use the light swarm, at most 150,000 tokens at a time."
+
+```json
+"checkers": {"level": "light", "tokens": 300000, "effort": "medium", "model": "sonnet", "at_once": 5}
+```
 
 ## What it cannot do
 

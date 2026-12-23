@@ -27,13 +27,13 @@ One page each. Read it when you get there.
 
 **The measured limits on one screen,** studios beside ours: `references/numbers.md`.
 
-**If two pages contradict each other, these seven win,** then the programs, then `references/`. `references/archive/` is only history.
+**If two pages contradict each other, these seven win,** then the programs, then `references/`.
 
 ## A new film, from an empty folder
 
 FILM is your folder, for example `film`. All programs lie in `scripts/` of this skill. Step 0 puts a short way to them into your folder: where a page says `chart.py make X`, type `FILM/cel chart make X`. It finds the right Python. What every file looks like: `assets/example-film`. **Copy its form, not its standard:** too little moves in it.
 
-**How much is drawn.** Every movement from beginning to end: 12 new drawings a second for whoever moves, and after the fastest moment a new one at least every second picture for 16 pictures. Over the whole picture 10 to 20 a second, because something is always alive somewhere. Nothing moves for at most 15 % of the film. So plan in the storyboard, for 6 seconds of talk, one movement that counts and one to three small ones, and in every wide picture something with its own cause: wind, water, traffic, light. `scripts/filmstats.py` measures it.
+**How much is drawn.** Every movement from beginning to end: 12 new drawings a second for whoever moves, and after the fastest moment a new one at least every second picture for 16 pictures. Over the whole picture 16 to 20 a second, as in the studios: something is always alive somewhere. With 12 our client said "not fluid". Nothing moves for at most 15 % of the film. So plan, for 6 seconds of talk, one movement that counts and one to three small ones, and in every wide picture something with its own cause: wind, water, traffic, light. `scripts/filmstats.py` measures it.
 
 | | Do | Done when |
 |---|---|---|
@@ -46,13 +46,13 @@ FILM is your folder, for example `film`. All programs lie in `scripts/` of this 
 | 6 | **Places,** the ones for most shots first. `places.py shelf` has fifteen floor plans; one plan gives every direction of the camera. Page 5 | sheet: feet on the ground, nothing grows out of heads |
 | 7 | **Movements.** For each: chart, `check`, `test`, correct, two readers, then `make`. Page 4 | the rough clip convinces without colours |
 | 8 | **Faces** and reactions. Page 6 | understood without sound |
-| 9 | **Check, print, readers, repair.** Page 7 | no line of `check` without an answer; `filmstats.py` lies in the range of the studios; both readers understand the story |
+| 9 | **Check, the swarm, print, readers, repair.** Page 7 | no line of `check` without an answer; `filmstats.py` lies in the range of the studios; both readers understand the story |
 
-`start.py where FILM` tells at any time what comes next. After every change of a storyboard run `board.py film FILM` again. Never edit `film.json` by hand.
+`start.py where FILM` tells what comes next. After every change of a storyboard run `board.py film FILM` again. Never edit `film.json` by hand.
 
-**A film of five minutes:** about 6 to 10 scenes, 45 to 70 shots, 20 to 30 set-ups, 40 to 80 movements with a chart, half of them small. Do step 5 for ALL scenes before you draw one of them well. If time gets short, make a shorter film; never hurry a movement. Let `make` run in the background while you write the next chart. Finished drawings are kept: only what changed is drawn again.
+**A film of five minutes:** 6 to 10 scenes, 45 to 70 shots, 20 to 30 set-ups, 40 to 80 movements with a chart, half of them small. Do step 5 for ALL scenes before you draw one of them well. If time gets short, make a shorter film; never hurry a movement. Let `make` run in the background while you write the next chart. Finished drawings are kept.
 
-**Time, honestly.** A stranger with this skill made 30 seconds (six shots, six movements, 183 drawings) alone in 81 minutes on a busy computer. A drawing in ink takes 3 to 4 seconds when the computer is free. Five minutes are 1,500 to 2,500 drawings: two to four hours of computing and, with four or five helpers, about a day (calculated, not tried).
+**Time, honestly.** A stranger with this skill made 30 seconds (six shots, 183 drawings) alone in 81 minutes. A drawing in ink takes 3 to 4 seconds on a free computer. Five minutes are 1,500 to 2,500 drawings: two to four hours of computing and, with four or five helpers, about a day (calculated, not tried).
 
 ## What to do about each thing that moves
 
@@ -75,11 +75,11 @@ FILM is your folder, for example `film`. All programs lie in `scripts/` of this 
 4. **Another picture or no cut.** Never cut because a shot is long or a movement is hard.
 5. **A row of poses, never one drawing on its way.** Trunk, preparation, breakdown, tail.
 6. **One place for one truth.** Colours in the cast file, times in the chart, states in the storyboard. Nothing is typed twice.
-7. **A stranger decides.** Whoever made it no longer sees it. And say what nobody has checked, watched or heard.
+7. **A stranger decides.** Whoever made it no longer sees it. Every arm and hand goes through `scripts/swarm.py`, again after every redraw (`references/joint-swarm.md`). Say what nobody has checked, watched or heard.
 
 ## Ask the client only this
 
-Length, deadline, whose voices, whether paid services are allowed, what they dislike in animation, which existing drawings are the standard. Decide everything else, and say so. Show something in the first hour: the grey film counts.
+Length, deadline, whose voices, whether paid services are allowed, how much of their allowance the swarm may use (it tells the price first), what they dislike in animation, which existing drawings are the standard. Decide everything else, and say so. Show the grey film early.
 
 ## Other jobs
 
@@ -112,7 +112,7 @@ Give out links of the chain, not scenes: one helper boards, one paints places, o
 
 - `CANNOT RUN` and `LOOK` say what is missing in words. Read all of it before you change anything.
 - The programs do not know a case of yours? Put the reason in `meant` (storyboard) or `without` (chart), as a sentence of the story.
-- Three tries and the movement is still wrong: stage it differently. Another angle, the moment before, the moment after, the face of the one who sees it. Say so in the report.
+- Three tries and the movement is still wrong: stage it differently. Another angle, the moment before or after, the face of the one who sees it.
 - New kind of fault? Ask which of the seven systems should have stopped it, and add the test there.
 - On a new computer run `scripts/selftest_boards.py draw` and `scripts/selftest_night.py` once.
 

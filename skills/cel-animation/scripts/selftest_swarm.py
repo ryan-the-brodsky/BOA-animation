@@ -1,0 +1,257 @@
+#!/usr/bin/env python3
+"""Draws small people, lets a program answer in the place of the checkers, and looks whether swarm.py cuts out, asks, counts and judges as its page says. Half a minute, calls no model, costs nothing.
+
+  selftest_swarm.py [KEEPDIR]
+"""
+if __name__ == "__main__":
+    import right_python; right_python.go()
+import csv
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from contextlib import redirect_stdout
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import start
+import swarm
+
+bad = []
+SHOULDER, TIP, W, H = (255, 0, 255), (0, 255, 0), 900, 700      # two colours that nothing else has: are they in the piece that was cut out?
+FAKE = '''#!%s
+import json, os, re, sys
+a = sys.argv[1:]
+word = lambda k: a[a.index(k) + 1]
+page = re.search(r"Read (.+?) and do exactly", word("-p")).group(1)
+name = os.path.basename(page)[:-3]
+json.loads(word("--agents"))[word("--agent")]["prompt"]
+with open(os.environ["LOG"], "a") as f:
+    f.write(json.dumps([name, word("--model"), word("--effort"), word("--tools"), os.getcwd()]) + "\\n")
+t, plant = open(page).read(), json.load(open(os.environ["PLANT"]))
+out = re.search(r"with the Write tool into (.+?)[.] Then reply", t).group(1)
+if name in plant.get("silent", []):
+    print(json.dumps({"is_error": True, "result": "the limit of the subscription is reached"})); sys.exit(1)
+A = {}
+if name.startswith("points"):
+    A = {k: plant["points"][k] for k in re.findall(r"^- (\\S+) \\(", t, re.M)}
+else:
+    form = json.load(open(os.environ["FORM"]))["pages"]
+    for k in re.findall(r"^- (\\S+): /", t, re.M):
+        asks = form[k.rsplit("-", 1)[1]]["ask"]
+        want = {**plant.get(k, {}), **plant.get(name + " " + k, {})}
+        A[k] = ["what I see"] + [chr(65 + next(i for i, (x, w) in enumerate(q["answers"]) if (want[q["id"]] in x if q["id"] in want else x == "cannot tell"))) for q in asks]
+json.dump(A, open(out, "w"))
+print(json.dumps({"is_error": False, "result": "done", "total_cost_usd": 0.01, "usage": {"input_tokens": 100, "cache_creation_input_tokens": 900, "cache_read_input_tokens": 5000, "output_tokens": 50}}))
+''' % sys.executable
+
+
+def check(name, ok, said=""):
+    print(("ok    " if ok else "FAULT ") + name + ("" if ok else f"   {str(said)[:1500]}"))
+    if not ok:
+        bad.append(name)
+
+
+def ask(*args):
+    said = io.StringIO()
+    with redirect_stdout(said):
+        code = swarm.main([str(a) for a in args])
+    return code, said.getvalue()
+
+
+def person(i, x, colour, right=((-70, 130), (-20, 210), (30, 240)), left=((70, 130), (60, 235), (55, 285))):
+    """One small person at x; the arms as places of elbow, wrist and tips below the neck. Gives the joints back."""
+    y = 170
+    cv2.circle(i, (x, y - 60), 48, (170, 200, 235), -1)
+    cv2.rectangle(i, (x - 45, y), (x + 45, y + 330), colour, -1)
+    a = {"hair_top": [x, y - 108], "chin": [x, y - 12]}
+    for name, side, places in (("right", -1, right), ("left", 1, left)):
+        S = (x + side * 52, y + 20)
+        E, w, t = ((x + p, y + q) for p, q in places)
+        for p, q in ((S, E), (E, w)):
+            cv2.line(i, p, q, (20, 20, 20), 34)
+            cv2.line(i, p, q, colour, 28)
+        cv2.line(i, w, t, (170, 200, 235), 22)
+        cv2.circle(i, S, 5, SHOULDER, -1)
+        cv2.circle(i, t, 5, TIP, -1)
+        a[name] = dict(zip(swarm.JOINTS, map(list, (S, E, w, t))))
+    return a
+
+
+def picture(file, *people):
+    i = np.full((H, W, 3), (205, 215, 220), "u1")
+    cv2.putText(i, file.stem, (12, 680), 0, .6, (90, 90, 90), 1)
+    out = {w: person(i, x, c, **arms) for w, x, c, arms in people}
+    cv2.imwrite(str(file), i)
+    return out
+
+
+def seen(i, colour):
+    return bool((np.abs(i.astype(int) - colour).max(-1) < 60).sum() > 8)
+
+
+def result(d):
+    return {(r["picture"], r["person"], r["side"]): r for r in csv.DictReader(open(d / "faults.csv", encoding="utf-8"))}
+
+
+def main(d):
+    d.mkdir(parents=True, exist_ok=True)
+    tool, plant, log = d / "bin" / "claude", d / "plant.json", d / "log.txt"
+    tool.parent.mkdir(exist_ok=True)
+    tool.write_text(FAKE)
+    tool.chmod(0o755)
+    before = os.environ["PATH"]
+    os.environ.update(PATH=f"{tool.parent}{os.pathsep}{before}", PLANT=str(plant), LOG=str(log), FORM=str(HERE.parent / "assets" / "swarm-form.json"))
+    asked = lambda: [json.loads(x) for x in log.read_text().splitlines()] if log.exists() else []
+
+    # pictures, people, joints
+    red, blue, short = (60, 60, 200), (200, 120, 60), dict(right=((-70, 130), (-68, 160), (-68, 190)))
+    (d / "own").mkdir(exist_ok=True)
+    J = {"one": picture(d / "own" / "one.png", ("ann", 230, red, {}), ("ben", 640, blue, short)),
+         "two": picture(d / "own" / "two.png", ("ann", 230, red, dict(right=((-90, 90), (-60, 20), (-40, -20)))), ("ben", 640, blue, short))}
+    f = d / "film"
+    code, said = ask("new", f, d / "own" / "one.png", d / "own" / "two.png")
+    check("pictures of any film are taken over", code == 0 and (f / "pictures" / "two.png").exists() and "EVERY person" in said, said)
+    R = [dict(zip(swarm.COLUMNS, [n, w, f"somebody in {c}", x - 160, 20, x + 160, 560, "front", 24])) for n in J for w, x, c in (("ann", 230, "red"), ("ben", 640, "blue"))]
+    swarm.write_rows(f, R)
+    code, said = ask("make", f)
+    check("nobody knows the joints: it cannot run, and says what to do", code == 2 and "points" in said, said)
+    (f / "joints.json").write_text(json.dumps(J))
+    code, said = ask("make", f)
+    book = json.loads((f / "asked.json").read_text())
+    check("every arm and every hand of every person once, and the same drawing not twice", code == 0 and len(book) == 12 and sum(b["also"] == ["two"] for b in book) == 4, (said, [(b["file"], b["also"]) for b in book]))
+    check("one page for each person, and the price before anything starts", "2 pages for 2 checkers" in said and "tokens" in said and not asked(), said)
+    cuts = {(b["key"], b["kind"]): cv2.imread(str(f / "cuts" / b["file"])) for b in book}
+    check("the whole shoulder and the finger tips are in every picture of an arm", all(seen(i, SHOULDER) and seen(i, TIP) for (_, k), i in cuts.items() if k == "arm"), [k for k, i in cuts.items() if k[1] == "arm" and not (seen(i, SHOULDER) and seen(i, TIP))])
+    check("the hand is in every picture of a hand", all(seen(i, TIP) for (_, k), i in cuts.items() if k == "hand"))
+    page = (f / "tasks" / "r1a-ann.md").read_text()
+    check("the page says whose arm, from which side, and where its hand lies", "ann's right arm; this arm comes from the left side, its hand is about" in page and "ann's left hand; its sleeve comes from the right side" in page, page[-900:])
+
+    # checkers and judge
+    plant.write_text(json.dumps({
+        "ann-one-right-arm": {"forearm": "half of that or less", "cuff": "it lies beside that end"},              # two strong signs
+        "ann-one-left-arm": {"elbow": "a wide bow"},                                                              # one strong sign
+        "ann-two-right-hand": {"lie": "bend another way"},                                                        # one weak sign
+        "ben-one-left-hand": {"faces": "back", "points": "down", "thumb": "to the left edge"}}))                   # the back of a hand that hangs, thumb at the left edge: a left one
+    code, said = ask("run", f, "effort=low", "at_once=2")
+    L = asked()
+    check("one small checker for each page, with the model and the effort of the words, two tools, in this folder", code == 0 and sorted(x[0] for x in L) == ["r1a-ann", "r1a-ben"] and all(x[1:4] == ["sonnet", "low", "Read,Write"] and Path(x[4]).resolve() == f.resolve() for x in L), (said, L))
+    check("it says what they have really used", "Used: 2,100 tokens, 100 of them written; 10,000 more were read again" in said and "0.02 dollars" in said, said)
+    code, said = ask("run", f)
+    check("what is answered is not asked again", code == 0 and len(asked()) == 2, said)
+    code, said = ask("judge", f)
+    r = result(f)
+    check("two strong signs are a fault, one is worth a look, a weak one stays a sign", code == 1 and [r[k]["state"] for k in (("one", "ann", "right"), ("one", "ann", "left"), ("two", "ann", "right"))] == ["FAULT", "look", "one weak sign"], r)
+    check("a forearm that is too short is measured without a reader, and alone it is only a sign", r[("one", "ben", "right")]["state"] == "one weak sign" and "of the upper arm" in r[("one", "ben", "right")]["signs"], r)
+    check("the same drawing in another picture is named with it", r[("one", "ben", "right")]["also"] == "two" and ("two", "ben", "right") not in r, r)
+    check("a left hand on the left arm is right", ("one", "ben", "left") not in r, r)
+    check("what was named lies on a sheet, large", (f / "faults-1.jpg").exists() and not (f / "faults-2.jpg").exists())
+
+    # a hand on the wrong arm; a repair; two rounds
+    new = picture(f / "pictures" / "two.png", ("ann", 230, red, dict(right=((-90, 90), (-60, 20), (-40, -20)))), ("ben", 640, blue, dict(right=((-80, 120), (-140, 190), (-170, 220)))))
+    J["two"] = new
+    (f / "joints.json").write_text(json.dumps(J))
+    code, said = ask("make", f, "normal")
+    book = json.loads((f / "asked.json").read_text())
+    again = [b for b in book if b["round"] == 2]
+    check("after a repair only what looks different is asked, in two rounds", {("ben-two-right", "arm"), ("ben-two-right", "hand")} <= {(b["key"], b["kind"]) for b in again} and len(again) <= 3 and all(b["pages"] == ["r2a-ben", "r2b-ben"] for b in again), (said, [(b["key"], b["kind"], b["pages"]) for b in again]))
+    plant.write_text(json.dumps({"ben-two-right-hand": {"faces": "back", "points": "down", "thumb": "to the left edge"}, "r2b-ben ben-two-right-arm": {"cuff": "it lies beside that end"}}))
+    ask("run", f)
+    code, said = ask("judge", f)
+    r = result(f)
+    check("three plain answers show a left hand on the right arm", "looks like a left hand on the right arm" in r[("two", "ben", "right")]["signs"] and r[("two", "ben", "right")]["state"] == "FAULT", r)
+    check("one of two rounds is enough to be named", r[("two", "ben", "right")]["checkers"] == "2" and "it lies beside that end" in r[("two", "ben", "right")]["signs"], r)
+
+    # a limit, missing answers, levels, wrong words
+    g = d / "limit"
+    shutil.copytree(f, g)
+    for x in ("asked.json", "tasks", "answers", "cuts"):
+        shutil.rmtree(g / x) if (g / x).is_dir() else (g / x).unlink()
+    code, said = ask("make", g, "tokens=1")
+    book = json.loads((g / "asked.json").read_text())
+    check("the limit: the most doubtful arm goes first, the rest waits and is named", {b["key"] for b in book} == {"ben-one-right"} and "more wait" in said, (said, [b["key"] for b in book]))
+    code, said = ask("make", g, "tokens=1000000", "normal")
+    check("the next call brings the rest", len(json.loads((g / "asked.json").read_text())) >= 14 and "more wait" not in said, said)
+    a, b = ((g / "tasks" / f"r2{x}-ann.md").read_text() for x in "ab")
+    order = lambda t: re.findall(r"^- (\S+-arm): ", t, re.M)
+    check("the second round sees the pictures in another order and does not know of the first", len(order(a)) == 4 and order(b) == order(a)[::-1] and "r2a" not in b, (order(a), order(b)))
+    plant.write_text(json.dumps({"silent": ["r2a-ann"]}))
+    code, said = ask("run", g)
+    check("a checker who stops is named with the reason", code == 1 and "NO ANSWER" in said and "limit of the subscription" in said, said)
+    code, said = ask("judge", g)
+    check("missing answers are no silence: nobody has looked there", code == 1 and "answers are missing" in said, said)
+    check("a wrong word is refused", ask("make", g, "tokn=5")[0] == 2 and ask("make", g, "heavy")[0] == 2)
+    (g / "about.json").write_text(json.dumps({"checkers": {"level": "off", "effort": "high"}}))
+    code, said = ask("make", g)
+    check("the settings of the film count: off", code == 0 and "off for this film" in said, said)
+    check("a word of the command counts more", swarm.settings(g, ["normal"])[0] == {**swarm.USUAL, "level": "normal", "effort": "high"}, swarm.settings(g, ["normal"]))
+    (g / "about.json").write_text(json.dumps({"checkers": {"level": "much"}}))
+    check("a level that does not exist is refused", ask("make", g)[0] == 2)
+    check("every new film has the usual settings in its about.json", start.CHECKERS == swarm.USUAL, start.CHECKERS)
+    small = HERE.parent.parent.parent / "agents" / "drawing-checker.md"
+    if small.exists():
+        t = small.read_text(encoding="utf-8").split("---", 2)[2]
+        check("the checker of the plugin has the same words as the one that run starts", re.sub(r"\s+", " ", t).strip() == re.sub(r"\s+", " ", swarm.AGENT["drawing-checker"]["prompt"]).strip(), t)
+
+    # joints that somebody reads from a ruler
+    p = d / "points"
+    ask("new", p, d / "own" / "one.png")
+    swarm.write_rows(p, R[:2])
+    code, said = ask("points", p)
+    x0, y0, k = R[0]["x0"], R[0]["y0"], swarm.SIZE["points"] / 540
+    rule = lambda a: [[round((q[0] - x0) * k), round((q[1] - y0) * k)] if q else None for q in (a["hair_top"], a["chin"], *a["right"].values(), *a["left"].values())]
+    P = rule(J["one"]["ann"])
+    x0 = R[1]["x0"]
+    Q = rule(J["one"]["ben"])
+    Q[4] = [400, None]                                         # one number is missing: this point counts as not seen
+    plant.write_text(json.dumps({"points": {"ann-one": P, "ben-one": Q}}))
+    ask("run", p)
+    got = swarm.joints(p, swarm.rows(p))
+    check("points from the ruler lie where they were drawn", code == 0 and max(swarm.far(got["one", "ann"][s][j], J["one"]["ann"][s][j]) for s in swarm.SIDES for j in swarm.JOINTS) < 1.5 and got["one", "ben"]["right"]["wrist"] is None, got)
+    code, said = ask("make", p)
+    check("and the arms are cut out by them", code == 0 and len(json.loads((p / "asked.json").read_text())) == 8, said)
+
+    # a film made with this skill: pictures and joints by themselves
+    home = d / "example"
+    shutil.copytree(HERE.parent / "assets" / "example-film", home, ignore=shutil.ignore_patterns("*.mp4", "kept", "out"))
+    done = subprocess.run([sys.executable, str(HERE / "board.py"), "film", str(home)], capture_output=True, text=True)
+    code, said = ask("film", home)
+    w = home / "out" / "swarm"
+    J, R = swarm.read(w / "joints.json", {}), swarm.rows(w) if (w / "people.csv").exists() else []
+    check("a film of this skill needs no form: pictures, people and joints", code == 0 and len(R) >= 8 and len(J) >= 5 and {r["person"] for r in R} == {"ann", "ben"}, (done.stdout[-300:], said))
+    skin, all_ = 0, 0
+    for n, q in J.items():
+        i = cv2.imread(str(w / "pictures" / f"{n}.png"))
+        for a in q.values():
+            for s in swarm.SIDES:
+                if a[s] and a[s]["wrist"]:
+                    x, y = (int(.55 * u + .45 * v) for u, v in zip(a[s]["wrist"], a[s]["tips"]))
+                    if 4 < x < i.shape[1] - 4 and 4 < y < i.shape[0] - 4:
+                        b, g_, r_ = i[y - 4:y + 5, x - 4:x + 5].reshape(-1, 3).mean(0)
+                        all_ += 1
+                        skin += r_ > g_ > b and r_ - b > 25
+    check("its joints lie on the drawing: where the hand should be there is skin", all_ >= 8 and skin >= .8 * all_, (skin, all_))
+    shots = {n.rpartition("_")[0] for n in J}
+    first = sorted(shots)[0]
+    (w / "joints.json").write_text(json.dumps({k: v for k, v in J.items() if k.rpartition("_")[0] != first}))
+    ask("film", home, first)
+    check("one shot again: the others stay as they are", swarm.read(w / "joints.json", {}).keys() == J.keys() and len(swarm.rows(w)) == len(R))
+    check("a shot that does not exist is refused", ask("film", home, "99x")[0] == 2)
+    os.environ["PATH"] = before
+    print("ALL GOOD" if not bad else f"{len(bad)} FAULTS: {'; '.join(bad)}")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        raise SystemExit(main(Path(sys.argv[1]).resolve()))
+    with tempfile.TemporaryDirectory() as tmp:
+        raise SystemExit(main(Path(tmp).resolve()))

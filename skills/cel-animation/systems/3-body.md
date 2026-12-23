@@ -64,7 +64,7 @@ Say what the body DOES, not its angles: this hand lies there, the eyes look ther
 
 ## The five questions for every hand
 
-A reader answers them from the picture, without saying "good" or "bad": **Whose hand is it? Left or right? Do we see back or palm? Where does the thumb point? What does it hold, and what carries the weight?** Then the answers are compared with what was ordered (`assets/templates/hand-reader.md`). Ask two readers of different make.
+A reader answers them from the picture, without saying "good" or "bad": **Whose hand is it? Left or right? Do we see back or palm? Where does the thumb point? What does it hold, and what carries the weight?** Then compare the answers with what was ordered. `swarm.py` does it for the whole film (page 7).
 
 ## Look at it, large
 

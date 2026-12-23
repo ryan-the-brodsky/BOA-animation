@@ -12,7 +12,8 @@
 | **Life** | | | |
 | Time in which only something small moves: mouth, eyes, a finger | 2 to 25 % of a film, in talk 3 to 20 % | a body changes at least every 4 seconds | `board.py film`, `night.py check` |
 | Time in which nothing moves | 4 to 14 % of a film, in talk 9 to 55 % | plan 30 %, film 15 %; never longer than 4 seconds | `board.py check`, `night.py alive`, `night.py check` |
-| New drawings a second in the whole picture | 16 to 20 | at least 10 | `night.py alive`, `filmstats.py` |
+| New drawings a second in the whole picture | 16 to 20 | at least 14; ours with 12 was "not fluid" | `night.py alive`, `filmstats.py` |
+| Time in rests of 8 pictures or more | 4 to 21 % | 20 %; ours had 26 | `filmstats.py` |
 | **Movement** | | | |
 | New drawings a second, one person who moves | 12 | on twos, so 12; ones for a whole fast part and when the camera follows | `chart.py check`, `board.py film` |
 | Drawings in one movement | a fall 17 in 21 pictures | by kind: nod 4 to 8, gesture 7 to 17, sitting down 14 to 30, fall 16 to 36 | `chart.py kinds` |
@@ -24,8 +25,6 @@
 | Speed of a movement, height of the picture a second | 21 to 28 % in six of seven films | no limit, only the length by kind | you, in the clip |
 
 **How sure is this?** Cuts and life: seven whole films from 1941 to 2023 with little talk. Movement: 23 to 33 movements, nearly all from one action series of 1941 and 1942. The fall is a single one. Drawings by kind come from teachers and recordings of people.
-
-**12 is one person.** The whole picture has more because something is always alive somewhere. The cure is more life, not more in-betweens.
 
 **Measure any film the same way,** one you admire and your own: `python scripts/filmstats.py FILM --name X --out FOLDER --sheet`. In our example film nothing moves for 63 % of the time: copy its form, not that.
 
