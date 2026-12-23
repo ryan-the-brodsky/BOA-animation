@@ -11,15 +11,15 @@
 #define TILE 512
 #define EACH for (int a = 0; a < 3; a++)
 
-typedef struct { double at[3], r[3], u[3], f[3], k, cx, cy; int32_t W, H, ortho, pad; } Eye;                       /* k: points for one metre at one metre */
+typedef struct { double at[3], r[3], u[3], f[3], k, cx, cy; int32_t W, H, ortho, pad, ox, oy, FW, FH; } Eye;        /* k: points for one metre at one metre. A window of a larger picture: it begins at ox, oy, and the whole is FW x FH */
 typedef struct { int32_t kind, pad; float col[3], col2[3], vary, warm, a, b, c, d; } Mat;
-typedef struct { float at[3], col[3], reach, down, power; int32_t cube; } Lamp;                                    /* down: light only below, 0 all round; cube: number of its shadow map or -1 */
+typedef struct { float at[3], col[3], reach, down, power, rest; int32_t cube; } Lamp;                              /* rest: how far it reaches when it is still; down: light only below, 0 all round; cube: number of its shadow map or -1 */
 typedef struct {
     int64_t nt; const double *V; const int32_t *T, *part, *frame; const uint16_t *mat, *flag; const float *tone; const uint32_t *seed; const double *F; const Mat *M;
     const float *noise;                                                                                            /* four fields of TILE x TILE: soft, cloudy, grain, strokes */
     int32_t sunny, nlamp, nao, outside; double sun[3]; const Eye *sunnear, *sunfar; const float *mapnear, *mapfar; const Lamp *lamp; const float *cubes; int32_t cube, pad0; const Eye *aoeye; const float *aomap;
     float light[3], shade[3], air[3], airfar, airfrom, night, skyhi[3], skymid[3], skylo[3], key[3], line, lineink[3], linedark, wobble, lost, brush, stones, joints, hatch, wet, snow, bounce[3], leaves;
-    const uint8_t *mirror; int32_t mw, mh; float seedling, tones, detail, pad1; const float *round; float calm[32]; int32_t ncalm, pad2;
+    const uint8_t *mirror; int32_t mw, mh; float seedling, tones, detail, phase; const float *round; float calm[32]; int32_t ncalm, pad2; const double *home, *still; const float *stillround;                                       /* home: where the frames of a bent place stood at rest, so that light and shade stay with a bunch of leaves */
 } Look;
 enum { PLAIN, PLASTER, BRICK, STONE, WOOD, BOARDS, TILES, SLABS, ASPHALT, CLOTH, LEAF, METAL, GLASS, PAPER, GLOW, GRASS, ROOF, SIDING, STRIPES, RUG, COBBLES, TOWER, PICTURE, DIRT, WATER, SNOWY, SKYPANE };
 enum { F_SMOOTH = 1, F_NOLINE = 2, F_UPGRAIN = 4, F_THIN = 8, F_GLAZED = 16, F_SHELL = 32, F_ACROSS = 64, F_NOSUN = 128, F_SMALL = 256, F_DRY = 512 };
@@ -127,13 +127,13 @@ typedef struct { int32_t t; float ao, top; } Memo;
 static inline void toward(float *c, const float *d, float k) { EACH c[a] += (d[a] - c[a]) * k; }
 
 static void mirrored(const Look *L, const Eye *e, float px, float py, float shake, float z, float *o) {
-    float k = L->hatch, r = floorf(py / (4.f * k)) * 4.f * k, am = shake * k * (6 + 90 / (1 + z)), dx = am * noise(L, SOFT, r / (52.f * k), px / (2600.f * k)) + am * .5f * noise(L, SOFT, r / (19.f * k) + .4f, px / (900.f * k)), dy = am * .8f * noise(L, SOFT, px / (950.f * k) + .3f, py / (350.f * k));
-    float x = (px + dx) / e->W * L->mw, y = (py + dy) / e->H * L->mh; int xi = (int)clamp(x, 0, L->mw - 1), yi = (int)clamp(y, 0, L->mh - 1); const uint8_t *m = L->mirror + 3 * ((size_t)yi * L->mw + xi); EACH o[a] = m[a] / 255.f;
+    float k = L->hatch, ph = L->phase, r = floorf(py / (4.f * k)) * 4.f * k, am = shake * k * (6 + 90 / (1 + z)), dx = am * noise(L, SOFT, r / (52.f * k) + .137f * ph, px / (2600.f * k) + .031f * ph) + am * .5f * noise(L, SOFT, r / (19.f * k) + .4f - .211f * ph, px / (900.f * k)), dy = am * .8f * noise(L, SOFT, px / (950.f * k) + .3f + .083f * ph, py / (350.f * k));
+    float x = (px + dx) / (e->FW ? e->FW : e->W) * L->mw, y = (py + dy) / (e->FH ? e->FH : e->H) * L->mh; int xi = (int)clamp(x, 0, L->mw - 1), yi = (int)clamp(y, 0, L->mh - 1); const uint8_t *m = L->mirror + 3 * ((size_t)yi * L->mw + xi); EACH o[a] = m[a] / 255.f;
 }
 
 static void colour(const Look *L, const Eye *e, int32_t t, float px, float py, double z, Memo *memo, float *out) {
     const Mat *M = L->M + L->mat[t]; uint16_t fl = L->flag[t]; uint32_t sd = L->seed[t]; const double *F = L->F + 12 * (size_t)L->frame[t], *A = L->V + 3 * (size_t)L->T[3*t], *B = L->V + 3 * (size_t)L->T[3*t+1], *C = L->V + 3 * (size_t)L->T[3*t+2];
-    double X[3], ray[3], e1[3], e2[3], n[3], q[3]; double kx = (px - e->cx) / e->k, ky = (e->cy - py) / e->k; EACH { ray[a] = e->ortho ? e->f[a] : kx * e->r[a] + ky * e->u[a] + e->f[a]; X[a] = e->ortho ? e->at[a] + kx * e->r[a] + ky * e->u[a] + z * e->f[a] : e->at[a] + z * ray[a]; e1[a] = B[a]-A[a]; e2[a] = C[a]-A[a]; }
+    double X[3], ray[3], e1[3], e2[3], n[3], q[3]; double kx = (px - e->ox - e->cx) / e->k, ky = (e->cy - py + e->oy) / e->k; EACH { ray[a] = e->ortho ? e->f[a] : kx * e->r[a] + ky * e->u[a] + e->f[a]; X[a] = e->ortho ? e->at[a] + kx * e->r[a] + ky * e->u[a] + z * e->f[a] : e->at[a] + z * ray[a]; e1[a] = B[a]-A[a]; e2[a] = C[a]-A[a]; }
     n[0] = e1[1]*e2[2] - e1[2]*e2[1]; n[1] = e1[2]*e2[0] - e1[0]*e2[2]; n[2] = e1[0]*e2[1] - e1[1]*e2[0]; double g = sqrt(dot(n, n)) + 1e-15, rl = sqrt(dot(ray, ray)); EACH n[a] /= g; double fc = dot(n, ray) / rl, sg = fc > 0 ? -1 : 1; EACH n[a] *= sg; fc = fabs(fc); int isround = (fl & F_SMOOTH) != 0;
     EACH q[a] = X[a] - F[a]; float leafy = 0; double flatn[3] = {n[0], n[1], n[2]};
     if (isround && M->kind != LEAF) { double e3[3], d11 = dot(e1, e1), d12 = dot(e1, e2), d22 = dot(e2, e2); EACH e3[a] = X[a] - A[a]; double d31 = dot(e3, e1), d32 = dot(e3, e2), de = d11 * d22 - d12 * d12, v = de > 0 ? (d22 * d31 - d12 * d32) / de : 0, w = de > 0 ? (d11 * d32 - d12 * d31) / de : 0; const float *r = L->round + 9 * (size_t)t; EACH n[a] = sg * (r[a] * (1-v-w) + r[3+a] * v + r[6+a] * w); w = sqrt(dot(n, n)) + 1e-12; EACH n[a] /= w; }
@@ -207,6 +207,13 @@ static void colour(const Look *L, const Eye *e, int32_t t, float px, float py, d
     if (!(fl & F_SMALL) && !isround && k != GLOW && k != LEAF && k != GLASS && k != PICTURE && k != TOWER) { float ru = u * .966f + v * .259f, rv = v * .966f - u * .259f, pa = noise(L, SOFT, u / 11.f + rnd(sd, 14), v / 11.f), st = noise(L, STROKE, ru / 10.5f, rv / 10.5f + rnd(sd, 15)); strokes = SEEN(.12f) * L->brush * (1 - qu) * (.028f * step(st + .9f * pa, 1.65f, 1.78f) - .024f * step(-st + .9f * pa, 1.75f, 1.88f)); mul += strokes * (k == BRICK || k == GRASS || k == ASPHALT ? .6f : 1); }
     over *= over > 0 ? 1 - .6f * qu : 1;
 
+    if (L->home && k == LEAF) { const double *H = L->home + 12 * (size_t)L->frame[t]; EACH X[a] += H[a] - F[a]; }
+    double Xb[3], nb_[3]; int cloth = L->still && k == CLOTH; EACH { Xb[a] = X[a]; nb_[a] = n[a]; }
+    if (cloth) {                                                                                                   /* cloth that swings keeps the sun and the shadows it has at rest: they would jump over it. Only its folds get new tones */
+        const int32_t *q = L->T + 3 * t; const double *A = L->V + 3 * (size_t)q[0], *B = L->V + 3 * (size_t)q[1], *D = L->V + 3 * (size_t)q[2], *A0 = L->still + 3 * (size_t)q[0], *B0 = L->still + 3 * (size_t)q[1], *D0 = L->still + 3 * (size_t)q[2]; double a1[3], a2[3], a3[3], r1[3], r2[3];
+        EACH { a1[a] = B[a] - A[a]; a2[a] = D[a] - A[a]; a3[a] = X[a] - A[a]; r1[a] = B0[a] - A0[a]; r2[a] = D0[a] - A0[a]; } double d11 = dot(a1, a1), d12 = dot(a1, a2), d22 = dot(a2, a2), d31 = dot(a3, a1), d32 = dot(a3, a2), de = d11 * d22 - d12 * d12, v_ = de > 0 ? (d22 * d31 - d12 * d32) / de : 0, w_ = de > 0 ? (d11 * d32 - d12 * d31) / de : 0;
+        EACH X[a] = A0[a] + v_ * r1[a] + w_ * r2[a]; n[0] = r1[1]*r2[2] - r1[2]*r2[1]; n[1] = r1[2]*r2[0] - r1[0]*r2[2]; n[2] = r1[0]*r2[1] - r1[1]*r2[0]; double to[3], sg_; EACH to[a] = X[a] - e->at[a]; sg_ = dot(n, to) > 0 ? -1 : 1;
+        if (isround) { const float *r = L->stillround + 9 * (size_t)t; EACH n[a] = r[a] * (1 - v_ - w_) + r[3+a] * v_ + r[6+a] * w_; } double g_ = sqrt(dot(n, n)) + 1e-15; EACH n[a] *= sg_ / g_; }
     /* ---- what lies on it */
     float ao, top; if (memo->t == t) { ao = memo->ao; top = memo->top; } else { ao = open_sky(L, X, n, L->outside ? 2.4f : .5f); top = 1; if (L->nao && L->outside) { double up[3] = {0, 0, 1}; Look one_ = *L; one_.nao = 1; top = open_sky(&one_, X, up, 99); } memo->t = t; memo->ao = ao; memo->top = top; }
     float snowy = 0; if (L->snow > 0 && !(fl & F_DRY) && k != GLOW && k != WATER) { float e_ = noise(L, FBM, (float)X[0] / 2.1f, (float)X[1] / 2.1f) * .10f; snowy = step((float)n[2] + e_ + .25f * (L->snow - 1) + (k == LEAF ? .22f + .2f * leafy : 0), .55f, .62f) * step(top + e_, .45f, .55f); if (k == LEAF) { float w_[3] = {.46f, .45f, .40f}; toward(c, w_, .45f * L->snow); } if (snowy > 0) { float s_[3] = {.93f, .95f, .985f}; toward(c, s_, snowy); mul = mul * (1 - snowy) + snowy * (1 + .035f * wash(big) + .02f * mid); warm *= 1 - snowy; over *= 1 - snowy; } }
@@ -217,6 +224,7 @@ static void colour(const Look *L, const Eye *e, int32_t t, float px, float py, d
         sun = -dot(L->sun, n);
         if (sun > .02) { double Y[3]; float am = L->outside ? .003f + .0015f * (float)z : .0015f + .0004f * (float)z, ps = 1 / L->hatch; float na = noise(L, SOFT, px * ps / 700.f, py * ps / 700.f) + .16f * noise(L, FBM, px * ps / 420.f, py * ps / 420.f), nb = .3f * noise(L, STROKE, (px + .5f * py) * ps / 620.f, (py - .5f * px) * ps / 620.f); if (isup || ln[0] > .9 || ln[1] > .9 || ln[2] > .9) { EACH Y[a] = X[a]; Y[0] += (1 - fabs(n[0])) * am * (na + .7f * nb); Y[1] += (1 - fabs(n[1])) * am * (na - .5f * nb); Y[2] += (1 - fabs(n[2])) * am * na; } else EACH Y[a] = X[a]; if (k == LEAF) EACH Y[a] -= L->sun[a] * .5;
             int in; float h = hidden(L->sunnear, L->mapnear, Y, n, sun, &in); if (!in) { h = hidden(L->sunfar, L->mapfar, Y, n, sun, &in); if (!in) h = L->outside ? 0 : 1; } lit = step(h, .56f, .44f) * step((float)sun, .03f, .07f); } }
+    if (cloth) { EACH { X[a] = Xb[a]; n[a] = nb_[a]; } if (sun > .02) sun = fabs(dot(L->sun, n)); }
     l = lit; float warp = .035f * noise(L, SOFT, u / 6.f + .2f, v / 6.f), a_ = clamp(ao + warp, 0, 1), hol = L->tones > 0 ? .34f * step(a_, .18f, .205f) + .33f * step(a_, .40f, .425f) + .33f * step(a_, .64f, .665f) : a_;
     float ke = (float)(n[0] * L->key[0] + n[1] * L->key[1] + n[2] * L->key[2]), amb;
     if (isround) ke = -.35f + .42f * step(ke, -.16f, -.14f) + .32f * step(ke, .18f, .20f) + .30f * step(ke, .54f, .56f); amb = (1.f + .24f * (ke - .25f)) * (.70f + .30f * hol); if (L->outside && isup && !snowy) amb *= .97f; if (n[2] < -.7f) amb *= .86f;
@@ -235,11 +243,13 @@ static void colour(const Look *L, const Eye *e, int32_t t, float px, float py, d
     if (L->mirror && isup && X[2] < .3 && (k == ASPHALT || k == SLABS || k == COBBLES || k == WATER || k == TILES)) {
         float pu = noise(L, FBM, (float)X[0] / 11.f + .2f, (float)X[1] / 11.f) + .5f * noise(L, SOFT, (float)X[0] / 4.f, (float)X[1] / 4.f), pool = k == WATER ? 1 : step(pu, .72f - 1.35f * L->wet, .75f - 1.35f * L->wet) * step(top, .3f, .5f), damp = k == WATER ? 1 : clamp(L->wet * 1.6f, 0, 1); float r[3]; mirrored(L, e, px, py, k == WATER ? 1.4f : pool > .5f ? .8f : 1.1f, (float)z, r); float fr = clamp(.40f + .5f * (1 - (float)fc) * (1 - (float)fc), 0, .92f), m = k == WATER ? .75f : pool * fr + (1 - pool) * damp * fr * .30f;
         if (k != WATER) EACH c[a] *= 1 - .22f * damp; EACH c[a] = c[a] * (1 - m) + m * r[a] * .97f; if (k != WATER && pool > .02f && pool < .98f) EACH c[a] *= .9f; }
+    if (k == WATER && isup) {                                                                                      /* glitter: short strokes of light and of dark, others in every phase */
+        float ph = L->phase, sc = L->hatch, a_ = noise(L, STROKE, px / (2700.f * sc) + .283f * ph, py / (1000.f * sc) + .117f * ph) + noise(L, STROKE, px / (1800.f * sc) - .191f * ph, py / (860.f * sc) + .239f * ph) + .5f * noise(L, SOFT, px / (2900.f * sc) + .1f * ph, py / (900.f * sc)); toward(c, L->skylo, .42f * step(a_, 2.15f, 2.4f)); EACH c[a] *= 1 - .13f * step(-a_, 1.9f, 2.2f); }
     /* ---- lamps: pools of light in three steps */
     if (k != GLOW) for (int i = 0; i < L->nlamp; i++) {
         const Lamp *q_ = L->lamp + i; double d[3]; EACH d[a] = q_->at[a] - X[a]; double r = sqrt(dot(d, d)) + 1e-6; if (r > 4 * q_->reach) continue; double co = dot(d, n) / r; if (co <= .02 && r > .16) continue; if (q_->down > 0 && d[2] / r < 1 - q_->down) continue;
         float in = (float)((r < .16 ? 1 : .25 + .75 * co) / (1 + (r / q_->reach) * (r / q_->reach))) + .010f * noise(L, SOFT, (float)(X[0] + X[2]) / 9.f, (float)(X[1] - X[2]) / 9.f); float s = 0;
-        { double h_ = 0; EACH h_ += (X[a] - q_->at[a]) * n[a]; h_ /= q_->reach; float top_ = (float)(1 / (1 + h_ * h_)); static const float T_[4] = {.15f, .275f, .46f, .81f}, S_[4] = {.16f, .26f, .31f, .27f};      /* a pool that would only just reach this surface is left out: it would be a small blurred spot */
+        { double h_ = 0; EACH h_ += (X[a] - q_->at[a]) * n[a]; h_ /= q_->rest; float top_ = (float)(1 / (1 + h_ * h_)); static const float T_[4] = {.15f, .275f, .46f, .81f}, S_[4] = {.16f, .26f, .31f, .27f};      /* a pool that would only just reach this surface is left out: it would be a small blurred spot */
           for (int i = 0; i < 4; i++) if (top_ > 1.12f * T_[i]) s += S_[i] * step(in, T_[i], T_[i] * 1.01f); } if (s <= 0) continue; float hd = lampshadow(L, q_, X, n, r); s *= step(hd, .54f, .46f) * q_->power; { float g_ = (.30f * base[0] + .55f * base[1] + .15f * base[2]) * 1.05f; EACH c[a] += (base[a] + .38f * (g_ - base[a])) * mul * q_->col[a] * s * (1 - .55f * l); } }
     if (k == GLOW) { float on = clamp(L->night * 1.6f, .12f, 1); EACH c[a] = M->col[a] * (.62f * (L->light[a] * .5f + L->shade[a] * .5f) * (1 - on) + on); }
     /* ---- air */
@@ -248,7 +258,7 @@ static void colour(const Look *L, const Eye *e, int32_t t, float px, float py, d
 }
 
 /* ------------------------------------------------------------------ one strip of the picture */
-typedef struct { const Eye *e; const Look *L; const P3 *Q; const Range *R; const uint8_t *use; uint8_t *out; float *dist; int ss, rows, grey; atomic_int next; } Job;
+typedef struct { const Eye *e; const Look *L; const P3 *Q; const Range *R; const uint8_t *use, *mine; uint8_t *out; float *dist; int ss, rows, grey; atomic_int next; } Job;
 
 static void strip(Job *J, int y0, int y1, float *near, int32_t *tid, float *ink) {
     const Eye *e = J->e; const Look *L = J->L; int ss = J->ss, W = e->W * ss, m = 5, s0 = (y0 - m) * ss, s1 = (y1 + m) * ss, H = s1 - s0; size_t n = (size_t)W * H;
@@ -265,15 +275,15 @@ static void strip(Job *J, int y0, int y1, float *near, int32_t *tid, float *ink)
                     if (L->M[L->mat[ta]].kind == LEAF) { if (jump < .035f) continue; w = .55f; } else if (jump > .06f && co > .2) w = .9f; else if (co < ((L->flag[ta] & F_SMOOTH) ? .45 : .86)) w = .62f; else continue; }
                 else { if ((L->flag[ta] & F_NOLINE) && (L->flag[tb] & F_NOLINE)) continue; w = jump > .02f ? 1.1f : .8f; if ((L->flag[ta] & F_NOLINE) || (L->flag[tb] & F_NOLINE)) w *= .7f; if (L->M[L->mat[ta]].kind == LEAF && L->M[L->mat[tb]].kind == LEAF) w *= .6f; }
                 if (f & F_THIN) w *= .6f; }
-            if (w <= 0) continue; float px = (float)i / ss, py = (float)(j + s0) / ss, far = 1 / (1 + zn / 26.f), sc = L->hatch, nz = noise(L, SOFT, px / (900.f * sc) + .1f * (L->part[t] & 7), py / (900.f * sc) + .7f), nq = noise(L, SOFT, px / (560.f * sc), py / (560.f * sc) + .13f * (L->part[t] & 7)); if (w < .85f && nz > 1.75f - L->lost) continue; float r = L->line * ss * .5f * w * (.42f + .75f * far) * (1 + .30f * nq); if (r < .5f) r = .5f; float al = (.55f + .45f * far) * (w > .85f ? 1 : .8f) * (L->ncalm ? 1 - .5f * calm(L, px, py) : 1);
+            if (w <= 0) continue; float px = (float)i / ss + e->ox, py = (float)(j + s0) / ss + e->oy, far = 1 / (1 + zn / 26.f), sc = L->hatch, nz = noise(L, SOFT, px / (900.f * sc) + .1f * (L->part[t] & 7), py / (900.f * sc) + .7f), nq = noise(L, SOFT, px / (560.f * sc), py / (560.f * sc) + .13f * (L->part[t] & 7)); if (w < .85f && nz > 1.75f - L->lost) continue; float r = L->line * ss * .5f * w * (.42f + .75f * far) * (1 + .30f * nq); if (r < .5f) r = .5f; float al = (.55f + .45f * far) * (w > .85f ? 1 : .8f) * (L->ncalm ? 1 - .5f * calm(L, px, py) : 1);
             float wq = 1300.f * L->hatch, wx = -L->wobble * ss * (noise(L, SOFT, px / wq + .31f, py / wq) + .22f * nq), wy = -L->wobble * ss * (noise(L, SOFT, px / wq, py / wq + .47f) + .22f * nz); float cx = i + (k ? .5f : 1.f) + wx, cy = j + (k ? 1.f : .5f) + wy; int x0 = (int)(cx - r - 1), x1 = (int)(cx + r + 1), y0_ = (int)(cy - r - 1), y1_ = (int)(cy + r + 1); if (x0 < 0) x0 = 0; if (y0_ < 0) y0_ = 0; if (x1 >= W) x1 = W - 1; if (y1_ >= H) y1_ = H - 1;
             for (int yy = y0_; yy <= y1_; yy++) for (int xx = x0; xx <= x1; xx++) { float dx = xx + .5f - cx, dy = yy + .5f - cy, d = r + .5f - sqrtf(dx*dx + dy*dy); if (d > 0) { d = (d > 1 ? 1 : d) * al; float *q = ink + (size_t)yy * W + xx; if (d > *q) *q = d; } }
         } }
     for (int y = y0; y < y1; y++) for (int x = 0; x < e->W; x++) {
-        Memo mo = {-2, 0, 0}; float c[3] = {0, 0, 0}, al = 0, zz = 0; float wq = 1300.f * L->hatch, nx = L->wobble * noise(L, SOFT, x / wq + .31f, y / wq), ny = L->wobble * noise(L, SOFT, x / wq, y / wq + .47f);
+        Memo mo = {-2, 0, 0}; float c[3] = {0, 0, 0}, al = 0, zz = 0; float wq = 1300.f * L->hatch, nx = L->wobble * noise(L, SOFT, (x + e->ox) / wq + .31f, (y + e->oy) / wq), ny = L->wobble * noise(L, SOFT, (x + e->ox) / wq, (y + e->oy) / wq + .47f);
         for (int b = 0; b < ss; b++) for (int a = 0; a < ss; a++) {
-            float sx = x + (a + .5f) / ss, sy = y + (b + .5f) / ss; int xi = (int)((sx + nx) * ss), yi = (int)floorf((sy + ny) * ss) - s0; if (xi < 0) xi = 0; if (xi >= W) xi = W - 1; if (yi < 0) yi = 0; if (yi >= H) yi = H - 1; size_t q = (size_t)yi * W + xi; int32_t t = tid[q]; if (t < 0) continue;
-            float o[3]; double z = e->ortho ? -near[q] : 1 / (double)near[q]; colour(L, e, t, (xi + .5f) / ss, (yi + s0 + .5f) / ss, z, &mo, o); float k = ink[(size_t)((y - y0 + m) * ss + b) * W + x * ss + a];
+            float sx = x + (a + .5f) / ss, sy = y + (b + .5f) / ss; int xi = (int)((sx + nx) * ss), yi = (int)floorf((sy + ny) * ss) - s0; if (xi < 0) xi = 0; if (xi >= W) xi = W - 1; if (yi < 0) yi = 0; if (yi >= H) yi = H - 1; size_t q = (size_t)yi * W + xi; int32_t t = tid[q]; if (t < 0 || (J->mine && !J->mine[t])) continue;
+            float o[3]; double z = e->ortho ? -near[q] : 1 / (double)near[q]; colour(L, e, t, (xi + .5f) / ss + e->ox, (yi + s0 + .5f) / ss + e->oy, z, &mo, o); float k = ink[(size_t)((y - y0 + m) * ss + b) * W + x * ss + a];
             if (k > 0) { k *= L->linedark; for (int d = 0; d < 3; d++) o[d] = o[d] * (1 - k) + k * o[d] * L->lineink[d]; }
             for (int d = 0; d < 3; d++) c[d] += o[d]; al += 1; zz += (float)z; }
         size_t p = (size_t)y * e->W + x; uint8_t *o = J->out + 4 * p; if (al > 0) { for (int d = 0; d < 3; d++) o[d] = (uint8_t)(clamp(c[d] / al, 0, 1) * 255 + .5f); o[3] = (uint8_t)(255 * al / (ss * ss) + .5f); if (J->dist) J->dist[p] = zz / al; } else { o[0] = o[1] = o[2] = o[3] = 0; if (J->dist) J->dist[p] = 1e9f; }
@@ -284,11 +294,11 @@ static void *work(void *v) {
     for (;;) { int y = atomic_fetch_add(&J->next, J->rows); if (y >= J->e->H) break; int z = y + J->rows; strip(J, y, z > J->e->H ? J->e->H : z, near, tid, ink); }
     free(near); free(ink); free(tid); return 0;
 }
-/* use: the triangles of this layer. out: red, green, blue, cover for each point. dist: metres along the view (or 0) */
-void paint(const Eye *e, const Look *L, int64_t nv, const uint8_t *use, int ss, int threads, uint8_t *out, float *dist) {
+/* use: the triangles of this layer. mine: only these are painted, the others only hide them (0: all). out: red, green, blue, cover for each point. dist: metres along the view (or 0) */
+void paint(const Eye *e, const Look *L, int64_t nv, const uint8_t *use, const uint8_t *mine, int ss, int threads, uint8_t *out, float *dist) {
     P3 *Q = malloc(nv * sizeof(P3)); Range *R = malloc(L->nt * sizeof(Range)); for (int64_t i = 0; i < nv; i++) Q[i] = see(e, L->V + 3*i);
-    for (int64_t t = 0; t < L->nt; t++) { float lo = 1e9f, hi = -1e9f; int cut = 0; for (int i = 0; i < 3; i++) { P3 p = Q[L->T[3*t+i]]; if (!e->ortho && p.z < NEAR) { cut++; continue; } float y = (float)(e->cy - p.y * e->k / (e->ortho ? 1 : p.z)); if (y < lo) lo = y; if (y > hi) hi = y; } if (cut == 3) { R[t].lo = 1e9f; R[t].hi = -1e9f; } else if (cut) { R[t].lo = -1e9f; R[t].hi = 1e9f; } else { R[t].lo = lo; R[t].hi = hi; } }
-    Job J = {e, L, Q, R, use, out, dist, ss, 72, 0, 0}; pthread_t th[16]; if (threads > 16) threads = 16; if (threads < 1) threads = 1; for (int i = 1; i < threads; i++) pthread_create(th + i, 0, work, &J); work(&J); for (int i = 1; i < threads; i++) pthread_join(th[i], 0); free(Q); free(R);
+    for (int64_t t = 0; t < L->nt; t++) { float lo = 1e9f, hi = -1e9f, le = 1e9f, ri = -1e9f; int cut = 0; if (use && !use[t]) { R[t].lo = 1e9f; R[t].hi = -1e9f; continue; } for (int i = 0; i < 3; i++) { P3 p = Q[L->T[3*t+i]]; if (!e->ortho && p.z < NEAR) { cut++; continue; } float w = (float)(e->k / (e->ortho ? 1 : p.z)), y = (float)e->cy - (float)p.y * w, x = (float)e->cx + (float)p.x * w; if (y < lo) lo = y; if (y > hi) hi = y; if (x < le) le = x; if (x > ri) ri = x; } if (!cut && (ri < -9 || le > e->W + 9)) { R[t].lo = 1e9f; R[t].hi = -1e9f; continue; } if (cut == 3) { R[t].lo = 1e9f; R[t].hi = -1e9f; } else if (cut) { R[t].lo = -1e9f; R[t].hi = 1e9f; } else { R[t].lo = lo; R[t].hi = hi; } }
+    Job J = {e, L, Q, R, use, mine, out, dist, ss, 72, 0, 0}; pthread_t th[16]; if (threads > 16) threads = 16; if (threads < 1) threads = 1; for (int i = 1; i < threads; i++) pthread_create(th + i, 0, work, &J); work(&J); for (int i = 1; i < threads; i++) pthread_join(th[i], 0); free(Q); free(R);
 }
 /* who is seen where, one sample for each point: number of the triangle and distance */
 void who(const Eye *e, const Look *L, int64_t nv, const uint8_t *use, float *near, int32_t *tid) { depth(e, L, nv, use, near, tid); }

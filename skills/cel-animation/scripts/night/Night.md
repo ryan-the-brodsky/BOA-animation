@@ -78,6 +78,7 @@ This is a whole film:
 | `to`, `ease` | where the camera ends, and between which two frames it travels. `"follow": "ann"` instead of `to`: the camera goes with Ann, as fast as she does. Near layers move more than far ones |
 | `depth`, `blur` | how much the layers slide (1), how soft the background gets in a close-up (1) |
 | `state` | states of the place, for example `{"flour": true}` |
+| `wind`, `still` | painted places live by themselves (`scripts/places/Places.md`). `"wind": 0` to 1 says how strong the gusts get, `"still": true` stops everything but rain and snow. Both also work inside `state` |
 | `people`, `things`, `effects` | see below |
 | `light` | changes the light of the place for this shot |
 | `says` | `who`, `says`, `at` (frame), `file` (a recording in `sounds`), `loud`, `pan` |
@@ -97,7 +98,7 @@ This is a whole film:
 A path starts and ends gently, as when a hand puts something down. Something thrown: `"begins": "thrown"`. Something that falls or hits: `"ends": "strikes"`, then it is fastest at the last moment. A blow that brakes looks like a feather. Say also on which ledge it lands (`on`): then its shadow is there before it.
 Also: `state`, `changes`, `from` and `until` (frames in which it is there), `behind` and `in_front_of` (a person or a layer), `mirror`, `shadow`.
 
-**Effects:** `dust` (a cloud that bursts), `sparks`, `rain`, `snow`, `leaves`, `bits` (snow brushed off a sleeve, crumbs, petals: they fall from `at` to `floor`, a y, and stay there), flat shapes on twos. `{"effect": "dust", "at": [2150, 1712], "size": 4, "from": 6, "frames": 60}`. Size counts in heads. Rain, snow and leaves need `"area": [x0, y0, x1, y1]`; snow behind a window gets `"layer"` and `"size": 0.4`. Also `layer`, `amount`, `colour`, `slant`, `alpha`. At a blow, star, glass and dust lie BEHIND the people (`"layer"`: one of the place's layers behind them; without it an effect lies in front), so that one sees who strikes what and no splinter crosses a face.
+**Effects:** `dust` (a cloud that bursts), `sparks`, `rain`, `snow`, `leaves`, `bits` (snow brushed off a sleeve, crumbs, petals: they fall from `at` to `floor`, a y, and stay there), flat shapes on twos. `{"effect": "dust", "at": [2150, 1712], "size": 4, "from": 6, "frames": 60}`. Size counts in heads. Rain, snow and leaves need `"area": [x0, y0, x1, y1]`; so does `gust`: leaves that lie on this piece of the ground, run when the wind of the place blows, turn over and settle (`"like": "paper"`: sheets of paper). `smoke`, `steam`, `flame` and `fire` burn at `at`, `birds` cross an area of the sky; snow behind a window gets `"layer"` and `"size": 0.4`. Also `layer`, `amount`, `colour`, `slant`, `alpha`. At a blow, star, glass and dust lie BEHIND the people (`"layer"`: one of the place's layers behind them; without it an effect lies in front), so that one sees who strikes what and no splinter crosses a face.
 
 ## People who move
 

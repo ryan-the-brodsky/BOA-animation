@@ -1,5 +1,5 @@
 """Solid shapes in metres, each with a material, for places.py. x to the right on the plan, y away, z up. The front of everything looks to -y."""
-import zlib
+import contextlib, zlib
 import numpy as np
 
 SMOOTH, NOLINE, UPGRAIN, THIN, GLAZED, SHELL, ACROSS, NOSUN, SMALL, DRY = 1, 2, 4, 8, 16, 32, 64, 128, 256, 512
@@ -28,7 +28,7 @@ class Chance:
 
 class Mesh:
     def __init__(s, style):
-        s.style, s.mats, s.known = style, [], {}; s.V, s.T, s.rows, s.n = [], [], [], 0; s.frames, s.at_, s.R = [np.r_[0, 0, 0, np.eye(3).ravel()]], np.zeros(3), np.eye(3); s.frame = 0; s.stack = []; s.things = []; s.thing = -1; s.count = 0; s.parts = 0; s.lamps = []; s.keep = None
+        s.style, s.mats, s.known = style, [], {}; s.V, s.T, s.rows, s.n = [], [], [], 0; s.frames, s.at_, s.R = [np.r_[0, 0, 0, np.eye(3).ravel()]], np.zeros(3), np.eye(3); s.frame = 0; s.stack = []; s.things = []; s.thing = -1; s.count = 0; s.parts = 0; s.lamps = []; s.keep = None; s.alive = []; s.spots = []
 
     # ------------------------------------------------------------ materials: words of the style file, changed where a thing wants it
     def mat(s, name, **new):
@@ -44,6 +44,13 @@ class Mesh:
     def __exit__(s, *a): s.at_, s.R, s.frame = s.stack.pop()
     def world(s, p): return s.at_ + np.asarray(p, float) @ s.R.T
 
+    @contextlib.contextmanager
+    def lives(s, kind, **facts):
+        """What is built inside is painted in several phases later. places_life.py knows how each kind moves."""
+        a, b = len(s.rows), s.n; yield
+        if len(s.rows) > a: s.alive.append(dict(kind=kind, rows=(a, len(s.rows)), v=(b, s.n), thing=s.thing, at=s.world((0, 0, 0)), R=s.R.copy(), **facts))
+
+    def spot(s, kind, x, y, z, **facts): """here something rises or burns: smoke, steam, fire, flame. The film machine draws it"""; s.spots.append(dict(kind=kind, at=s.world((x, y, z)), thing=s.thing, **facts))
     def begin(s, name, kind, **facts): s.things.append(dict(name=name, kind=kind, **facts)); s.thing = len(s.things) - 1; s.count = 0; return Chance(name)
 
     def add(s, mat, V, T, flag=0, tone=0., part=None, seed=None, key=None):
@@ -122,5 +129,5 @@ class Mesh:
     def lamp(s, x, y, z, col='ffd49a', reach=2., down=0., power=1., shadow=True, always=False): s.lamps.append(dict(at=s.world((x, y, z)), col=rgb(col), reach=reach, down=down, power=power, shadow=shadow, always=always, thing=s.thing))
 
     def done(s):
-        r = s.rows; many = np.array([q[0] for q in r]); col = lambda i, t: np.repeat(np.array([q[i] for q in r], t), many)
-        return dict(V=np.concatenate(s.V), T=np.concatenate(s.T).astype('i4'), mat=col(1, 'u2'), part=col(2, 'i4'), frame=col(3, 'i4'), flag=col(4, 'u2'), tone=col(5, 'f4'), seed=col(6, 'u4'), thing=col(7, 'i4'), F=np.array(s.frames, float), mats=s.mats, things=s.things, lamps=s.lamps)
+        r = s.rows; many = np.array([q[0] for q in r]); first = np.r_[0, np.cumsum(many)]; [q.update(t=(int(first[q['rows'][0]]), int(first[q['rows'][1]]))) for q in s.alive]; col = lambda i, t: np.repeat(np.array([q[i] for q in r], t), many)
+        return dict(V=np.concatenate(s.V), T=np.concatenate(s.T).astype('i4'), mat=col(1, 'u2'), part=col(2, 'i4'), frame=col(3, 'i4'), flag=col(4, 'u2'), tone=col(5, 'f4'), seed=col(6, 'u4'), thing=col(7, 'i4'), F=np.array(s.frames, float), mats=s.mats, things=s.things, lamps=s.lamps, alive=s.alive, spots=s.spots)

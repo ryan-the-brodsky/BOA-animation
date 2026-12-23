@@ -21,8 +21,8 @@ STILL, SMALL_MOVE = .3, 14                         # share of a scene in which, 
 KNEE, GROUND = 2.2, .6                             # heads over the floor; heads of floor that must be seen under the middle of a shoe
 SAME_SIZE, SAME_SPOT = 1.38, .35                  # two cameras of one painting: less than so many times larger, and moved by less than this part of the width
 SCENE = {'scene', 'sentence', 'kind', 'people', 'key', 'line', 'fps', 'beats', 'setups', 'lines', 'shots', 'sounds', 'music', 'note', 'states', 'meant'}
-SETUP = {'place', 'painting', 'what', 'heads', 'angle', 'master', 'close', 'favours', 'aside', 'line', 'camera', 'people', 'things', 'light', 'blur', 'depth', 'state', 'effects', 'note'}
-SHOT = {'first', 'stop', 'setup', 'reason', 'because', 'alive', 'camera', 'move', 'on', 'who', 'people', 'things', 'to', 'state', 'effects', 'light', 'meant', 'gone', 'note'}
+SETUP = {'place', 'painting', 'what', 'heads', 'angle', 'master', 'close', 'favours', 'aside', 'line', 'camera', 'people', 'things', 'light', 'blur', 'depth', 'state', 'effects', 'wind', 'still', 'note'}
+SHOT = {'first', 'stop', 'setup', 'reason', 'because', 'alive', 'camera', 'move', 'on', 'who', 'people', 'things', 'to', 'state', 'effects', 'light', 'wind', 'still', 'meant', 'gone', 'note'}
 
 
 POSTURE = {'stands': (3., 9), 'sits': (1.4, 3.1), 'kneels': (1.4, 3.1), 'crouches': (.8, 3.), 'lies': (-1, 1.3)}   # hips over the ground, in heads
@@ -82,6 +82,12 @@ def same_piece(p, q):
 def painting(setup):
     """The file in places/. A place has several painted sides: "place": "stop", "painting": "stop_ben"."""
     return setup.get('painting') or setup['place']
+
+
+def lives(home, setup, shot):
+    """Does the place move by itself (leaves, water, steam, cars far away)? The painting's own file says what lives in it; "wind": 0 or "still": true stop it."""
+    f = Path(home) / 'places' / f'{painting(setup)}.json'
+    return bool(f.is_file() and load(f).get('alive')) and not {**setup, **shot}.get('still') and {**setup, **shot}.get('wind') != 0
 
 
 def feet(setup, shot):
@@ -193,7 +199,7 @@ def check(path):
     calm = []
     for i, s in enumerate(shots):
         new, a, z = S[s['setup']], s['first'], s['stop']; on = set()
-        if s.get('effects') or new.get('effects'): on = set(range(a, z))
+        if s.get('effects') or new.get('effects') or lives(Path(path).resolve().parent.parent, new, s): on = set(range(a, z))
         seen = {q['who'] for q in rows_of(new, s, 'people', 'who')} | set(new['heads'])
         for x, y in ([s['move'][:2]] if s.get('move') else []) + [(e[0], e[0] + SMALL_MOVE) for e in s.get('alive', [])] + [(l['first'], l['stop']) for l in lines if l['who'] in seen] + ([(s['camera']['first'], s['camera']['stop'])] if {'first', 'stop'} <= set(s.get('camera') or {}) else []): on |= set(range(max(a, int(x)), min(z, int(y))))
         calm.append((1 - len(on) / max(1, z - a), i, z - a))
@@ -303,9 +309,9 @@ def film(home):
             u = b['setups'][s['setup']]; at, n = s['first'], s['stop'] - s['first']; name = f'{number}{i:02d}'
             if 'camera' not in u: raise Wrong(f"{f.name}, set-up {s['setup']}: \"camera\" is missing: [x, y, width] in the painting, or {{\"on\": \"ann\", \"head\": .3}}")
             row = dict(shot=name, place=painting(u), frames=n, camera=u['camera'], note=f"{s['setup']}. {s['reason']}: {s['because']}")
-            for k in ('light', 'blur', 'depth', 'state', 'effects', 'meant', 'gone'):
+            for k in ('light', 'blur', 'depth', 'state', 'effects', 'wind', 'still', 'meant', 'gone'):
                 v = {**u.get(k, {}), **s.get(k, {})} if isinstance(s.get(k, u.get(k)), dict) else s.get(k, u.get(k))
-                if v: row[k] = v
+                if v or k == 'wind' and v == 0: row[k] = v
             if n < 2 * b.get('fps', 24) and s['reason'] in ('LOOK', 'ACTION', 'BLOW'): row['meant'] = {'quick': s['reason'], **row.get('meant', {})}
             for k, id_ in ('people', 'who'), ('things', 'thing'):
                 v = rows_of(u, s, k, id_)

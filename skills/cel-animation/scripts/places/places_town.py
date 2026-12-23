@@ -89,8 +89,9 @@ def house(m, t, R, detail=1.):
 def T_box(m, R, x, z, w): m.box('enamel', x, -.38, z, w, .4, .42); [m.box(m.mat('enamel', tone=0), x + .05, -.385, z + .06 + .05 * i, w - .1, .01, .018, flag=THIN) for i in range(6)]; m.rod('iron', (x + .05, 0, z - .3), (x + .05, -.35, z), .012); m.rod('iron', (x + w - .05, 0, z - .3), (x + w - .05, -.35, z), .012)
 def flowerbox(m, R, x, z, w):
     m.box('pot', x + .02, -.28, z + .0, w - .04, .18, .17)
-    for i in range(int(w * 22)): q = (x + .06 + R(0, w - .12), -.19 + R.near(0, .09), z + .20 + R(0, .16)); m.ball(m.mat('leaf'), *q, .055, rough=.35, n=6, rnd=R) if i % 2 else m.ball(m.mat('plain', col=R.pick(('d9665a', 'e0a24c', 'e8d8c4', 'c25a72'))), *q, .035, rough=.2, n=6, rnd=R)
-def chimney(m, R, wall, x, y, z): m.slab(wall, x, y, z, .7, .5, 1.5); m.slab('plainstone', x, y, z + 1.45, .82, .62, .1); [m.lathe('pot', [(.11, 0), (.09, .35), (.12, .4)], x + a, y, z + 1.55, 8) for a in (-.17, .17)]
+    with m.lives('bush', fork=z + .15, top=z + .42, r=w * .5):
+     for i in range(int(w * 22)): q = (x + .06 + R(0, w - .12), -.19 + R.near(0, .09), z + .20 + R(0, .16)); m.ball(m.mat('leaf'), *q, .055, rough=.35, n=6, rnd=R) if i % 2 else m.ball(m.mat('plain', col=R.pick(('d9665a', 'e0a24c', 'e8d8c4', 'c25a72'))), *q, .035, rough=.2, n=6, rnd=R)
+def chimney(m, R, wall, x, y, z): m.slab(wall, x, y, z, .7, .5, 1.5); m.slab('plainstone', x, y, z + 1.45, .82, .62, .1); [m.lathe('pot', [(.11, 0), (.09, .35), (.12, .4)], x + a, y, z + 1.55, 8) for a in (-.17, .17)]; m.spot('smoke', x - .17, y, z + 1.97, size=.12)
 def tank(m, R, x, y, z): [m.rod('iron', (x + a, y + b, z), (x + a * .8, y + b * .8, z + 2.2), .05) for a in (-.9, .9) for b in (-.9, .9)]; m.lathe('wicker', [(1.15, 0), (1.12, 2.)], x, y, z + 2.2, 14); m.lathe('tar', [(1.25, 0), (0, .9)], x, y, z + 4.2, 14)
 def dormer(m, R, x, top, rh, dp, ov, k, trim, stone, detail):
     y = 1.3; z = top + (y + ov) * rh / (dp / 2 + ov) - .3; m.box('render', x - .75, y, z, 1.5, 2., 1.5); m.shape('render', [(x - .75, z + 1.5), (x + .75, z + 1.5), (x, z + 2.1)], 2., y); m.quad(k, [(x - .9, y - .15, z + 1.4), (x, y - .15, z + 2.2), (x, y + 2.3, z + 2.2), (x - .9, y + 2.3, z + 1.4)]); m.quad(k, [(x, y - .15, z + 2.2), (x + .9, y - .15, z + 1.4), (x + .9, y + 2.3, z + 1.4), (x, y + 2.3, z + 2.2)])
@@ -151,7 +152,10 @@ def shopfront(m, t, R, w, what, stone, detail):
         d = 1.35; k = m.mat('awning', col=t['awning'] if isinstance(t.get('awning'), str) else R.pick(('b8493c', '4f7a6a', 'c98f3c', '4d6684')), a=.26); zt, zb = 3.05, 2.42
         with m.here(.12, -.1, zt, 0, np.degrees(np.arctan2(zb - zt, -d)) - 180): L = np.hypot(d, zt - zb)
         th = np.arctan2(zt - zb, d); R_ = np.array([[1, 0, 0], [0, -np.cos(th), 0], [0, -np.sin(th), 1]]); L = np.hypot(d, zt - zb)
-        with m.here(.12, -.1, zt): m.add(k, [(0, 0, 0), (w - .24, 0, 0), (w - .24, -d, zb - zt), (0, -d, zb - zt)], [[0, 1, 2], [0, 2, 3]]); m.cloth(k, lambda u, v: (u * (w - .24), np.full_like(u, -d - .005) + .01 * np.sin(u * 40), (zb - zt) - v * (.17 + .05 * np.abs(np.sin(u * (w - .24) / .26 * np.pi)))), int(w / .065), 1); [m.add(k, [(x, 0, 0), (x, -d, zb - zt), (x, 0, zb - zt + .05)], [[0, 1, 2]], tone=-.05) for x in (0, w - .24)]; [m.rod('iron', (x, .02, zb - zt - .05), (x, -d, zb - zt), .013) for x in (.05, w - .3)]
+        with m.here(.12, -.1, zt):
+          m.add(k, [(0, 0, 0), (w - .24, 0, 0), (w - .24, -d, zb - zt), (0, -d, zb - zt)], [[0, 1, 2], [0, 2, 3]])
+          with m.lives('edge', top=zb - zt, long=.22, wide=w): m.cloth(k, lambda u, v: (u * (w - .24), np.full_like(u, -d - .005) + .01 * np.sin(u * 40), (zb - zt) - v * (.17 + .05 * np.abs(np.sin(u * (w - .24) / .26 * np.pi)))), int(w / .065), 3)
+          [m.add(k, [(x, 0, 0), (x, -d, zb - zt), (x, 0, zb - zt + .05)], [[0, 1, 2]], tone=-.05) for x in (0, w - .24)]; [m.rod('iron', (x, .02, zb - zt - .05), (x, -d, zb - zt), .013) for x in (.05, w - .3)]
     if R.yes(.75): x = w - .2 if not right else .2; m.rod('iron', (x, 0, 4.05), (x, -.95, 4.05), .018); m.rod('iron', (x, 0, 4.35), (x, -.6, 4.05), .010); blade(m, R, what, x)
 def blade(m, R, what, x):
     """a round sign that sticks out from the wall, seen from both ends of the street"""
@@ -167,9 +171,14 @@ def tree(m, t, R):
     if t.get('grate', False): m.slab('iron', 0, 0, .002, 1.1, 1.1, .015)
     if k == 'fir':
         m.rod('bark', (0, 0, 0), (0, 0, h * .3), .12, 8)
-        for i in range(9): z = h * (.14 + .09 * i); r = h * .22 * (1 - i / 9.6); n = 13; a = np.arange(n * 2) * np.pi / n + R(0, 6); q = np.where(np.arange(n * 2) % 2, r * .72, r * np.array([R(.85, 1.15) for _ in range(n * 2)])); m.add(g, np.vstack([np.c_[q * np.cos(a), q * np.sin(a), z - .10 * r + np.array([R.near(0, .05) for _ in a])], [[0, 0, z + h * .17]]]), [[j, (j + 1) % (n * 2), n * 2] for j in range(n * 2)], tone=-.12 + .03 * i)
+        with m.lives('tree', fork=h * .14, top=h, r=h * .22): fir(m, g, R, h)
         return
-    m.tube('bark', [(0, 0, -.05), (lean * .15, 0, fork * .5), (lean * .4, .03, fork)], [h * .034, h * .025, h * .022], 9); tips = []
+    m.tube('bark', [(0, 0, -.05), (lean * .15, 0, fork * .5), (lean * .4, .03, fork)], [h * .034, h * .025, h * .022], 9)
+    with m.lives('tree', fork=fork, top=h, r=h * .3): crown(m, t, R, h, k, g, lean, fork)
+def fir(m, g, R, h):
+        for i in range(9): z = h * (.14 + .09 * i); r = h * .22 * (1 - i / 9.6); n = 13; a = np.arange(n * 2) * np.pi / n + R(0, 6); q = np.where(np.arange(n * 2) % 2, r * .72, r * np.array([R(.85, 1.15) for _ in range(n * 2)])); m.add(g, np.vstack([np.c_[q * np.cos(a), q * np.sin(a), z - .10 * r + np.array([R.near(0, .05) for _ in a])], [[0, 0, z + h * .17]]]), [[j, (j + 1) % (n * 2), n * 2] for j in range(n * 2)], tone=-.12 + .03 * i)
+def crown(m, t, R, h, k, g, lean, fork):
+    tips = []
     for i in range(R.whole(6, 8)): a = i * 1.05 + R.near(0, .3); L = h * R(.2, .36) * (1 if k != 'tall' else .62); p = np.array([lean * .4, .03, fork - .1]); q = p + (np.cos(a) * L * .45, np.sin(a) * L * .45, L * .6); e = q + (np.cos(a) * L * .4, np.sin(a) * L * .4, L * R(.35, .6)); m.tube('bark', [p, q, e], [h * .014, h * .009, h * .004], 6); tips.append((q, e))
     if k == 'bare':
         for q, e in tips:
@@ -187,7 +196,10 @@ def clump(m, g, R, c, r, tone=0., leaves=90, part=None, crown=None, leaf=.21):
         if not leaves: return
         q = R.r.normal(0, 1, (leaves, 3)); q /= np.linalg.norm(q, axis=1, keepdims=True); o = q * r * (1, 1, .8) * R.r.uniform(.80, 1.12, (leaves, 1)) + c - o0; s = R.r.normal(0, 1, (leaves, 3)) + (0, 0, -.5); u = s - q * (s * q).sum(1, keepdims=True) * .55; u /= np.linalg.norm(u, axis=1, keepdims=True); w = np.cross(q, u); w /= np.linalg.norm(w, axis=1, keepdims=True) + 1e-9; L = R.r.uniform(.55, 1.1, (leaves, 1)) * leaf * min(1, r / .45) * .5
         V = np.stack([o - u * L, o + w * L * .46 - u * L * .1, o + u * L, o - w * L * .46 - u * L * .1], 1).reshape(-1, 3); i = np.arange(leaves) * 4; m.add(g, V, np.stack([i, i + 1, i + 2, i, i + 2, i + 3], 1).reshape(-1, 3), tone=tone, part=p, key='leaves', flag=1 | 4)
-def bush(m, t, R): """1.2 across"""; w, = size(t, 1.2); [clump(m, m.mat('hedge', **({'col': t['colour']} if 'colour' in t else {})), R, (R.near(0, w * .3), R.near(0, w * .25), w * R(.2, .42)), w * R(.2, .3), leaves=110, crown=(0, 0, 0), leaf=.12) for _ in range(6)]
+def bush(m, t, R):
+    """1.2 across"""
+    w, = size(t, 1.2)
+    with m.lives('bush', fork=0, top=w * .8, r=w * .5): [clump(m, m.mat('hedge', **({'col': t['colour']} if 'colour' in t else {})), R, (R.near(0, w * .3), R.near(0, w * .25), w * R(.2, .42)), w * R(.2, .3), leaves=110, crown=(0, 0, 0), leaf=.12) for _ in range(6)]
 def hedge(m, t, R):
     """[x, y] is its middle; 4 long, .7 deep, 1.2 high"""
     L, d, h = size(t, 4., .7, 1.2); g = m.mat('hedge'); p = m.new(); m.slab(g, 0, 0, 0, L, d * .8, h * .92, part=p); n = int(L * h * 26); q = R.r.uniform(-.5, .5, (n * 2, 3)); side = R.r.integers(0, 3, n * 2); o = np.where((side == 0)[:, None], np.stack([q[:, 0] * L, np.full(n * 2, -d * .42), (q[:, 1] + .5) * h], 1), np.where((side == 1)[:, None], np.stack([q[:, 0] * L, q[:, 1] * d * .9, np.full(n * 2, h * .94)], 1), np.stack([q[:, 0] * L, np.full(n * 2, d * .42), (q[:, 1] + .5) * h], 1))); u = R.r.normal(0, 1, (n * 2, 3)); u /= np.linalg.norm(u, axis=1, keepdims=True); w = np.cross(u, R.r.normal(0, 1, (n * 2, 3))); w /= np.linalg.norm(w, axis=1, keepdims=True); l = R.r.uniform(.05, .11, (n * 2, 1)); i = np.arange(n * 2) * 4; m.add(g, np.stack([o - u * l, o + w * l * .55, o + u * l, o - w * l * .55], 1).reshape(-1, 3), np.concatenate([np.stack([i, i + 1, i + 2], 1), np.stack([i, i + 2, i + 3], 1)]), part=p, tone=.05)
@@ -208,6 +220,24 @@ def lamppost(m, t, R):
     h, = size(t, 3.8); c = 'lamppost'; m.lathe(c, [(.17, 0), (.17, .1), (.12, .16), (.13, .45), (.09, .55), (.06, .7), (.045, h - .5), (.08, h - .46), (.03, h - .4)], n=10)
     if t.get('like') == 'bow': m.tube(c, [(0, 0, h - .5), (0, -.1, h + .2), (0, -.6, h + .45), (0, -1.1, h + .3)], .035, 7); m.lathe(c, [(.3, 0), (.12, .16), (.04, .22)], 0, -1.1, h + .08, 12); m.lathe('glow', [(.2, .0), (0, -.09)], 0, -1.1, h + .08, 10); m.lamp(0, -1.1, h, reach=3.8, down=.95, power=1.)
     else: m.lathe('glow', [(.09, 0), (.15, .36), (.14, .37)], 0, 0, h - .4, 6); [m.rod(c, (np.cos(a) * .10, np.sin(a) * .10, h - .4), (np.cos(a) * .16, np.sin(a) * .16, h - .02), .010, 4) for a in np.arange(6) * np.pi / 3 + .52]; m.lathe(c, [(.21, 0), (.10, .13), (.05, .16), (.02, .27)], 0, 0, h - .03, 6); m.lamp(0, 0, h - .2, reach=3.5, power=1.)
+def wheel(m, x, y, s):
+    with m.here(x, y, .31, R=[[1, 0, 0], [0, 0, 1], [0, -1, 0]] if s > 0 else [[1, 0, 0], [0, 0, -1], [0, 1, 0]]): m.lathe('hollow', [(.38, -.01), (.38, .004)], n=16, flag=NOLINE); m.lathe('tyre', [(.31, 0), (.31, .03), (.20, .035)], n=16); m.lathe('chrome', [(.19, .034), (.05, .05)], n=12)
+
+
+def van(m, t, R):
+    """4.9 long, 2.2 high, nose to -x; seen from far away only"""
+    c = m.mat('enamel', col=t.get('colour', R.pick(('b9b2a2', '9a5a48', '6c8a94', 'a8935c'))), vary=0.); L, w = 4.9, 1.8; x0 = -L / 2; m.shape(c, [(x0 + a, b) for a, b in ((0, .35), (.04, .95), (.85, 1.15), (1.42, 2.03), (1.7, 2.18), (L - .05, 2.18), (L, .35))], w, -w / 2)
+    for s in (-1, 1): m.add('skyglass', [(x0 + a, s * (w / 2 + .008), b) for a, b in ((1.12, 1.2), (2.05, 1.2), (2.05, 1.95), (1.58, 1.95))], [[0, 1, 2], [0, 2, 3]]); [wheel(m, x0 + a, s * (w / 2 - .02), s) for a in (.85, 3.95)]
+    m.add('skyglass', [(x0 + .88, -w / 2 + .12, 1.19), (x0 + .88, w / 2 - .12, 1.19), (x0 + 1.41, w / 2 - .16, 2.0), (x0 + 1.41, -w / 2 + .16, 2.0)], [[0, 1, 2], [0, 2, 3]]); m.slab('hollow', 0, 0, .02, L - .3, w - .2, .3, flag=NOLINE)
+
+
+def passers(m, side, x):
+    """A car and a van that cross the street far away, now and then. They lie deep under the ground, until places_life.py paints them where they drive."""
+    for way, f in ((1, car), (-1, van)):
+        R = m.begin(f'{side} {f.__name__} that passes', 'passer', casts=False)
+        with m.here(x + 1.6 * way, 0, -60., -90 * way), m.lives('pass', way=way, up=59.87): f(m, {}, R)
+
+
 def car(m, t, R):
     """4.1 long, 1.65 wide, nose to -x; colour"""
     c = m.mat('enamel', col=t.get('colour', R.pick(('8a4a42', '5f7a86', 'c2a86a', '6f7f68', 'cfc6b4', '4a5468'))), vary=0.); L, w = 4.1, 1.62; x0 = -L / 2
@@ -218,7 +248,7 @@ def car(m, t, R):
     for s in (-1, 1):
         q = lambda a, z, s=s: (x0 + a, s * (w / 2 - (.06 if z < 1 else .16)), z); m.add(glass, [q(1.18, .91), q(3.4, .91), q(2.98, 1.41), q(1.64, 1.41)], [[0, 1, 2], [0, 2, 3]]); m.add(c, [q(2.22, .91), q(2.32, .91), q(2.32, 1.42), q(2.22, 1.42)], [[0, 1, 2], [0, 2, 3]], tone=0) ; m.rod(c, (x0 + 1.15, s * (w / 2 - .07), .9), (x0 + 1.64, s * (w / 2 - .17), 1.42), .025); m.rod(c, (x0 + 3.42, s * (w / 2 - .07), .9), (x0 + 2.97, s * (w / 2 - .17), 1.42), .03)
         for a in (.78, 3.28):
-            with m.here(x0 + a, s * (w / 2 - .02), .31, R=[[1, 0, 0], [0, 0, 1], [0, -1, 0]] if s > 0 else [[1, 0, 0], [0, 0, -1], [0, 1, 0]]): m.lathe('hollow', [(.38, -.01), (.38, .004)], n=16, flag=NOLINE); m.lathe('tyre', [(.31, 0), (.31, .03), (.20, .035)], n=16); m.lathe('chrome', [(.19, .034), (.05, .05)], n=12)
+            wheel(m, x0 + a, s * (w / 2 - .02), s)
         m.box('hollow', x0 + 1.5, s * (w / 2) - .003, .42, .008, .006, .48, flag=THIN); m.box('hollow', x0 + 2.45, s * (w / 2) - .003, .42, .008, .006, .48, flag=THIN); m.box('chrome', x0 + 2.2, s * (w / 2) - .01, .74, .16, .02, .03, flag=THIN)
     for y in (-.55, .55):
         with m.here(x0 + .10, y, .62, R=[[0, 0, -1], [0, 1, 0], [1, 0, 0]]): m.lathe('china', [(.10, 0), (.10, .05), (0, .07)], n=10)
@@ -242,7 +272,9 @@ def crates(m, t, R):
         with m.here(-w / 2 + (i + .5) * w / n, 0, .32, 0, 24):
             q = w / n - .05; [m.box('slat', -q / 2, y, 0, q, .02, .2) for y in (-.27, .25)]; [m.box('slat', x, -.27, 0, .02, .54, .2) for x in (-q / 2, q / 2 - .02)]; m.box('slat', -q / 2, -.27, 0, q, .54, .02); c = R.pick(('d9782f', 'c8453a', 'a8b04a', 'e0b84a', '8a5a8a')); k = m.mat('plain', col=c, vary=.09, warm=.05); [m.ball(k, -q / 2 + .07 + a * (q - .14) / 4 + R.near(0, .015), -.2 + b * .1 + R.near(0, .015), .2 + R(0, .04), .056, n=8, rnd=R) for a in range(5) for b in range(5)]
     m.box('wood', -w / 2, .02, 0, w, .28, .22)
-def planter(m, t, R): """1.2 x .5"""; w, d = size(t, 1.2, .5); m.slab(t.get('of', 'plainstone'), 0, 0, 0, w, d, .48); m.slab(t.get('of', 'plainstone'), 0, 0, .44, w + .08, d + .08, .06); [clump(m, 'hedge', R, (R.near(0, w * .38), R.near(0, d * .22), R(.55, .72)), R(.13, .2), leaves=34) for _ in range(6)]; [m.ball(m.mat('plain', col=R.pick(('d9665a', 'e0a24c', 'e8d8c4'))), R.near(0, w * .42), R.near(0, d * .4), R(.62, .86), .035, rough=.2, n=6, rnd=R) for _ in range(16)]
+def planter(m, t, R): """1.2 x .5"""; w, d = size(t, 1.2, .5); m.slab(t.get('of', 'plainstone'), 0, 0, 0, w, d, .48); m.slab(t.get('of', 'plainstone'), 0, 0, .44, w + .08, d + .08, .06); grows(m, R, w, d)
+def grows(m, R, w, d):
+    with m.lives('bush', fork=.48, top=.9, r=w * .5): [clump(m, 'hedge', R, (R.near(0, w * .38), R.near(0, d * .22), R(.55, .72)), R(.13, .2), leaves=34) for _ in range(6)]; [m.ball(m.mat('plain', col=R.pick(('d9665a', 'e0a24c', 'e8d8c4'))), R.near(0, w * .42), R.near(0, d * .4), R(.62, .86), .035, rough=.2, n=6, rnd=R) for _ in range(16)]
 def bollard(m, t, R): m.lathe('iron', [(.09, 0), (.08, .1), (.065, .12), (.06, .75), (.09, .78), (.07, .88), (0, .92)], n=9)
 def bollards(m, t, R): """a row, 6 long"""; L, = size(t, 6.); [m.lathe('iron', [(.09, 0), (.08, .1), (.065, .12), (.06, .75), (.09, .78), (.07, .88), (0, .92)], x, 0, 0, 9) for x in np.arange(-L / 2, L / 2 + .1, 1.6)]
 def sandwichboard(m, t, R):
@@ -253,7 +285,9 @@ def busstop(m, t, R):
     w, d, h = 3., 1.3, 2.4; c = 'lamppost'; [m.slab(c, x, y, 0, .07, .07, h) for x in (-w / 2, w / 2) for y in (-d / 2, d / 2)]; m.slab(c, 0, 0, h, w + .3, d + .3, .09); g = m.mat('skyglass', col='8fa6aa'); [m.slab(c, 0, d / 2, z, w, .04, .05) for z in (.35, 1.2, 2.1)]; m.slab(c, 0, d / 2, .35, .05, .04, 1.8); [m.slab(c, x, 0, z, .04, d, .05) for x in (-w / 2, w / 2) for z in (.35, 2.1)]
     with m.here(0, .32, 0): T.bench(m, dict(name=t['name'], size=[2.2, .42], back=False), R)
     m.slab(c, w / 2 + .5, -d / 2, 0, .06, .06, 2.7); m.shape(m.mat('sign', col='c98f3c'), [(w / 2 + .5 + .24 * np.cos(q), 2.75 + .24 * np.sin(q)) for q in np.arange(18) * np.pi / 9], .03, -d / 2 - .02); m.box('letter', -w / 2 + .3, d / 2 - .05, 1.3, .55, .01, .7, flag=THIN)
-def fountain(m, t, R): r, = size(t, 1.8); m.lathe('plainstone', [(r, 0), (r + .08, .05), (r, .45), (r + .06, .5), (r - .14, .5), (r - .16, .36)], n=24); m.lathe('water', [(r - .15, .38), (0, .38)], n=24, flag=NOLINE); m.lathe('plainstone', [(.3, .3), (.2, .5), (.12, 1.2), (.55, 1.4), (.6, 1.48), (.1, 1.46), (.08, 1.8), (.14, 1.9), (0, 2.05)], n=14)
+def fountain(m, t, R): r, = size(t, 1.8); m.lathe('plainstone', [(r, 0), (r + .08, .05), (r, .45), (r + .06, .5), (r - .14, .5), (r - .16, .36)], n=24); pool(m, r - .15, .38); m.lathe('plainstone', [(.3, .3), (.2, .5), (.12, 1.2), (.55, 1.4), (.6, 1.48), (.1, 1.46), (.08, 1.8), (.14, 1.9), (0, 2.05)], n=14)
+def pool(m, r, z):
+    with m.lives('water'): m.lathe('water', [(r, z), (0, z)], n=24, flag=NOLINE)
 def statue(m, t, R): m.slab('plainstone', 0, 0, 0, 1.5, 1.5, .25); m.slab('plainstone', 0, 0, .25, 1., 1., 1.4); m.slab('plainstone', 0, 0, 1.6, 1.15, 1.15, .1); g = m.mat('iron', col='5f7a6c'); m.lathe(g, [(.34, 0), (.24, .5), (.2, 1.), (.27, 1.35), (.09, 1.55)], 0, 0, 1.7, 12, squash=.75); m.ball(g, 0, 0, 3.38, (.12, .14, .17), n=12); m.tube(g, [(.2, 0, 3.0), (.38, -.2, 2.75), (.25, -.42, 2.9)], .06, 7)
 def well(m, t, R): m.lathe('stone', [(.62, 0), (.62, .8), (.42, .8), (.42, .3)], n=16); [m.slab('bark', x, 0, 0, .1, .1, 2.) for x in (-.6, .6)]; m.rod('bark', (-.6, 0, 1.5), (.6, 0, 1.5), .06); [m.quad('roof', [(-.85, s * .6, 1.75), (.85, s * .6, 1.75), (.85, 0, 2.3), (-.85, 0, 2.3)]) for s in (-1, 1)]; m.lathe('slat', [(.12, 0), (.15, .24)], .1, 0, .95, 10); m.rod('wire', (.1, 0, 1.15), (.1, 0, 1.5), .012)
 def woodpile(m, t, R): w, = size(t, 2.); [m.rod('bark', (-w / 2 + .17 * i + .085 * (j % 2), -.25, .09 + .15 * j), (-w / 2 + .17 * i + .085 * (j % 2), .25, .09 + .15 * j), R(.065, .085), 7) for j in range(6) for i in range(int(w / .17))]
@@ -273,7 +307,9 @@ def wires(m, t, R):
     """from [x, y] to [x, y], 6 high, three cables with birds"""
     a, b = np.array(t['wires'], float), np.array(t['to'], float); h = t.get('high', 6.)
     for i in range(int(t.get('many', 3))): u = np.linspace(0, 1, 15); d = (b - a)[::-1] * (-1, 1) / (np.hypot(*(b - a)) + 1e-9) * .25 * i; p = np.c_[(b - a) * u[:, None] + d, h + .3 * i - 4 * R(.4, .8) * u * (1 - u)]; m.tube('wire', p, .012, 4, flag=THIN); [m.ball('bakelite', *(p[j] + (0, 0, .06)), (.10, .05, .06), n=7) for j in range(3, 12) if R.yes(.12)]
-def pond(m, t, R): """4 x 2.5"""; w, d = size(t, 4., 2.5); a = np.arange(26) * 2 * np.pi / 26; r = 1 + .13 * np.sin(a * 3 + R(0, 6)) + .07 * np.sin(a * 5 + R(0, 6)); p = np.c_[w / 2 * r * np.cos(a), d / 2 * r * np.sin(a)]; m.poly('dirt', np.c_[p * 1.10, np.full(26, .008)], flag=NOLINE); m.poly('water', np.c_[p, np.full(26, .014)]); [m.ball('plainstone', *(p[i] * 1.06), .05, (R(.12, .3), R(.1, .2), R(.08, .16)), rough=.15, n=9, rnd=R) for i in range(0, 26, 2)]
+def pond(m, t, R): """4 x 2.5"""; w, d = size(t, 4., 2.5); a = np.arange(26) * 2 * np.pi / 26; r = 1 + .13 * np.sin(a * 3 + R(0, 6)) + .07 * np.sin(a * 5 + R(0, 6)); p = np.c_[w / 2 * r * np.cos(a), d / 2 * r * np.sin(a)]; m.poly('dirt', np.c_[p * 1.10, np.full(26, .008)], flag=NOLINE); sheet(m, p); [m.ball('plainstone', *(p[i] * 1.06), .05, (R(.12, .3), R(.1, .2), R(.08, .16)), rough=.15, n=9, rnd=R) for i in range(0, 26, 2)]
+def sheet(m, p):
+    with m.lives('water'): m.poly('water', np.c_[p, np.full(26, .014)])
 def rock(m, t, R): w, = size(t, .8); [m.ball('plainstone', R.near(0, w * .3), R.near(0, w * .3), w * .1, (w * R(.3, .5), w * R(.25, .4), w * R(.2, .4)), rough=.14, n=11, rnd=R) for _ in range(3)]
 def swing(m, t, R): c = 'fence'; [m.rod(c, (x, y, 0), (x, 0, 2.3), .05, 7) for x in (-1.3, 1.3) for y in (-.7, .7)]; m.rod(c, (-1.45, 0, 2.3), (1.45, 0, 2.3), .05, 7); [[m.rod('wire', (x + s * .2, 0, 2.28), (x + s * .2, .0, .5), .008, 4) for s in (-1, 1)] + [m.slab('slat', x, 0, .47, .48, .2, .035)] for x in (-.6, .6)]
 def sign(m, t, R): """a signpost, 2.3 high, with a picture instead of words"""; m.slab('lamppost', 0, .03, 0, .06, .06, 2.3); m.box(m.mat('sign', col=t.get('colour', '3f5a72')), -.35, -.02, 1.75, .7, .03, .5); icon(m, t.get('shows', 'cup'), 0, 2., .2, -.035)
@@ -289,12 +325,13 @@ def path(m, t, R):
 def stall(m, t, R):
     """a market stall, 2.4 x 1.3, with an awning; sells: fruit, bread, flowers, books"""
     w, d = size(t, 2.4, 1.3); c = m.mat('awning', col=t.get('colour', R.pick(('b8493c', '4f7a6a', 'c98f3c', '4a6a8a')))); [m.slab('slat', x * (w / 2 - .04), y * (d / 2 - .04), 0, .06, .06, 2.05 if y < 0 else 2.4, flag=UPGRAIN) for x in (-1, 1) for y in (-1, 1)]; m.quad(c, [(-w / 2 - .15, -d / 2 - .35, 1.98), (w / 2 + .15, -d / 2 - .35, 1.98), (w / 2 + .15, d / 2 + .05, 2.46), (-w / 2 - .15, d / 2 + .05, 2.46)])
-    n = int((w + .3) / .24); [m.shape(c, [(x, 1.98), (x + .23, 1.98), (x + .23, 1.83), (x + .115, 1.77), (x, 1.83)], .01, -d / 2 - .35, tone=-.03) for x in (-w / 2 - .15 + .24 * i for i in range(n))]
+    n = int((w + .3) / .24)
+    with m.lives('edge', top=1.98, long=.21, wide=w): [m.shape(c, [(x, 1.98), (x + .23, 1.98), (x + .23, 1.83), (x + .115, 1.77), (x, 1.83)], .01, -d / 2 - .35, tone=-.03) for x in (-w / 2 - .15 + .24 * i for i in range(n))]
     m.box('slat', -w / 2, -d / 2 + .05, .72, w, d - .5, .04); m.cloth(m.mat('linen', col=t.get('cloth', 'c9b48f')), lambda u, v: (-w / 2 + u * w, -d / 2 + .03 + .02 * np.sin(u * 38) * v, .765 - .7 * v), 60, 3); s = t.get('sells', 'fruit')
     if s == 'fruit': m.here(0, -.1, .46).__enter__(); crates(m, dict(size=[w - .1]), R); m.__exit__()
     else: T.put(m, R, {'bread': ('basket', 'bread', 'basket', 'bread', 'basket'), 'flowers': ('flowers',) * 7, 'books': ('books', 'pile', 'books', 'pile')}.get(s, ('basket', 'jars', 'carton')), -w * .44, w * .44, -d * .3, d * .1, .765)
     T.ledge(m, t['name'], -w / 2, w / 2, -d / 2 + .05, d / 2 - .45, .76)
-def chimneys(m, t, R): """a brick chimney on a roof, 2.2 high"""; w, d, h = T.size(t, 1.3, .7, 2.2); c = t.get('of', 'brick'); m.slab(c, 0, 0, 0, w, d, h); m.slab('plainstone', 0, 0, h, w + .14, d + .14, .1); n = max(1, int(w / .42)); [m.lathe('pot', [(.12, 0), (.1, .38), (.13, .44)], -w / 2 + (i + .5) * w / n, 0, h + .1, 10) for i in range(n)]
+def chimneys(m, t, R): """a brick chimney on a roof, 2.2 high"""; w, d, h = T.size(t, 1.3, .7, 2.2); c = t.get('of', 'brick'); m.slab(c, 0, 0, 0, w, d, h); m.slab('plainstone', 0, 0, h, w + .14, d + .14, .1); n = max(1, int(w / .42)); [m.lathe('pot', [(.12, 0), (.1, .38), (.13, .44)], -w / 2 + (i + .5) * w / n, 0, h + .1, 10) for i in range(n)]; m.spot('smoke', -w / 2 + .5 * w / n, 0, h + .56, size=.13)
 def watertank(m, t, R): """on legs, 5 m high"""; tank(m, R, 0, 0, 0)
 def skylight(m, t, R): """1.8 x 1.2, .7 high, light from below in the evening"""; w, d = size(t, 1.8, 1.2); m.slab('tin', 0, 0, 0, w, d, .28); g = m.mat('skyglass'); [m.quad(g, [(-w / 2, s * d / 2, .28), (w / 2, s * d / 2, .28), (w / 2, 0, .72), (-w / 2, 0, .72)]) for s in (-1, 1)]; [m.poly('tin', [(x, -d / 2, .28), (x, d / 2, .28), (x, 0, .72)]) for x in (-w / 2, w / 2)]; [m.rod('tin', (-w / 2 + w * i / 4, s * d / 2, .285), (-w / 2 + w * i / 4, 0, .725), .018, 5) for i in range(5) for s in (-1, 1)]
 def rooftop(m, t, R): """the house of the stairs on a flat roof, 2.4 x 2.6, 2.5 high, with a door"""; w, d, h = T.size(t, 2.4, 2.6, 2.5); c = t.get('of', 'brick'); m.slab(c, 0, 0, 0, w, d, h); m.slab('tar', 0, 0, h, w + .3, d + .3, .12); y = -d / 2; m.box('trim', -.54, y - .03, 0, 1.08, .03, 2.12); m.box(m.mat('doorpaint', col=t.get('colour', '6d8478')), -.45, y - .05, .04, .9, .03, 2.0); m.ball('brass', .36, y - .09, 1.0, .03, n=8); m.lathe('glow', [(.05, 0), (.07, .05), (0, .1)], 0, y - .1, 2.22, 8, flag=NOLINE); m.lamp(0, y - .16, 2.2, reach=2.4, down=.6, power=1.)
@@ -304,7 +341,9 @@ def washing(m, t, R):
     with m.here(0, 0, 0, np.degrees(np.arctan2(*(b - a)[::-1]))):
         [m.rod('slat', (x, 0, 0), (x, 0, h + .1), .035, 7) for x in (0, L)]; sag = lambda x: h - .5 * (x / L) * (1 - x / L); m.tube('wire', [(x, 0, sag(x)) for x in np.linspace(0, L, 12)], .007, 4, flag=THIN); x = .35
         while x < L - .7:
-            w, q, f = R(.45, 1.1), R(.55, 1.05), R(0, 6); col = R.pick(('e2dac8', 'c9d4d8', 'b8584a', '6f8a9a', 'd8bf8e')); m.cloth(m.mat('linen', col=col), lambda u, v, x=x, w=w, q=q, f=f: (x + u * w, .05 * np.sin(u * 9 + f) * v + .10 * v, np.minimum(sag(x), sag(x + w)) - v * q), 12, 5); x += w + R(.08, .3)
+            w, q, f = R(.45, 1.1), R(.55, 1.05), R(0, 6); col = R.pick(('e2dac8', 'c9d4d8', 'b8584a', '6f8a9a', 'd8bf8e')); top = min(sag(x), sag(x + w))
+            with m.lives('sheet', top=top, long=q, wide=w, x=x): m.cloth(m.mat('linen', col=col), lambda u, v, x=x, w=w, q=q, f=f, top=top: (x + u * w, .05 * np.sin(u * 9 + f) * v + .10 * v, top - v * q), 16, 8)
+            x += w + R(.08, .3)
 def bridge(m, t, R):
     """a railway bridge across the street, 5 m up: {"bridge": [x, y], "size": [14]}"""
     L, = size(t, 16.); z = 4.9; c = m.mat('iron', col='56606a'); m.box(c, -L / 2, 0, z, L, 3.2, .3); [m.box(c, -L / 2, y, z - .1, L, .12, 1.0) for y in (0, 3.1)]; [m.box(c, x, -.05, z - .1, .1, .1, 1.) for x in np.arange(-L / 2, L / 2, 1.1)]; [m.rod(c, (x, 0, z + .9), (x, 0, z + 1.9), .025, 5) for x in np.arange(-L / 2, L / 2, 1.1)]; [m.rod(c, (-L / 2, 0, z + h), (L / 2, 0, z + h), .02, 4) for h in (1.4, 1.9)]; [m.slab(c, x, 1.6, 0, .4, .4, z) for x in (-L * .27, L * .27)]; [m.rod(c, (x, 1.6, z - 1.2), (x + s * 1.3, 1.6, z), .08) for x in (-L * .27, L * .27) for s in (-1, 1)]
@@ -340,8 +379,12 @@ def gap(m, h, R, w):
     if k in ('fence', 'trees'): T_ = dict(name='x', fence=[0, 0], to=[w, 0], high=1.8 if k == 'fence' else 1.1, like='pales' if k == 'fence' else 'iron'); fence(m, T_, R)
     if k == 'wall': m.box('brick2', 0, 0, 0, w, .3, 2.4); m.box('plainstone', -.02, -.05, 2.4, w + .04, .4, .1)
     if k in ('fence', 'trees', 'wall'): [m.here(w * (i + .5) / max(1, round(w / 3.5)), 3 + R(0, 1.5), 0).__enter__() and (tree(m, dict(size=R(5, 7), leaves=130, leaf=.32), R), m.__exit__()) for i in range(max(1, round(w / 3.5)))]; m.flat('grass', 0, .3, w, 9, .0)
-    if k == 'lawn': m.flat('grass', 0, .3, w, 1.6, .03); m.flat('grass', -90, 1.6, w + 120, 190, .03); tufts(m, R, m.mat('leaf', col='6f8248', vary=.1), (0, .4, w + 6, 9), int(w * 30))      # open land behind the street
+    if k == 'lawn': m.flat('grass', 0, .3, w, 1.6, .03); m.flat('grass', -90, 1.6, w + 120, 190, .03); blow(m, R, w)      # open land behind the street
     if k == 'alley': m.flat('cobbles', 0, 0, w, 7, .003); m.here(w * .5, 4.5, 0).__enter__(); bins(m, {}, R); m.__exit__()
+
+
+def blow(m, R, w):
+    with m.lives('grass'): tufts(m, R, m.mat('leaf', col='6f8248', vary=.1), (0, .4, w + 6, 9), int(w * 30))
 
 
 def things(m, plan, s, floor=lambda x, y: 0.):
@@ -379,6 +422,7 @@ def build(m, plan, s):
             else:
                 for i in range(6):                                  # the street goes on
                     for sd, y, deg in ((1, F, 0), (-1, -F, 180)): h = dict(wide=8., floors=R.whole(2, 4), detail=.35); nm = f'{side} on {i} {sd}'; q = m.begin(nm, 'house'); a = xe + sg * (8 * i + (0 if sg > 0 else 8)); m.here(a if deg == 0 else a + 8, y, 0, deg).__enter__(); house(m, h, q, .35); m.__exit__()
+                passers(m, side, xe + sg * 52)
                 if e in ('town', 'bridge'): town(m, side + ' town', *sorted((xe + sg * 90, xe + sg * 190)), -75, 75, 22)
                 if e == 'trees': m.begin(side + ' trees', 'trees'); [m.here(xe + sg * (56 + R(0, 14)), -20 + 5 * i, 0).__enter__() and (tree(m, dict(size=R(7, 10), leaves=60, leaf=.5), R), m.__exit__()) for i in range(9)]
                 if e == 'bridge': m.begin(side + ' bridge', 'bridge'); m.here(xe + sg * 46, 0, 0, 90).__enter__(); bridge(m, dict(size=[2 * F + 8]), R); m.__exit__()
@@ -398,7 +442,8 @@ def build(m, plan, s):
                 for p, r in P_:
                     for a, b in zip(p, p[1:] if len(p) > 1 else p): d = b - a; u = np.clip(((x - a[0]) * d[0] + (y - a[1]) * d[1]) / (d @ d + 1e-9), 0, 1); hit |= np.hypot(x - a[0] - u * d[0], y - a[1] - u * d[1]) < r + .05
                 return hit
-            for c in ('8a9a56', '6f8248', 'a09a58'): tufts(m, R, m.mat('leaf', col=c, vary=.1), (x0, y0, x1, y1), int(5 * (x1 - x0) * (y1 - y0) * plan.get('blades', 1.)), avoid=on)
+            with m.lives('grass'):
+                for c in ('8a9a56', '6f8248', 'a09a58'): tufts(m, R, m.mat('leaf', col=c, vary=.1), (x0, y0, x1, y1), int(5 * (x1 - x0) * (y1 - y0) * plan.get('blades', 1.)), avoid=on)
         if plan.get('leaves'): leaves(m, R, (x0, y0, x1, y1), int(900 * float(plan['leaves'])))
         for side in ('north', 'south', 'east', 'west'):
             if dn: [town(m, f'{side} {k}', *{'north': (x0 - 40, x1 + 40, y1 + a, y1 + b), 'south': (x0 - 40, x1 + 40, y0 - b, y0 - a), 'east': (x1 + a, x1 + b, y0 - 40, y1 + 40), 'west': (x0 - b, x0 - a, y0 - 40, y1 + 40)}[side], n, -dn, h) for k, a, b, n, h in (('roofs', 22, 70, 16, (dn * .6, dn * 1.35)), ('town', 95, 190, 24, (dn, dn + 40)))]

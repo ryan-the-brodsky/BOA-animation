@@ -13,14 +13,14 @@ from pathlib import Path
 import numpy as np
 import skia as sk
 
-from . import acting, sound, takes
+from . import acting, airs, life, sound, takes
 from .drawing import KIT, Canvas, Plate, Wrong, extent, files_of, find, open_code, open_picture, plate, play, recorded, sheet_for, surface, visible
 from .effects import FIELDS as EFFECT_FIELDS
 from .effects import Effect, paint
 from .face import Face
 
 FILM = {"title", "frame", "fps", "voices", "marks", "beds", "rooms", "loudness", "shots", "note"}
-SHOT = {"shot", "place", "frames", "camera", "to", "ease", "follow", "depth", "state", "people", "things", "effects", "light", "blur", "says", "sounds", "music", "note", "gone", "meant"}
+SHOT = {"shot", "place", "frames", "camera", "to", "ease", "follow", "depth", "state", "people", "things", "effects", "light", "blur", "says", "sounds", "music", "note", "gone", "meant", "wind", "still"}
 PERSON = {"who", "take", "posture", "wanted", "only_things", "stands", "arms_over", "from", "drawing", "at", "head", "size", "away", "mirror", "in_front_of", "face", "changes", "state", "blinks", "light", "enters", "leaves"}
 THING = {"thing", "which", "turns", "name", "on", "x", "y", "at", "hand", "path", "ends", "begins", "size", "away", "mirror", "in_front_of", "behind", "state", "changes", "from", "until", "shadow", "held"}
 LINE = {"who", "says", "at", "file", "loud", "pan"}
@@ -65,6 +65,10 @@ class Place:
         self.head, self.layers = float(told["head"]), sorted(((n, float(a)) for n, a in told["layers"]), key=lambda q: -q[1])
         self.away = dict(self.layers)
         self.ledges, self.light, self.singles, self.effects = told.get("ledges", {}), {**LIGHT, **told.get("light", {})}, told.get("singles", {}), told.get("effects", ())
+        self.alive = [q for q in told.get("alive", ()) if q["layer"] in self.away]       # what lives in it, each with a strip of its phases
+        made, self.deep = (told.get("made") or {}).get("camera"), None      # how far away the things on the ground are, and one metre at one metre
+        if made and told.get("deep"):
+            self.deep = .5 * 240 ** (open_picture(self.file.parent / told["deep"]).toarray()[..., 0] / 255.), made["distance"] * made["points_for_a_metre"], told["size"][0]
         self.blur, self.eye = float(told.get("blur", 1.)), told.get("eye")       # eye: the line of the horizon in this painting, or None
         self.last_far = max([i for i, (_, a) in enumerate(self.layers) if a >= 1], default=-1)
         self._ops = {}
@@ -78,7 +82,9 @@ class Place:
                 raise Wrong(f"place {self.name}: the picture {self.name}.{layer}.png is missing")
             im = open_picture(file)
             c.save()
-            c.scale(self.w / im.width(), self.h / im.height())
+            x, w = told.get("beyond", {}).get(layer, (0, self.w))      # a near layer of a painting that goes along is longer than the others
+            c.translate(x, 0)
+            c.scale(w / im.width(), self.h / im.height())
             c.drawImage(im, 0, 0)
             c.restore()
         return draw
@@ -192,7 +198,8 @@ class Layer(Item):
         self.name, self.away, self.order = name, away, order
         cam = shot.camera
         room, big = cam.room(away)
-        ops = shot.place.ops(name, shot.row.get("state", {}), cam.k * shot.out)
+        state = {k: v for k, v in shot.row.get("state", {}).items() if k not in ("wind", "still")}
+        ops = shot.place.ops(name, {**state, "alive": True} if shot.lives and shot.place.alive else state, cam.k * shot.out)      # NAME.LAYER.alive.png: the layer without what lives in it
         k = shot.out * min(big, 2.5)
         k = math.ceil(room.width() * k - 1e-3) / room.width()  # whole pixels, or the edge of the painting shows as a dark line
         self.plate = plate(ops, cam.paint(), room, k)
@@ -205,6 +212,64 @@ class Layer(Item):
     def paint(self, c, f):
         if self.plate:
             self.plate.lay(c)
+
+
+class Alive(Item):
+    """Something of the place that lives: a tree, the grass, a curtain, water. Every phase is a painting of its own, and the wind says which one lies there."""
+
+    def __init__(self, shot, row, order):
+        self.shot, self.row, self.order, self.name, self.away = shot, row, order, row["name"], shot.place.away[row["layer"]]
+        self.now = self.plates = None
+
+    def quiet(self):
+        """The pictures on which somebody speaks before it: then it keeps still."""
+        (x0, y0), (x1, y1) = self.shot.camera.spot(*self.row["box"][:2]), self.shot.camera.spot(*self.row["box"][2:])
+        out = set()
+        for p in self.shot.persons:
+            r = 1.1 * p.size
+            if getattr(p, "talk", None) and x0 - r < p.x < x1 + r and y0 - r < p.y < y1 + r:
+                out |= set(range(min(p.talk) - 6, max(p.talk) + 9))
+        return out
+
+    def key(self, f):
+        if self.now is None:                                   # all at once and always in this order: each looks for a moment at which nobody else moves
+            all_ = [p for p in self.shot.items or () if isinstance(p, Alive)]
+            taken = np.zeros(self.shot.n)
+            for p in all_ if self in all_ else [self]:
+                p.plan(len(all_), taken)
+                taken[1:] += [a != b for a, b in zip(p.now, p.now[1:])]
+        return self.now[min(max(f, 0), len(self.now) - 1)]
+
+    def plan(self, many, taken):
+        s, q = self.shot, self.row
+        self.now = life.play(q["kind"], [tuple(v) for v in q["phases"]], s.n, s.start % 2, s.film.fps, s.wind, q.get("along", 0.), f"{s.place.name} {s.name} {self.name}", self.quiet(), many, taken)
+
+    def _paint_all(self):
+        q, s = self.row, self.shot
+        room, big = s.camera.room(self.away)
+        k = s.out * min(big, 2.5)
+        k, soft, (x0, y0, x1, y1) = math.ceil(room.width() * k - 1e-3) / room.width(), s.blur(self.away) * k, q["box"]
+        strip = sk.Image.open(str(s.place.file.parent / q["file"])).makeRasterImage()      # pieces are cut out of the picture itself: by way of an array the edges would get a black seam
+        w, h, self.plates = x1 - x0, y1 - y0, {}
+        for i in {self.key(f) for f in range(s.n)} - {None}:
+            c = Canvas(zoom=1.)
+            c.translate(x0, y0)
+            a, b = i // q["across"] * h, i % q["across"] * w
+            c.drawImage(strip.makeSubset(sk.IRect.MakeXYWH(b, a, w, h)), 0, 0)
+            p = plate(c.ops, s.camera.paint(), room, k)
+            if p and soft > .4:
+                pad = math.ceil(3 * soft)
+                f = surface(p.image.width() + 2 * pad, p.image.height() + 2 * pad)
+                f.getCanvas().drawImage(p.image, pad, pad, sk.SamplingOptions(), sk.Paint(ImageFilter=sk.ImageFilters.Blur(soft, soft, sk.TileMode.kDecal)))
+                p = Plate(f.makeImageSnapshot(), p.x - pad / p.k, p.y - pad / p.k, p.k)
+            self.plates[i] = p
+
+    def paint(self, c, f):
+        if self.plates is None:
+            self._paint_all()
+        p = self.plates.get(self.key(f))
+        if p:
+            p.lay(c)
 
 
 class Person(Item):
@@ -807,20 +872,24 @@ class Feet(Item):
 
 
 class Fx(Item):
-    def __init__(self, shot, row, order, away, seed):
-        self.shot, self.order, self.away = shot, order, away
+    def __init__(self, shot, row, order, away, seed, frozen=False):
+        self.shot, self.order, self.away, self.frozen = shot, order, away, frozen      # frozen: smoke and flames of a place that is told to be still stay as they are on the first picture
         try:
-            self.effect = Effect(row, shot.place.head / away, seed)
+            told = shot.place.told
+            camera = (told.get("made") or {}).get("camera", {}).get("at", (0, 0, 1.5))
+            if row.get("effect") == "gust":                    # it needs the camera of the painting, and what stands on the ground
+                row = {"eye": shot.place.eye, "high": camera[2], "slant": (told.get("wind") or {}).get("way", 1), **row, "deep": shot.place.deep}
+            self.effect = Effect(row, shot.place.head / away, seed, shot.wind)
         except ValueError as e:
             raise Wrong(f"shot {shot.name}, {e}") from None
 
     def key(self, f):
-        return self.effect.drawing(f)
+        return self.effect.drawing(0 if self.frozen else f)
 
     def paint(self, c, f):
         c.save()
         c.concat(self.shot.camera.paint())
-        self.effect.draw(c, f)
+        self.effect.draw(c, 0 if self.frozen else f)
         c.restore()
 
 
@@ -905,6 +974,8 @@ class Shot:
         self.items = self.merged = None
         self.place = film.place(row["place"])
         self.light_up()
+        force, still = life.words(row, self.place)             # "wind": 0 to 1 and "still": true, in the shot or in the place
+        self.lives, self.wind = not still, life.Wind(f"{(self.place.told.get('made') or {}).get('place', self.place.name)} {self.name}", force)
         first = self.look_through(row["camera"])
         last = self.look_through(row["to"]) if "to" in row else None
         way = None
@@ -1027,8 +1098,12 @@ class Shot:
             else:
                 t.order = stand + 4 + i * .01
             items.append(t)
+        for i, q in enumerate(place.alive if self.lives else ()):      # trees and grass over the ground, which lies over the back but never over them
+            items.append(Alive(self, q, level["ground" if q["layer"] == "back" and "ground" in level else q["layer"]] + .5 + i * .001))
         for i, q in enumerate(place.effects):
-            items.append(Fx(self, q, level[q.get("layer", place.layers[0][0])] + 1 + i * .01, place.away[q.get("layer", place.layers[0][0])], f"{place.name} {i}"))
+            if q["effect"] == "birds" and not self.lives:       # no bird hangs in the sky
+                continue
+            items.append(Fx(self, q, level[q.get("layer", place.layers[0][0])] + 1 + i * .01, place.away[q.get("layer", place.layers[0][0])], f"{place.name} {i}", not self.lives and q["effect"] in airs.DRAW))
         for i, q in enumerate(self.row.get("effects", ())):
             layer = q.get("layer")
             if layer is not None and layer not in level:
