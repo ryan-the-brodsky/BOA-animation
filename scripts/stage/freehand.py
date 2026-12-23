@@ -30,7 +30,7 @@ def limbs(b, V, W, names, limb, much):
     for x, q in (('L', 1), ('R', -1)):
         a, e = b.arm[x], '.' + x; t, p, o = limb(b, V, x); on = share(*[n + e for n in ('upperarm01', 'upperarm02', 'lowerarm01', 'lowerarm02', 'wrist')]) * (t < 2.2); k = np.interp(t, *zip(*ARM)) - 1
         inn = unit(np.asarray(a['f']) - (np.asarray(a['f']) @ a['d']) * np.asarray(a['d'])); thumb = unit(a['a'] - (a['a'] @ a['f']) * a['f']); round_ = .5 + .5 * o @ unit(inn * .8 + thumb)      # the muscle lies on the inside and on the side of the thumb, the side of the elbow bone runs straight
-        D += o * (p * on * np.where(k > 0, k * (.30 + 1.35 * round_), k))[:, None]; back = np.clip(-(o @ inn), 0, 1) ** 2; D -= inn * (.0075 * g * G(t - 1., .055) * back * on)[:, None]      # the corner of the elbow
+        D += o * (p * on * np.where(k > 0, k * (.30 + 1.35 * round_), k))[:, None]; back = np.clip(-(o @ inn), 0, 1) ** 2; D -= inn * (.0105 * g * G(t - 1., .050) * back * on)[:, None]      # the corner of the elbow
         l = b.leg[x]; t, p, o = limb(b, V, x, False); on = share(*[n + e for n in ('upperleg01', 'upperleg02', 'lowerleg01', 'lowerleg02')]) * (t < 2.15); k = np.interp(t, *zip(*LEG)) - 1; behind = .5 + .5 * o[:, 1]
         D += o * (p * on * np.where(k > 0, k * (.25 + 1.5 * behind), k))[:, None]; D[:, 1] -= .0065 * g * G(t - .985, .055) * np.clip(-o[:, 1], 0, 1) ** 2 * on      # the knee cap
         f = share('foot' + e, 'toes' + e); c = b.J['toes' + e] * [1, 1, 0]; D += (V - c) * (FOOT * f)[:, None]      # larger from the ball of the foot, so it stands where it stood
@@ -70,13 +70,13 @@ class Fine:
     def pin(s, pts): return wear.pins(s.V, s.T, pts)
     def face(s, *a, **k): return s.coarse.face(*a, **k)
 
-    def drape(s, on, pts, wide, deep, base, ends=None, gain=3.2, line=.6, most=1., of=lambda name: True):
-        """One fold. pts: from the place where the cloth pulls to where the fold runs out. on: corners of the net it may move. ends: two places; the nearer they come to each other, the deeper it gets (gain); base: how much of it is there anyway."""
+    def drape(s, on, pts, wide, deep, base, ends=None, gain=3.2, line=.6, most=1., of=lambda name: True, side=0):
+        """One fold. pts: from the place where the cloth pulls to where the fold runs out. on: corners of the net it may move. ends: two places; the nearer they come to each other, the deeper it gets (gain); base: how much of it is there anyway. side: for a fold that runs upright, on which side of its line the cloth stands (1 or -1)."""
         P = np.asarray(pts, float); u = np.linspace(0, 1, len(P)); m = 25; q = np.stack([np.interp(np.linspace(0, 1, m), u, P[:, i]) for i in range(3)], 1)
         for _ in range(3): q[1:-1] = q[1:-1] * .5 + .25 * (q[:-2] + q[2:])
         way = unit(np.gradient(q, axis=0)); ix = np.nonzero(on & (((s.V[:, None] - q[None, ::4]) ** 2).sum(2).min(1) < (2.6 * wide) ** 2))[0]
         if not len(ix): return
-        X = s.V[ix]; d2 = ((X[:, None] - q[None]) ** 2).sum(2); j = d2.argmin(1); near = ((q[:, None] - s.V[None, ix]) ** 2).sum(2).argmin(1); N = s.N[ix][near]; up = unit(np.cross(N, way)); up = up * np.sign(up[:, 2:] + 1e-9); D = X - q[j]; x = (D * up[j]).sum(1); along = np.abs((D * way[j]).sum(1)); h = np.abs((D * N[j]).sum(1)); t = j / (m - 1); w = wide * (1 - .50 * t); x = x / w
+        X = s.V[ix]; d2 = ((X[:, None] - q[None]) ** 2).sum(2); j = d2.argmin(1); near = ((q[:, None] - s.V[None, ix]) ** 2).sum(2).argmin(1); N = s.N[ix][near]; up = unit(np.cross(N, way)); up = up * (side or np.sign(up[:, 2].mean() + 1e-9)); D = X - q[j]; x = (D * up[j]).sum(1); along = np.abs((D * way[j]).sum(1)); h = np.abs((D * N[j]).sum(1)); t = j / (m - 1); w = wide * (1 - .50 * t); x = x / w
         f = np.where(x >= 0, (.30 + .70 * (x / .55) * np.exp(1 - x / .55)) * np.exp(-(x / 1.7) ** 4), -.18 * np.exp(-(x / .40) ** 2)); f = f * (1 - t) ** .65 * np.exp(-(along / (.45 * wide)) ** 2) * (h < 1.6 * wide); k = np.abs(f) > .004; s.drapes.append(dict(ix=ix[k], f=deep * f[k], base=base, ends=None if ends is None else wear.pins(s.V, s.T, np.asarray(ends, float)) + (float(np.linalg.norm(np.subtract(*np.asarray(ends, float)))),), gain=gain, most=most, line=(q, line), of=of))
 
     def strengths(s, X):
@@ -125,7 +125,7 @@ def expose(pieces, much):
     ps = [p for p in pieces if not p.how.get('flat') and p.how.get('shadowed', True) and not p.name.startswith(('cap', 'shoe', 'sock', 'neck', 'thing'))]; whole = shift(ps); sets = {}
     for p in ps: p.name.startswith(('arm', 'leg')) and not p.name.startswith('armc') or sets.setdefault(p.how.get('mates') or p.name[:3], []).append(p)
     own = {id(p): shift(q) for q in sets.values() for p in q}
-    for p in ps: p.lit = p.lit + much * (.45 * whole + .55 * own.get(id(p), whole))
+    for p in ps: p.lit = (p.lit + much * (.45 * whole + .55 * own.get(id(p), whole))) * p.mask
 
 
 # ---------------------------------------------------------------- the line
