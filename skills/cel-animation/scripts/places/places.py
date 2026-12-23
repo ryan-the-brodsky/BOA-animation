@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE)); sys.dont_write_bytecode = True
+import places_life as life_
 import places_things as T
 from places_mesh import DRY, NOLINE, NOSUN, SHELL, Chance, Mesh, rgb
 
@@ -183,12 +184,12 @@ class Place:
         return out, own, who
 
     # ------------------------------------------------------------ paint
-    def paint(s, view, size=(3840, 2160), ss=2, people=False, say=True, hour=None, focus=None):
-        """{layer: picture}, and what the film machine must know."""
+    def paint(s, view, size=(3840, 2160), ss=2, people=False, say=True, hour=None, focus=None, life=False):
+        """{layer: picture}, and what the film machine must know. life: also what moves, in s.life: the layers without it, and its phases (or a function that saves them)."""
         import cv2, places_paint as P
         t0 = time.time(); c = s.camera(view, *size); hour = hour or c['hour']; c['hour'] = hour; e = c['eye']; k = size[0] / 3840; to = c['at'] + c['f'] * c['D']; sc = s.scene(hour, to if focus is None else np.array(focus, float)); lay, own, who = s.layers(c); use = lambda *n: np.array([x in n for x in lay])[s.G['thing']]; H = sc.hour; out = {}; order = []
         out['sky'] = P.sky(e, H, s.plan.get('sky', s.name)); order.append(('sky', 9.)); t1 = time.time()
-        if s.kind != 'room' and (sc.L.wet > 0 or any(t['kind'] == 'water' for t in s.G['things'])): sc.reflect(e, use('back', 'far', *own, *(['people'] if people else [])), out['sky'])
+        if s.kind != 'room' and (sc.L.wet > 0 or any(t['kind'] in ('water', 'pond', 'fountain') and lay[i] for i, t in enumerate(s.G['things']))): sc.reflect(e, use('back', 'far', *own, *(['people'] if people else [])), out['sky'])
         else: sc.L.mirror = None
         if use('far').any(): out['far'] = sc.paint(e, use('far'), ss, calm=s.heads(c, .42)); order.append(('far', 4.5 if s.kind == 'room' else 5.))
         g = np.array([x == 'ground' for x in lay]); calm = s.heads(c, .42); im = sc.paint(e, use('back', 'ground'), ss, calm=calm); q = P.eye(e.at, e.r, e.u, e.f, e.k, e.cx, e.cy, e.W, e.H); far_, tid = sc.who(q, use('back', 'ground')); floor = (tid >= 0) & g[s.G['thing'][tid.clip(0)]]; r = max(3, round(7 * k)) | 1; keep = cv2.erode(floor.astype('u1'), np.ones((r, r), 'u1'))
@@ -198,7 +199,12 @@ class Place:
         for nm, d in sorted(own.items(), key=lambda q: -q[1]):
             a = sc.paint(e, use(nm), ss)
             if (a[:, :, 3] > 40).mean() > .0004: out[nm] = a; order.append((nm, round(float(np.clip(d / c['D'], .2, .99)), 3)))
-        facts = s.facts(c, order, who, sc, lay); s.last = c, lay, out, facts
+        facts = s.facts(c, order, who, sc, lay); s.last = c, lay, out, facts; s.life = {}, []
+        if life:
+            bare, rows = life_.paint(s, c, sc, lay, out, ss, life if callable(life) else None)
+            if 'back' in bare:                                       # the ground lies over the back: it needs the same places without trees and grass
+                g_ = np.array([x == 'ground' for x in lay]); alive = np.zeros(len(s.G['T']), bool); [alive.__setitem__(slice(*a['t']), True) for a in s.G['alive']]; f_, t_ = sc.who(q, use('back', 'ground') & ~alive); keep = cv2.erode(((t_ >= 0) & g_[s.G['thing'][t_.clip(0)]]).astype('u1'), np.ones((r, r), 'u1')); soft = cv2.GaussianBlur((keep * (f_ < c['D'] * 1.55)).astype('f4'), (0, 0), 1.2 * k + .3); gr = bare['back'].copy(); gr[:, :, 3] = (gr[:, :, 3] * soft).astype('u1'); gr[cv2.dilate(gr[:, :, 3], np.ones((9, 9), 'u1')) == 0] = 0; bare['ground'] = gr
+            s.life = bare, rows; facts['effects'] = facts.get('effects', []) + life_.stirs(s, c, sc, lay, out, order)
         for t in [*s.quiet(c, out, facts, tid), *s.covered(c, out, facts)] if say else (): print('  LOOK ' + t, flush=True)
         if say: print(f'{s.name} {view if isinstance(view, str) else ""} {hour}: {s.solid} things, {len(s.G["T"])} triangles, layers {", ".join(n for n, _ in order)}; {time.time() - t0:.1f} s', flush=True)
         return out, facts
@@ -339,7 +345,7 @@ def flat(layers, facts):
 def save(file, im, small=None):
     import cv2
     if small: im = cv2.resize(im, small, interpolation=cv2.INTER_AREA)
-    c = im[:, :, [2, 1, 0]] if im.shape[2] == 3 else im[:, :, [2, 1, 0, 3]]; Path(file).parent.mkdir(parents=True, exist_ok=True); beside = Path(file).with_name(f'.{os.getpid()}.{Path(file).name}'); cv2.imwrite(str(beside), c, [cv2.IMWRITE_JPEG_QUALITY, 92] if str(file).endswith('jpg') else [cv2.IMWRITE_PNG_COMPRESSION, 4]); os.replace(beside, file)      # never half a picture for whoever prints at this moment
+    c = im[:, :, [2, 1, 0]] if im.shape[2] == 3 else im[:, :, [2, 1, 0, 3]]; Path(file).parent.mkdir(parents=True, exist_ok=True); beside = Path(file).with_name(f'.{os.getpid()}.{Path(file).name}'); cv2.imwrite(str(beside), c, {'.jpg': [cv2.IMWRITE_JPEG_QUALITY, 92], '.webp': [cv2.IMWRITE_WEBP_QUALITY, 92]}.get(Path(file).suffix, [cv2.IMWRITE_PNG_COMPRESSION, 4])); os.replace(beside, file)      # never half a picture for whoever prints at this moment
 
 
 # ---------------------------------------------------------------- cameras that nobody has written yet
@@ -437,12 +443,13 @@ def main(a):
     if what == 'views': return sheet_views(p, looks_ / f'{name}-views.jpg', hour)
     import cv2
     for view in (list(plan.get('views', {})) if a[1] == 'all' else [a[1]]):
-        size = (1920, 1080) if small else (3840, 2160); out, facts = p.paint(view, size, hour=hour); half = {n: im if small else cv2.resize(im, (1920, 1080), interpolation=cv2.INTER_AREA) for n, im in out.items()}; c = p.camera(view, 1920, 1080); half.update(p.grey(c, next(iter(p.scenes.values())))); nm = '_'.join([name, view.replace(' ', '_'), *([hour] if hour and hour != plan.get('hour') else [])])
+        nm = '_'.join([name, view.replace(' ', '_'), *([hour] if hour and hour != plan.get('hour') else [])]); d = film / 'places'; None if small else [q.unlink() for e in ('png', 'webp') for q in d.glob(f'{nm}.*.{e}')]
+        size = (1920, 1080) if small else (3840, 2160); out, facts = p.paint(view, size, hour=hour, life=False if small else life_.saver(d, nm, save)); half = {n: im if small else cv2.resize(im, (1920, 1080), interpolation=cv2.INTER_AREA) for n, im in out.items()}; c = p.camera(view, 1920, 1080); half.update(p.grey(c, next(iter(p.scenes.values()))))
         save(looks_ / f'{nm}.jpg', flat(half, facts))
         if small: print(looks_ / f'{nm}.jpg'); continue
-        d = film / 'places'; [q.unlink() for q in d.glob(f'{nm}.*.png')]
         for n, im in out.items():
             if not n.startswith('people '): save(d / f'{nm}.{n}.png', im)
+        life_.save(d, nm, p, facts, save)
         (d / f'{nm}.json').write_text(json.dumps(facts, indent=1)); print(f'{d / nm}.json: in the board "place": "{name}", "painting": "{nm}", in the film table "place": "{nm}". Marks: ' + '; '.join(f'{k} stands {m["stands"]}, away {m["away"]}' + (f', in front of {m["in_front_of"]}' if 'in_front_of' in m else '') for k, m in facts['marks'].items()))
 
 

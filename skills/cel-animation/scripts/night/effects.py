@@ -1,4 +1,4 @@
-"""Six effects drawn by code: dust, sparks, rain, snow, leaves, bits. Flat shapes, a new drawing on every second frame, the same on every print.
+"""Effects drawn by code: dust, sparks, rain, snow, leaves, bits, and the small life of a place (airs.py). Flat shapes, a new drawing on every second frame, the same on every print.
 
 In the table (or in a place, as EFFECTS): {"effect": "dust", "at": [x, y], "size": 3, "from": 14, "frames": 44, "colour": "fbf6ea"}
 at is a point of the painting, size is counted in heads, from and frames in frames of the shot. Without frames it goes on.
@@ -9,12 +9,16 @@ at is a point of the painting, size is counted in heads, from and frames in fram
     snow     flakes that sink through an area and sway, each on its own way. slant: the wind. size: 1 where people stand, .4 far behind a window
     leaves   the same with leaves that rock and turn. amount: how many are in the air
     bits     something small falls from "at" to the ground and stays there: snow brushed off a sleeve, crumbs, petals. "floor": y of the ground, size: how wide the place is they come from, in heads. Dust is a cloud, this is not
+    gust     leaves that lie on the ground, lift in the wind of the place, run, turn over and settle. "area": the piece of ground, "like": "paper" for sheets of paper. slant: 1 to the right, -1 to the left
+    smoke, steam, flame, fire      at: the mouth of the chimney, the rim of the cup, the wick, the middle of the hearth. size: how high
+    birds    a few cross an area of the sky, now and then. size: from wing to wing
 """
 import math
 
 import numpy as np
 import skia as sk
 
+from . import airs
 from .acting import hash_of
 from .drawing import filled, outlines
 
@@ -23,10 +27,10 @@ USUAL = dict(dust=dict(size=3., frames=44, colour="fbf6ea", dark="cfc0b4", line=
              rain=dict(size=1.1, frames=None, colour="b9cbe0", dark=None, line=None, amount=70, slant=-.12),
              snow=dict(size=1., frames=None, colour="eef3fc", dark=None, line=None, amount=90, slant=.1),
              leaves=dict(size=1., frames=None, colour="c8792f", dark="8f4a22", line=None, amount=9, slant=.25),
-             bits=dict(size=.7, frames=None, colour="eef3fc", dark="aab6cf", line=None, amount=22, slant=.15))
-AREA = ("rain", "snow", "leaves")
+             bits=dict(size=.7, frames=None, colour="eef3fc", dark="aab6cf", line=None, amount=22, slant=.15), **airs.USUAL)
+AREA = ("rain", "snow", "leaves", "birds", "gust")
 METRE = 1 / .23                                                # heads. Snow sinks 1.1 m in a second, a leaf 1.3, small bits fall and are braked by the air at 3 m
-FIELDS = {"effect", "at", "area", "size", "from", "frames", "colour", "dark", "line", "amount", "slant", "layer", "seed", "alpha", "floor"}
+FIELDS = {"effect", "at", "area", "size", "from", "frames", "colour", "dark", "line", "amount", "slant", "layer", "seed", "alpha", "floor", *airs.FIELDS}
 
 
 def paint(colour, a=1.):
@@ -41,7 +45,7 @@ def _area(p):
 class Effect:
     """One effect of one shot, in points of the painting."""
 
-    def __init__(self, row, head, seed):
+    def __init__(self, row, head, seed, wind=None):
         if row.get("effect") not in USUAL:
             raise ValueError(f"no effect is called {row.get('effect')!r}. There are: {', '.join(USUAL)}")
         needs = "area" if row["effect"] in AREA else "at"
@@ -50,6 +54,22 @@ class Effect:
         self.name, self.row, self.head = row["effect"], {**USUAL[row["effect"]], **row}, head
         self.first = int(row.get("from", 0))
         self.seed = hash_of(f"{seed} {self.name} {row.get('seed', 0)} {row.get('at')}")
+        self.wind = wind                                       # the wind of the place (life.py): what flies goes with the trees
+
+    def blows(self, t, x=None, along=None):
+        """How strong the wind is at second t, 0 to 1, at x of the painting or so many metres down the wind."""
+        if self.wind is None:
+            from .life import Wind
+            self.wind = Wind(self.seed, .5)
+        if along is not None:
+            return np.array([self.wind(t, a)[0] for a in along])
+        return float(self.wind(t, 0. if x is None else x / self.head * .23 * (1 if self.row.get("slant", 1) >= 0 else -1))[0])
+
+    @property
+    def ground(self):
+        if not hasattr(self, "_ground"):
+            self._ground = airs.Ground(self)
+        return self._ground
 
     def drawing(self, f):
         """The number of the drawing on this frame, or None when there is nothing."""
@@ -58,7 +78,9 @@ class Effect:
 
     def draw(self, c, f):
         i = self.drawing(f)
-        if i is not None:
+        if i is not None and self.name in airs.DRAW:
+            airs.DRAW[self.name](self, c, i, None)
+        elif i is not None:
             getattr(self, "_" + self.name)(c, i, np.random.default_rng(self.seed))
 
     def _dust(self, c, i, r):

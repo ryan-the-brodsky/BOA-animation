@@ -467,7 +467,7 @@ def files_of(home, file):
             words = f.read_text(encoding="utf-8").replace(",", " ").split()
             todo += [p for p in Path(home).glob("*.py") if p.stem in words]
         else:
-            todo += [p for p in f.parent.glob(f.stem.split(".")[0] + ".*") if p.suffix in (".png", ".json")]
+            todo += [p for p in f.parent.glob(f.stem.split(".")[0] + ".*") if p.suffix in (".png", ".webp", ".json")]
     return sorted(out)
 
 

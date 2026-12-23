@@ -8,12 +8,12 @@ LIB = None
 F3, D3 = C.c_float * 3, C.c_double * 3
 
 
-class Eye(C.Structure): _fields_ = [(n, D3) for n in ('at', 'r', 'u', 'f')] + [(n, C.c_double) for n in ('k', 'cx', 'cy')] + [(n, C.c_int32) for n in ('W', 'H', 'ortho', 'pad')]
+class Eye(C.Structure): _fields_ = [(n, D3) for n in ('at', 'r', 'u', 'f')] + [(n, C.c_double) for n in ('k', 'cx', 'cy')] + [(n, C.c_int32) for n in ('W', 'H', 'ortho', 'pad', 'ox', 'oy', 'FW', 'FH')]
 class Mat(C.Structure): _fields_ = [('kind', C.c_int32), ('pad', C.c_int32), ('col', F3), ('col2', F3)] + [(n, C.c_float) for n in ('vary', 'warm', 'a', 'b', 'c', 'd')]
 class Lamp(C.Structure): _fields_ = [('at', F3), ('col', F3), ('reach', C.c_float), ('down', C.c_float), ('power', C.c_float), ('cube', C.c_int32)]
 class Look(C.Structure):
     _fields_ = [('nt', C.c_int64)] + [(n, C.c_void_p) for n in ('V', 'T', 'part', 'frame', 'mat', 'flag', 'tone', 'seed', 'F', 'M', 'noise')] + [(n, C.c_int32) for n in ('sunny', 'nlamp', 'nao', 'outside')] + [('sun', D3)] + [(n, C.c_void_p) for n in ('sunnear', 'sunfar', 'mapnear', 'mapfar', 'lamp', 'cubes')] + [('cube', C.c_int32), ('pad0', C.c_int32), ('aoeye', C.c_void_p), ('aomap', C.c_void_p)] + \
-        [(n, F3) for n in ('light', 'shade', 'air')] + [(n, C.c_float) for n in ('airfar', 'airfrom', 'night')] + [(n, F3) for n in ('skyhi', 'skymid', 'skylo', 'key')] + [('line', C.c_float), ('lineink', F3)] + [(n, C.c_float) for n in ('linedark', 'wobble', 'lost', 'brush', 'stones', 'joints', 'hatch', 'wet', 'snow')] + [('bounce', F3), ('leaves', C.c_float), ('mirror', C.c_void_p), ('mw', C.c_int32), ('mh', C.c_int32)] + [(n, C.c_float) for n in ('seedling', 'tones', 'detail', 'pad1')] + [('round', C.c_void_p), ('calm', C.c_float * 32), ('ncalm', C.c_int32), ('pad2', C.c_int32)]
+        [(n, F3) for n in ('light', 'shade', 'air')] + [(n, C.c_float) for n in ('airfar', 'airfrom', 'night')] + [(n, F3) for n in ('skyhi', 'skymid', 'skylo', 'key')] + [('line', C.c_float), ('lineink', F3)] + [(n, C.c_float) for n in ('linedark', 'wobble', 'lost', 'brush', 'stones', 'joints', 'hatch', 'wet', 'snow')] + [('bounce', F3), ('leaves', C.c_float), ('mirror', C.c_void_p), ('mw', C.c_int32), ('mh', C.c_int32)] + [(n, C.c_float) for n in ('seedling', 'tones', 'detail', 'phase')] + [('round', C.c_void_p), ('calm', C.c_float * 32), ('ncalm', C.c_int32), ('pad2', C.c_int32), ('home', C.c_void_p)]
 
 
 def lib():
@@ -35,7 +35,8 @@ def lib():
 
 
 ptr = lambda a: a.ctypes.data_as(C.c_void_p)
-def eye(at, r, u, f, k, cx, cy, W, H, ortho=0): return Eye(D3(*map(float, at)), D3(*map(float, r)), D3(*map(float, u)), D3(*map(float, f)), float(k), float(cx), float(cy), int(W), int(H), int(ortho), 0)
+def eye(at, r, u, f, k, cx, cy, W, H, ortho=0, ox=0, oy=0, FW=0, FH=0): return Eye(D3(*map(float, at)), D3(*map(float, r)), D3(*map(float, u)), D3(*map(float, f)), float(k), float(cx), float(cy), int(W), int(H), int(ortho), 0, int(ox), int(oy), int(FW), int(FH))
+def window(e, x, y, w, h): """a piece of the picture, painted exactly as in the whole"""; return eye(e.at, e.r, e.u, e.f, e.k, e.cx - x, e.cy - y, w, h, e.ortho, e.ox + x, e.oy + y, e.FW or e.W, e.FH or e.H)
 NOISE = None
 
 
@@ -59,7 +60,7 @@ def ortho_eye(d, V, px, lo=None, hi=None):
 class Scene:
     """A built place under the light of one hour, ready to be painted by any camera."""
     def __init__(s, G, style, hour, outside, focus, reach=9., sun=None, wet=0., snow=0., fine=3072, light=None):
-        s.G, s.outside = G, outside; H = {**style['hours'][hour], **(light or {})}; s.hour = H; s.style = style; s.nv = len(G['V']); s.hold = []; L = s.L = Look(); V, T = G['V'], G['T']; L.nt = len(T); st = {**dict(line='ink', lineink='4a3440', linedark=.62, wobble=1., lost=.35, brush=1., stones=1., joints=1., tones=3, detail=1.), **style.get('drawing', {})}
+        s.G, s.outside, s.unit = G, outside, None; H = {**style['hours'][hour], **(light or {})}; s.hour = H; s.style = style; s.nv = len(G['V']); s.hold = []; L = s.L = Look(); V, T = G['V'], G['T']; L.nt = len(T); st = {**dict(line='ink', lineink='4a3440', linedark=.62, wobble=1., lost=.35, brush=1., stones=1., joints=1., tones=3, detail=1.), **style.get('drawing', {})}
         st['joints'] = st['joints'] * (.55 if st['line'] == 'none' else 1); st['line'] = {'none': 0., 'thin': .85, 'ink': 1.5, 'bold': 2.4}.get(st['line'], st['line'])
         for n in ('V', 'T', 'part', 'frame', 'mat', 'flag', 'tone', 'seed', 'F'): G[n] = np.ascontiguousarray(G[n]); setattr(L, n, ptr(G[n]))
         M = (Mat * len(G['mats']))()
@@ -95,10 +96,16 @@ class Scene:
         if hold: s.hold.append(m)
         return m
 
-    def paint(s, e, use, ss=2, threads=None, dist=False, calm=()):
-        """One layer: red, green, blue, cover. calm: (x, y, width, height) of quiet spots behind heads."""
+    def paint(s, e, use, ss=2, threads=None, dist=False, calm=(), mine=None):
+        """One layer: red, green, blue, cover. calm: (x, y, width, height) of quiet spots behind heads. mine: only these triangles, cut out by what stands before them."""
         s.L.ncalm = min(8, len(calm)); s.L.calm = (C.c_float * 32)(*[float(x) for q in calm[:8] for x in q])
-        out = np.empty((e.H, e.W, 4), 'u1'); d = np.empty((e.H, e.W), 'f4') if dist else None; k = e.W / 1920; s.L.hatch = k; s.L.line = s.line * k; s.L.wobble = s.wobble * max(k, .5); lib().paint(C.byref(e), C.byref(s.L), C.c_int64(s.nv), ptr(np.ascontiguousarray(use, 'u1')), C.c_int(ss), C.c_int(threads or int(os.environ.get('PLACES_THREADS', min(4, os.cpu_count() or 1)))), ptr(out), ptr(d) if dist else None); return (out, d) if dist else out
+        out = np.empty((e.H, e.W, 4), 'u1'); d = np.empty((e.H, e.W), 'f4') if dist else None; k = s.unit or (e.FW or e.W) / 1920; s.L.hatch = k; s.L.line = s.line * k; s.L.wobble = s.wobble * max(k, .5); lib().paint(C.byref(e), C.byref(s.L), C.c_int64(s.nv), ptr(np.ascontiguousarray(use, 'u1')), None if mine is None else ptr(np.ascontiguousarray(mine, 'u1')), C.c_int(ss), C.c_int(threads or int(os.environ.get('PLACES_THREADS', min(4, os.cpu_count() or 1)))), ptr(out), ptr(d) if dist else None); return (out, d) if dist else out
+
+    def bent(s, V, F, folds=False):
+        """The same place with some corners elsewhere: one phase of what lives. folds: cloth needs new directions for its light. Shadows stay as they are."""
+        V, F = np.ascontiguousarray(V), np.ascontiguousarray(F); s.kept = V, F; s.L.V, s.L.F, s.L.home = ptr(V), ptr(F), ptr(s.G['F'])
+        if folds: rd = np.empty((s.L.nt, 9), 'f4'); lib().rounds(C.c_int64(s.nv), C.byref(s.L), ptr(rd)); s.folds = rd; s.L.round = ptr(rd)
+        else: s.L.round = ptr(s.hold[0])
 
     def who(s, e, use):
         near, tid = np.empty((e.H, e.W), 'f4'), np.empty((e.H, e.W), 'i4'); lib().depth(C.byref(e), C.byref(s.L), C.c_int64(s.nv), ptr(np.ascontiguousarray(use, 'u1')), ptr(near), ptr(tid)); return np.where(tid >= 0, 1 / np.maximum(near, 1e-9), 1e9), tid

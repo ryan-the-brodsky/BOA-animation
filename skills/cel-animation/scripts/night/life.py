@@ -1,0 +1,76 @@
+"""What lives by itself in a place: one wind for the whole film, and the phases of trees, grass, cloth and water that it plays.
+
+The wind is calm, and every few seconds a gust comes. It crosses the ground at 7 m a second, so what stands to windward moves first, and it goes on over a cut: it belongs to the place and to the
+time of the film, not to the shot. No two gusts are alike. A phase is held for two to four pictures in a gust, much longer when it is calm, and nobody changes in step with the others.
+Which phase lies there when is worked out for the whole shot before the first picture is painted; so the same film is printed twice alike."""
+import numpy as np
+
+from .acting import hash_of
+
+SPEED, GAP, LONG = 7., (3.1, 5.4), (1.5, 3.)                   # metres a second; from one gust to the next, and how long each lasts, in seconds
+SLOW = dict(tree=(.22, .55), bush=(.12, .35), grass=(.08, .30), edge=(.05, .25), sheet=(.12, .45), curtain=(.30, .80))        # how fast each kind gives way, and comes back
+HOLD = dict(tree=((4, 6), (4, 4, 6, 2), (4, 4, 2, 6)), bush=((4, 6), (4, 4, 2, 6), (4, 2, 4)), grass=((4, 6), (4, 4, 6), (4, 2, 4)), edge=((4, 6), (4, 2, 4), (2, 4, 2)),
+            sheet=((4, 6), (4, 4, 6), (4, 2, 4)), curtain=((6, 8), (6, 4, 6), (4, 6)))      # pictures for each phase, one of these: in a light wind, a fresh one, a strong one. All on twos
+
+
+class Wind:
+    def __init__(self, place, force):
+        self.force, self.r, self.gusts, self.end = max(0., min(1., float(force))), np.random.default_rng(hash_of(f"wind {place}")), [], -9.
+
+    def __call__(self, t, along=0.):
+        """How strong it blows, 0 to 1, at second t for what stands so many metres down the wind. t may be a list of seconds."""
+        t = np.atleast_1d(np.asarray(t, float)) - along / SPEED
+        while self.end < t.max() + 9:
+            n = float(self.r.uniform(*LONG))
+            self.gusts.append((self.end, n, float(self.r.uniform(.55, 1.)), float(self.r.uniform(0, 6.28))))
+            self.end += float(self.r.uniform(*GAP))
+        out = np.zeros(len(t))
+        for a, n, strong, beat in self.gusts:
+            u = (t - a) / n
+            k = np.clip(u / .28, 0, 1) * np.clip((1 - u) / .5, 0, 1)
+            out = np.maximum(out, strong * k * k * (3 - 2 * k) * (1 + .13 * np.sin(beat + 5.2 * (t - a))))
+        return np.clip(out * self.force * 1.45, 0, 1)
+
+
+def words(row, place):
+    """(how strong the wind may get, does nothing live). The shot is asked first, then the place. Both words also work as a state of the place."""
+    own = {**(place.told.get("wind") or {}), **{k: v for k, v in row.get("state", {}).items() if k in ("wind", "still")}, **{k: row[k] for k in ("wind", "still") if k in row}}
+    return float(own.get("wind", own.get("force", .5))), bool(own.get("still", False))
+
+
+def play(kind, phases, n, start, fps, wind, along, name, quiet=()):
+    """The number of the phase for every picture of a shot. quiet: pictures on which it has to keep still, because somebody speaks before it.
+    Everything changes on twos, on the same pictures of the film; how long one phase stays is never the same for long, or it would be a clock."""
+    r, lead, on = np.random.default_rng(hash_of(f"{name} {start}")), 3 * fps, start % 2
+    out, f = [], -on - 2 * int(r.integers(0, 4))
+    if kind == "water":                                        # there and back through the row, so it never jumps
+        i, way = int(r.integers(len(phases))), 1
+        while f < n:
+            hold = int(r.choice((4, 4, 2) if wind((start + f) / fps, along)[0] > .3 else (4, 6, 6, 8)))
+            out += [(f + j, i) for j in range(hold)]
+            f += hold
+            if f not in quiet:
+                way = -way if not 0 <= i + way < len(phases) or r.random() < .12 else way
+                i = min(max(i + way, 0), len(phases) - 1)
+        return [i for f, i in out if 0 <= f < n]
+    blows, give, back = wind((start + np.arange(-lead, n + 1)) / fps, along), *(1 / (s * fps) for s in SLOW[kind])
+    lv, felt = 0., []
+    for w in blows:                                            # a crown is heavy: it gives way slowly and comes back more slowly
+        lv += (w - lv) * min(1., give if w > lv else back)
+        felt.append(lv)
+    levels, find, turns = sorted({q for q, _ in phases}), {(q, t): i for i, (q, t) in enumerate(phases)}, 1 + max(t for _, t in phases)
+    nearest = lambda f: int(np.argmin([abs(q - felt[min(max(f, -lead), n) + lead]) for q in levels]))
+    at, turn = nearest(f), int(r.integers(turns))
+    while f < n:
+        silent, near, old = f in quiet, nearest(f), at
+        if near != at and abs(levels[near] - felt[f + lead]) + .05 < abs(levels[at] - felt[f + lead]):
+            at += 1 if near > at else -1                       # never two steps at once: that would be a jump
+        at = max(0, min(at, old - 1)) if silent else at
+        hold = int(r.choice(HOLD[kind][min(2, (at - 1) * 3 // max(1, len(levels) - 1))])) if at else 2 * int(r.integers(5, 12))
+        if at == 0:                                            # calm. A gust that comes in the meantime is not slept through
+            hold = next((j for j in range(4 if old else 2, hold, 2) if f + j < n and nearest(f + j)), hold)
+        out += [(f + j, find[levels[at], turn]) for j in range(hold)]
+        f += hold
+        if not (silent and at == 0):                           # mostly the wave runs on; now and then it only gets stronger or weaker
+            turn = (turn + (0 if at != old and r.random() < .35 else 1)) % turns
+    return [i for f, i in out if 0 <= f < n]
