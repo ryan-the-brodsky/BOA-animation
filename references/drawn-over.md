@@ -51,4 +51,4 @@ Never send a bare model as "finished", not even as a first look, unless you say 
 
 `assets/templates/draw-over.txt` is the order to hand out.
 
-**PLACE FOR A PROGRAM, not packed yet: the drawing pass for places.** It will take these borders from a model with its camera and lights, and set strokes and tones. Until then a program of the place draws its own lines from the points of the model, and the artist adds the rest.
+**For rooms, houses and streets this pass is built:** `scripts/places/places.py` takes a floor plan, a camera and an hour of the day, and sets lines, tones, light and grain by itself (`scripts/places/Places.md`). By hand you do what it has no word for: a landscape, a crowd, a single view with a mood of its own.

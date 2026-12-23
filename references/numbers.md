@@ -26,4 +26,8 @@
 
 **12 is one person.** The whole picture has 16 to 20 new drawings a second in studio films, because something is always alive somewhere. The cure is more life, not more in-betweens.
 
+**Measure any film the same way:** `python scripts/filmstats.py FILM --name X --out FOLDER --sheet`. Do it with a film you admire before you begin, and with your own before you hand it in.
+
+**The example film in `assets/example-film` is quieter than all of them:** nothing moves in 63 % of its time, one shot has only a mouth for seven seconds. Copy how it is built, not how little happens in it.
+
 **To change a limit,** change it in the program: `scripts/board.py` (top), `scripts/chart-limits.csv`, `scripts/movement.py` (LIMITS). `scripts/selftest_boards.py` compares this page with them.

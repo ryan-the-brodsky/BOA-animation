@@ -62,7 +62,7 @@ A sheet for each shot, one line for each stretch: **from, to, drawing.** For a c
 - What is held is identical, point for point: same lines, same paper, same place of the grain. If paper or light is drawn anew behind a held figure, the wall shimmers. **One background for the whole shot.**
 - Shadows, sunsets and glints that creep all the time count as movement.
 
-**PLACE FOR A PROGRAM, not packed yet: the quiet stage.** It will propose which drawings to hold, check the sheets and play them. Until then: `filmcheck.py drawings` shows every new drawing with the time it stays, and you write the sheets by hand.
+**In a new film the film machine does this:** a drawing stands until the storyboard changes something, it is painted once, and only the camera, the mouth and the eyes go on over it. For a finished film from another engine you write the sheets by hand: `filmcheck.py drawings` shows every new drawing with the time it stays.
 
 ## The camera
 

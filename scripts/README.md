@@ -48,6 +48,8 @@ These read only finished pictures and sound, so it does not matter which program
 | `filmcheck.py blind SOURCE OUTDIR FRAMES` | Pictures for a reader who must know nothing, and a key that is kept away from them |
 | `filmcheck.py flicker SOURCE [SHOTS.csv]` | Dangerous flashes, light that goes up and down, lines that tremble |
 | `filmcheck.py holds SOURCE [SHOTS.csv] [min=2]` | Long stretches in which nothing moves |
+| `filmstats.py FILM --name X --out FOLDER [--sheet]` | Cuts, camera, drawings and steps of any film in 34 numbers, beside seven professional films. A range is no target, but somebody must know why a number lies outside it. Look at the sheet: flashes and whip pans are sometimes taken for cuts |
+| `strobe.py FILM [sheet=OUT.jpg]` | Two faults that no single picture shows: light that pumps in one part of the room, and paper whose grain jumps behind people who stand still. Quick, so run it on every print |
 | `filmcheck.py accents SOUND [LINES.csv] [OUT.csv] [fps=24 from= to=]` | The frames on which the voices are loudest, line by line. For the drawing that has to land on a word |
 | `filmcheck.py same FILE PART PART …` | Does the film show the parts it was made from, in order, none missing? |
 | `filmcheck.py changed OLD NEW [SHOTS.csv] OUT.csv OUT.jpg [from= to=]` | Two versions of one film: which shots look different, on how many pictures, and old and new side by side |
@@ -62,7 +64,7 @@ These read only finished pictures and sound, so it does not matter which program
 | `night/night.py gate FILM NAME`, `faces`, `yes`, `no FILM NAME "why"` | A held drawing whose face acts: 18 faces on one sheet and the faults that can be measured. Then somebody looks and answers. The test of the whole machine: `selftest_night.py`, under a minute |
 | `natural.py list`, `show GESTURE`, `find "words"`, `POSE.json [--as GESTURE] [--picture OUT.jpg]` | How recorded people make a gesture, and whether anybody would stand like a given pose. Not a picture check: it reads joints in space. `references/natural-poses.md` |
 | `screening.py MASTER OUTDIR FILM.json [limit=29]` | The page for the viewer's phone |
-| `selftest.py` | Tests the tools themselves, in about a minute |
+| `selftest.py`, `selftest_measure.py` | Test the tools themselves, a minute and ten seconds |
 | `lookcheck.py line`, `tones`, `share PICTURE …`, `compare OURS STILL …` | How a picture is drawn, in numbers: width of the pen at 1920, step from light to shadow, share of shadow and of black. `references/look-study.md` says how to use them. Its tests: `lookcheck.py selftest` (exact lines) and `selftest_look.py` (planted wrong looks), a minute |
 | `selftest_pages.py [NAMES]` | Follows every link in the pages of the skill, counts words, and looks for paths and for names that must not be there |
 
