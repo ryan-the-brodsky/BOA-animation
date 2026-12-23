@@ -234,7 +234,7 @@ class Alive(Item):
     def key(self, f):
         if self.now is None:
             s, q = self.shot, self.row
-            self.now = life.play(q["kind"], [tuple(v) for v in q["phases"]], s.n, s.start, s.film.fps, s.wind, q.get("along", 0.), f"{s.place.name} {self.name}", self.quiet())
+            self.now = life.play(q["kind"], [tuple(v) for v in q["phases"]], s.n, s.start % 2, s.film.fps, s.wind, q.get("along", 0.), f"{s.place.name} {s.name} {self.name}", self.quiet(), sum(isinstance(p, Alive) for p in s.items or ()))
         return self.now[min(max(f, 0), len(self.now) - 1)]
 
     def _paint_all(self):
@@ -961,7 +961,7 @@ class Shot:
         self.place = film.place(row["place"])
         self.light_up()
         force, still = life.words(row, self.place)             # "wind": 0 to 1 and "still": true, in the shot or in the place
-        self.lives, self.wind = not still, life.Wind((self.place.told.get("made") or {}).get("place", self.place.name), force)
+        self.lives, self.wind = not still, life.Wind(f"{(self.place.told.get('made') or {}).get('place', self.place.name)} {self.name}", force)
         first = self.look_through(row["camera"])
         last = self.look_through(row["to"]) if "to" in row else None
         way = None
@@ -1087,6 +1087,8 @@ class Shot:
         for i, q in enumerate(place.alive if self.lives else ()):      # trees and grass over the ground, which lies over the back but never over them
             items.append(Alive(self, q, level["ground" if q["layer"] == "back" and "ground" in level else q["layer"]] + .5 + i * .001))
         for i, q in enumerate(place.effects):
+            if q["effect"] == "birds" and not self.lives:       # no bird hangs in the sky
+                continue
             items.append(Fx(self, q, level[q.get("layer", place.layers[0][0])] + 1 + i * .01, place.away[q.get("layer", place.layers[0][0])], f"{place.name} {i}", not self.lives and q["effect"] in airs.DRAW))
         for i, q in enumerate(self.row.get("effects", ())):
             layer = q.get("layer")

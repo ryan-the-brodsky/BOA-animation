@@ -39,6 +39,8 @@ def smoke(e, c, i, r):
     S, beat, life = q["size"] * e.head, .27, 3.
     lean = q["slant"] * (.55 + .75 * e.blows(i / 12, x))
     whole, lumps = sk.OpBuilder(), []
+    for j, a in enumerate((.0, .008, .024, .048, .078, .11)):  # a narrow foot that comes out of the pot: the first puffs do not hang in the air
+        whole.add(sk.Path().addCircle(x + S * lean * a ** 1.35 + S * .004 * math.sin(1.9 * j - .8 * i), y - S * .62 * a ** .72, S * (.017 + .24 * a) * (1 + .16 * math.sin(2.3 * j - .9 * i))), sk.PathOp.kUnion_PathOp)
     for n in range(int((t - life) / beat) - 1, int(t / beat) + 1):
         own = np.random.default_rng(e.seed + 7919 * n)
         a = (t - (n + own.uniform(-.3, .3)) * beat) / (life * own.uniform(.75, 1.1))

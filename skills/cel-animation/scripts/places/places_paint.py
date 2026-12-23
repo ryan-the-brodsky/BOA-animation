@@ -13,7 +13,7 @@ class Mat(C.Structure): _fields_ = [('kind', C.c_int32), ('pad', C.c_int32), ('c
 class Lamp(C.Structure): _fields_ = [('at', F3), ('col', F3), ('reach', C.c_float), ('down', C.c_float), ('power', C.c_float), ('rest', C.c_float), ('cube', C.c_int32)]
 class Look(C.Structure):
     _fields_ = [('nt', C.c_int64)] + [(n, C.c_void_p) for n in ('V', 'T', 'part', 'frame', 'mat', 'flag', 'tone', 'seed', 'F', 'M', 'noise')] + [(n, C.c_int32) for n in ('sunny', 'nlamp', 'nao', 'outside')] + [('sun', D3)] + [(n, C.c_void_p) for n in ('sunnear', 'sunfar', 'mapnear', 'mapfar', 'lamp', 'cubes')] + [('cube', C.c_int32), ('pad0', C.c_int32), ('aoeye', C.c_void_p), ('aomap', C.c_void_p)] + \
-        [(n, F3) for n in ('light', 'shade', 'air')] + [(n, C.c_float) for n in ('airfar', 'airfrom', 'night')] + [(n, F3) for n in ('skyhi', 'skymid', 'skylo', 'key')] + [('line', C.c_float), ('lineink', F3)] + [(n, C.c_float) for n in ('linedark', 'wobble', 'lost', 'brush', 'stones', 'joints', 'hatch', 'wet', 'snow')] + [('bounce', F3), ('leaves', C.c_float), ('mirror', C.c_void_p), ('mw', C.c_int32), ('mh', C.c_int32)] + [(n, C.c_float) for n in ('seedling', 'tones', 'detail', 'phase')] + [('round', C.c_void_p), ('calm', C.c_float * 32), ('ncalm', C.c_int32), ('pad2', C.c_int32), ('home', C.c_void_p)]
+        [(n, F3) for n in ('light', 'shade', 'air')] + [(n, C.c_float) for n in ('airfar', 'airfrom', 'night')] + [(n, F3) for n in ('skyhi', 'skymid', 'skylo', 'key')] + [('line', C.c_float), ('lineink', F3)] + [(n, C.c_float) for n in ('linedark', 'wobble', 'lost', 'brush', 'stones', 'joints', 'hatch', 'wet', 'snow')] + [('bounce', F3), ('leaves', C.c_float), ('mirror', C.c_void_p), ('mw', C.c_int32), ('mh', C.c_int32)] + [(n, C.c_float) for n in ('seedling', 'tones', 'detail', 'phase')] + [('round', C.c_void_p), ('calm', C.c_float * 32), ('ncalm', C.c_int32), ('pad2', C.c_int32), ('home', C.c_void_p), ('still', C.c_void_p), ('stillround', C.c_void_p)]
 
 
 def lib():
@@ -103,7 +103,7 @@ class Scene:
 
     def bent(s, V, F, folds=False):
         """The same place with some corners elsewhere: one phase of what lives. folds: cloth needs new directions for its light. Shadows stay as they are."""
-        V, F = np.ascontiguousarray(V), np.ascontiguousarray(F); s.kept = V, F; s.L.V, s.L.F, s.L.home = ptr(V), ptr(F), ptr(s.G['F'])
+        V, F = np.ascontiguousarray(V), np.ascontiguousarray(F); s.kept = V, F; s.L.V, s.L.F, s.L.home = ptr(V), ptr(F), ptr(s.G['F']); s.L.still, s.L.stillround = ptr(s.G['V']), ptr(s.hold[0])
         if folds: rd = np.empty((s.L.nt, 9), 'f4'); lib().rounds(C.c_int64(s.nv), C.byref(s.L), ptr(rd)); s.folds = rd; s.L.round = ptr(rd)
         else: s.L.round = ptr(s.hold[0])
 

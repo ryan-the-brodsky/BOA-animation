@@ -19,7 +19,7 @@ typedef struct {
     const float *noise;                                                                                            /* four fields of TILE x TILE: soft, cloudy, grain, strokes */
     int32_t sunny, nlamp, nao, outside; double sun[3]; const Eye *sunnear, *sunfar; const float *mapnear, *mapfar; const Lamp *lamp; const float *cubes; int32_t cube, pad0; const Eye *aoeye; const float *aomap;
     float light[3], shade[3], air[3], airfar, airfrom, night, skyhi[3], skymid[3], skylo[3], key[3], line, lineink[3], linedark, wobble, lost, brush, stones, joints, hatch, wet, snow, bounce[3], leaves;
-    const uint8_t *mirror; int32_t mw, mh; float seedling, tones, detail, phase; const float *round; float calm[32]; int32_t ncalm, pad2; const double *home;                                       /* home: where the frames of a bent place stood at rest, so that light and shade stay with a bunch of leaves */
+    const uint8_t *mirror; int32_t mw, mh; float seedling, tones, detail, phase; const float *round; float calm[32]; int32_t ncalm, pad2; const double *home, *still; const float *stillround;                                       /* home: where the frames of a bent place stood at rest, so that light and shade stay with a bunch of leaves */
 } Look;
 enum { PLAIN, PLASTER, BRICK, STONE, WOOD, BOARDS, TILES, SLABS, ASPHALT, CLOTH, LEAF, METAL, GLASS, PAPER, GLOW, GRASS, ROOF, SIDING, STRIPES, RUG, COBBLES, TOWER, PICTURE, DIRT, WATER, SNOWY, SKYPANE };
 enum { F_SMOOTH = 1, F_NOLINE = 2, F_UPGRAIN = 4, F_THIN = 8, F_GLAZED = 16, F_SHELL = 32, F_ACROSS = 64, F_NOSUN = 128, F_SMALL = 256, F_DRY = 512 };
@@ -208,6 +208,12 @@ static void colour(const Look *L, const Eye *e, int32_t t, float px, float py, d
     over *= over > 0 ? 1 - .6f * qu : 1;
 
     if (L->home && k == LEAF) { const double *H = L->home + 12 * (size_t)L->frame[t]; EACH X[a] += H[a] - F[a]; }
+    double Xb[3], nb_[3]; int cloth = L->still && k == CLOTH; EACH { Xb[a] = X[a]; nb_[a] = n[a]; }
+    if (cloth) {                                                                                                   /* cloth that swings keeps the sun and the shadows it has at rest: they would jump over it. Only its folds get new tones */
+        const int32_t *q = L->T + 3 * t; const double *A = L->V + 3 * (size_t)q[0], *B = L->V + 3 * (size_t)q[1], *D = L->V + 3 * (size_t)q[2], *A0 = L->still + 3 * (size_t)q[0], *B0 = L->still + 3 * (size_t)q[1], *D0 = L->still + 3 * (size_t)q[2]; double a1[3], a2[3], a3[3], r1[3], r2[3];
+        EACH { a1[a] = B[a] - A[a]; a2[a] = D[a] - A[a]; a3[a] = X[a] - A[a]; r1[a] = B0[a] - A0[a]; r2[a] = D0[a] - A0[a]; } double d11 = dot(a1, a1), d12 = dot(a1, a2), d22 = dot(a2, a2), d31 = dot(a3, a1), d32 = dot(a3, a2), de = d11 * d22 - d12 * d12, v_ = de > 0 ? (d22 * d31 - d12 * d32) / de : 0, w_ = de > 0 ? (d11 * d32 - d12 * d31) / de : 0;
+        EACH X[a] = A0[a] + v_ * r1[a] + w_ * r2[a]; n[0] = r1[1]*r2[2] - r1[2]*r2[1]; n[1] = r1[2]*r2[0] - r1[0]*r2[2]; n[2] = r1[0]*r2[1] - r1[1]*r2[0]; double to[3], sg_; EACH to[a] = X[a] - e->at[a]; sg_ = dot(n, to) > 0 ? -1 : 1;
+        if (isround) { const float *r = L->stillround + 9 * (size_t)t; EACH n[a] = r[a] * (1 - v_ - w_) + r[3+a] * v_ + r[6+a] * w_; } double g_ = sqrt(dot(n, n)) + 1e-15; EACH n[a] *= sg_ / g_; }
     /* ---- what lies on it */
     float ao, top; if (memo->t == t) { ao = memo->ao; top = memo->top; } else { ao = open_sky(L, X, n, L->outside ? 2.4f : .5f); top = 1; if (L->nao && L->outside) { double up[3] = {0, 0, 1}; Look one_ = *L; one_.nao = 1; top = open_sky(&one_, X, up, 99); } memo->t = t; memo->ao = ao; memo->top = top; }
     float snowy = 0; if (L->snow > 0 && !(fl & F_DRY) && k != GLOW && k != WATER) { float e_ = noise(L, FBM, (float)X[0] / 2.1f, (float)X[1] / 2.1f) * .10f; snowy = step((float)n[2] + e_ + .25f * (L->snow - 1) + (k == LEAF ? .22f + .2f * leafy : 0), .55f, .62f) * step(top + e_, .45f, .55f); if (k == LEAF) { float w_[3] = {.46f, .45f, .40f}; toward(c, w_, .45f * L->snow); } if (snowy > 0) { float s_[3] = {.93f, .95f, .985f}; toward(c, s_, snowy); mul = mul * (1 - snowy) + snowy * (1 + .035f * wash(big) + .02f * mid); warm *= 1 - snowy; over *= 1 - snowy; } }
@@ -218,6 +224,7 @@ static void colour(const Look *L, const Eye *e, int32_t t, float px, float py, d
         sun = -dot(L->sun, n);
         if (sun > .02) { double Y[3]; float am = L->outside ? .003f + .0015f * (float)z : .0015f + .0004f * (float)z, ps = 1 / L->hatch; float na = noise(L, SOFT, px * ps / 700.f, py * ps / 700.f) + .16f * noise(L, FBM, px * ps / 420.f, py * ps / 420.f), nb = .3f * noise(L, STROKE, (px + .5f * py) * ps / 620.f, (py - .5f * px) * ps / 620.f); if (isup || ln[0] > .9 || ln[1] > .9 || ln[2] > .9) { EACH Y[a] = X[a]; Y[0] += (1 - fabs(n[0])) * am * (na + .7f * nb); Y[1] += (1 - fabs(n[1])) * am * (na - .5f * nb); Y[2] += (1 - fabs(n[2])) * am * na; } else EACH Y[a] = X[a]; if (k == LEAF) EACH Y[a] -= L->sun[a] * .5;
             int in; float h = hidden(L->sunnear, L->mapnear, Y, n, sun, &in); if (!in) { h = hidden(L->sunfar, L->mapfar, Y, n, sun, &in); if (!in) h = L->outside ? 0 : 1; } lit = step(h, .56f, .44f) * step((float)sun, .03f, .07f); } }
+    if (cloth) { EACH { X[a] = Xb[a]; n[a] = nb_[a]; } if (sun > .02) sun = fabs(dot(L->sun, n)); }
     l = lit; float warp = .035f * noise(L, SOFT, u / 6.f + .2f, v / 6.f), a_ = clamp(ao + warp, 0, 1), hol = L->tones > 0 ? .34f * step(a_, .18f, .205f) + .33f * step(a_, .40f, .425f) + .33f * step(a_, .64f, .665f) : a_;
     float ke = (float)(n[0] * L->key[0] + n[1] * L->key[1] + n[2] * L->key[2]), amb;
     if (isround) ke = -.35f + .42f * step(ke, -.16f, -.14f) + .32f * step(ke, .18f, .20f) + .30f * step(ke, .54f, .56f); amb = (1.f + .24f * (ke - .25f)) * (.70f + .30f * hol); if (L->outside && isup && !snowy) amb *= .97f; if (n[2] < -.7f) amb *= .86f;

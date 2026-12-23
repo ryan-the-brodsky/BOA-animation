@@ -62,7 +62,7 @@ def cloth(a, V, q, turn, way):
     if k == 'sheet':
         s = np.sign(w[1] or 1) * max(abs(w[1]), .45); th = s * (q * (.62 + .20 * np.cos(1.3 * x - t)) * (.75 + .25 * v) + (.10 + .20 * q) * np.sin(TAU * .55 * v - t + 1.2 * x)); r = v * a['long']; y = y + r * np.sin(th); z = a['top'] - r * np.cos(th)
     if k == 'curtain':
-        s = np.sign(x) + (x == 0); f = v ** 1.15; b = np.sin(np.pi * np.clip(v, 0, 1) * .62) ** 1.4; y = y - q * (.22 + .05 * np.cos(4 * v - t + s)) * b - (.010 + .02 * q) * f * np.sin(3.1 * v * 2 - t + 5 * x); x = x - s * (.15 * q * b + (.006 + .012 * q) * f * np.sin(4.4 * v - t))
+        s = np.sign(x) + (x == 0); f = v ** 1.15; b = np.sin(np.pi * np.clip(v, 0, 1) * .62) ** 1.4; y = y - q * (.22 + .05 * np.cos(4 * v - t + s)) * b - (.010 + .02 * q) * f * (1 + np.sin(3.1 * v * 2 - t + 5 * x)); x = x - s * (.15 * q * b + (.006 + .012 * q) * f * np.sin(4.4 * v - t))
     return a['at'] + np.stack([x, y, z], 1) @ R.T
 
 

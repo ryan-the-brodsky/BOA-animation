@@ -320,7 +320,7 @@ def window(m, t, R):
     if t.get('curtain'):
         k = m.mat('curtain', **({'col': t['curtain']} if isinstance(t['curtain'], str) else {})); top = u + h + .16; lo = u - .12 if u > .5 and not t.get('long') else .06; m.rod('brass', (-w / 2 - .3, -.09, top), (w / 2 + .3, -.09, top), .013); [m.ball('brass', x, -.09, top, .028, n=8) for x in (-w / 2 - .31, w / 2 + .31)]
         with m.lives('curtain', top=top - .01, long=top - lo, wide=w, inside=True):
-         for s in (-1, 1): q = R(0, 6); g = R(.26, .36); m.cloth(k, lambda u_, v: (s * (w / 2 + .24 - (u_ * g * (1 - .22 * np.sin(np.pi * np.clip(v, 0, 1)) ** 2))), -.09 + .035 * np.sin(u_ * 28 + q + .5 * np.sin(v * 3)) * (.6 + .4 * v), top - .01 - v * (top - lo)), 30, 10)
+         for s in (-1, 1): q = R(0, 6); g = R(.26, .36); m.cloth(k, lambda u_, v: (s * (w / 2 + .24 - (u_ * g * (1 - .22 * np.sin(np.pi * np.clip(v, 0, 1)) ** 2))), -.09 - .05 * v + .035 * np.sin(u_ * 28 + q + .5 * np.sin(v * 3)) * (.6 + .4 * v), top - .01 - v * (top - lo)), 30, 10)
     put(m, R, t.get('with', ()), -w * .42, w * .42, -.06, .02, u)
 def blackboard(m, t, R): """1.0 x .7, 1.3 up: chalk lines, no words"""; w, h = size(t, 1., .7); u = t.get('up', 1.3); m.box('wood', -w / 2, -.03, u, w, .03, h); m.plate(m.mat('slateboard'), -w / 2 + .04, u + .04, w / 2 - .04, u + h - .04, -.033); [m.tube('chalk', [(x + g * q, -.036, z + R.near(0, .008)) for q in np.linspace(0, 1, 5)], .004, 4, flag=NOLINE) for z in np.arange(u + .12, u + h - .1, .09) for x, g in ((-w / 2 + .1, w * R(.2, .42)),)]; w > 1.8 and m.tube('chalk', [(w / 2 - a, -.036, u + b) for a, b in ((.75, .2), (.2, .2), (.2, .55), (.75, .2))], .004, 4, flag=NOLINE)
 def picture(m, t, R):
