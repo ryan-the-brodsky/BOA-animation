@@ -80,6 +80,34 @@ def pen():
     same_everywhere("a form, a line, a coat of paint", lambda c: (brush.wash(c, brush.box(40, 380, 560, 200), "wall"), brush.form(c, brush.ell(320, 260, 150, 170), "skin", 5, 3), brush.ink(c, "60,600 300,560 600,610", 7, "ink", 4)))
 
 
+# ------------------------------------------------------------------ whoever loads the pen waits for a place on the computer
+def queue():
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d, "tries.py")
+        f.write_text(f"""import multiprocessing, sys, types
+def paint(stub=True):
+    sys.path.insert(0, {str(HERE.parent)!r})
+    if stub:                                                   # nobody waits in the real queue for this test
+        t = sys.modules["turn"] = types.ModuleType("turn")
+        t.take = lambda what="": print("in line", end=", ", flush=True)
+    from toon import pen, style, timing
+    print("painting", end="", flush=True)
+if __name__ == "__main__":
+    if sys.argv[1] == "worker":
+        p = multiprocessing.get_context("spawn").Process(target=paint)
+        p.start(), p.join()
+    else:
+        paint(sys.argv[1] == "stub")
+""", encoding="utf-8")
+
+        def run(how, **more):
+            env = {k: v for k, v in os.environ.items() if k not in ("STAGE_TURN", "TOON_NOW")}
+            return subprocess.run([sys.executable, "-B", str(f), how], env={**env, **more}, capture_output=True, text=True, timeout=60).stdout
+        a, b, w = run("stub"), run("stub", TOON_NOW="1"), run("worker")
+        check("whoever loads the pen waits in line, once. TOON_NOW=1 and a worker go past", (a, b, w) == ("in line, painting", "painting", "painting"), (a, b, w))
+        check("after wait_turn.py nobody waits a second time", (r := run("real", STAGE_TURN="1")) == "painting", r)
+
+
 # ------------------------------------------------------------------ the bones as points of the picture
 def sticks(c, r, w=640, h=640):
     from toon.sheet import place
@@ -134,7 +162,7 @@ def poses():
     check("a walk is the walk of the charts", "walks 24" in made and max(np.abs(made["walks 24"].see(v) - q.see(q.P[b])).max() for b, v in made["walks 24"].P.items()) < .01)
 
 
-PARTS = {"pen": pen, "rig": _rig, "sheet": sheet, "poses": poses}
+PARTS = {"pen": pen, "queue": queue, "rig": _rig, "sheet": sheet, "poses": poses}
 
 
 def main(names):

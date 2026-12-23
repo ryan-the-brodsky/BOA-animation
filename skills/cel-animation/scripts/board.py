@@ -10,7 +10,7 @@
 Rules, reasons and fields: systems/1-cut.md. The ledger of states: systems/2-state.md. Exit 0 = nothing wrong, 1 = faults, 2 = cannot run."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go(must=False)
-import json, math, sys
+import json, math, os, sys
 from pathlib import Path
 from heat import HEAT
 
@@ -736,6 +736,7 @@ def main(a):
     if word == 'marks': return marks(rest[0], rest[1:])
     files = [f for p in rest for f in (sorted((Path(p) / 'boards').glob('*.json')) if Path(p).is_dir() else [p])]
     if not files: raise Wrong(f'no boards/*.json in {rest[0]}. First board.py new NAME {rest[0]}')
+    os.environ.setdefault('TOON_NOW', '1')                     # it reads what places and people look like and paints nothing: no need to wait for a place on the computer (toon/_kit.py)
     n = sum(check(p) for p in files)
     for home in dict.fromkeys(Path(p) for p in rest if Path(p).is_dir()):
         for line in cost(home): print(f'\n{line}')
