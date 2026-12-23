@@ -29,7 +29,7 @@ libs="%s"                                 # where that first Python found its pa
 name=${1:-help}
 [ $# -gt 0 ] && shift
 file="$skill/$name.py"
-for place in night stage places; do [ -f "$file" ] || file="$skill/$place/$name.py"; done
+for place in night stage places soft toon; do [ -f "$file" ] || file="$skill/$place/$name.py"; done
 if [ ! -f "$file" ]; then
   echo "cel PROGRAM ...: board, chart, night, swarm, start, mode, highres, movement, filmcheck, natural, faults, places, soundkit, wait_turn ... (all: $skill/README.md)"
   exit 2

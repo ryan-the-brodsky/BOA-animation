@@ -1,0 +1,155 @@
+"""Does the cartoon look work on this computer? Each module is tried alone, so several calls can run side by side. Together under a minute.
+
+    python3 scripts/toon/selftest_toon.py                    everything
+    python3 scripts/toon/selftest_toon.py rig poses          only these. The names are the functions below"""
+import os
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+if __name__ == "__main__":
+    sys.path[0] = str(HERE.parent)
+    import right_python
+    right_python.go()
+sys.dont_write_bytecode = True
+os.environ["KIT_LOOK"] = "cartoon"                             # whatever look.json lies about where this is started
+import subprocess
+import tempfile
+import time
+
+import cv2
+import numpy as np
+import skia as sk
+
+from toon import pen as brush
+from toon import rig, style
+
+BAD = []
+GREY = "c8c8c8"
+
+
+def check(name, ok, more=""):
+    print(("ok     " if ok else "WRONG  ") + name + (f"   {more}" if more else ""))
+    ok or BAD.append(name)
+
+
+def picture(draw, w=640, h=640, how="plain", back=GREY):
+    """What draw(c) paints on an even ground. how="film": on the canvas of the film machine, which only writes down what is drawn, and played from there."""
+    from night import drawing
+    s = sk.Surface.MakeRasterN32Premul(w, h)
+    c = s.getCanvas()
+    c.clear(0xff000000 | int(back, 16))
+    if how == "film":
+        n = drawing.Canvas()
+        draw(n)
+        drawing.play(c, n.ops)
+    else:
+        draw(c)
+    return s.makeImageSnapshot().toarray(colorType=sk.ColorType.kRGBA_8888_ColorType)[..., :3].astype(int)
+
+
+def told(work, *errors):
+    """What a call says when it refuses, or an empty text."""
+    try:
+        work()
+    except (errors or (KeyError, ValueError)) as e:
+        return str(e)
+    return ""
+
+
+def same_everywhere(name, draw, least=.01, far=.6, **how):
+    """What everything painted here must do: the same call is the same picture, something is seen, and the film machine shows what a plain canvas shows."""
+    a, b, f = picture(draw, **how), picture(draw, **how), picture(draw, how="film", **how)
+    ground = [int(how.get("back", GREY)[i:i + 2], 16) for i in (0, 2, 4)]
+    seen = (np.abs(a - ground).max(-1) > 6).mean()
+    check(f"{name}: twice the same picture, also in the film machine", not (a - b).any() and seen > least and np.abs(a - f).mean() < far, f"{seen:.0%} painted, mean difference {np.abs(a - f).mean():.2f} of 255")
+    return a
+
+
+# ------------------------------------------------------------------ one pen, one look
+def pen():
+    import pen as p
+    import style as s
+    import timing as t
+    from toon import timing
+    check("toon.pen, toon.style and toon.timing are the kit's own", brush is p and style is s and timing is t and brush.S is s.S and Path(p.__file__).parts[-3:] == ("assets", "kit", "pen.py"))
+    with tempfile.TemporaryDirectory() as d:
+        Path(d, "timing.py").write_text("A = 1\n")
+        r = subprocess.run([sys.executable, "-B", "-c", f"import sys; sys.path[:0] = [{d!r}, {str(HERE.parent)!r}]; from toon import timing"], capture_output=True, text=True)
+    check("another file with the name of a file of the kit is told", r.returncode and "Give it another name" in r.stderr, r.stderr.strip()[-200:] if "Give it" not in r.stderr else "")
+    same_everywhere("a form, a line, a coat of paint", lambda c: (brush.wash(c, brush.box(40, 380, 560, 200), "wall"), brush.form(c, brush.ell(320, 260, 150, 170), "skin", 5, 3), brush.ink(c, "60,600 300,560 600,610", 7, "ink", 4)))
+
+
+# ------------------------------------------------------------------ the bones as points of the picture
+def sticks(c, r, w=640, h=640):
+    from toon.sheet import place
+    place(c, r, w, h)
+    for s in "LR":
+        for limb in ("upperarm01 lowerarm01 wrist", "upperleg01 lowerleg01 foot"):
+            brush.ink(c, np.array([r.see(r.P[f"{b}.{s}"]) for b in limb.split()]), 4 * r.k, "ink", 3, (.4, .4))
+    brush.form(c, brush.ell(*r.see(r.P["head"]), 40 * r.k, 50 * r.k), "skin", 2 * r.k, 5)
+
+
+def _rig():
+    R = rig.load()
+    r = R["stand"]
+    check("the bench has its poses, and a wrong name is told", len(R) >= 15 and "hand on hip" in told(lambda: rig.load("juggles")), f"{len(R)} poses")
+    head = np.linalg.norm(r.see(r.P["head"] + [0, 0, rig.HEAD * r.H]) - r.see(r.P["head"]))
+    check("a head is 100 units high", abs(head / r.k - 100) < 4, f"{head / r.k:.1f}")
+    a, b = (np.sign(q.see(q.P["upperarm01.L"])[0] - q.see(q.P["upperarm01.R"])[0]) for q in (r, r.around(180)))
+    check("seen from behind, left is on the other side", a == 1 and b == -1)
+    near = [n for n, q in R.items() if n.startswith("walk") and q.far(q.P["wrist.R"])[0] < q.far(q.P["wrist.L"])[0]]
+    check("in a walk to the right of the picture the right arm lies nearer", len(near) == 4, ", ".join(near))
+    check("every drawing has a seed of its own", len({q.seed for q in R.values()}) == len(R))
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "two.json.gz"
+        rig.save(f, {n: R[n] for n in ("stand", "sits")})
+        q = rig.load("sits", f)
+        check("a bench of your own is read as it was written", max(np.abs(q.see(q.P[b]) - R["sits"].see(R["sits"].P[b])).max() for b in q.P) == 0 and q.seed == R["sits"].seed)
+    same_everywhere("a person of sticks", lambda c: sticks(c, r))
+
+
+# ------------------------------------------------------------------ sheets
+def sheet():
+    from toon.sheet import BACK, sheet as make
+    with tempfile.TemporaryDirectory() as d:
+        make(f"{d}/new/a.png", [("one", lambda c: sticks(c, rig.load("stand"), 300, 300)), ("two", lambda c: brush.wash(c, brush.box(-500, 120, 2000, 100), "accent")), ("", lambda c: None)], 300, 300, 2, paper=False)
+        im = cv2.imread(f"{d}/new/a.png")[..., ::-1].astype(int)
+        make(f"{d}/b.png", [("", lambda c: None)], 300, 300, 1, big=2)
+        paper = cv2.imread(f"{d}/b.png").astype(int)
+    ink = lambda x, y: (np.abs(im[y + 8:y + 32, x + 10:x + 60] - [0x2a, 0x1a, 0x1c]).max(-1) < 30).sum()
+    check("a label stands in its corner, whatever the drawing did to the canvas", ink(0, 0) > 30 and ink(300, 0) > 30 and ink(0, 300) == 0)
+    red = (im[..., 0] - im[..., 1]) > 80
+    check("no drawing leaves its cell", im.shape == (600, 600, 3) and red[130:210, 310:590].mean() > .9 and not red[:, :298].any() and not red[302:].any())
+    ground = np.array([int(BACK[i:i + 2], 16) for i in (4, 2, 0)])
+    check("big and paper", paper.shape == (600, 600, 3) and paper.std() > 1 and np.abs(paper.mean((0, 1)) - ground).max() < 12)
+
+
+# ------------------------------------------------------------------ poses from the stage
+def poses():
+    from toon.make_bench import poses as make
+    made = make({"proud": {"pose": "stand", "right hand": {"to": "breastbone", "shape": "flat"}, "left hand": {"to": "left hip", "shape": "fist"}}, "never": {"pose": "stand", "right arm": {"front": 150, "out": 30, "bend": 400}}, "walks": {"walk": {"mood": "brisk", "way": [[0, 0], [0, -4]]}}}, looks=62, at=(24, 30))
+    check("words become poses, and what nobody can do is not made", list(made) == ["proud", "walks 24", "walks 30"], ", ".join(made))
+    q = rig.load("walk 24")
+    check("a walk is the walk of the charts", "walks 24" in made and max(np.abs(made["walks 24"].see(v) - q.see(q.P[b])).max() for b, v in made["walks 24"].P.items()) < .01)
+
+
+PARTS = {"pen": pen, "rig": _rig, "sheet": sheet, "poses": poses}
+
+
+def main(names):
+    odd = [n for n in names if n not in PARTS]
+    if odd:
+        print(f"there is no part {', '.join(odd)}. There are: {', '.join(PARTS)}")
+        return 2
+    t = time.time()
+    for n in names or PARTS:
+        t0 = time.time()
+        PARTS[n]()
+        print(f"       {n}: {time.time() - t0:.1f} s")
+    print(f"{'ALL GOOD' if not BAD else 'WRONG: ' + '; '.join(BAD)}   {time.time() - t:.0f} s")
+    return bool(BAD)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
