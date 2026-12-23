@@ -1,0 +1,1 @@
+{"title": "The last stop", "voices": {"ann": {"pitch": 205}, "ben": {"pitch": 120}}, "rooms": {"stop_wide": "street night", "stop_ann": "street night", "stop_ben": "street night"}, "beds": [{"sound": "wind", "loud": 0.12}]}

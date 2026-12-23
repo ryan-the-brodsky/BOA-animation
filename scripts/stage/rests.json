@@ -1,0 +1,9 @@
+{
+"sits, hands on the thighs": {"pose": "sit", "on": 0.45, "spine": {"bend": 12, "lean": 2}, "head": {"nod": 5}, "right hand": {"to": "right thigh", "off": [0.03, 0.05, 0.035], "shape": "relaxed"}, "left hand": {"to": "left thigh", "off": [-0.02, -0.04, 0.035], "shape": "relaxed"}},
+"sits, one hand on the seat": {"pose": "sit", "on": 0.45, "spine": {"bend": 10, "lean": -4, "twist": 4}, "head": {"nod": 4}, "right hand": {"to": [-0.38, -0.1, 0.455], "shape": "relaxed", "palm": "down"}, "left hand": {"to": "left thigh", "shape": "relaxed"}},
+"sits, hands between the knees": {"pose": "sit", "on": 0.45, "spine": {"bend": 38}, "head": {"nod": -8}, "right arm": {"on": "right thigh"}, "left arm": {"on": "left thigh"}},
+"sits, leans back": {"pose": "sit", "on": 0.45, "spine": {"bend": -8}, "head": {"nod": 8}, "right hand": {"to": "right thigh", "shape": "relaxed"}, "left hand": {"to": "left thigh", "shape": "relaxed"}, "left foot": {"to": [0.12, -0.62]}, "right foot": {"to": [-0.14, -0.46]}},
+"stands, weight on one leg": {"pose": "contrapposto", "side": "right", "spine": {"bend": 5}, "right arm": {"front": 2, "out": 9, "bend": 22}, "left arm": {"front": 4, "out": 7, "bend": 16}},
+"stands, one hand on the hip": {"pose": "contrapposto", "side": "right", "spine": {"bend": 3}, "right hand": {"to": "right hip", "shape": "relaxed", "elbow": "out"}, "left arm": {"front": 6, "out": 7, "bend": 20}},
+"stands, hands folded in front": {"pose": "stand", "spine": {"bend": 3}, "right hand": {"to": "belly", "off": [-0.03, 0.13, -0.1], "shape": "relaxed"}, "left hand": {"to": "belly", "off": [0.02, 0.15, -0.08], "shape": "relaxed"}}
+}

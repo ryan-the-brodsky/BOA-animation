@@ -1,0 +1,10 @@
+# made on each computer
+__pycache__/
+*.pyc
+.DS_Store
+.venv/
+.uv/
+scripts/stage/fast-*
+# your films lie elsewhere, but if one is made in here, only its sources count
+out/strips/
+*.part.mp4

@@ -1,0 +1,51 @@
+# 7 Print and hand over
+
+**Guarantees:** what was checked is what is delivered, and the report is true. **Form:** the list of approvals and the report. **Programs:** `night.py print`, `filmcheck.py`, `reading.py`.
+
+## The order
+
+1. `night.py sheet FILM`: the film as one picture for each shot. Read it like a comic.
+2. `night.py check FILM`: at most five unusual questions first, the rest one line for each kind, and one sheet with all of them (`out/questions.jpg`). None may stay without an answer. Repair it, or write the reason into `meant` in the storyboard.
+3. `night.py print FILM` (1920 x 1080; `"frame": [1280, 720]` in `about.json` for a quick one): only shots that have changed are made anew. In two parts at once if the computer has room.
+4. Look at the **printed file**, not at the preview: `filmcheck.py all OUT/film.mp4` runs every test once, measures every movement, makes the sheets and the form.
+5. Two readers of different make, with different pictures (below).
+6. Repair at the source (board, chart, cast, place), never on top of the picture. Print again. Compare the two versions: `filmcheck.py changed`.
+7. Hand over.
+
+## A tool that says OK has not looked
+
+Nearly every fault of our films was found in a picture, none in a program. So for every hand-in, look yourself, large:
+
+| Picture | Ask |
+|---|---|
+| Sheet of all shots | Is it one film? Does every cut show a new picture? |
+| First and last picture of every cut, side by side | What was left behind? Who jumped? |
+| Every hand and face, enlarged | the five questions for hands (page 3); both eyes |
+| Strip of every movement, in its order, never one drawing alone | which part is ahead? where is the weight? Did an arm change from before the body to behind it between two good drawings? |
+| Both sides of a join that nobody should see (the picture goes on) | do beams, clouds or grain jump? Give the second shot the same start number |
+| Last held drawing and first new one, mouth shut | the same size? (ours was 5 percent larger) the same collar, hair, colour? |
+
+## Readers
+
+Whoever made it no longer sees it. "Better than before" passes nothing.
+
+- **The stranger** gets the pictures and no explanation, and tells what happens. What the stranger gets wrong is your list of work.
+- **Two critics** of different make: one gets nine small pictures, one gets one large picture at a time. Two of the same model overlook the same things. One reader finds a little more than half.
+- Ask narrow questions with a form (whose hand? what is ahead?). "Is it good?" gets "yes".
+- `reading.py` makes pages and pictures. `critics.py` knows several makers and a budget. Nobody else around? Read it again yourself an hour later from the pictures alone, and say so in the report.
+
+`references/judging.md` before you accept the first drawing. `references/critics.md` for what each kind of reader can see.
+
+## Show early
+
+Ten finished seconds in the first hour. Then the sheets of the people, for the client's yes. Then the film with rough movements, all of it. Then the finished one. `scripts/screening.py` makes a review page for a phone, with a bar over the whole film and notes that stay with their picture.
+
+## The computer
+
+A printed picture of 1080p takes 3 to 5 MB. Print short pieces, turn them into film, delete the pictures. With helpers, everything that draws or prints waits in one queue: `scripts/wait_turn.py PROGRAM ...`. Without it 25 programs once shared 8 cores, and each took four times as long. A film of five minutes needs about 2 GB of free room and less than 1 GB of memory. Never touch the jobs of others.
+
+## The report
+
+`assets/templates/report.md`: where to watch it; what is new; what was checked, and how; what is not good yet, with time; **what nobody has watched or heard**; what it cost. No test is claimed that did not run on the final file.
+
+Longer: `references/printing.md` (joining, colour tags, phone), `references/checking.md` (every test and what it overlooks), `references/one-night.md` and `references/team.md` (many shots with helpers).

@@ -1,0 +1,2 @@
+id,who,view,pose,clothes and states,draw down to,what must be able to move,shots,which shots,priority,exists
+baker_34R_counter,the baker,three quarter to picture right,"Stands behind the counter, both hands flat on it, weight on the arms, head a little forward. EXAMPLE, delete this line","white apron over a blue shirt; states: clean / flour on the sleeves",hips,"both hands come up (a second state)",9,morning_hello morning_price evening_close,A,no

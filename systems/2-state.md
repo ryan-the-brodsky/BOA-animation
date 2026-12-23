@@ -1,0 +1,57 @@
+# 2 State
+
+**Guarantees:** nothing appears, vanishes or moves without a cause, and every action leaves its end behind. **Form:** the ledger `states` in the storyboard. **Program:** `board.py check` and `film`, then `night.py check`.
+
+These faults lie between two shots. Each picture is right, so nobody who looks at one shot sees them: a child stands and in the next picture she falls; a ball is thrown, and after the cut the thrower still holds it.
+
+## The ledger
+
+```json
+"states": {
+ "start": {"ann": {"posture": "sits", "left hand": "empty", "right hand": "cup", "wears": "red jumper"},
+           "ben": {"posture": "stands", "left hand": "empty", "right hand": "empty", "wears": "green shirt", "marks": "plaster on the left cheek"}},
+ "changes": [
+  {"at": 494, "who": "ann", "what": "posture", "from": "sits", "to": "stands", "because": "no bus will come"},
+  {"at": 530, "who": "ann", "what": "right hand", "from": "cup", "to": "empty", "because": "she gives him the cup"},
+  {"at": 530, "who": "ben", "what": "left hand", "from": "empty", "to": "cup", "because": "he takes it"}]}
+```
+
+- **Everybody and every important thing** gets a start: `posture` (stands, sits, kneels, crouches, lies), both hands, `wears`, `marks` (wounds, dirt: on the person's own left or right), and whatever your story needs. A thing too: `"door": {"is": "shut"}`.
+- **Every change** says from what to what, on which picture of the scene, and because of what. A cause is something the viewer sees or hears.
+- `meanwhile`: what happened between two scenes, if somebody begins differently from how the last scene ended.
+
+![Both sides of a cut, and what has changed since](pictures/2-both-sides-of-a-cut.jpg)
+
+**A thing that changes hands** is one row in `things`, in the storyboard: `{"thing": "bag", "held": [[0, {"on": "counter", "x": 1810}], ["meet", "rosa left"], [96, "tobias right"], [140, {"on": "counter"}]]}`. It follows the hands of the drawings, in front of the counter and behind the fingers, and stands where it was let go. `"meet"`: the picture on which hand and thing are nearest. A tray: `"rosa both"`. Fields: `scripts/night/Night.md`.
+
+## What the programs compare
+
+| Test | Who |
+|---|---|
+| `from` is what the ledger says at that moment | `board.py check` |
+| One thing is not in two people's hands | `board.py check` |
+| Everybody in a picture has a state | `board.py check` |
+| The next scene begins as the last one ended, or `meanwhile` says why | `board.py film` |
+| Posture in the ledger = height of the hips in the drawing | `board.py film` |
+| A person or thing is gone, or stands somewhere else, after a cut | `night.py check`: `gone`, `jumps` |
+| What somebody holds is in the picture with its holder; nobody holds a bag that the shot does not show | `board.py check` |
+| Two hands on one thing, a giver who is gone too early, a thing that jumps from hand to hand | `night.py check`: `jumps` |
+| Somebody sat before the cut and stands after it; a movement is cut off | `night.py check`: `posture`, `unfinished` |
+
+`board.py plan FILE` prints the state at the end of every shot. Give that line to whoever draws or reads the shot.
+
+## What is left behind
+
+The chart of a movement has the field `leaves` (page 4). It is the first thing the next drawing shows: she lies, the ball rolls away, the door hangs open. The end of a blow, a fall or a throw is a drawing of its own, and it stands at least half a second.
+
+![First and last picture of the scene: the ledger says sits, then stands](pictures/2-first-and-last.jpg)
+
+## Only an eye sees this
+
+The programs know words and heights. They do not know whether the plaster is on the same cheek in every drawing. So, once for the finished film:
+
+1. Last and first picture of every cut side by side: `filmcheck.py joins`. Read them like a comic strip and ask: because of what? What is left behind? Where is everything now? Is it still the same thing?
+2. The head of one person cut out of every shot, in one row. What comes and goes is seen in half a minute.
+3. A mirrored drawing changes the side of a wound, a parting, a watch.
+
+Longer, with examples: `references/archive/continuity.md`.

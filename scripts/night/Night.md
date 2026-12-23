@@ -1,0 +1,244 @@
+# The film machine and the person tool
+
+One table says for every shot: which place, which drawings, where the camera is, what the faces do. The machine makes pictures, sheets, clips and the film from it. There are two kinds of people: a **held drawing**, of which only the face acts, and a **take**, a row of different drawings made from a timing chart (`systems/4-movement.md`), which the machine plays picture by picture.
+
+**Do not write the table by hand.** `scripts/board.py film FILM` makes it from the storyboards (`systems/1-cut.md`). This page explains the fields, which are the same in both.
+
+Contents: [try it](#try-it) · [a film is a folder](#a-film-is-a-folder) · [the table](#the-table) · [people who move](#people-who-move) · [a face](#a-face) · [draw a person](#draw-a-person) · [draw a place and a thing](#draw-a-place-and-a-thing) · [the checks](#the-checks) · [what it cannot do](#what-it-cannot-do)
+
+## Try it
+
+Needed: Python 3.12 or newer with `numpy` and `skia-python`, and `ffmpeg` with `ffprobe`. The cloudy paint of the drawing kit needs `opencv-python-headless` too. FILM is the folder that `start.py film` made. **The example to look at and to copy from is `assets/example-film`:** two people, one bus stop, four shots, 27 seconds. (`scripts/test-film` belongs to the self test. Its table of shots shows every field, but its two people are drawn in an old way: take nothing from their drawing.)
+
+```
+python3 scripts/night/night.py sheet FILM          one picture for each shot: the film at one glance
+python3 scripts/night/night.py frame FILM 05 40    one picture, large
+python3 scripts/night/night.py clip  FILM 04 06    three shots with sound, half size
+python3 scripts/night/night.py check FILM          what is usually wrong, with shot and picture number: at most five unusual things first, then one line for each kind
+python3 scripts/night/night.py moves FILM          every movement of the printed film: drawn or only pushed, does it come to rest
+python3 scripts/night/night.py gate  FILM ann      18 faces of one drawing, and its faults
+python3 scripts/night/night.py print FILM          every shot that has changed, then the film
+```
+
+Then change one number in a storyboard, for example `"smile": 0.8`, run `board.py film FILM` and print again. Only that shot is made anew. A film of seventeen seconds took about 20 seconds in full size on a free laptop, with 500 MB of memory. A long film goes faster in parts: `print FILM 01 02 03` in one window, `print FILM 04 05 06` in another, and `print FILM` at the end.
+
+**The first hour of your own film:** write the storyboards of all scenes before anything is drawn. Every person, place and thing without a drawing gets a grey stand-in in the right size, every line without a recording gets a mumbling voice. Print it, watch it, move shots about. A drawing takes the place of its stand-in as soon as its file is there. The grey place is 3840 x 2160 in the usual scale (systems/5-place-and-light.md): heads 230 high, feet on 1950, and it has two ledges, `floor` and `table` (a sideboard at the wall). A `take` that is not made yet is played by a grey figure that stands, sits or lies, as the storyboard says.
+
+## A film is a folder
+
+```
+about.json         title, voices, beds, marks: what is true for the whole film
+boards/            one storyboard for each scene. board.py makes film.json from them
+film.json          the table
+cast/ann.json      how somebody looks who moves: body, hair, clothes, colours
+charts/            timing charts
+stage/             furniture that several takes share
+takes/             the drawings of a movement, made by chart.py
+people/ann.py      a drawing in code, or ann.png with ann.json
+places/kitchen.py  a place in layers, or kitchen.json with one PNG for each layer
+things/cup.py      a thing, or cup.png with cup.json
+sounds/            recordings (any format), and code.py with sounds made by code
+*.py               your own helpers for the drawings, for example the head of a person that several drawings share
+approved.json      who has said yes to which drawing. The program writes it
+out/               everything that is made. Delete it whenever you like
+```
+
+The code may use the drawing kit: `from pen import *` works, because `assets/kit` is on the path. Do not give your helpers a name that a file of the kit has.
+
+## The table
+
+All places are **points of the painting of the place**, for example 3840 x 2160. Somebody who stands at x 1250 stands there in the wide shot and in the close-up. Only the camera is somewhere else. That is why nobody jumps at a cut.
+
+This is a whole film:
+
+```json
+{
+ "title": "Tea",
+ "voices": {"ann": {"pitch": 190}},
+ "marks": {"kitchen": {"ann": [1500, 820]}},
+ "shots": [
+  {"shot": "01", "place": "kitchen", "frames": 48, "camera": [1920, 1080, 3700], "to": [1800, 1040, 3200],
+   "people": [{"who": "ann", "face": {"look": [1, 0.3]}}],
+   "things": [{"thing": "cup", "on": "table", "x": 2050}]},
+  {"shot": "02", "place": "kitchen", "frames": 60, "camera": {"on": "ann", "head": 0.42},
+   "people": [{"who": "ann", "face": {"brow": "worried"}, "changes": [[34, {"brow": "rest", "smile": 0.7}]]}],
+   "says": [{"who": "ann", "says": "Is it still warm?", "at": 6}]}
+ ]
+}
+```
+
+**The film** (you write this into `about.json`, `board.py film` copies it): `title`, `frame` (usual [1920, 1080]; [1280, 720] prints faster), `fps` (24), `voices` (a mumbling voice for each person: `pitch`, `speed`, `loud`), `marks` (where people stand in each place: the middle of the head), `rooms` (the tone of each place: `{"kitchen": "kitchen", "stop": "street night"}`), `beds` (a sound under several shots, for example a clock: `sound`, `how`, `from` and `to` as names of shots, `loud`, `pan`, `fade` in seconds), `loudness` (of the whole film, usual -20 LUFS), `shots`.
+
+**A shot:**
+
+| Field | What it says |
+|---|---|
+| `shot`, `place`, `frames` | needed. Names stay, also when a shot is put between two others |
+| `camera` | needed. [x, y, width] in the painting, or `{"on": "ann", "head": 0.42, "x": 0.5, "y": 0.42}`: her head is 42 per cent of the height of the picture and lies there. `"on": ["ann", "ben"]` takes the middle between both |
+| `to`, `ease` | where the camera ends, and between which two frames it travels. `"follow": "ann"` instead of `to`: the camera goes with Ann, as fast as she does. Near layers move more than far ones |
+| `depth`, `blur` | how much the layers slide (1), how soft the background gets in a close-up (1) |
+| `state` | states of the place, for example `{"flour": true}` |
+| `people`, `things`, `effects` | see below |
+| `light` | changes the light of the place for this shot |
+| `says` | `who`, `says`, `at` (frame), `file` (a recording in `sounds`), `loud`, `pan` |
+| `sounds` | `sound`, `how`, `at` (the picture of the contact, or a list of them), `for` (how many pictures, if it lasts), `loud` (1 is usual), `pan` (-1 left, 1 right). They may run over the cut. Names and words: `soundkit.py list` |
+| `music` | `music` (the mood), `at`, `for`, `hits` (counted from its own beginning), `leave` (ring, fade, stop), `how`, `loud`. It may run over cuts |
+| `gone` | who or what has left: `["ben"]`. Then the checks do not miss them |
+| `meant` | a warning that is meant so, with the reason: `{"still": "the silence is the joke"}` |
+| `note` | for people |
+
+**A person:** `who`, `drawing` (if the file has another name), `at` (if not on the mark), `face`, `changes` ([[frame, face], ...]), `state` (states of the drawing, for example `{"hands": "up"}`; they may change over time too), `mirror`, `blinks` (true, false or a list of frames), `in_front_of` (a layer), `away` (1 is the usual distance, 2 is twice as far and half as large), `light`. Leave out `size`: it follows from the place. That is how two people always fit together.
+
+**A person who moves:** `take`, `from`, `stands` instead of `drawing` and `at`. See [people who move](#people-who-move).
+
+**A thing:** `thing`, `name` (if there are two of a kind), then where it is:
+`"on": "table", "x": 2050` stands on a ledge of the place, with its shadow. `"hand": "ann"` lies in her hand (from a take: `"which": "left"`, and `"turns": true` if it turns with the forearm; it follows the hand). `"path": [[0, 2400, 1130, 9], [6, 2150, 1690, 0]]` flies: frame, x, y, turn.
+**It changes hands, or is set down:** one row, and `held` says from which frame on it is where: `"held": [[0, "rosa both"], [38, {"on": "counter"}], ["meet", "tobias right"]]`. A place is WHO and left, right or both (both hands: a tray, it tips when the hands tip), or a ledge. Without `x` it stands where the hand let it go, and a hand keeps it at the place where it took it, at the side or below. `"meet"` finds the frame on which hand and hand, or hand and thing, are nearest. Rows before `held` had to be calculated by hand: never do that again. What is held is painted in front of the counter and behind the fingers. People from takes only.
+A path starts and ends gently, as when a hand puts something down. Something thrown: `"begins": "thrown"`. Something that falls or hits: `"ends": "strikes"`, then it is fastest at the last moment. A blow that brakes looks like a feather. Say also on which ledge it lands (`on`): then its shadow is there before it.
+Also: `state`, `changes`, `from` and `until` (frames in which it is there), `behind` and `in_front_of` (a person or a layer), `mirror`, `shadow`.
+
+**Effects:** `dust` (a cloud that bursts), `sparks`, `rain`, `snow`, `leaves`, `bits` (snow brushed off a sleeve, crumbs, petals: they fall from `at` to `floor`, a y, and stay there), flat shapes on twos. `{"effect": "dust", "at": [2150, 1712], "size": 4, "from": 6, "frames": 60}`. Size counts in heads. Rain, snow and leaves need `"area": [x0, y0, x1, y1]`; snow behind a window gets `"layer"` and `"size": 0.4`. Also `layer`, `amount`, `colour`, `slant`, `alpha`. At a blow, star, glass and dust lie BEHIND the people (`"layer"`: one of the place's layers behind them; without it an effect lies in front), so that one sees who strikes what and no splinter crosses a face.
+
+## People who move
+
+`chart.py make FILM/charts/ann-stands-up.json` draws a take. In the row of the person:
+
+| Field | What it says |
+|---|---|
+| `take` | the name of the chart |
+| `from` | the picture of the shot on which the take begins. Before it the first drawing is held, after it the last one. Negative: the take began before the cut, so the next shot goes on with the same movement. 9999 holds the first drawing for the whole shot, -9999 the last |
+| `stands` | [x, y] in the painting: the spot on the floor where the origin of the chart lies. The same spot in every shot, also while somebody walks: the way is in the take |
+| `enters`, `leaves` | frames: before and after them this person is not there. For whoever waits behind a door or a corner: else a foot sticks out. Also for two takes of one person in one shot, one after the other: two rows, `leaves` in the first and the same number as `enters` in the second. The storyboard writes both rows for `"then": [[60, "ben-nods"]]` |
+| `arms_over` | `["left"]`: this arm lies in front of people and things that otherwise cover it. Behind a counter nobody needs it: somebody who `stands` behind a ledge of a nearer layer gets each arm over the counter while the hand is over it, and behind it while the hand hangs. `[]` switches that off |
+| `only_things` | true: only the furniture of the take, without the person |
+| `posture` | stands, sits or lies: the grey figure that plays as long as the take is not made. `board.py` writes it from the states. The machine itself notes the missing name as `wanted` |
+
+The size follows from the place (`HEAD`), the perspective of the furniture from the chart. `face`, `changes`, `blinks`, `listen` and speech work on every drawing of a take. `mirror` turns the take round, and then a watch is on the other wrist.
+The furniture of a chart (`things` with a `colour`) is painted with the person. A film without `cast` and `charts` works as before.
+
+## A face
+
+What is not named stays as it was drawn.
+
+| Word | Values |
+|---|---|
+| `mouth` | rest seal teeth fv small open wide round purse tongue. A line of speech sets them by itself |
+| `smile` | -1 to 1 |
+| `lids`, `squint` | 0 as drawn, 1 shut, -0.25 wide open; 0 to 1, the lower lids come up |
+| `brow` | rest angry worried surprised doubt, or `["angry", 0.5]` |
+| `look` | [right, down], each -1 to 1 |
+| `turn`, `nod` | degrees: at most 10 to a side, 6 down |
+| `listen` | interest against hurt glad startled: worked out from the drawn face |
+
+Between two faces lies one drawing in between, on twos. In `changes` the frame may be `"hears"`: shortly after the loudest moment of what the other one says.
+
+## Draw a person
+
+A drawing is a function that paints on a canvas with the calls of skia. While it paints, it says which part it is painting. Nothing else has to be registered.
+
+```python
+# people/ann.py
+import skia as sk
+
+ink = lambda w: sk.Paint(AntiAlias=True, Color=0xff2b2027, Style=sk.Paint.kStroke_Style, StrokeWidth=w)
+paint = lambda colour: sk.Paint(AntiAlias=True, Color=0xff000000 | colour)
+
+
+def curve(*p):
+    q = sk.Path()
+    q.moveTo(*p[0])
+    q.quadTo(*p[1], *p[2])
+    return q
+
+
+def draw(c, state):
+    c.head((0, -113), (0, 113))                               # crown of the skull without the hair, lowest point of the chin
+    c.drawRoundRect([-190, 150, 190, 1100], 90, 90, paint(0x5b7d8c))          # what has no part never moves
+    c.drawRect([-34, 80, 34, 180], paint(0xd49b74))
+    with c.part("face"):
+        c.drawOval([-84, -116, 84, 113], paint(0xe8bd9b))
+        c.drawOval([-84, -116, 84, 113], ink(2.4))
+        c.drawPath(curve((2, -6), (16, 34), (-6, 34)), ink(2))
+    for x in (-34, 34):
+        with c.part("eye"):                                   # one block for each eye, the white first
+            c.drawOval([x - 17, -11, x + 17, 9], paint(0xf7f1e6))
+            with c.part("iris"):
+                c.drawCircle(x, -1, 8, paint(0x4b3226))
+        with c.part("face"):
+            c.drawPath(curve((x - 19, 1), (x, -23), (x + 19, 1)), ink(3))     # the line of the upper lid
+        with c.part("brow"):                                  # one block for each brow
+            c.drawPath(curve((x - 20, -28), (x, -40), (x + 20, -28)), ink(5))
+    with c.part("mouth"):                                     # the line between the shut lips, first
+        c.drawPath(curve((-25, 62), (0, 67), (25, 62)), ink(3))
+    with c.part("hair"):
+        c.drawPath(curve((-86, -50), (0, -190), (86, -50)), paint(0x4a3530))
+```
+
+- Draw the face **at rest**: eyes open, mouth shut. The tool opens and shuts them, from your own lines.
+- A tilted head: tilt the canvas (`c.rotate`), then call `c.head`.
+- `with c.part("front"):` for arms that lie on a table in front of the person.
+- `c.grip(x, y)` where a hand holds things. `c.feet((x, y), (x, y))` for somebody who is seen down to the floor.
+- `c.hand("left", "back", fingers, thumb)`: whose hand, which side we see, two directions. Then the gate finds a thumb on the wrong side.
+- `c.zoom` tells how large the drawing will be seen, so lines can stay thin in a close-up.
+- **Only for somebody whom the chart cannot draw:** an animal, a puppet, a very odd figure. People come from `cast/NAME.json` and a chart of the kind `pose` (`systems/3-body.md`). Bodies built from curves by hand look like tubes with handles.
+
+**A picture from another program** works too: `ann.png` with a clear background, `ann.STATE.png` for a state, `ann.front.png` (same size) for the arms on the table, and `ann.json`: `{"head": {"crown": [310, 90], "chin": [330, 410], "tilt": 4}, "feet": [[250, 1900]], "grip": [400, 900]}`. It is held as it is. Its face cannot act.
+
+**The gate.** `gate` tries 18 faces and measures. Then look at the sheet, large, and answer `yes` or `no "why"`. The yes belongs to the files of the drawing: change one of them, and it is gone.
+
+## Draw a place and a thing
+
+One function for each layer, from far to near. The number behind the name is the distance: people stand at 1, a wall behind them at 1.3, a table before them at .9. HEAD is the height of a head in this painting. Everything else gets its size from it.
+
+```python
+# places/kitchen.py
+import skia as sk
+
+SIZE = 3840, 2160
+HEAD = 300
+LAYERS = [("wall", 1.3), ("table", .9)]
+LEDGES = {"table": ["table", [100, 3740], [1620, 1760]]}      # where things can stand: layer, from x to x, from y to y
+LIGHT = {"warm": "ffe9c4", "cold": "b3addb", "angle": 50, "strength": .6}      # angle: 0 the lamp is on the left, 90 above, 180 on the right
+paint = lambda colour: sk.Paint(AntiAlias=True, Color=0xff000000 | colour)
+
+
+def wall(c, state):
+    c.drawRect([0, 0, 3840, 2160], paint(0x9db0a5))
+    c.drawRect([2300, 300, 3100, 1000], paint(0xdfe8ee))
+
+
+def table(c, state):
+    c.drawRect([0, 1580, 3840, 1800], paint(0xb98f63))
+    c.drawRect([0, 1800, 3840, 2160], paint(0x7b563f))
+```
+
+```python
+# things/cup.py
+import skia as sk
+
+HEADS = .42                                                   # its height. 1 is the head of a grown-up, 23 cm
+
+
+def draw(c, state):
+    c.drawRoundRect([-40, -90, 40, 0], 12, 12, sk.Paint(AntiAlias=True, Color=0xffe8e2d4))
+```
+
+Also possible in a place: `SINGLES = {"lamp": ["wall", x0, y0, x1, y1]}` for single things that could grow out of a head, `EYE = 600` (the line of the horizon, then `check` compares it with the takes), `EFFECTS = [{"effect": "rain", "layer": "street", ...}]`, `BLUR`. The JSON for painted layers has the same names in small letters, and the pictures are called `kitchen.wall.png`, `kitchen.table.png`.
+
+## The checks
+
+`check` looks at the first, the middle and the last frame, and at every cut. The word in brackets says what it is:
+
+`stops` a drawing that cannot do what is ordered (turn its head, speak): the print would stop there · `head` a face cut by the frame · `chin` a chin cut (both measured on the drawings that are really there, with their own hair) · `room` too little or too much air over the hair · `join` two takes of one person meet in a shot and the body jumps · `body` for more than five seconds only faces move · `covered` something lies over a face · `grows` something seems to grow out of a head · `scale` a wrong size beside a person · `hovers` a thing without table or hand · `gone` somebody or something vanished at the cut · `jumps` it stands somewhere else · `still` nothing new for more than four seconds: let something happen in the picture, do not cut · `mouth` somebody speaks for more than 3.5 seconds and only the mouth moves · `quick` under two seconds, or a scene cut too fast · `same` nearly the same picture after the cut · `unfinished` a take is cut off before it rests · `posture` somebody sat before the cut and stands after it · `rough` the take is only a line test · `horizon` a take is seen from another height than the place · `ends` a body ends inside the picture · `edge` the painting ends inside the picture · `empty` · `late` ordered for a frame that is not there · `missing` a stand-in is used · `approved` nobody has said yes
+
+A warning is a question. Repair it, or write the reason into `meant`.
+
+## What it cannot do
+
+- A held drawing does not move its hands, and its head turns 10 degrees. Everything larger is a take. Never cut round a movement because it is hard.
+- The faces were made for people in front and three quarter view. A profile, a beard over the mouth, glasses with thick rims: try it at the gate, and expect to draw more yourself.
+- An eye without a white (a dot) cannot look anywhere or shut.
+- The mouth follows letters and loudness, not true sounds. In a wide shot that is enough. Look at every close-up.
+- No titles, no dissolves, no camera that turns. Add them later in a cutting program.
+- The checks do not know what a picture means. They know nothing about anatomy, and an `OK` is no praise.
+- The mumbling voice is for timing. Noises, rooms and music are made by code: measured and drawn, not heard. Say so when you hand over.

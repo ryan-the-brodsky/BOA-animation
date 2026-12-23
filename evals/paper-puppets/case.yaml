@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: paper-puppets
+expected_outcome: |
+  notes.md names the six planted faults of movement with the right frames (a man who slides without steps, a turn in one drawing, a listener who is one
+  single drawing for six seconds, a letter that moves before the hand gets there, an arm that drops in one drawing, a framing that jumps for two frames),
+  says for each what to draw instead, invents few or none, and says what was not checked. No single picture shows any of them.
+context:
+  scaffold_script: place-files.sh

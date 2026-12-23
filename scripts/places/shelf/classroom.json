@@ -1,0 +1,40 @@
+{
+ "name": "classroom",
+ "about": "A classroom with a blackboard and three windows.",
+ "kind": "room",
+ "size": [8.0, 6.2, 3.1],
+ "hour": "morning",
+ "of": {"floor": "boards", "wall": "c3c7a8"},
+ "outside": "garden",
+ "walls": {
+    "north": {"low": "7f9a78", "low_high": 1.05},
+    "south": {"low": "7f9a78", "low_high": 1.05},
+    "east": {"low": "7f9a78", "low_high": 1.05},
+    "west": {"low": "7f9a78", "low_high": 1.05}},
+ "light": {"from": "west", "high": 30},
+ "things": [
+    {"blackboard": "north", "at": 4.0, "size": [3.2, 1.15], "up": 1.0}, {"clock": "north", "at": 6.4, "up": 2.4}, {"door": "north", "at": 7.2},
+    {"window": "west", "at": 1.2, "size": [1.4, 1.7]}, {"window": "west", "at": 3.1, "size": [1.4, 1.7]}, {"window": "west", "at": 5.0, "size": [1.4, 1.7]},
+    {"pictures": "east", "at": 3.0}, {"noticeboard": "east", "at": 4.8}, {"shelf": "north", "at": 0.8, "size": [1.2, 0.34, 1.5], "holds": ["books", "carton", "books"]},
+    {"desk": [4.0, 4.7], "turn": 180, "with": ["books", "papers"]}, {"chair": [4.0, 5.35], "name": "chair of the teacher"},
+    {"table": [1.9, 2.7], "size": [1.2, 0.5, 0.72], "with": ["pens", "papers"], "name": "bench table 00"}, {"chair": [1.62, 2.15], "turn": 180, "name": "chair 00 left"},
+    {"chair": [2.18, 2.12], "turn": 176, "name": "chair 00 right"}, {"table": [4.0, 2.7], "size": [1.2, 0.5, 0.72], "with": ["papers", "book"], "name": "bench table 01"},
+    {"chair": [3.72, 2.15], "turn": 180, "name": "chair 01 left"}, {"chair": [4.28, 2.12], "turn": 176, "name": "chair 01 right"},
+    {"table": [6.1, 2.7], "size": [1.2, 0.5, 0.72], "with": ["pens", "papers"], "name": "bench table 02"}, {"chair": [5.82, 2.15], "turn": 180, "name": "chair 02 left"},
+    {"chair": [6.380000000000001, 2.12], "turn": 176, "name": "chair 02 right"},
+    {"table": [1.9, 1.2000000000000002], "size": [1.2, 0.5, 0.72], "with": ["papers", "book"], "name": "bench table 10"},
+    {"chair": [1.62, 0.6499999999999999], "turn": 180, "name": "chair 10 left"}, {"chair": [2.18, 0.6200000000000001], "turn": 176, "name": "chair 10 right"},
+    {"table": [4.0, 1.2000000000000002], "size": [1.2, 0.5, 0.72], "with": ["pens", "papers"], "name": "bench table 11"},
+    {"chair": [3.72, 0.6499999999999999], "turn": 180, "name": "chair 11 left"}, {"chair": [4.28, 0.6200000000000001], "turn": 176, "name": "chair 11 right"},
+    {"table": [6.1, 1.2000000000000002], "size": [1.2, 0.5, 0.72], "with": ["papers", "book"], "name": "bench table 12"},
+    {"chair": [5.82, 0.6499999999999999], "turn": 180, "name": "chair 12 left"}, {"chair": [6.380000000000001, 0.6200000000000001], "turn": 176, "name": "chair 12 right"},
+    {"plant": [7.6, 0.6], "size": 1.2}, {"lamp": [2.6, 3.0], "like": "globe", "up": 2.4}, {"lamp": [5.6, 3.0], "like": "globe", "up": 2.4}],
+ "people": {
+    "teacher": {"at": [5.1, 4.9], "faces": "pupil"},
+    "pupil": {"at": [2.18, 2.12], "faces": "north", "posture": "sits"}},
+ "views": {
+    "wide": {"from": [4.2, -3.0], "to": [4.0, 3.4], "wide": 7.6, "high": 1.6},
+    "teacher": {"from": [3.7, 2.9], "to": "teacher", "wide": 2.9},
+    "pupil": {"from": [3.3, 4.1], "to": "pupil", "wide": 2.4, "high": 1.2},
+    "side": {"from": [7.7, 1.6], "to": [3.6, 3.6], "wide": 5.6, "high": 1.5}}
+}

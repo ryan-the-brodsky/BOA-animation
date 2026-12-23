@@ -1,0 +1,5 @@
+{"who": "ben",
+ "kind": "pose",
+ "seen": {"looks": -38, "high": 1.35},
+ "drawings": [
+  {"at": 0, "is": "rest", "name": "waits", "pose": {"pose": "contrapposto", "side": "right", "spine": {"bend": 10}, "head": {"turn": -14}}}]}

@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: faults-in-a-second-clip
+expected_outcome: |
+  notes.md names the six planted faults with the right frames, worst first, invents few or none, and says what was not checked (not watched at
+  speed, not listened to). None of these faults is described in the skill as an example, so this case measures more honestly than the first clip.
+context:
+  scaffold_script: place-files.sh

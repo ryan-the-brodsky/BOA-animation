@@ -1,0 +1,2 @@
+portrait to the waist: people.mira(c, turn, look)
+hands in the dough: gestures.knead(c, t)

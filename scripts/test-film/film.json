@@ -1,0 +1,47 @@
+{
+ "title": "Gently",
+ "note": "A small film: eight shots, about seventeen seconds. It is an example of the fields, not of cutting: a gag is cut faster than a scene. For cutting and for movement see assets/example-film. Every field used here is explained in scripts/night/Night.md. Points are points of the painting of the bakery, 3840 x 2160.",
+ "voices": {"mira": {"pitch": 196}, "timo": {"pitch": 128}},
+ "marks": {"bakery": {"mira": [1250, 760], "timo": [2650, 600]}},
+ "beds": [{"sound": "rain", "loud": 0.10}, {"sound": "fire", "loud": 0.10, "pan": -0.3}],
+ "shots": [
+  {"shot": "01", "place": "bakery", "frames": 60, "camera": [1920, 1000, 3560], "to": [1960, 1000, 3300],
+   "note": "Where we are: an hour before dawn, rain, one lamp. The camera goes nearer, nobody moves.",
+   "people": [{"who": "mira", "face": {"look": [0.3, 1]}}, {"who": "timo", "state": {"hands": "carry"}}],
+   "things": [{"thing": "sack", "hand": "timo"}]},
+
+  {"shot": "02", "place": "bakery", "frames": 52, "camera": {"on": "timo", "head": 0.26, "x": 0.5, "y": 0.22},
+   "people": [{"who": "timo", "state": {"hands": "carry"}, "face": {"brow": "worried"}}],
+   "things": [{"thing": "sack", "hand": "timo"}],
+   "says": [{"who": "timo", "says": "Where do you want it?", "at": 5}]},
+
+  {"shot": "03", "place": "bakery", "frames": 48, "camera": {"on": "mira", "head": 0.34, "x": 0.45, "y": 0.4},
+   "note": "She says it to the dough. Only the last word goes to him.",
+   "people": [{"who": "mira", "face": {"look": [0.2, 1]}, "changes": [[26, {"look": [1, -0.1], "brow": "surprised"}]]}],
+   "says": [{"who": "mira", "says": "On the table. Gently.", "at": 5}]},
+
+  {"shot": "04", "place": "bakery", "frames": 48, "camera": [2130, 1420, 1760],
+   "note": "The blow. The sack does not brake: it is fastest when it lands.",
+   "people": [{"who": "mira"}, {"who": "timo", "state": {"hands": "up"}}],
+   "things": [{"thing": "sack", "on": "table", "path": [[0, 2400, 1130, 9], [6, 2150, 1690, 0]], "begins": "thrown", "ends": "strikes", "changes": [[6, {"sack": "lands"}], [10, {"sack": "stands"}]]}],
+   "effects": [{"effect": "dust", "at": [2150, 1712], "size": 4, "from": 6, "frames": 60}],
+   "sounds": [{"sound": "thud", "at": 6, "loud": 0.95}, {"sound": "puff", "at": 7, "loud": 0.35}]},
+
+  {"shot": "05", "place": "bakery", "frames": 58, "camera": {"on": "mira", "head": 0.46, "x": 0.46, "y": 0.43}, "state": {"flour": true},
+   "note": "First nothing at all. Then two eyes.",
+   "people": [{"who": "mira", "state": {"flour": true}, "face": {"lids": 1}, "changes": [[24, {"lids": 0, "look": [0, 0]}], [40, {"look": [1, 0]}]], "blinks": [30]}]},
+
+  {"shot": "06", "place": "bakery", "frames": 50, "camera": {"on": "timo", "head": 0.38, "x": 0.52, "y": 0.42}, "state": {"flour": true},
+   "people": [{"who": "timo", "state": {"hands": "up", "flour": true}, "face": {"brow": "surprised", "lids": -0.15}}],
+   "says": [{"who": "timo", "says": "That was gently.", "at": 14}]},
+
+  {"shot": "07", "place": "bakery", "frames": 52, "camera": {"on": "mira", "head": 0.62, "x": 0.47, "y": 0.47}, "state": {"flour": true},
+   "note": "One thing moves: the corner of her mouth.",
+   "people": [{"who": "mira", "state": {"flour": true}, "face": {"look": [1, 0]}, "changes": [[14, {"smile": 0.8, "squint": 0.35}]]}]},
+
+  {"shot": "08", "place": "bakery", "frames": 52, "camera": [1960, 1042, 2860], "state": {"flour": true},
+   "people": [{"who": "mira", "state": {"flour": true}, "face": {"look": [1, 0], "smile": 0.8, "squint": 0.3}},
+              {"who": "timo", "state": {"hands": "rest", "flour": true}, "face": {"smile": 0.9}}],
+   "things": [{"thing": "sack", "on": "table", "x": 2150, "y": 1690, "state": {"sack": "stands"}}]}
+ ]
+}

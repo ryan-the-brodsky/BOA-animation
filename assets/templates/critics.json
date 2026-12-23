@@ -1,0 +1,47 @@
+{
+ "read_me": [
+  "The critics of this project: who may look at the pictures, how they are called, and how much they may cost. Page: references/critics.md of the skill.",
+  "Never write a key or a password here. Put the NAME of an environment variable into needs_env.",
+  "on = true means: this project's pictures may go to that company. Ask the client first.",
+  "how: 'command' is started by the tool. 'sub-agent' is started by you, in the session in which you work, with the page that the tool writes.",
+  "command: a list of words. Places to fill: {prompt} {page} {output} {folder} {seconds} {pictures}. A list inside the list is repeated for each picture: [\"-i\", \"{picture}\"]. stdin: what the program reads. It answers in {output} or on its screen.",
+  "price: 1 cheap, 2 middle, 3 dear. scenes, clips: how many in one call. at_once: calls at the same time. minutes: then the call is stopped.",
+  "if_refuses: what happens when the quota is empty. 'next' = the next critic in 'who' takes over, for the same kind of picture. 'leave' = it stays open, and the report says so. no_quota_until is written by the tool: before that time nobody asks this critic again. Empty it if you have bought more.",
+  "who: for each kind of picture the critics in the order in which I would ask them. budgets: change them, or fill in 'own'. second_look: from which grade on a finding is tested by a critic of another maker (3 = only the worst, 0 = never)."
+ ],
+ "budget": "medium",
+ "critics": [
+  {"name": "codex", "maker": "OpenAI", "on": false, "how": "command",
+   "command": ["codex", "exec", "-s", "read-only", "--skip-git-repo-check", "--ephemeral", "-C", "{folder}", ["-i", "{picture}"], "-c", "model_reasoning_effort=high", "-o", "{output}"],
+   "stdin": "{prompt}", "say": "The pictures are attached to this message, in the order of the list.",
+   "views": ["strip", "large", "extremes", "cuts"], "price": 3, "scenes": 8, "at_once": 2, "minutes": 20, "seconds_per_scene": 28, "if_refuses": "next", "no_quota_until": ""},
+  {"name": "gemini", "maker": "Google", "on": false, "how": "command",
+   "command": ["agy", "-p", "{prompt}", "--model", "gemini-4-hydrogen-high", "--sandbox", "--print-timeout", "{seconds}s"],
+   "say": "The pictures lie in the folder you are in. Open each one with your read_file tool, and a clip as a VIDEO with a frame rate of 12 frames per second (VideoOptions).",
+   "views": ["clip", "cuts", "strip", "large", "extremes"], "price": 2, "scenes": 8, "clips": 4, "at_once": 3, "minutes": 10, "seconds_per_scene": 42, "if_refuses": "next", "no_quota_until": ""},
+  {"name": "claude-large", "maker": "Anthropic", "on": false, "how": "sub-agent", "model": "opus",
+   "views": ["strip", "large", "extremes", "cuts"], "price": 3, "scenes": 5, "at_once": 2, "minutes": 40, "seconds_per_scene": 200, "if_refuses": "next", "no_quota_until": ""},
+  {"name": "claude-middle", "maker": "Anthropic", "on": false, "how": "sub-agent", "model": "sonnet",
+   "views": ["strip", "large", "extremes", "cuts"], "price": 2, "scenes": 5, "at_once": 2, "minutes": 40, "seconds_per_scene": 200, "if_refuses": "next", "no_quota_until": ""},
+  {"name": "claude-small", "maker": "Anthropic", "on": false, "how": "sub-agent", "model": "haiku",
+   "views": ["strip", "large", "cuts"], "price": 1, "scenes": 5, "at_once": 2, "minutes": 40, "seconds_per_scene": 200, "if_refuses": "next", "no_quota_until": ""},
+  {"name": "own-program", "maker": "write the company here", "on": false, "how": "command",
+   "command": ["python3", "ask_a_model.py", "--page", "{page}", "--answer", "{output}", "{pictures}"], "needs_env": ["MY_PROVIDER_API_KEY"],
+   "say": "The pictures are attached to this message, in the order of the list.",
+   "views": ["strip", "large", "extremes", "cuts"], "price": 2, "scenes": 5, "at_once": 2, "minutes": 10, "seconds_per_scene": 30, "if_refuses": "next", "no_quota_until": ""}
+ ],
+ "who": {
+  "clip": ["gemini"],
+  "large": ["codex", "claude-large", "gemini", "claude-middle", "claude-small"],
+  "cuts": ["codex", "gemini", "claude-large", "claude-middle", "claude-small"],
+  "strip": ["claude-large", "codex", "gemini", "claude-middle", "claude-small"],
+  "extremes": ["codex", "claude-large", "gemini", "claude-middle"],
+  "second_look": ["codex", "gemini", "claude-large", "claude-middle"]
+ },
+ "budgets": {
+  "small": {"views": ["large", "clip"], "one_critic": true, "second_look": 0},
+  "medium": {"views": ["large", "clip", "cuts"], "second_look": 2},
+  "large": {"views": ["large", "clip", "cuts", "strip"], "second_look": 2},
+  "own": {"views": ["large", "strip"], "second_look": 2}
+ }
+}

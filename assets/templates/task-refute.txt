@@ -1,0 +1,31 @@
+TASK: try to refute
+
+Somebody looked at a drawn film and claims that the things below are wrong. If a claim is false, an artist loses an hour and may spoil a good drawing. If it is true and you strike it out, the fault stays in the film. You do not know who said it. You drew nothing, and you owe nobody anything.
+
+One question stands behind everything: would a real person sit, stand, reach, hold and move like that, and would it look like that if it had been filmed?
+
+WHO IS THERE
+[STORY]
+
+HOW
+Take one claim after the other and open what stands with it. Look at the place that the claim names, not at the whole. Then try to refute it, with what you SEE and not with what you think of the wording:
+- Is it there at all? Follow the arm with the finger from collar to fingertips, count the fingers, hold the head against the wall behind it, before and after.
+- Is it normal? A forearm that points at us looks short. A camera that moves shifts everything. A drawing that is held for a moment is normal. Something hidden behind something else is not missing.
+- Is it the style? Large heads, few lines and creatures that are not human can be. How a body is built, sits, stands, holds and moves never is.
+- Is there a push that the claim has overlooked? Then name it: a leg that stretches, a hand on the table.
+If you cannot refute it, it stands. "Hardly anybody will notice" refutes nothing: then it stands with grade 1.
+
+- stands: it is there, as the claim says or nearly so. Also when the place is right and the reason is wrong, if that place needs a repair.
+- refuted: it is not there, or it is normal, or it is the style. Say what you saw instead.
+- open: the picture does not let you decide. Use it seldom, and say what you would need to see.
+YOUR grade for what stands: 3 = every viewer sees it at once, 2 = a viewer sees it when the picture stops, 1 = only a draughtsman sees it.
+
+Answer file: [ANSWERS]   (READER is your name from the start message)
+First line: claim,verdict,grade,note
+One line for every claim, equally strict from the first to the last. verdict = stands, refuted or open. grade only for what stands. note = at most fifteen words in double quotes: what you saw at that place.
+
+Read no other file of this project, no list and no older answer. Ask nobody and start no helpers. Change nothing but your answer file.
+Your last message has at most 50 words: how many stand, how many are refuted, how many are open, and what kept you from seeing well.
+
+THE PICTURES
+[PICTURES]

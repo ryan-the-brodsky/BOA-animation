@@ -1,0 +1,348 @@
+# The programs
+
+**Once:** `python3 scripts/start.py machine setup FILM` makes `FILM/.venv` with a Python that is not too new and the packages `numpy`, `scipy`, `skia-python`, `opencv-python-headless`. After that it does not matter with which Python you call a program: it looks for that folder beside the files you name and where you stand, and goes on with it. `start.py machine` says whether everything is here, also `ffmpeg` with `ffprobe` (or their places in the variables `FFMPEG` and `FFPROBE`).
+
+**Memory:** on a Mac every program here starts itself again once with `MallocLargeCache=0`, otherwise the system keeps every large picture it has let go, and drawing grows above 1 GB. For your own scripts that draw: `MallocLargeCache=0 python3 …`.
+
+## The chain: they make the film
+
+| Command | One line |
+|---|---|
+| `start.py film FOLDER "Title"`, `where FOLDER` | Begins a film; says what it has and what comes next. It also writes `FOLDER/cel`, the short way to every program here: `FOLDER/cel chart test …`, `cel board check FOLDER`, `cel night sheet FOLDER` |
+| `wait_turn.py PROGRAM ...` | Waits for a free place on the computer, then runs the program. In front of everything that draws or prints when more than one helper is at work |
+| `board.py new SCENE FILM`, `check FILE …`, `plan FILE` | The storyboard of a scene: an empty form, the rules of cutting and of continuity, the scene as a text to read aloud. `check FILM` looks at all scenes and counts what the drawings will cost. `systems/1-cut.md`, `systems/2-state.md` |
+| `board.py film FILM` | All storyboards become the table of the film, `film.json`, and are compared with what is really drawn |
+| `chart.py kinds`, `new KIND NAME WHO FILM`, `check FILE`, `sheet FILE` | The timing chart of a movement, or of several in a row (`set_down+24+reach_take`). Hands are sent to things by name (`stage/spots.py`). Limits: `chart-limits.csv`, usual lengths and spacing: `movement-table.csv`. `systems/4-movement.md` |
+| `bend.py` | Called by `chart.py` for the kind `bend`: a small movement out of a finished drawing, in a second (`references/chart-words.md`) |
+| `chart.py test FILE …` | The line test: a grey figure, strip and clip, in seconds |
+| `chart.py make FILE …` | The real drawings with clothes, hair, shade and ink. 3 to 4 seconds for each on a free computer. Finished ones are kept |
+| `chart.py large FILE [PICTURE …]` | A drawing as on a desk: person, head, both hands. Before anybody says that it is good |
+| `movement.py FILM FIRST LAST head=PIXELS [chart= from= strip=]` | After the print: is this movement drawn, or only pushed? Does it lie where the chart says? It finds suspects, it does not judge |
+| `places/places.py shelf`, `new NAME LIKE FILM`, `plan`, `views`, `paint NAME VIEW FILM [HOUR]`, `words` | Rooms and streets from a floor plan in metres, painted for every camera. Page: `places/Places.md`. Its test: `selftest_places.py` |
+| `night/night.py moves FILM` | Measures every movement of the printed film with `movement.py` and lays out the strips of the doubtful ones |
+| `night/night.py sheet`, `frame`, `clip`, `check`, `print`, `gate` | The film machine, below and in `night/Night.md` |
+| `night/soundkit.py list [NAME]`, `film FILM`, `write OUT.wav WORDS`, `tape OUT.wav`, `sheet OUT.png`, `test` | Noises, rooms and music made by code: their names, the sound of a film without a print, one sound as a file, everything once for a listener, pictures of them, the self test |
+| `selftest_hands.py [OUT.jpg]` | Draws the hand at rest from eight sides for three bodies and counts tips that run into a spike and fingers that stand alone. After every change of the hands |
+| `selftest_boards.py [draw]` | Plants faults in storyboards and charts, and proves that they are found. With `draw` it also draws a movement |
+
+## The checks: they look at any film
+
+These read only finished pictures and sound, so it does not matter which program drew the film.
+
+**SOURCE** is a movie, or a folder of numbered pictures. Movies count from frame 0. Folders use the numbers in the file names.
+**How to read an answer.** The first word says it all: `OK` (nothing found, ends with 0), `LOOK` (somebody has to look, ends with 1), `CANNOT RUN` (nothing was checked, ends with 2). The line `This cannot tell` is part of the answer. Pass it on.
+
+| Command | One line |
+|---|---|
+| `filmcheck.py all SOURCE OUTDIR` | For a clip you see for the first time, up to 5 minutes: every check once, the pictures, and a form to fill in: every cut, every hand, every movement |
+| `filmcheck.py sheet SOURCE OUT.jpg FRAMES` | Pictures side by side, each with its exact frame number. Use this most |
+| `filmcheck.py drawings SOURCE [SHOTS.csv] OUT.jpg [from= to= least=1 only=]` | Every new drawing once, in order, with the time it stays. For reading a movement like a text. `only=changed.csv` shows nothing but what `changed` has found |
+| `filmcheck.py pops SOURCE [SHOTS.csv] OUT.csv OUT.jpg` | Things that are there for one or two drawings and then gone, the most surprising first |
+| `filmcheck.py steps SOURCE [SHOTS.csv] OUT.csv OUT.jpg [from= to= old=]` | Things that stood still and are gone, suddenly there, somewhere else, or mirrored, from one drawing to the next, and stay like that |
+| `filmcheck.py slides SOURCE [SHOTS.csv] OUT.csv OUT.jpg [top=12]` | Things that travel across the picture as one unchanged drawing. A car may do that. A person may not |
+| `filmcheck.py stiff SOURCE [SHOTS.csv] OUT.csv OUT.jpg [top=12 from= to=]` | People who glide, rise, sink or come towards us as ONE stiff piece while only the mouth or the legs move. The most important check for figures. About 9 seconds for 300 pictures |
+| `filmcheck.py life SOURCE [SHOTS.csv] OUT.jpg [w=480 cols=4 rows=5]` | One picture for each shot: in colour what changes in it, dark and grey what never does. Look for people in the grey |
+| `filmcheck.py shots SOURCE OUT.csv` | Finds the cuts |
+| `filmcheck.py joins SOURCE SHOTS.csv OUT.jpg` | Last and first picture round every cut |
+| `filmcheck.py movie FILE [frames= size= loud= peak= …]` | Is the finished file whole, and what it should be? |
+| `filmcheck.py blind SOURCE OUTDIR FRAMES` | Pictures for a reader who must know nothing, and a key that is kept away from them |
+| `filmcheck.py flicker SOURCE [SHOTS.csv]` | Dangerous flashes, light that goes up and down, lines that tremble |
+| `filmcheck.py holds SOURCE [SHOTS.csv] [min=2]` | Long stretches in which nothing moves |
+| `filmcheck.py accents SOUND [LINES.csv] [OUT.csv] [fps=24 from= to=]` | The frames on which the voices are loudest, line by line. For the drawing that has to land on a word |
+| `filmcheck.py same FILE PART PART …` | Does the film show the parts it was made from, in order, none missing? |
+| `filmcheck.py changed OLD NEW [SHOTS.csv] OUT.csv OUT.jpg [from= to=]` | Two versions of one film: which shots look different, on how many pictures, and old and new side by side |
+| `filmcheck.py pair A B OUT.jpg FRAMES [offset=0]` | Two films at the same frames, A above B |
+| `reading.py CLIP.mp4 [more] --out FOLDER [--shots CSV --first N --story FILE]` | Everything two readers of a hand-in need: nine drawings, one drawing enlarged and the three largest steps of each shot, and two pages to hand out. 2 to 3 seconds for each scene. Its test: `selftest_reading.py` |
+| `reading.py critics init`, `check`, `plan`, `run`, `report` | Critics of several makers within a budget, a second look that tries to refute, and what happens when a quota is empty. `exam` and `mark` try a model on 15 pictures. Page: `references/critics.md`. Its test calls no model: `selftest_critics.py` |
+| `faults.py before "ACTION"`, `find "WHAT YOU SEE"`, `show NAME`, `ask GROUP …` | The library of faults, a few lines at a time. `exam` and `mark` test how good a reader is, `add` takes your own case with its picture. Its own test: `selftest_faults.py`, a minute; it also measures the arms and legs in the good half of every picture (`assets/faults/draw/plates.py measure`) |
+| `stage/stage.py SCENE.py --out FOLDER` | True human bodies in the room of the shot, posed by aims: joints, outlines, shadow, warnings. Page: `stage/Stage.md`. Tests: `stage/test_fast.py`, `stage/test_body.py` |
+| `night/night.py sheet FILM [SHOT]`, `frame FILM SHOT FRAME`, `clip FILM SHOT [LAST]` | The film machine: one table of shots (`film.json`) becomes pictures. What is not drawn yet gets a grey stand-in. Page: `night/Night.md`. A finished example: `assets/example-film` |
+| `night/night.py check FILM [SHOT ...]` | Before printing: a face cut by the frame, a wrong size, something that hovers, grows out of a head or vanishes at a cut, nearly the same picture after a cut, a movement that is cut off, with shot and picture number |
+| `night/night.py print FILM [SHOT ...]`, `join FILM` | Prints the shots that have changed, and joins the film with its sound |
+| `night/night.py gate FILM NAME`, `faces`, `yes`, `no FILM NAME "why"` | A held drawing whose face acts: 18 faces on one sheet and the faults that can be measured. Then somebody looks and answers. The test of the whole machine: `selftest_night.py`, under a minute |
+| `natural.py list`, `show GESTURE`, `find "words"`, `POSE.json [--as GESTURE] [--picture OUT.jpg]` | How recorded people make a gesture, and whether anybody would stand like a given pose. Not a picture check: it reads joints in space. `references/natural-poses.md` |
+| `screening.py MASTER OUTDIR FILM.json [limit=29]` | The page for the viewer's phone |
+| `selftest.py` | Tests the tools themselves, in about a minute |
+| `lookcheck.py line`, `tones`, `share PICTURE …`, `compare OURS STILL …` | How a picture is drawn, in numbers: width of the pen at 1920, step from light to shadow, share of shadow and of black. `references/look-study.md` says how to use them. Its tests: `lookcheck.py selftest` (exact lines) and `selftest_look.py` (planted wrong looks), a minute |
+| `selftest_pages.py [NAMES]` | Follows every link in the pages of the skill, counts words, and looks for paths and for names that must not be there |
+
+`filmcheck.py` without words lists every option. A one-minute film takes 15 to 25 seconds for each command, a 20-minute film two to four minutes.
+
+## The order for a new version
+
+1. `shots`, then `joins`. Open the sheet and look at every pair.
+2. `pops`. Open the sheet. For each row say "meant" or "fault", with the frame number. Then `steps`, the same way: first the rows that say `is gone`, `is suddenly there` or `is the same drawing mirrored`, then the strongest others.
+3. `sheet` for every gesture, with **every** frame or every second one, large (`w=640 cols=3`).
+4. `drawings`, and read it with the form in `assets/templates/movement-reader.md`: one line for every shot, what moves, how it starts, how it ends.
+   `slides` and `life` first: they show in one look who is pushed along, and who is a single drawing from the first frame to the last.
+5. `blind` for every picture with hands in it. Give the folder to somebody who has not seen the film or your notes.
+6. `flicker` and `holds`.
+7. After joining: `same`, then `movie` with the numbers you wanted.
+8. From the second version on: `changed`, old against new. Did somebody work on every shot it names? Then give exactly these shots to a last reader: `drawings NEW last.jpg only=changed.csv`.
+   And `steps` with `old=` and the list of the version before: it shows only the places that are new. That is where a repair breaks something.
+9. `screening.py`, and open the page on a phone once.
+
+## Examples (small test films, real answers)
+
+Frames are `120`, `130-160` (last one included), `200-400/10` or `all`. More than 24 pictures go on several sheets: OUT-1.jpg, OUT-2.jpg.
+`box=left,top,width,height` cuts out a close-up, in pixels of the film.
+
+```
+$ filmcheck.py all take-2.mp4 look
+LOOK: the pictures and the form are in look. Open look.md and fill it in, table by table.
+  4 shots, 3 cuts, 16 sheets. 4 of the 8 checks found something.
+This cannot tell: whether anything is wrong. It only makes sure that you look at every cut, every hand and every movement.
+[ends with 1]
+```
+
+```
+$ filmcheck.py sheet film.mp4 sheet.jpg 40-60/4 cols=6
+OK: 6 pictures on sheet.jpg.
+This cannot tell: anything between the frames shown. A hand can jump there.
+[ends with 0]
+```
+
+```
+$ filmcheck.py drawings walk.mp4 walk.jpg
+OK: 21 drawings in 60 frames, on walk.jpg.
+  Read it like a text. Number on the left: the frame on which the drawing appears; on the right: how many frames it stays, if it is 5 or more; red bar: a new shot.
+This cannot tell: changes smaller than 1 per cent of the picture: a mouth in a wide shot, a blink. Take least=0.3 for those. A camera move gives a new picture every second frame.
+[ends with 0]
+```
+
+```
+$ filmcheck.py pops take-2.mp4 shots.csv pops.csv pops.jpg
+LOOK: 1 place where something is there for a moment only. It is on pops.jpg: before, during, after.
+  1. frame 60 (0:02.5), 1 frame, comes and goes, at x 480 y 270, strength 4202
+This cannot tell: a fault from something meant. Blinks, sparks, lightning, impacts and shaking look the same to it. It misses things that vanish and stay away (that is what steps is for), lines thinner than about 5 pixels of a 1920 wide picture, and faults inside a fast zoom.
+[ends with 1]
+```
+
+```
+$ filmcheck.py steps scene-2.mp4 steps.csv steps.jpg
+LOOK: 1 time something stood still, changed within one drawing, and stood still again. It is on steps.jpg: before and after.
+  1. frame 66 (0:02.8), is gone, at x 457 y 250, strength 3833
+This cannot tell: a fault from something meant. A glance, a lamp that goes on, a stamp and a cut inside a picture look the same to it. Ask at every pair: did somebody do this? It sees nothing while the camera moves or while something passes in front.
+[ends with 1]
+```
+
+A long film goes in parts, several at once: `steps film.mp4 shots.csv a.csv a.jpg from=0 to=5000`, then `from=5000 to=10000`, and so on. The shot list has to be there first.
+
+```
+$ filmcheck.py shots film.mp4 shots.csv
+OK: 4 shots in 168 frames, written to shots.csv.
+First frames: 0, 40, 88, 130
+This cannot tell: a dissolve, a wipe or a camera move that ends in another place from one long shot; and a cut between two nearly equal pictures. Correct the list by hand: columns first and stop are enough.
+[ends with 0]
+```
+
+A list made by hand works everywhere too: a csv with the columns `first,stop`, where stop is the frame **after** the last one. A column `last` is understood as well.
+
+```
+$ filmcheck.py joins film.mp4 shots.csv joins.jpg
+OK: 3 joins on joins.jpg. Left: last picture of a shot. Right: first picture of the next.
+  light goes from 71% to 31% at 39 | 40: meant?
+  light goes from 31% to 55% at 87 | 88: meant?
+This cannot tell: whether people, doors and glasses are in the right place. Look at every pair and ask: same clothes, same side, same time of day?
+[ends with 0]
+```
+
+```
+$ filmcheck.py movie master.mp4 frames=168 loud=-16
+LOOK: 3 things to look at in master.mp4.
+  LOOK  sound ends 1.50 s before the picture
+  LOOK  loudness -27.8 LUFS, -16 wanted (1 up or down is fine)
+  LOOK  black for 1 frame, frames 100-100 (0:04.2): a hole in the film?
+  ok    decodes to the end without errors
+  ok    168 pictures, as wanted
+  ok    every picture is shown equally long
+  ok    24 pictures a second
+  ok    size 640x360
+  ok    picture code h264 yuv420p
+  ok    colour tags: matrix bt709, primaries bt709, transfer bt709, range tv
+  ok    highest peak -22.3 dBTP
+  ok    no captions in the file
+This cannot tell: whether the pictures are the right ones (use 'same'), whether sound and picture are in step, or how it looks and sounds. Watch it once.
+[ends with 1]
+```
+
+```
+$ filmcheck.py blind film.mp4 out/set-1 58 60 62
+OK: 3 pictures, 1.jpg to 3.jpg, in out/set-1.
+  the key is out/KEEP-AWAY-set-1.csv. The reader must not see it.
+This cannot tell: whether a picture gives itself away: a title, a caption or a sign inside it. Open every picture once. The reader also sees the path of the folder; if it names the film or the question, copy the folder elsewhere. Ask the reader open questions, for example: whose hands are these?
+[ends with 0]
+```
+
+```
+$ filmcheck.py flicker wall.mp4
+LOOK: 1 place where something flickers or trembles.
+  trembling in shot 1 for about 3 s, worst in frames 24-47, box=427,107,187,160, strength 96
+To see the first trembling place: filmcheck.py sheet wall.mp4 look.jpg 24-35 box=427,107,187,160
+Busiest second: 0 big light changes; up to 6 (three flashes) counts as safe.
+This cannot tell: whether a part is meant to be still. Rain, smoke, water, a talking mouth and hand-made line boil also tremble. It is no certified test for photosensitive viewers: red flashes and fine stripes are not measured.
+[ends with 1]
+```
+
+```
+$ filmcheck.py accents voices.wav lines.csv
+OK: 2 lines of speech.
+  6-29: strongest 24, stressed 24  well well
+  30-47: strongest 36, stressed 36  quite
+This cannot tell: which word matters. The loudest word is often the one, but the meaning decides. Music and noise under the voices count as voice.
+[ends with 0]
+```
+
+```
+$ filmcheck.py holds scene-4.mp4
+LOOK: 1 stretch of 2 s or more in which nothing moves, longest first.
+  2.5 s: frames 50-110 (0:02.1)
+168 different drawings in 228 frames.
+This cannot tell: whether a hold is meant. A held pose under a line of speech can be right; a frozen picture is not. Movement smaller than about 8 pixels of a 1920 wide picture may count as still.
+[ends with 1]
+```
+
+```
+$ filmcheck.py same joined.mp4 reel-1.mp4 reel-2.mp4 reel-3.mp4
+LOOK: 3 things do not fit.
+  the film has 167 pictures, the parts have 168 together: 1 missing
+  part 2 (reel-2.mp4) is in step until film frame 76, then the film is 1 picture early: something is missing there
+  part 3 (reel-3.mp4) starts at film frame 119, but should start at 120
+This cannot tell: two held pictures that changed places, or changes smaller than about 20 pixels of a 1920 wide picture. It does not listen to the sound.
+[ends with 1]
+```
+
+```
+$ filmcheck.py changed version-1.mp4 version-2.mp4 shots.csv changed.csv changed.jpg
+LOOK: 1 of 4 shots looks different: 26 of 168 pictures. It is on changed.jpg: old and new.
+  40-87: 26 pictures, 40 to 65, most at 40, x 454 y 240
+This cannot tell: whether a change is better, and whether it was meant. Ask at every shot: did somebody work on it? If nobody did, a shared part has changed. It misses changes smaller than about 30 pixels of a 1920 wide picture, and it does not listen to the sound.
+[ends with 1]
+```
+On our film the second and the third version differed in 119 of 365 shots. Those 119 went to four last readers, and nobody had to read the other 246 again.
+If something was put in or taken out, both versions fit only up to that place. Behind it, give `offset=` (new number minus old number) and the part with `from=` and `to=`.
+
+```
+$ filmcheck.py pair film.mp4 take-2.mp4 pair.jpg 59-61
+OK: 3 pairs on pair.jpg. A is above, B below.
+  2 of them look the same in A and B: 59, 61
+This cannot tell: which of the two is better. It only puts them next to each other.
+[ends with 0]
+```
+
+The film machine, on a copy of its test film in which the sack stops too high in shot 04 and was forgotten in shot 08:
+
+```
+$ night/night.py check take
+LOOK shot 04, picture 29 [hovers]: the sack ends 240 points above the table (y 1600 to 1760)
+LOOK shot 08, picture 0 [gone]: the sack was there in the shots before. This picture shows the spot, and it is empty. Put the sack in, or say who left: "gone": ["sack"]
+This cannot tell: whether a drawing is good, whether a story is clear, what a thing means, and faults inside one drawing. Look at the sheet.
+[ends with 1]
+```
+
+## Two readers for a hand-in
+
+```
+$ reading.py lift.mp4 --out read --story who.txt
+OK: 2 scenes for two readers in read. Hand out task-strip.txt and task-large.txt.
+  lift-01: frames 0 to 77, large drawing 13, largest steps into 50 (13%), 24 (4%), 56 (3%)
+  lift-02: frames 78 to 117, large drawing 98, largest steps into 80 (4%), 100 (4%), 116 (4%)
+  lift: cuts at 78. If one of them is no cut but a jump of a figure, say where the cuts are with --shots
+This cannot tell: whether anything is wrong. A movement without a jump can still be stiff: run filmcheck.py stiff as well. What lies between the pictures shown is seen by nobody.
+[ends with 0]
+```
+
+- The per cent say how much of the picture is different after light and camera have been taken out. They only sort. A large step is not yet a fault: a blow is one too.
+- A clip out of the middle of the film: `scene.mp4=2204`, or `--first 2204` for a single one. Then all numbers are frames of the film, and `--shots` may be the list of the whole film.
+- `who.txt`: a line `lift: she calls the next patient` goes to that clip, `lift-02: he answers` to its second shot, all other lines to the top. A clip with several shots needs a line for each: our first reader was told about a woman and saw a man. Say who is who by what one sees.
+- The reader sees the names of the files. If a clip is called `arm-repaired.mp4`, give it another name first.
+- Reader 1 writes a line for every pair, with grade 0 when all is well. Leave these out when you count faults.
+
+## Is that the wanted look?
+
+```
+$ lookcheck.py compare ours.png still1.png still2.png still3.png
+ours.png against 3 reference picture(s)
+                                             ours      references   in words
+line, middle width (px)                       2.0     4.7 to   7.0   too thin
+contour / inner line                         3.46    1.88 to  2.64   contour too heavy
+ink, brightness                                10      31 to    36   blacker
+nearly black, whole picture (%)               9.6     0.1 to   0.2   too much
+what to change first: nearly black, whole picture (%): from 9.6 into the range 0.1 to 0.2
+[some rows left out here]
+```
+
+- Here the two looks of the drawing kit are compared: `noir` as ours, `warm` as the stills.
+- Put a box with the same material behind each name (`ours.png@590,160,300,400`), and light and shadow are compared too.
+
+## The screening page
+
+Tested by a program in the engines of Chrome and Safari, without a window: play over the border of two parts, jump, write two notes, delete one, reload. Looked at in the sizes of a phone (both ways round) and of a desktop. Nobody has opened it on a real phone yet, and the button "Full screen" could not be tested.
+
+Copy `../assets/screening/example.json`, write your own words into it, then:
+
+```
+$ screening.py film.mp4 page ferry.json limit=2 height=360
+film-1.mp4: frames 0-167, 7.0 s, 1.0 MB
+OK: page/index.html with film parts: 1, chapters: 2, captions: 0, changes: 1, open questions: 1.
+Note: there are no captions.
+This cannot tell: whether the page works on the viewer's phone. Open it there once, play, jump to a change, write a note and copy it.
+[ends with 0]
+```
+
+- Times are seconds (`83.5`), minutes (`"1:23.5"`) or frames (`"f2004"`).
+- `limit=` is the largest size of one movie part in MB. Parts begin at chapters where that is possible.
+- Captions come from `captions=FILE.srt`, or else from the master. Chapters come from `chapters=FILE.csv` (columns `at,name`), or else from the JSON, or else from the master.
+- Only the words changed? Add `page=only`; the movie parts stay as they are.
+- `colours` and `texts` in the JSON change the look and every word on the page, for another language too. The names of the texts are at the top of `screening.py`.
+- The page asks for nothing from outside. Open `index.html` from the folder, or publish the whole folder.
+- One bar runs over the whole film, however many parts it has, and the page goes on where the viewer stopped.
+- The line for notes under the film belongs to the picture at which it was touched. The film waits, Enter keeps the note, the line is empty again, and the note stands in the list with its time.
+- The viewer's notes stay in their browser. They come back to you only when the viewer copies them and sends them. One exception: published as an artifact on claude.ai with the capability `comments` declared, every note also goes straight to the agent that made the page. Read the guide of the artifact tools before you declare it.
+
+## What a pass does not prove
+
+**No tool here knows what is drawn.** None of them can see a third arm, a hand without an owner, a wrong face, or a door on the wrong side, if it stays for more than a moment. Only a pair of eyes finds that.
+
+| Command | An `OK` does not mean |
+|---|---|
+| `sheet` | that the frames in between are good |
+| `pops` | that nothing jumps. It misses what vanishes **and stays away**, thin lines, and faults inside a fast zoom |
+| `steps` | that nothing vanishes. It is blind while the camera moves or something passes in front, and it does not see what vanishes at a cut. `mirrored` can be chance, or a head that turns properly |
+| `slides` | that everybody walks. It is blind while the camera moves, and a figure that bobs a little while it slides escapes it |
+| `life` | It never judges. A grey person may be asleep, and one with a coloured eye may still be a puppet |
+| `all` | It never says `OK`. It has judged nothing; the empty form is the work that is left |
+| `shots` | that there are no dissolves or wipes, or cuts between two nearly equal pictures |
+| `joins` | that the two pictures fit together. It measures light and sameness only |
+| `movie` | that these are the right pictures, that lips and sound agree, or that it is good |
+| `same` | that the sound is right. It does not listen |
+| `changed` | that nothing was made worse where it says nothing. It misses a changed finger, and everything in the sound |
+| `blind` | that the pictures give nothing away. A title or a sign inside a picture stays there |
+| `flicker` | that the film is safe for viewers with epilepsy. It is no certified test. While the camera moves it does not look for trembling lines, and it says for how many seconds |
+| `holds` | that the movement is good, only that there is some |
+| `accents` | that the loudest word is the one that matters. Read the line. Music under the voices spoils it |
+| `reading.py` | that anything has been read. It judges nothing. It drops what it takes for a cut, and it cannot show a slow glide as a step |
+| `reading.py critics` | that a finding is true, or that a scene without findings is good. It counts words when it puts equal findings together: two of them can still be the same fault |
+| `night.py check` | that a drawing is good or a story clear. It knows sizes and places, not what a thing means |
+| `night.py gate` | that a hand is right or a person alive. It measures the face and the side of a thumb, if the drawing names it |
+| `lookcheck.py` | anatomy, expression, whether a shape is dull. Dark cloth can count as line, enlarged stills read too thick |
+| `selftest.py` | that every fault in a real film is found; only one plain fault of each kind |
+
+**And a `LOOK` does not mean there is a fault.** Measured on a finished one-minute film without known faults: `pops` listed 7 places and `flicker` 5, all of them meant (a fast pencil, a shaking clock, a patting hand).
+In a 20-minute film full of talk, `pops` listed 220 places. We looked at the 24 strongest: nearly all were mouths, blinks, sparkles and camera flashes, and one was a fist that jerks up for a single frame. So read the sheet, not the whole list.
+In the same film `flicker` found a lightning scene with 12 big light changes in one second. That one is real, and unsafe for some viewers.
+`steps` is the greediest of all: 1,567 places in 21 minutes. We looked at the 350 strongest, before and after next to each other, 20 pairs on a sheet. 348 were meant. Two were real, and nobody had seen them, although about 8,300 large pictures of that film had been read before: the last drawing of a walk was missing, and a hand went from a gesture to the hip without a drawing in between.
+When a new version of that film was ready we did not read its 1,630 places again. We compared its list with the one of the version before (`old=`): 39 places were new, and one of them was a fault that a repair had caused.
+14 places carried the words `is the same drawing mirrored`. In 4 of them a whole body flipped over while the head turned, and no reader had noticed. The other 10 were proper turns by way of the front, or chance.
+`slides` named 68 things in the same film: fence posts, clouds, a ship, lights that run along a sign. One was real: a man who sits down like a lift.
+We then planted 7 faults in the one-minute film. `pops` put 6 of them among its first 7 places: a wrong patch, a missing half of a figure, a hand on a wall, an older drawing, two small blobs. It missed a thin line that was there for one frame. In another copy we planted a trembling patch of wall, light that jumps by a twentieth, and four dark flashes in a second; `flicker` found all three.
+
+## Traps
+
+- **Do not report a `LOOK` as a fault, or an `OK` as "checked".** Open the sheet, look, and say what you saw at which frame.
+- Never say "no pops" when the answer was `CANNOT RUN`.
+- Frame numbers of a folder that starts at 1 are one higher than those of the movie made from it. Use `offset=1` in `pair`.
+- `stop` in a shot list is the first frame of the next shot, not the last one of this shot.
+- `strength` only sorts the list. It is no measure of how bad something is, and cannot be compared between two films.
+- A sheet with one picture a second shows whether a scene is right. It never shows whether a movement is right.
+- The person who drew it cannot do the blind reading, and neither can anybody who has read the key.

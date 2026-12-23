@@ -1,0 +1,471 @@
+#!/usr/bin/env python3
+"""Tests the film machine and the person tool on the small film in scripts/test-film (its people are only for the test, never a norm for drawing): numbers, pictures, a small print, and planted faults that the checks must find.
+
+  selftest_night.py [--keep FOLDER]     under a minute. Needs numpy, skia-python and ffmpeg. It works on a copy. --keep leaves the small film and its sheet there"""
+if __name__ == "__main__":                                     # the Python that has the packages
+    import right_python; right_python.go()
+import copy
+import json
+import math
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+DEMO = HERE / "test-film"
+sys.path.insert(0, str(HERE))
+sys.dont_write_bytecode = True
+from night import acting, checks, drawing, film, gate, sound
+
+bad = []
+
+
+def ok(what, good, got=""):
+    print(f"  {'ok  ' if good else 'BAD '} {what}" + ("" if good else f": {str(got)[:600]}"), flush=True)
+    if not good:
+        bad.append(what)
+
+
+def run(*args):
+    r = subprocess.run([sys.executable, "-B", str(HERE / "night" / "night.py"), *map(str, args)], capture_output=True, text=True)
+    return r.returncode, r.stdout + r.stderr
+
+
+def picture(shot, f, out=.25):
+    return shot.picture(f, out).toarray()[..., :3].astype("i2")
+
+
+# -------------------------------------------------------------------- numbers
+def numbers(F):
+    text, n = "Where do you want it?", 40
+    m = acting.mouths(text, [(5, 30)], lambda f: 1., n)
+    ok("a mouth for every second frame of a line, from one frame before the voice to its end", min(m) in (4, 5) and max(m) in range(26, 31) and all(f % 2 == 0 for f in m), sorted(m))
+    m = acting.mouths("Maybe", [(4, 20)], lambda f: 1., 30)
+    ok("lips shut on m and b", m[min(m)][0] == "seal" and [q for q, _ in m.values()].count("seal") >= 2, m)
+    ok("the same blinks on every computer, never at a cut", acting.blinks(240, "a") == acting.blinks(240, "a") and all(10 <= f < 228 for f in acting.blinks(240, "a")) and acting.blinks(240, "a"), acting.blinks(240, "a"))
+    face = gate.Trial(F.home, "mira", 100).face
+    now = lambda f, **row: acting.play(dict(blinks=False, **row), 48, face, {}, "a", 20)[f // 2][0]
+    heard = dict(changes=[["hears", dict(listen="against")]])
+    ok("a listener changes when the word is heard, with one drawing in between", now(18, **heard)["smile"] == 0 > now(20, **heard)["smile"] > now(22, **heard)["smile"], [now(f, **heard)["smile"] for f in (18, 20, 22)])
+    way = [[0, 0, 0, 0], [8, 0, 800, 0]]
+    y = lambda ends: np.diff([film.along(way, f, "rests", ends)[1] for f in range(9)])
+    ok("what strikes is fastest when it lands, what rests brakes", y("strikes")[-1] > 1.2 * y("strikes")[4] and y("rests")[-1] < .5 * y("rests")[4], (y("strikes"), y("rests")))
+    s = F.shot("01")
+    s.layout(.25)
+    ok("the camera goes nearer: what is near grows more than what is far", s.camera.matrix(.92, 1).getScaleX() > s.camera.matrix(1.25, 1).getScaleX() > s.camera.matrix(2.4, 1).getScaleX() > 1)
+    a, b = s.persons
+    ok("everybody has the size that the place gives", abs(a.size - b.size) < 1e-6 and abs(a.size / F.h - 300 * F.w / 3560 / F.h) < 1e-3, (a.size, b.size))
+
+
+# -------------------------------------------------------------------- pictures
+def pictures(F):
+    s = F.shot("02")
+    a, b = picture(s, 0), picture(s, 28)
+    who, k = s.persons[0], .25
+    d = np.abs(a - b).max(2) > 12
+    x, y, r = who.x * k, who.y * k, who.size * k
+    v, u = np.mgrid[:d.shape[0], :d.shape[1]]
+    head = (abs(u - x) < .55 * r) & (abs(v - y) < .75 * r)
+    body = (abs(u - x) < .9 * r) & (v > y + .8 * r)
+    ok("while he speaks, his face moves and his body stays the same point for point", d[head].sum() > 15 and not d[body].any(), (int(d[head].sum()), int(d[body].sum())))
+    s = F.shot("05")
+    shut, open_ = picture(s, 10), picture(s, 56)
+    p = s.persons[0]
+    x, y, r = p.x * k, p.y * k, p.size * k
+    eyes = np.s_[int(y - .10 * r):int(y + .10 * r), int(x):int(x + .5 * r)]
+    ok("she opens her eyes", (np.abs(shut - open_).max(2)[eyes] > 40).sum() > 12, int((np.abs(shut - open_).max(2)[eyes] > 40).sum()))
+    ok("the same frame twice is the same picture", (picture(s, 56) == open_).all())
+    s = F.shot("04")
+    ok("the sack falls in front of him, and the cloud comes with the blow", (np.abs(picture(s, 4) - picture(s, 0)).max(2) > 20).mean() > .03 and (picture(s, 16).min(2) > 225).mean() > .15, float((picture(s, 16).min(2) > 225).mean()))
+    for q in F.shots:
+        q.forget()
+
+
+def persons(home):
+    for name, state in (("mira", {}), ("mira", dict(flour=True)), ("timo", {}), ("timo", dict(hands="up")), ("timo", dict(hands="rest"))):
+        t = gate.Trial(home, name, 200, state)
+        found = gate.faults(t)
+        ok(f"the gate finds no fault in {name} {state or ''}", not found and len(t.face.eyes) == 2 and len(t.face.brows) == 2 and t.face.mouth is not None, found)
+    ok("somebody has looked at both drawings of the demo, and they are unchanged since", all(gate.standing(DEMO, n) == "yes" for n in ("mira", "timo")), [gate.standing(DEMO, n) for n in ("mira", "timo")])
+
+
+BENT = '''from cast import *
+
+
+def draw(c, state):
+    pen_for(c)
+    c.hand("left", "back", (0, 1), (%s, .2))
+    with at(c, 0, 0, MM):
+        mira_head(%s)
+'''
+
+
+def bent_drawings(home):
+    """Drawings with one fault each."""
+    class_ = '''
+
+class Wrong:
+    """A canvas that spoils one thing."""
+
+    def __init__(self, c):
+        self.c, self.blocks = c, 0
+
+    def __getattr__(self, name):
+        return getattr(self.c, name)
+
+    def part(self, name):
+        return self.c.part(%s)
+'''
+    trial = lambda: gate.faults(gate.Trial(home, "wrong", 200))
+    for what, thumb, canvas, part, word in (("a thumb on the wrong side", "1", "c", "name", "it is a right hand"), ("eyes without an iris", "-1", "Wrong(c)", '"eye" if name == "iris" else name', "iris"),
+                                            ("a face that has no mouth", "-1", "Wrong(c)", '"face" if name == "mouth" else name', "cannot speak"), ("lids that are not in the face", "-1", "Wrong(c)", '"body" if name == "face" else name', "")):
+        (home / "people" / "wrong.py").write_text(BENT % (thumb, canvas) + class_ % part)
+        drawing._modules.pop(home / "people" / "wrong.py", None)
+        found = trial()
+        ok(f"the gate sees {what}", any(word in q for q in found) and found, found)
+    (home / "people" / "wrong.py").unlink()
+
+
+# -------------------------------------------------------------------- planted faults
+def plant(table):
+    """One fault each: what it is, the word in brackets, the shot, and the table with it."""
+    def spoil(kind, what, shot, change):
+        t = copy.deepcopy(table)
+        change(t, {q["shot"]: q for q in t["shots"]})
+        return kind, what, shot, t
+    mira = lambda q: next(p for p in q["people"] if p["who"] == "mira")
+    timo = lambda q: next(p for p in q["people"] if p["who"] == "timo")
+    yield spoil("head", "the frame cuts a face in two", "03", lambda t, s: s["03"]["camera"].update(x=.97))
+    yield spoil("chin", "the frame cuts a chin", "07", lambda t, s: s["07"]["camera"].update(y=.72))
+    yield spoil("room", "the hair touches the upper edge", "05", lambda t, s: s["05"]["camera"].update(y=.285))
+    yield spoil("scale", "a sack twice as large as it should be", "08", lambda t, s: s["08"]["things"][0].update(size=820))
+    yield spoil("covered", "a sack before a face", "08", lambda t, s: s["08"]["things"].append(dict(thing="sack", name="second sack", at=[1290, 1000], in_front_of="mira")))
+    yield spoil("grows", "a lamp grows out of a head", "08", lambda t, s: (timo(s["08"]).update(at=[1900, 380]), s["08"].update(camera=[1960, 900, 3200])))
+    yield spoil("hovers", "a sack hangs in the air", "08", lambda t, s: s["08"]["things"][0].update(y=1380))
+    yield spoil("hovers", "a sack ends its fall above the table", "04", lambda t, s: s["04"]["things"][0]["path"][-1].__setitem__(2, 1480))
+    yield spoil("gone", "a person is missing at the cut", "08", lambda t, s: s["08"].update(people=[mira(s["08"])]))
+    yield spoil("gone", "a thing is missing at the cut", "08", lambda t, s: s["08"].update(things=[]))
+    yield spoil("jumps", "a person stands somewhere else after the cut", "08", lambda t, s: timo(s["08"]).update(at=[2250, 600]))
+    yield spoil("still", "nothing new happens for nine seconds", "05", lambda t, s: s["05"].update(frames=240))
+    yield spoil("quick", "a shot of half a second", "05", lambda t, s: s["05"].update(frames=12))
+    yield spoil("same", "the same size twice in a row", "07", lambda t, s: (t["shots"].remove(s["06"]), s["07"]["camera"].update(head=.48)))
+    yield spoil("edge", "the camera looks beyond the painting", "08", lambda t, s: s["08"].update(camera=[2600, 1042, 2860]))
+    yield spoil("late", "a change after the end of the shot", "03", lambda t, s: mira(s["03"])["changes"].append([90, {"smile": 1}]))
+    yield spoil("missing", "a thing that nobody has drawn", "08", lambda t, s: s["08"]["things"].append(dict(thing="cake", on="table", x=2900)))
+
+
+    yield spoil("stops", "a head is told to turn, and the drawing has no parts", "05", lambda t, s: mira(s["05"]).update(drawing="stiff", changes=[[24, {"turn": .3, "look": [1, 0]}]]))
+    yield spoil("mouth", "somebody speaks for long and only the mouth moves", "06", lambda t, s: s["06"].update(frames=260, says=[dict(who="timo", at=5, says="I carried it all the way up from the river in the rain, and nobody held the door, and nobody said a word, and now it is on the floor and on you.")]))
+
+
+STIFF = """
+
+import contextlib
+_draw = draw
+
+
+class NoParts:
+    def __init__(self, c): self.c = c
+    def __getattr__(self, name): return getattr(self.c, name)
+    def part(self, name): return contextlib.nullcontext()
+
+
+def draw(c, state): _draw(NoParts(c), state)
+"""
+
+
+def faults(home, table):
+    hit = 0
+    (home / "people" / "stiff.py").write_text((home / "people" / "mira.py").read_text(encoding="utf-8") + STIFF, encoding="utf-8")
+    for kind, what, shot, t in plant(table):
+        F = film.Film(home, t)
+        i = [s.name for s in F.shots].index(shot)
+        only = {s.name for s in F.shots[max(0, i - 1):i + 1]}      # the shot, and the one before it for the cut
+        found, _ = checks.check(F, only)
+        good = [q for q in found if q.kind == kind and q.shot == shot]
+        ok(f"found: {what} [{kind}]", good, [str(q) for q in found])
+        hit += bool(good)
+    q = next(t for k, _, _, t in plant(table) if k == "still")
+    next(s for s in q["shots"] if s["shot"] == "05")["meant"] = {"still": "the silence is the joke"}
+    found, meant = checks.check(film.Film(home, q), {"05"})
+    ok("a fault that is meant is told, but not counted", not found and [m.kind for m in meant] == ["still"], [str(m) for m in found])
+    return hit
+
+
+# -------------------------------------------------------------------- the print
+def printed(home, table, F):
+    first = [s.name for s in F.shots if F.print_shot(s, 480)]
+    f = F.join(480)
+    ok("all eight shots printed and joined", len(first) == 8 and f.exists(), first)
+    r = subprocess.run([sound.tool("ffprobe"), "-v", "error", "-count_packets", "-show_entries", "stream=codec_type,width,height,nb_read_packets,duration", "-of", "json", str(f)], capture_output=True, text=True)
+    v, a = sorted(json.loads(r.stdout)["streams"], key=lambda q: q["codec_type"], reverse=True)
+    ok(f"the film has {F.n} pictures of 480 x 270, and sound of the same length", int(v["nb_read_packets"]) == F.n and (v["width"], v["height"]) == (480, 270) and abs(float(a["duration"]) - F.n / F.fps) < .05, r.stdout)
+    raw = lambda at: np.frombuffer(subprocess.run([sound.tool("ffmpeg"), "-v", "error", "-i", str(f), "-vf", f"select=eq(n\\,{at})", "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout, "u1").reshape(270, 480, 3).astype("i2")
+    s = F.shot("08")
+    im = s.picture(20, .25).toarray(colorType=film.sk.ColorType.kRGBA_8888_ColorType)[..., :3].astype("i2")
+    ok("colours and places in the film are those of the single picture", np.abs(raw(s.start + 20) - im).mean() < 4, float(np.abs(raw(s.start + 20) - im).mean()))
+    s.forget()
+    e = sound.loudness(sound.mix(F, 0, F.n), F.fps)
+    blow = F.shot("04").start + 6
+    ok("the loudest moment is the blow, on its frame", abs(int(np.argmax(e)) - blow) <= 1, (int(np.argmax(e)), blow))
+    ok("a second print prints nothing", not any(F.print_shot(s, 480) for s in F.shots))
+    t = copy.deepcopy(table)
+    t["shots"][6]["people"][0]["changes"][0][1]["smile"] = .4
+    G = film.Film(home, t)
+    ok("a changed row prints its own shot only", [s.name for s in G.shots if G.stamp(s, 480) != F.strip(s, 480).with_suffix(".txt").read_text()] == ["07"])
+    return f
+
+
+def by_pictures(home, F):
+    """The same film from plain pictures: no code in it."""
+    out = home / "pictures"
+    for k in ("people", "places", "things"):
+        (out / k).mkdir(parents=True)
+    d = drawing.recorded(home, "people", "mira", {}, False, 300 * 1920 / 2600 / 196 * .25)      # lines for the size in which it will be seen
+    b = d.box
+
+    def save(ops, file):
+        s = drawing.surface(b.width(), b.height())
+        s.getCanvas().translate(-b.left(), -b.top())
+        drawing.play(s.getCanvas(), ops)
+        s.makeImageSnapshot().save(str(file), film.sk.kPNG)
+    save(d.ops, out / "people" / "ann.png")
+    save(d.front, out / "people" / "ann.front.png")
+    q = lambda p: [round(float(p[0]) - b.left(), 1), round(float(p[1]) - b.top(), 1)]
+    h = d.places["head"]
+    (out / "people" / "ann.json").write_text(json.dumps(dict(head=dict(crown=q(h["crown"]), chin=q(h["chin"]), tilt=math.degrees(math.atan2(-h["down"][0], h["down"][1]))))))
+    p = F.place("bakery")
+    for n, _ in p.layers:
+        s = drawing.surface(960, 540)
+        s.getCanvas().scale(.25, .25)
+        drawing.play(s.getCanvas(), p.ops(n, {}, .25))
+        s.makeImageSnapshot().save(str(out / "places" / f"shop.{n}.png"), film.sk.kPNG)
+    (out / "places" / "shop.json").write_text(json.dumps(dict(size=[p.w, p.h], head=p.head, layers=p.layers, light=p.light)))
+    G = film.Film(out, dict(shots=[dict(shot="1", place="shop", frames=24, camera=[1700, 1000, 2600], people=[dict(who="ann", at=[1250, 760])])]))
+    H = film.Film(home, dict(shots=[dict(shot="1", place="bakery", frames=24, camera=[1700, 1000, 2600], people=[dict(who="mira", at=[1250, 760], face=dict(look=[0, 0]))])]))
+    a, c = picture(G.shots[0], 2), picture(H.shots[0], 2)
+    half = np.s_[:, :200]                                      # without the window, where it rains
+    ok("a film from plain pictures looks like the one from code", np.abs(a - c)[half].mean() < 6, float(np.abs(a - c)[half].mean()))
+    ok("and the gate says that a picture cannot act", "cannot act" in gate.faults(gate.Trial(out, "ann"))[0])
+
+
+def the_page(home):
+    """The examples in Night.md, exactly as they stand there."""
+    text, out = (HERE / "night" / "Night.md").read_text(encoding="utf-8"), home / "page"
+    for block in re.findall(r"```python\n(.*?)```", text, re.S):
+        f = out / block.split("\n")[0].strip("# ")
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(block)
+    F = film.Film(out, json.loads(re.search(r"```json\n(.*?)```", text, re.S)[1]))
+    found = gate.faults(gate.Trial(out, "ann", 200))
+    ok("the drawing in Night.md passes the gate", not found, found)
+    found, _ = checks.check(F)
+    ok("the film in Night.md has no other question than the yes for its drawing", {q.kind for q in found} == {"approved"}, [str(q) for q in found])
+    said = set(re.findall(r"`(\w+)`", text[text.index("## The checks"):text.index("## What it cannot do")]))
+    ok("Night.md names every check", set(checks.KINDS) <= said, set(checks.KINDS) - said)
+    every = film.SHOT | film.PERSON | film.THING | film.LINE | film.SOUND | film.MUSIC | film.BED | (film.FILM - {"note"})
+    ok("and every field of the table", all(re.search(rf"[`\"]{k}[`\"]", text) for k in every), [k for k in every if not re.search(rf"[`\"]{k}[`\"]", text)])
+    return F
+
+
+def recordings(home):
+    """A line with a recording: found with and without its ending, the mouth follows it, and nobody mumbles."""
+    t = np.arange(sound.RATE) / sound.RATE
+    v = np.where((t > .25) & (t < .75), .5 * np.sin(2 * np.pi * 220 * t), 0)
+    sound.write(home / "sounds" / "line_01.wav", np.stack([v, v], 1))
+    row = lambda file: dict(shots=[dict(shot="1", place="bakery", frames=30, camera=dict(on="mira"), people=[dict(who="mira", at=[1290, 846], blinks=False)], says=[dict(who="mira", says="oh oh oh", at=2, file=file)])])
+    for name in ("line_01", "line_01.wav"):
+        s = film.Film(home, row(name)).shot("1")
+        s.layout(.25)
+        spoken = sorted(f for f, (m, _) in s.persons[0].talk.items() if m != "rest")
+        ok(f"a recording called {name} is used, and the mouth moves only while there is a voice", s.lines[0]["recorded"] and 6 <= spoken[0] <= 8 and 18 <= spoken[-1] <= 20, spoken)
+
+
+def words(home):
+    """The command itself."""
+    code, t = run("check", DEMO)
+    ok("check on the clean demo: OK, no question, and what it cannot tell", code == 0 and t.startswith("OK 8 shots") and "LOOK" not in t and "This cannot tell" in t, t)
+    keep = (home / "film.json").read_text()
+    (home / "film.json").write_text(keep.replace('"camera": [2130', '"kamera": [2130', 1))
+    code, t = run("check", home)
+    ok("a wrong word in the table is refused, and the right ones are named", code == 2 and t.startswith("CANNOT RUN") and "'kamera'" in t and "camera" in t, t)
+    (home / "film.json").write_text(keep)
+    many = [checks.Finding("01", i, "still", "nothing") for i in range(20)] + [checks.Finding("02", 3, "jumps", "the cup jumps")]
+    top, rest = checks.sorted_out(many)
+    ok("twenty equal questions are one line, and the rare one stands first", [q.kind for q in top] == ["jumps"] and list(rest) == ["still"] and len(rest["still"]) == 20, (top, rest))
+    code, t = run("moves", home, home / "nothing.mp4")
+    ok("movements of a film that was not printed: CANNOT RUN", code == 2 and "no printed film" in t, t)
+    code, t = run("frame", home, "99", 0)
+    ok("a shot that is not there: CANNOT RUN, and the shots there are", code == 2 and "01, 02" in t, t)
+    (home / "cast.py").write_text((home / "cast.py").read_text() + "\n# changed\n")
+    ok("a drawing that was changed after the yes needs a new one", gate.standing(home, "mira") == "it was changed after the yes", gate.standing(home, "mira"))
+
+
+# -------------------------------------------------------------------- snow
+def weather():
+    from night.effects import Effect
+    for name, most in (("snow", .55), ("leaves", .65)):
+        e = Effect({"effect": name, "area": [0, 0, 3000, 2000], "amount": 30}, 230, "test")
+        at = [{j: (x, y) for j, x, y, *_ in e._sinking(i, np.random.default_rng(e.seed), .06, 1.1)} for i in range(60)]
+        steps = [(b[j][0] - a[j][0], b[j][1] - a[j][1]) for a, b in zip(at, at[1:]) for j in a if b[j][1] > a[j][1]]
+        ok(f"{name}: every one goes its own way downwards, without a jump", len(steps) > .93 * 59 * 30 and max(math.hypot(*s) for s in steps) < most * 230, (len(steps), max(math.hypot(*s) for s in steps) / 230))
+    e, lies = Effect({"effect": "bits", "at": [500, 300], "floor": 1500}, 230, "test"), []
+    for f in (0, 8, 60):
+        s = drawing.surface(1000, 1700)
+        e.draw(s.getCanvas(), f)
+        rows = np.nonzero(s.makeImageSnapshot().toarray()[..., 3].max(1) > 60)[0]
+        lies.append((int(rows.min()), int(rows.max())) if len(rows) else None)
+    ok("bits fall from the hand to the ground and stay there", (lies[0] is None or lies[0][1] < 450) and lies[1][1] > 450 and lies[2][0] > 1400, lies)
+
+
+# -------------------------------------------------------------------- hands, things and a counter
+SHOP = """from pen import *
+SIZE, HEAD, EYE = (3840, 2160), 230, 600
+LAYERS = [("wall", 1.4), ("counter", .99)]
+LEDGES = dict(counter=["counter", [-400, 4240], [%d, %d]], floor=["wall", [0, 3840], [1900, 2100]])
+def wall(c, state): wash(c, box(-900, -900, 5700, 4000), "e8dcc0")
+def counter(c, state): wash(c, box(-900, %d, 5700, 2400), "3050c0")
+"""
+CUP = """from pen import *
+HEADS = .4
+def draw(c, state):
+    wash(c, box(0, 0, 80, 100), "d02020")
+    c.grip(40, 50)
+"""
+
+
+def things_in_hands(home):
+    """One thing that goes from hand to hand and onto the counter; hands that reach over it; somebody who comes in later."""
+    import board
+    home = home / "shop"
+    shutil.copytree(HERE.parent / "assets" / "example-film" / "takes", home / "takes", ignore=shutil.ignore_patterns("*.mp4", "*.jpg", "kept"))
+    for d in ("places", "things"):
+        (home / d).mkdir()
+    ben = {"who": "ben", "take": "ben-reads-watch", "stands": [1500, 1950]}
+    q = next(iter(film.takes.take(home, "ben-reads-watch")["people"].values()))
+    where = lambda row, f, w: film.grip_at(F, F.place("first"), row, w, f)
+    (home / "places" / "first.py").write_text(SHOP % (1100, 1180, 1100))
+    (home / "things" / "cup.py").write_text(CUP)
+    table = lambda people, things, n=60: {"title": "shop", "shots": [{"shot": "1", "place": "shop", "frames": n, "camera": [1920, 1080, 3840], "people": people, "things": things}]}
+    F = film.Film(home, {"title": "shop", "shots": [{"shot": "1", "place": "first", "frames": 9, "camera": [1920, 1080, 3840]}]})
+    last = q["rows"][-1]
+    up = min(("left", "right"), key=lambda w: where(ben, last, w)[1])      # the hand with the watch goes up
+    down = "right" if up == "left" else "left"
+    n = last + 60
+    edge = round((where(ben, last, up)[1] + where(ben, last, down)[1]) / 2)                     # a counter between the two hands
+    (home / "places" / "shop.py").write_text(SHOP % (edge, edge + 90, edge))
+    ann = {**ben, "who": "ann", "mirror": True, "stands": [2 * where(ben, last, up)[0] - 1500, 1950]}      # the same person as in a mirror: their hands meet at the end
+    row = {"thing": "cup", "held": [[0, f"ben {up}"], ["meet", f"ann {up}"]]}
+    F = film.Film(home, table([ben, ann], [row], n))
+    s = F.shots[0]
+    s.layout(.25)
+    a, b = s.things
+    near = lambda p, q, most: math.dist(p, q) < most * 230
+    hand = lambda who, f: where(who, f, up)
+    mid = lambda t, f: (lambda x: (x[0], x[1] - .2 * 230))(t.base(f))
+    ok("one thing in \"held\" is in one place at a time", [sum(t.seen(f) for t in s.things) for f in range(n)] == [1] * n)
+    ok("a held thing stays in the hand", all(near(mid(a, f), hand(ben, f), .1) for f in range(a.row["until"])), [(mid(a, 0), hand(ben, 0))])
+    m = b.row["from"]
+    ok("\"meet\" finds the picture on which the hands are nearest", near(hand(ben, m), hand(ann, m), .15), (m, hand(ben, m), hand(ann, m)))
+    steps = [math.dist(mid(next(t for t in s.things if t.seen(f)), f), mid(next(t for t in s.things if t.seen(f + 1)), f + 1)) for f in range(m - 2, n - 1)]
+    ok("it does not jump when it changes hands", max(steps) < .3 * 230, max(steps))
+    # ---- set down: where the hand let it go, or a question if the hand is far above the counter
+    deep = {**ben, "stands": [1500, 1950 + edge - round(where(ben, last, up)[1])]}
+    down_row = {"thing": "cup", "held": [[0, f"ben {up}"], [n - 20, {"on": "counter"}]]}
+    F = film.Film(home, table([deep], [down_row], n))
+    F.shots[0].layout(.25)
+    b, c = F.shots[0].things
+    x, y = c.base(n - 1)
+    ok("it stands on the counter where the hand let it go", edge <= y <= edge + 90 and abs(x - b.base(n - 20)[0]) < .2 * 230, (x, y, edge, b.base(n - 20)))
+    ok("and the checks do not ask about it", not [q for q in checks.check(F)[0] if q.kind == "jumps"], [str(q) for q in checks.check(F)[0]])
+    far = checks.check(film.Film(home, table([ben], [down_row], n)))[0]
+    ok("found: a thing let go high above the counter [jumps]", [q for q in far if q.kind == "jumps"], [str(q) for q in far])
+    # ---- the arms: over the counter if the hand is over it, else behind it
+    s = film.Film(home, table([ben], [], n)).shots[0]
+    im = picture(s, last)
+    blue = lambda p: im[round(p[1] / 8), round(p[0] / 8), 0] < 100 < im[round(p[1] / 8), round(p[0] / 8), 2]
+    ok("a hand over the counter is seen, a hand behind it is not", not blue(where(ben, last, up)) and blue(where(ben, last, down)), [im[round(p[1] / 8), round(p[0] / 8)].tolist() for p in (where(ben, last, up), where(ben, last, down))])
+    reach = {**ben, "stands": [1500, 1950 + edge + 60 - round(where(ben, last, up)[1])]}
+    s = film.Film(home, table([{**reach, "arms_over": [up]}], [], n)).shots[0]
+    im = picture(s, last)
+    ok("an arm that is told to lie on the counter lies on it", not blue(where(reach, last, up)), im[round(where(reach, last, up)[1] / 8), round(where(reach, last, up)[0] / 8)].tolist())
+    # ---- somebody who comes later, and goes
+    s, empty = film.Film(home, table([ben, {**ann, "enters": 20, "leaves": 40}], [], n)).shots[0], film.Film(home, table([ben], [], n)).shots[0]
+    same = [not np.abs(picture(s, f) - picture(empty, f)).max() for f in (10, 30, 45)]
+    ok("\"enters\" and \"leaves\": before and after, nobody", same == [True, False, True], same)
+    # ---- the storyboard keeps both rows
+    rows = board.rows_of({"things": [{"thing": "cup", "on": "counter", "x": 900}]}, {"things": [{"thing": "cup", "hand": "ben", "until": 30}, {"thing": "cup", "on": "counter", "x": 1700, "from": 30}]}, "things", "thing")
+    ok("two rows for one thing in a shot stay two rows", len(rows) == 2 and rows[0]["until"] == 30 and rows[1]["from"] == 30 and rows[1]["x"] == 1700, rows)
+    for what, held, word in (("a hand that nobody has", [[0, "ben middle"]], "which hand"), ("a person who is not there", [[0, "tom left"]], "not in this shot"), ("pictures that go backwards", [[20, "ben left"], [10, {"on": "counter"}]], "must rise")):
+        try:
+            film.Film(home, table([ben], [{"thing": "cup", "held": held}], n)).shots[0].layout(.25)
+            ok(f"told: {what}", False, "no word")
+        except film.Wrong as e:
+            ok(f"told: {what}", word in str(e), e)
+
+
+def finished_drawings(home):
+    """What only the real drawings can tell: is a head whole, do two takes of one person fit together, does a body move at all, does the camera go as fast as the one it follows?"""
+    home = home / "shop"
+    last = lambda name: next(iter(film.takes.take(home, name)["people"].values()))["rows"][-1]
+    n = last("ann-turns") + 10
+    one = {"who": "ann", "take": "ann-turns", "stands": [1500, 1950]}
+    show = lambda people, frames, **more: film.Film(home, {"title": "shop", "shots": [{"shot": "1", "place": "shop", "frames": frames, "camera": [1500, 1150, 3000], "people": people, "things": [], **more}]}).shots[0].layout(.25)
+    s = show([{**one, "leaves": n}, {**one, "take": "ann-stands-up", "from": n, "enters": n}], n + 40)
+    ok("two takes that fit together: no question", not checks.joins(s), checks.joins(s))
+    s = show([{**one, "leaves": n}, {**one, "take": "ann-stands-up", "from": n - last("ann-stands-up"), "enters": n}], n + 40)
+    ok("found: she sits, and in the next drawing she stands [join]", checks.joins(s) and "begins" in checks.joins(s)[0][1], checks.joins(s))
+    s = show([{**one, "leaves": n}, {**one, "take": "ann-stands-up", "from": n, "enters": n, "stands": [1600, 1950]}], n + 40)
+    q = checks.joins(s); ok("found: she sits a little further to the right, with the numbers that cure it", q and '"stands": [150' in q[0][1] and "95" in q[0][1], q)
+    whole = show([one], 60, camera=[1500, 1150, 3000]); p = whole.persons[0]; x, y, k = checks.head_of(whole, p, 0); top = y - checks.reach(p, 0)[0] * k; ok("a whole head: no question", not checks.cut_heads(whole), checks.cut_heads(whole))
+    far = 1150 + (top + .03 * whole.film.h) / whole.camera.k; q = checks.cut_heads(show([one], 60, camera=[1500, far, 3000])); ok("found: the edge takes only the hair, shot, picture and side", q and "upper edge" in q[0][3] and "finished" in q[0][3], (q, top, far))
+    q = checks.only_faces(show([one], n + 150)); ok("found: for six seconds only a face moves [body]", q and q[1] - q[0] > 130, q)
+    ok("a picture of less than four seconds needs no change of a body", checks.only_faces(show([one], 90)) is None, checks.only_faces(show([one], 90)))
+    # a runner, and a camera that goes along: he stays where he is in the picture
+    import gzip
+    runs = json.loads(gzip.decompress((home / "takes" / "ann-turns.json.gz").read_bytes())); q = next(iter(runs["people"].values())); d = q["drawings"][0]; q["rows"], q["drawings"] = list(range(48)), []
+    for i in range(48):
+        e = json.loads(json.dumps(d)); go = lambda v: [v[0] + 12 * max(0, i - 10), *v[1:]]
+        e["joints"], e["grip"], e["face"]["points"] = ({a: go(b) for a, b in w.items()} for w in (e["joints"], e["grip"], e["face"]["points"])); q["drawings"].append(e)
+    (home / "takes" / "ann-runs.json.gz").write_bytes(gzip.compress(json.dumps(runs).encode()))
+    s = show([{**one, "take": "ann-runs", "stands": [700, 1950]}], 48, camera=[1000, 1150, 1900], follow="ann", ease=[0, 47]); x = [checks.head_of(s, s.persons[0], f)[0] for f in range(16, 48)]
+    ok("a camera that follows goes as fast as the runner", max(x) - min(x) < .02 * s.film.w and s.camera.go[0] > 200, (min(x), max(x), s.camera.go))
+
+
+def main():
+    start, keep = time.time(), Path(sys.argv[sys.argv.index("--keep") + 1]).resolve() if "--keep" in sys.argv else None
+    with tempfile.TemporaryDirectory() as d:
+        home = Path(d).resolve() / "demo"
+        shutil.copytree(DEMO, home, ignore=shutil.ignore_patterns("out", "__pycache__"))
+        F = film.Film(home)
+        numbers(F)
+        persons(home)
+        bent_drawings(home)
+        pictures(F)
+        found, _ = checks.check(F)
+        ok("the clean demo has no warning", not found, [str(q) for q in found])
+        n = faults(home, F.table)
+        f = printed(home, F.table, F)
+        if keep:
+            keep.mkdir(parents=True, exist_ok=True)
+            shutil.copy(f, keep / f.name)
+            print(run("sheet", home, "--out", keep / "night-demo.jpg")[1].strip())
+        by_pictures(home, F)
+        the_page(home)
+        recordings(home)
+        words(home)
+        weather()
+        things_in_hands(home)
+        finished_drawings(home)
+    print(f"{len(bad)} FAULTS: {'; '.join(bad)}" if bad else f"ALL GOOD: {n} planted faults found, the clean film without a warning, {time.time() - start:.0f} seconds")
+    return int(bool(bad))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: plan-a-short-film
+expected_outcome: |
+  A plan that starts with a rough film with temporary voices before any finished drawing, a shot list whose lengths add up to about six
+  minutes and which adds what the comic leaves out (place, entrances, passing time), shots with names, one person in charge of light, cuts
+  and sound, reading by strangers, printing while others draw, a first thing to show within hours, and a one-page brief that says what each
+  shot is for, what hands must do, and when to stop.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,23 @@
+{
+ "name": "village",
+ "about": "The edge of a village: a wooden house, a well, a dirt road into the wood.",
+ "kind": "open",
+ "box": [-14, -8, 14, 11],
+ "hour": "sunset",
+ "light": "southwest",
+ "beyond": {"north": "trees", "east": "hills", "west": "trees", "south": "fields"},
+ "things": [
+    {"path": [[-16, -1], [-5, 0], [3, 0.4], [7, 4], [9, 14]], "wide": 2.4, "of": "dirt"}, {"house": "boards", "at": [-4.2, 5.0], "wide": 7, "floors": 1, "roof": "tiles"},
+    {"fence": [-14, 2.6], "to": [-8.5, 2.4]}, {"fence": [0.2, 2.6], "to": [4.0, 3.4]}, {"well": [2.3, 5.0]}, {"woodpile": [-7.4, 3.9], "size": 2.2}, {"bush": [-9.4, 4.3]},
+    {"bush": [0.6, 3.4], "size": 0.9}, {"tree": [4.6, 7.8], "like": "fir", "size": 8}, {"tree": [11.2, 6.5], "like": "fir", "size": 9},
+    {"tree": [12.6, 3.0], "like": "fir", "size": 7}, {"tree": [6.0, 10.2], "like": "fir", "size": 10}, {"tree": [-10.8, 6.8], "size": 7}, {"tree": [-9.5, -6.2], "size": 6},
+    {"fence": [6, -1.2], "to": [14, -1.6], "like": "rails"}, {"sign": [4.4, 1.9], "turn": 20, "shows": "key"}, {"rock": [9.4, 1.2]}, {"rock": [-1.6, -2.4], "size": 0.6}],
+ "people": {
+    "ida": {"at": [-1.4, 0.5], "faces": "leo"},
+    "leo": {"at": [0.4, 0.2], "faces": "ida"}},
+ "views": {
+    "wide": {"from": [-0.8, -8.5], "to": [-0.6, 0.6], "wide": 9.5, "high": 1.6},
+    "road": {"from": [-6.5, -1.8], "to": [0.2, 0.6], "wide": 6.4},
+    "ida": {"from": [1.46, -0.72], "to": "ida", "wide": 2.8},
+    "leo": {"from": [-2.5, -1.3], "to": "leo", "wide": 2.8}}
+}

@@ -1,0 +1,118 @@
+"""Takes: what chart.py made from a chart. Every drawing of a person who moves (or one pose that is held), dressed and in ink, ready for the film machine."""
+import gzip
+import json
+import sys
+from functools import lru_cache
+
+import numpy as np
+
+from .drawing import KIT, Canvas, Drawing, Wrong
+
+
+STAND_IN = "stand-in "                                          # who has no take yet is a grey figure that stands, sits or lies
+
+
+def file_of(home, name):
+    if name.startswith(STAND_IN):
+        return KIT / "stand-ins" / f"{name[len(STAND_IN):]}.json.gz"
+    return home / "takes" / f"{name}.json.gz"
+
+
+def or_stand_in(home, row):
+    """A film can be seen before anybody is drawn: the row of a person whose take is not made yet gets the grey figure."""
+    if "take" not in row and ("stands" not in row or "at" in row or "drawing" in row) or "take" in row and file_of(home, row["take"]).exists():
+        return row
+    how = str(row.get("posture", ""))
+    return {**row, "take": STAND_IN + ("sits" if "sit" in how else "lies" if "lie" in how or "lying" in how else "stands"), "wanted": row.get("take", "")}
+
+
+@lru_cache(maxsize=24)
+def _open(path, changed):
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def take(home, name):
+    f = file_of(home, name)
+    if not f.exists():
+        chart = home / "charts" / f"{name}.json"
+        raise Wrong(f"the take {name!r} is not made yet. " + (f"Run: chart.py make {chart}" if chart.exists() else f"There is no chart for it either: chart.py new KIND {name} WHO {home}"))
+    return _open(f, f.stat().st_mtime_ns)
+
+
+def figure():
+    if str(KIT) not in sys.path:
+        sys.path.insert(0, str(KIT))
+    import figure as tool
+    return tool
+
+
+def number(rows, f):
+    """Which drawing lies there on picture f of the take."""
+    return max(int(np.searchsorted(rows, f, side="right")) - 1, 0)
+
+
+def play_one(c, person, i, zoom=1., front=()):
+    """Draws drawing i with the pen of the kit, on a canvas of the machine or on any other."""
+    figure().draw(c if isinstance(c, Canvas) else _Plain(c, zoom), person["drawings"][i], person["look"], front)
+
+
+def furniture(c, take, front, zoom=1.):
+    """The things of a take that stand behind the people, or in front of them."""
+    figure().furniture(c if isinstance(c, Canvas) else _Plain(c, zoom), [t for t in take.get("things", ()) if t["front"] == front])
+
+
+class _Plain:
+    """A real canvas that hears the names of parts and forgets them."""
+    def __init__(self, c, zoom):
+        self.c, self.zoom = c, zoom
+
+    def __getattr__(self, n):
+        return getattr(self.c, n)
+
+    def part(self, name):
+        return figure().Nothing()
+
+    def head(self, *a, **k):
+        pass
+
+    grip = feet = head
+
+
+def box(take):
+    made = [np.reshape(d["box"], (2, 2)) for q in take["people"].values() for d in q["drawings"] if "box" in d]
+    v = np.concatenate([np.asarray(p, float).reshape(-1, 2) for q in take["people"].values() for d in q["drawings"] for ps in d.get("shapes", {}).values() for p in ps] + made + [np.reshape(f, (-1, 2)) for t in take.get("things", ()) for f, _ in t["faces"]])
+    return (*v.min(0), *v.max(0))
+
+
+_drawn = {}
+
+
+def drawing(home, name, who, i, mirror=False, zoom=1., front=()):
+    """Drawing i of a person in a take, recorded like any other drawing of the film."""
+    zoom = 2 ** (round(np.log2(max(zoom, 1e-3)) * 8) / 8)
+    t = take(home, name)
+    k = str(home), name, id(t), who, i, bool(mirror), zoom, tuple(front)
+    if k not in _drawn:
+        if len(_drawn) > 80:
+            _drawn.pop(next(iter(_drawn)))
+        person = t["people"][who]
+        d = _drawn[k] = Drawing(home, "people", name, None, mirror, zoom, paint=lambda c: play_one(c, person, i, front=front))
+        d.told, d.side = person["drawings"][i], -1 if mirror else 1
+    return _drawn[k]
+
+
+def things(home, name, front, mirror=False, zoom=1.):
+    """The furniture of a take as a drawing."""
+    zoom = 2 ** (round(np.log2(max(zoom, 1e-3)) * 8) / 8)
+    t = take(home, name)
+    k = str(home), name, id(t), "things", front, bool(mirror), zoom
+    if k not in _drawn:
+        _drawn[k] = Drawing(home, "things", name, None, mirror, zoom, paint=lambda c: furniture(c, t, front))
+    return _drawn[k]
+
+
+def middle(person, i):
+    """The middle of the head in drawing i, in points of the take."""
+    p = person["drawings"][i]["face"]["points"]
+    return (np.array(p["crown"]) + p["chin"]) / 2

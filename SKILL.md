@@ -1,0 +1,116 @@
+---
+name: cel-animation
+description: "Make, direct, repair and check hand-drawn 2D cel animation that is drawn in code (Python and Skia, or any other engine): one shot, a one-minute scene, or a whole episode with a team of agents. Use it whenever somebody wants an animated scene, short, episode, comic adaptation, cartoon, animatic or character acting; wants an existing animation improved, redrawn, extended or matched in style; complains that something looks like Flash or cut-out puppets (arms from nowhere, floating hands, sliding bodies, flicker, popping); asks for establishing shots, better transitions, light or sound for animation; or needs finished animation checked, printed or sent for review, even if they never say the word cel. Brings storyboard and timing-chart programs that refuse unmotivated cuts and amateur movement, posable people who are drawn in ink with clothes and correct hands, a film machine with faces that speak, checking tools for any movie file, a review page for a phone, and briefs for critics and blind readers."
+---
+
+# Cel animation, drawn in code
+
+Every picture is a drawing made by a program: ink line, flat paint, held until something changes. The film goes through **one chain**, and each link has a form and a program that refuses what is not ready:
+
+**storyboard → timing chart → grey figure → drawn person → film machine → checks**
+
+Most faults are decided before anything is drawn, and there they cost a minute. So never skip a link, and never repair at the end what belongs to an earlier link.
+
+## The seven systems
+
+Each is one page: what it guarantees, its form, its program. Read a page when you get there.
+
+| Page | Decides |
+|---|---|
+| `systems/1-cut.md` | why the picture changes, set-ups, camera |
+| `systems/2-state.md` | who holds, wears, stands; what is left behind |
+| `systems/3-body.md` | people: build, clothes, poses, hands |
+| `systems/4-movement.md` | everything that moves more than a face |
+| `systems/5-place-and-light.md` | places, scale, light |
+| `systems/6-acting-and-voice.md` | what one wants, faces, voices, sound |
+| `systems/7-print.md` | checks, readers, handing over |
+
+**The measured limits on one screen,** studios beside ours: `references/numbers.md`.
+
+**If two pages contradict each other, these seven win,** then the programs, then `references/`. `references/archive/` is only history.
+
+## A new film, from an empty folder
+
+FILM is your folder, for example `film`. All programs lie in `scripts/` of this skill. Step 0 puts a short way to them into your folder: where a page says `chart.py make X`, type `FILM/cel chart make X`. It finds the right Python. Finished example of every file: `assets/example-film` (two people at a bus stop, 27 seconds, four shots). Look at it before you begin: `board.py plan assets/example-film/boards/1-stop.json`.
+
+| | Do | Done when |
+|---|---|---|
+| 0 | `python3 scripts/start.py machine setup FILM`: once, about a minute. It brings four packages from the internet (250 MB) into `FILM/.venv`; every program finds them there by itself. Then `python3 scripts/start.py film FILM "Title"` | both say OK or ready |
+| 1 | **Story.** One page: who wants what, what stands in the way, what is different at the end. Few places (2 or 3), few people (2 to 4), every scene one sentence. Leave out what the story does not need | each scene changes something for somebody |
+| 2 | **Voices.** Write the lines, record or make them, `sounds/`. No voices? The machine mumbles in their place | you know how long every line is |
+| 3 | **People.** `cast/NAME.json`, a sheet of each (`chart.py new pose NAME-sheet NAME FILM`, `make`, `large`). Page 3 | seen large, the client said yes |
+| 4 | **Storyboards.** One file for each scene, with cuts, states, lines. Pages 1, 2, 6 | `board.py check FILM` says OK; it also counts the drawings and the minutes they cost |
+| 5 | **The whole film in grey.** `board.py film FILM`, `night.py sheet FILM`, `night.py print FILM`. Everything not yet drawn has a stand-in, so give every movement its `take` name in the storyboard already now | you have seen the film from beginning to end, and moved shots |
+| 6 | **Places,** the ones for most shots first. `places.py shelf` has fifteen floor plans; one plan gives every direction of the camera. Page 5 | sheet: feet on the ground, nothing grows out of heads |
+| 7 | **Movements.** For each: chart, `check`, `test`, correct, two readers, then `make`. Page 4 | the rough clip convinces without colours |
+| 8 | **Faces** and reactions. Page 6 | understood without sound |
+| 9 | **Check, print, readers, repair.** Page 7 | no line of `check` without an answer; both readers understand the story |
+
+`start.py where FILM` tells at any time what comes next. After every change of a storyboard run `board.py film FILM` again. Never edit `film.json` by hand.
+
+**A film of five minutes:** about 6 to 10 scenes, 45 to 70 shots, 20 to 30 set-ups, 12 to 30 movements with a chart, 10 to 20 held poses. Do step 5 for ALL scenes before you draw one of them well. If time gets short, make fewer movements and make them well; hold good drawings; never hurry a movement in between. Let `make` run in the background while you write the next chart. Finished drawings are kept: stop it, go on, correct one pose, and only what changed is drawn.
+
+**Time, honestly.** A stranger with this skill made 30 seconds (two people, six shots, six movements, 183 drawings) alone in 81 minutes on a busy computer. A drawing in ink takes 3 to 4 seconds when the computer is free, three times that when it is not. Five minutes are ten times as much: 1,000 to 1,800 drawings, so one to three hours of computing and, with four or five helpers who each take two scenes from chart to ink, about half a day. That last number is a calculation, nobody has done it yet.
+
+## What to do about each thing that moves
+
+| What | How |
+|---|---|
+| eyes, mouth, brows, small turns of the head | the film machine, `changes` in the storyboard |
+| a held pose | chart of the kind `pose` |
+| breathing, a nod, leaning in, a shrug, out of a finished drawing | chart of the kind `bend`: one second of work (`references/chart-words.md`) |
+| gesture, turn, sit, stand, walk, run, reach, fall | chart of that kind, with a take |
+| a thing that is held, given, set down | one row with `held` (page 2) |
+| a thing that flies | `path` of a thing (`scripts/night/Night.md`) |
+| two people who hold each other, animals, crowds | drawn by hand: `references/drawn-over.md`, or staged so that it is not seen |
+
+## Seven rules
+
+1. **Look at pictures, not at code.** Open every sheet and strip. Then hands and faces, large. A tool that says OK has not looked.
+2. **Cause and trace.** Every action has a cause that one sees, and leaves its end behind.
+3. **Hold.** The drawing stands, one thing changes, then it rests. Fewer movements, and all the care for those.
+4. **Another picture or no cut.** Never cut because a shot is long or a movement is hard.
+5. **A row of poses, never one drawing on its way.** Trunk, preparation, breakdown, tail.
+6. **One place for one truth.** Colours in the cast file, times in the chart, states in the storyboard. Nothing is typed twice.
+7. **A stranger decides.** Whoever made it no longer sees it. And say what nobody has checked, watched or heard.
+
+## Ask the client only this
+
+Length, deadline, whose voices, whether paid services are allowed, what they dislike in animation, which existing drawings are the standard. Everything else you decide, and say so. Show something in the first hour: the grey film counts.
+
+## Other jobs
+
+| The job | Open |
+|---|---|
+| Somebody's animation to check: "is this all right?" | `scripts/filmcheck.py all FILE OUT`, `references/checking.md` |
+| A finished film to improve, extend, match | `references/remake.md` |
+| "It should look like that series" | `references/look-study.md`, `references/look.md` |
+| Something looks wrong and you do not know why | `scripts/faults.py find "what you see"` |
+| Before a difficult action | `scripts/faults.py before "she takes the glass"`, `scripts/natural.py show GESTURE` |
+| Hands and arms in your own drawing code | `references/arms-and-hands.md`, `assets/kit` |
+| Draw a view by hand over the model | `references/drawn-over.md`, `references/clean-up.md` |
+| Room, street or house for many shots, built in 3D | `scripts/places/Places.md`, `references/places.md` |
+| Somebody leans, two people touch, a table is in the way | `references/bodies-in-3d.md`, `references/natural-poses.md` |
+| A drawn transition between two scenes | `references/transitions.md` |
+| Many shots with a team of helpers | `references/team.md`, `references/one-night.md`, `references/whole-film.md` |
+| Readers and critics of several makers | `references/critics.md`, `references/judging.md` |
+| Longer about acting, sound, printing | `references/acting.md`, `references/sound.md`, `references/printing.md` |
+| A project of many weeks: who is who | `scripts/bible.py`, `references/project-folder.md` |
+
+All commands: `scripts/README.md`. Texts to hand out to helpers: `assets/templates/README.md`.
+
+## Working with helpers
+
+Give out links of the chain, not scenes: one helper boards, one paints places, one makes charts. All work on the same FILM folder, each on their own files, and everything that draws or prints goes through the queue, `scripts/wait_turn.py`. A brief is one page: the shot, the page of the system, the files, and "look at the strip, large, before you hand it in". A reader never sees the brief.
+
+## If something does not work
+
+- `CANNOT RUN` and `LOOK` say what is missing in words. Read all of it before you change anything.
+- The programs do not know a case of yours? Put the reason in `meant` (storyboard, shot or whole scene) or `without` (chart). A reason is a sentence of the story, not "it is all right".
+- Three tries and the movement is still wrong: stage it differently. Another angle, the moment before, the moment after, the face of the one who sees it. Say so in the report.
+- New kind of fault? First ask which of the seven systems should have stopped it, and add the test there. A longer list of faults is not a cure.
+- On a new computer run `scripts/selftest_boards.py draw` and `scripts/selftest_night.py` once.
+
+## Handing over
+
+Where to watch it; what is new; what was checked and how; what is not good yet, with the time; **what nobody has watched or heard**; what it cost. `assets/templates/report.md`.

@@ -1,0 +1,3 @@
+name,scene,place,hour,who,frames,what_changes_for_somebody,what_the_viewer_looks_at,first_picture,last_picture,sound,artist,state
+kitchen.street,breakfast,street,morning,nobody,84,we learn where and when,window with a light,train crosses,window,train; birds,streets,planned
+kitchen.reach,breakfast,kitchen,morning,Ada,72,the tea is cold and she knows who forgot it,the cup,Ada at the table,cup in hand,cup on wood; clock,kitchen,planned

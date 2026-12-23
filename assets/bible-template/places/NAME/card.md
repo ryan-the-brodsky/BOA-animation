@@ -1,0 +1,7 @@
+# NAME | (what kind of place, in one sentence)
+also: (other names in the script)
+where: (what is left, right, behind; where one comes in)
+light: (from where, for each hour)
+in night: (what is different then. One line for each light that changes something)
+things: (special things that always stand here, by the name of their page)
+never: (what must not change from shot to shot)

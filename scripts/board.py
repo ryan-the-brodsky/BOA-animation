@@ -1,0 +1,516 @@
+#!/usr/bin/env python3
+"""The storyboard as a form, tested before anything is drawn, and turned into the table of the film machine. Nobody types it twice.
+
+    board.py new NAME [FILM]          an empty form: FILM/boards/NAME.json
+    board.py check FILE or FILM ...   cuts without a reason, near-equal pictures, too many set-ups, restless cameras, dead pictures. FAULT = change it, LOOK = a person decides
+    board.py film FILM                boards/*.json in the order of their names, and about.json, become film.json. Then it measures the heads in the pictures against the form
+    board.py plan FILE                the scene as a list to read aloud: who is seen, how long, why we cut
+
+Rules, reasons and fields: systems/1-cut.md. The ledger of states: systems/2-state.md. Exit 0 = nothing wrong, 1 = faults, 2 = cannot run."""
+if __name__ == "__main__":                                     # the Python that has the packages
+    import right_python; right_python.go(must=False)
+import json, math, sys
+from pathlib import Path
+
+REASONS = ('NEW', 'SEE', 'LOOK', 'REACT', 'TURN', 'ACTION', 'WHERE', 'BLOW')
+AVERAGE = {'talk': (5, 8), 'quarrel': (4, 7), 'comedy': (4, 7), 'action': (2, 5)}  # seconds a shot
+GUESS = 25                                         # drawings of a movement that has no chart yet: the middle of the example film and the trial
+STEP, STEP_WITH_ANGLE, ANGLE = 1.5, 1.25, 30      # times larger or smaller; degrees
+STAY, SPREAD = .2, .45                             # share of cuts that stay in one painting; standard deviation of the lengths through their average
+KNEE, GROUND = 2.2, .6                             # heads over the floor; heads of floor that must be seen under the middle of a shoe
+SAME_SIZE, SAME_SPOT = 1.38, .35                  # two cameras of one painting: less than so many times larger, and moved by less than this part of the width
+SCENE = {'scene', 'sentence', 'kind', 'people', 'key', 'line', 'fps', 'beats', 'setups', 'lines', 'shots', 'sounds', 'music', 'note', 'states', 'meant'}
+SETUP = {'place', 'painting', 'what', 'heads', 'angle', 'master', 'close', 'favours', 'aside', 'line', 'camera', 'people', 'things', 'light', 'blur', 'depth', 'state', 'effects', 'note'}
+SHOT = {'first', 'stop', 'setup', 'reason', 'because', 'alive', 'camera', 'move', 'on', 'who', 'people', 'things', 'to', 'state', 'effects', 'light', 'meant', 'gone', 'note'}
+
+
+POSTURE = {'stands': (3., 9), 'sits': (1.4, 3.1), 'kneels': (1.4, 3.1), 'crouches': (.8, 3.), 'lies': (-1, 1.3)}   # hips over the ground, in heads
+
+
+class Wrong(Exception):
+    pass
+
+
+def load(path):
+    try:
+        return json.loads(Path(path).read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        raise Wrong(f'there is no {path}')
+    except json.JSONDecodeError as e:
+        raise Wrong(f'{path}, line {e.lineno}: {e.msg}. Often it is a comma too many or too few on the line before')
+
+
+def shape(b, path):
+    """Unknown or missing words, before the rules are asked. All of them at once: nobody wants to hear them one by one."""
+    name, bad = Path(path).name, []
+    if not isinstance(b, dict): raise Wrong(f'{name}: this is not a storyboard, see board.py new')
+    for k in ('setups', 'shots'):
+        if not b.get(k): raise Wrong(f'{name}: {k!r} is empty')
+    if not isinstance(b['setups'], dict) or not all(isinstance(r, dict) for r in [*b['setups'].values(), *b['shots']]): raise Wrong(f'{name}: "setups" is {{letter: {{…}}}}, "shots" is [{{…}}, {{…}}]')
+    told = set()
+    for where, rows, known in ('the scene', {'': b}, SCENE), ('set-up', b['setups'], SETUP), ('shot', {i + 1: r for i, r in enumerate(b['shots'])}, SHOT):
+        for i, r in rows.items():
+            for k in sorted(set(r) - known):
+                bad.append(f"{where} {i}".strip() + f": no field is called {k!r}" + ('' if where in told else f". There are: {', '.join(sorted(known))}")); told.add(where)
+    for k, v in (b.get('meant') or {}).items() if isinstance(b.get('meant', {}), dict) else (('?', ''),):
+        if len(str(v).split()) < 4: bad.append(f'"meant" of the scene is {{"words of the message": "the reason, a sentence of the story or a wish of the client"}}, not {k!r}: {v!r}')
+    for k in ('sentence', 'kind', 'people', 'beats'):
+        if not b.get(k): bad.append(f'{k!r} is empty')
+    if b.get('kind') and b['kind'] not in AVERAGE: bad.append(f"kind is one of {', '.join(AVERAGE)}")
+    for i, s in enumerate(b['shots']):
+        if s.get('setup') not in b['setups']: bad.append(f"shot {i + 1}: there is no set-up {s.get('setup')!r}")
+        if not all(isinstance(s.get(k), (int, float)) for k in ('first', 'stop')): bad.append(f'shot {i + 1}: "first" and "stop" are pictures of the scene, 24 a second')
+        elif not s['stop'] > s['first']: bad.append(f"shot {i + 1}: stop must be larger than first")
+    for i, s in enumerate(b['shots'], 1):
+        c = s.get('camera')
+        if c is not None and not (isinstance(c, dict) and isinstance(c.get('kind'), str) and all(isinstance(c.get(k), (int, float)) for k in ('first', 'stop'))): bad.append(f'shot {i}: "camera" of a shot is a movement: {{"kind": "follow", "first": 200, "stop": 300}}. Where it stands belongs to the set-up')
+    for n, s in b['setups'].items():
+        if 'place' not in s or 'angle' not in s or 'heads' not in s: bad.append(f"set-up {n}: place, angle and heads are needed")
+        if not isinstance(s.get('heads', {}), dict): bad.append(f"set-up {n}: \"heads\" says for each person how high the head is, as a part of the picture height: {{\"ann\": 0.13, \"ben\": 0.13}}")
+        if not isinstance(s.get('angle', 0), (int, float)): bad.append(f"set-up {n}: \"angle\" is a number of degrees, seen from above: 90 looks at both from the side, 0 to 180 is our side of the line")
+    if bad: raise Wrong(f'{name}, ' + '\n  '.join(bad))
+
+
+def same_piece(p, q):
+    """Two cameras [x, y, width] that show nearly the same: (how many times larger, shift as a part of the width), otherwise None."""
+    if not (isinstance(p, list) and isinstance(q, list)): return None
+    r, d = max(p[2], q[2]) / min(p[2], q[2]), math.hypot(p[0] - q[0], p[1] - q[1]) / max(p[2], q[2])
+    return (r, d) if r < SAME_SIZE and d < SAME_SPOT else None
+
+
+def painting(setup):
+    """The file in places/. A place has several painted sides: "place": "stop", "painting": "stop_ben"."""
+    return setup.get('painting') or setup['place']
+
+
+def feet(setup, shot):
+    """Whose feet does the lower edge cut? Either whole shoes with ground under them, or a cut above the knee. (who, edge over the floor in heads)"""
+    cam = seen_by(setup, shot)
+    if not isinstance(cam, list): return []
+    out, edge = [], cam[1] + cam[2] * 9 / 32
+    for p in {q['who']: q for q in [*setup.get('people', []), *shot.get('people', [])] if 'stands' in q}.values():
+        head = setup['heads'].get(p['who'], 0) * setup['camera'][2] * 9 / 16 if isinstance(setup.get('camera'), list) else 0
+        if head and -KNEE < (edge - p['stands'][1]) / head < GROUND and abs(p['stands'][0] - cam[0]) < cam[2] / 2: out.append((p['who'], (edge - p['stands'][1]) / head))
+    return out
+
+
+def behind_a_counter(home, setup, shot, who):
+    """A counter or a table before somebody hides the legs: then the lower edge of the picture cuts no feet."""
+    row = {q['who']: q for q in [*setup.get('people', []), *shot.get('people', [])] if 'stands' in q}[who]
+    sys.path[:0] = [str(Path(__file__).resolve().parent)]
+    try:
+        from night import film as machine
+        place = machine.Place(home, painting(setup))
+        names = [n for n, _ in place.layers]
+        mine = names.index(row['in_front_of']) if row.get('in_front_of') in names else place.last_far
+        x, y = row['stands']
+        return not place.missing and any(layer in names and names.index(layer) > mine and x0 - place.head < x < x1 + place.head and y1 < y for layer, (x0, x1), (y0, y1) in place.ledges.values())
+    except Exception: return False                             # no such place yet: the question stays
+
+
+def seen_by(setup, shot):
+    """Where the camera of a shot ends."""
+    return shot.get('to') or setup.get('camera')
+
+
+def check(path):
+    """The rules of systems/1-cut.md. FAULT: change the board. LOOK: a person decides."""
+    b = load(path); shape(b, path); fps = b.get('fps', 24); S = b['setups']; shots = b['shots']; out = []
+    fault = lambda where, text: out.append(('FAULT', where, text))
+    look = lambda where, text: out.append(('LOOK', where, text))
+    lines = b.get('lines', []); main = [s for s in shots if not S[s['setup']].get('aside')]
+    seconds = lambda s: (s['stop'] - s['first']) / fps
+
+    for i, s in enumerate(shots):
+        n = f"{i + 1} {s['setup']}"; new = S[s['setup']]; at = s['first']; t = seconds(s)
+        old = S[shots[i - 1]['setup']] if i else None; why = s.get('reason')
+        if i and shots[i - 1]['stop'] != at: fault(n, 'gap or overlap with the shot before')
+        # 1 the reason, and the proof that goes with it
+        if why not in REASONS: fault(n, f'no reason from the list ({why})')
+        if not s.get('because'): fault(n, 'the reason has no sentence')
+        if why == 'NEW' and old and new['place'] == old['place']: fault(n, 'NEW, but the place is the same')
+        if why == 'TURN' and not any(abs(x['first'] - at) <= fps for x in b['beats']): fault(n, 'TURN, but no beat begins here')
+        if why == 'ACTION' and not (s.get('move') and s['move'][0] < at < s['move'][1]): fault(n, 'ACTION, but no movement runs over the cut')
+        if why == 'WHERE' and not new.get('master'): fault(n, 'WHERE, but this is not a picture of the whole place')
+        if why == 'REACT':
+            first = [l['first'] for l in lines if l['who'] == s.get('on') and l['stop'] > at]
+            if not s.get('on'): fault(n, 'REACT, but on whom?')
+            elif first and min(first) - at < fps // 2: fault(n, f"REACT, but {s['on']} speaks at once: this is only 'next speaker'")
+        # 2 a clear change of picture
+        if old:
+            both = set(new['heads']) & set(old['heads'])
+            if s['setup'] == shots[i - 1]['setup']: fault(n, 'cut to the same picture')
+            elif both and old['place'] == new['place']:
+                p, q = (x.get('favours') or max(x['heads'], key=x['heads'].get) for x in (new, old))
+                if p == q:
+                    r = new['heads'][p] / old['heads'][p]; r = max(r, 1 / r); a = abs(new['angle'] - old['angle'])
+                    if not (r >= STEP or (r >= STEP_WITH_ANGLE and a >= ANGLE)):
+                        fault(n, f'nearly the same picture of {p}: {r:.2f} times, {a} degrees')
+            # the same piece of the same painting, whoever stands in it
+            if s['setup'] != shots[i - 1]['setup'] and painting(old) == painting(new) and (r := same_piece(seen_by(old, shots[i - 1]), new.get('camera'))): fault(n, f"nearly the same piece of the painting {painting(new)}: {r[0]:.2f} times, moved by {r[1] * 100:.0f} percent of the width. Go clearly nearer or wider, look elsewhere, or do not cut")
+            # 3 the line between the people
+            if new['place'] == old['place'] and new.get('line') == old.get('line'):
+                if not (0 <= new['angle'] <= 180 and 0 <= old['angle'] <= 180): fault(n, 'the camera crosses the line')
+        for who, high in feet(new, s):
+            if behind_a_counter(Path(path).resolve().parent.parent, new, s, who): continue
+            fault(n, f'the lower edge cuts the {"feet" if high > -.6 else "shin"} of {who}. Show whole shoes with ground under them (look lower, for example "camera": [{seen_by(new, s)[0]:g}, {seen_by(new, s)[1] + (GROUND - high) * new["heads"][who] * new["camera"][2] * 9 / 16 + 3:.0f}, {seen_by(new, s)[2]:g}], or wider), or cut above the knee')
+        # 5 length; 6 inside a sentence
+        if t < 2 and why not in ('BLOW', 'LOOK', 'ACTION'): fault(n, f'{t:.1f} s is under 2 s')
+        for l in lines:
+            if l['first'] + 6 < at < l['stop'] - 6:
+                if why not in ('LOOK', 'REACT', 'TURN', 'ACTION', 'SEE', 'BLOW'): fault(n, 'cut inside a sentence without a reason that allows it')
+                if any(w[1] < at < w[2] for w in l.get('words', [])): look(n, 'cut inside a word')
+        # 7 is it alive, and one thing at a time
+        ev = [at] + sorted(e[0] for e in s.get('alive', [])) + [s['stop']]
+        if any(not at <= e <= s['stop'] for e in ev): fault(n, 'an event lies outside the shot')
+        gap = max(y - x for x, y in zip(ev, ev[1:])) / fps
+        if gap > 4: fault(n, f'nothing new for {gap:.1f} s')
+        if any(y - x < fps // 3 for x, y in zip(ev[1:], ev[2:-1])): look(n, 'two events within 8 pictures')
+        # 8 the camera
+        c = s.get('camera')
+        if c:
+            if 'to' in c: fault(n, '"to" stands inside "camera". It belongs beside it, as a field of the shot')
+            elif c['kind'] == 'follow' and not c.get('who') and len({q['who'] for q in rows_of(new, s, 'people', 'who')}) != 1: fault(n, 'whom does the camera follow? "camera": {"kind": "follow", "who": "ann", "first": ..., "stop": ...}. It goes as fast as this person, and stops with them')
+            elif c['kind'] == 'reveal' and not s.get('to'): fault(n, f'a camera that {c["kind"]}s needs "to": [x, y, width], a field of the shot beside "camera": where the picture ends')
+            if c['kind'] not in ('follow', 'reveal', 'push'): fault(n, f"camera move without a kind ({c['kind']})")
+            if i and shots[i - 1].get('camera'): fault(n, 'two moving cameras in a row')
+            if c['kind'] == 'push':
+                if (c['stop'] - c['first']) / fps < 3: fault(n, 'push faster than 3 s')
+                if c.get('percent', 99) > 15: fault(n, 'push larger than 15 percent')
+                if c['first'] - at < fps // 2 or s['stop'] - c['stop'] < fps // 2: fault(n, 'push without half a second of stillness at both ends')
+                if why != 'TURN' and not any(abs(x['first'] - c['first']) <= fps * 8 for x in b['beats']): look(n, 'push without a turn')
+
+    for x in ledger(b)[0]: fault('states', x)
+    # what somebody holds is where this person is
+    drawn = {q.get('name', q['thing']) for s in shots for q in rows_of(S[s['setup']], s, 'things', 'thing')}; then = ledger(b)[1]
+    for i, s in enumerate(shots):
+        there = {q.get('name', q['thing']) for q in rows_of(S[s['setup']], s, 'things', 'thing')}; people = {q['who'] for q in rows_of(S[s['setup']], s, 'people', 'who')}; n = f"{i + 1} {s['setup']}"; both = [{(w, v[k]) for w, v in then(f).items() for k in ('left hand', 'right hand') if v.get(k) in drawn} for f in (s['first'] + 2, s['stop'] - 1)]
+        for w, x in sorted(both[0] & both[1]):
+            if x in there and w not in people: look(n, f'the {x} is in this picture, but by the states it is in the hand of {w}, who is not. Put {w} in, or let {w} lay it down')
+            if x not in there and w in people and not S[s['setup']].get('close'): look(n, f'{w} holds the {x} by the states, but the shot has no row for it in "things": {{"thing": "{x}", "held": [[0, "{w} left"]]}}')
+    # the scene as a whole
+    total = sum(map(seconds, main)); mean = total / len(main); lo, hi = AVERAGE[b['kind']]
+    stay = sum(painting(S[a['setup']]) == painting(S[z['setup']]) for a, z in zip(shots, shots[1:]) if z['reason'] != 'ACTION')
+    if stay > max(1, STAY * (len(shots) - 1)): look('scene', f'{stay} of {len(shots) - 1} cuts stay in the same painting (professional films: 1 in 20). Paint the other side of the place for one of the set-ups ("painting")')
+    spread = (sum((seconds(s) - mean) ** 2 for s in main) / len(main)) ** .5 / mean
+    if len(main) >= 6 and spread < SPREAD: look('scene', f'all shots are about equally long (spread {spread:.2f}, professional films .62 to .83). Let one picture stand and others be short')
+    used = [s['setup'] for s in main]; letters = sorted(set(used)); back = sum(u in used[:k] for k, u in enumerate(used) if k)
+    if not lo <= mean <= hi: (look if mean > hi or len(main) < 9 and .8 * lo <= mean else fault)('scene', f"average shot {mean:.1f} s, for {b['kind']} {lo} to {hi}. " + ('Too many cuts: put both faces in one picture, or let the answer come in the picture that stands already' if mean < lo else 'Long pictures are no fault as long as something new comes in them. But is there a moment when we need the other face?'))
+    allowed = min(8, 2 + b['people'] - (b['people'] > 2) + round(total / 45) + (2 if b['people'] < 3 else 1))
+    if len(letters) > allowed: look('scene', f'{len(letters)} set-ups, expected at most {allowed}')
+    if total > 40 and back / max(1, len(main) - 1) < .4: fault('scene', f'only {back} of {len(main) - 1} cuts come back to a picture we know. Use fewer set-ups')
+    if total > 60 and max(map(seconds, main)) < 8: fault('scene', 'no picture stands for 8 s')
+    if not any(S[u].get('master') for u in used[:3]): fault('scene', 'the whole place is not seen in the first three shots')
+    for k in range(len(shots) - 4):
+        five = {s['setup'] for s in shots[k:k + 5]}
+        if len(five) == 2 and not any(S[u].get('aside') for u in five): fault(f'{k + 1} to {k + 5}', 'five pictures of ping-pong')
+    if sum(bool(s.get('camera')) for s in shots) > max(1, len(shots) / 8): fault('scene', 'more than one moving camera in eight shots')
+    if sum(s.get('camera', {}).get('kind') == 'push' for s in shots) > 1: fault('scene', 'more than one push')
+    if sum(s['reason'] == 'BLOW' for s in shots) > max(1, total / 60): fault('scene', 'too many cuts meant to be felt')
+    close = [s for s in main if S[s['setup']].get('close')]
+    if len(close) > max(2, total / 40): fault('scene', f'{len(close)} close shots: they lose their value')
+    length = sorted(map(seconds, main))
+    print(f"\n{b['scene']}: {len(shots)} shots, {(shots[-1]['stop'] - shots[0]['first']) / fps:.1f} s, average {(shots[-1]['stop'] - shots[0]['first']) / fps / len(shots):.1f} s"
+          f" (without cutaways {len(main)} shots, average {mean:.1f}, middle {length[len(length) // 2]:.1f}, {length[0]:.1f} to {length[-1]:.1f}), "
+          f"{len(letters)} set-ups, {back} of {len(main) - 1} cuts come back, {sum(bool(s.get('camera')) for s in shots)} moving cameras")
+    for k, reason in (b.get('meant') or {}).items():           # an exception has a reason, and it is printed every time
+        hit = [i for i, x in enumerate(out) if k.lower() in f'{x[1]} {x[2]}'.lower()]
+        if not hit: out.append(('LOOK', 'meant', f'no message has the words "{k}" any more. Take the row away'))
+        for i in hit: out[i] = ('MEANT', out[i][1], f'{out[i][2]} BECAUSE: {reason}')
+    for x in out: print('  %-6s %-9s %s' % x)
+    if not out: print('  nothing to object')
+    return sum(x[0] == 'FAULT' for x in out)
+
+
+def ledger(b, before=None):
+    """Who has what, in which posture, at every moment. Returns what is wrong, and a function: picture -> states."""
+    q, bad = b.get('states') or {}, []
+    now = {w: dict(v) for w, v in (q.get('start') or {}).items()}; history = [(-1, json.loads(json.dumps(now)))]
+    if not now:
+        if any(s.get('people') for s in b['setups'].values()): bad.append('"states" is empty: who stands, sits or lies, and what is in each hand at the start? (systems/2-state.md)')
+        return bad, lambda f: {}
+    for w, v in (before or {}).items():
+        for k in v:
+            if w in now and k in now[w] and now[w][k] != v[k] and not str(q.get('meanwhile', '')).strip(): bad.append(f'{w}, {k}: "{v[k]}" at the end of the scene before, "{now[w][k]}" here. Say in "meanwhile" what happened, or repair one of them')
+    def hands(f):
+        held = {}
+        for w, v in now.items():
+            for k in ('left hand', 'right hand'):
+                x = v.get(k, 'empty')
+                if x not in ('empty', '-', ''): held.setdefault(x, []).append((w, k))
+        for x, where in held.items():
+            if len({w for w, _ in where}) > 1: bad.append(f'picture {f}: {x} is in two hands: ' + ' and '.join(f'{w}, {k}' for w, k in where) + '. Whoever gives it away has an empty hand afterwards')
+    hands(0); last = 0
+    for c in sorted(q.get('changes', ()), key=lambda c: c.get('at', 0)):
+        miss = [k for k in ('at', 'who', 'what', 'from', 'to', 'because') if str(c.get(k, '')).strip() == '']
+        if miss: bad.append(f'a change at {c.get("at", "?")}: {", ".join(miss)} missing'); continue
+        if c['at'] != last: hands(last); last = c['at']
+        old = now.setdefault(c['who'], {}).get(c['what'])
+        if old is None: bad.append(f'picture {c["at"]}: {c["who"]} has no "{c["what"]}" at the start of the scene')
+        elif old != c['from']: bad.append(f'picture {c["at"]}: {c["who"]}, {c["what"]} is "{old}", but the change says from "{c["from"]}"')
+        now[c['who']][c['what']] = c['to']; history.append((c['at'], json.loads(json.dumps(now))))
+    hands(last)
+    for w in {who for s in b['setups'].values() for who in s.get('heads', {})} - set(now): bad.append(f'{w} is in the picture, but not in "states"')
+    return bad, lambda f: [s for a, s in history if a <= f][-1]
+
+
+def rows_of(setup, shot, what, name):
+    """The rows of the set-up, with what this shot changes. A row with the same name is completed, a new one is added, {"who": "ann", "out": true} takes it away."""
+    rows = [dict(r) for r in setup.get(what, ())]; mine = list(rows); called = lambda q: q.get('name', q[name])      # mine: rows of the set-up that no row of the shot has completed yet. A second row for the same thing (in a hand, then on the counter) is a row of its own
+    for r in shot.get(what, ()):
+        old = next((q for q in mine if called(q) == called(r)), None) or next((q for q in mine if q[name] == r[name] and 'name' not in r), None)
+        if old is not None: mine = [q for q in mine if q is not old]
+        if r.get('out'): rows = [q for q in rows if q is not old]
+        elif old: old.update(r)
+        else: rows.append(dict(r))
+    return [q for r in rows for q in one_after_the_other(r)]
+
+
+def one_after_the_other(r):
+    """"then": [[60, "ben-leans"], [140, "ben-nods"]]: the takes that follow in the same shot, each with the picture on which it begins. One row for each of them."""
+    out = [{k: v for k, v in r.items() if k != 'then'}]
+    for at, take in sorted(r.get('then', ())):
+        out[-1]['leaves'] = int(at); out.append({**out[0], 'take': take, 'from': int(at), 'enters': int(at)}); out[-1].pop('leaves')
+    if len(out) > 1 and 'leaves' in r: out[-1]['leaves'] = r['leaves']
+    return out
+
+
+def film(home):
+    home = Path(home); files = sorted((home / 'boards').glob('*.json')); about = load(home / 'about.json') if (home / 'about.json').exists() else {}
+    if not files: raise Wrong(f'there are no boards in {home / "boards"}')
+    faults, before = sum(check(f) for f in files), None
+    for f in files:                                            # one scene hands its people over to the next
+        b = load(f); bad, at = ledger(b, before); bad = [x for x in bad if 'scene before' in x] if before else []; before = at(1e9)
+        for x in bad: print(f'  FAULT  {f.name}: {x}')
+        faults += len(bad)
+    if faults:
+        print(f'LOOK: film.json is not written, the boards have {faults} faults'); return 1
+    table = {**about, 'note': 'Made by board.py from boards/*.json. Change it there, not here.', 'shots': []}; planned = {}
+    for number, f in enumerate(files, 1):
+        b = load(f); start = b['shots'][0]['first']; noises, tunes = heard(b, f)
+        for i, s in enumerate(b['shots'], 1):
+            u = b['setups'][s['setup']]; at, n = s['first'], s['stop'] - s['first']; name = f'{number}{i:02d}'
+            if 'camera' not in u: raise Wrong(f"{f.name}, set-up {s['setup']}: \"camera\" is missing: [x, y, width] in the painting, or {{\"on\": \"ann\", \"head\": .3}}")
+            row = dict(shot=name, place=painting(u), frames=n, camera=u['camera'], note=f"{s['setup']}. {s['reason']}: {s['because']}")
+            for k in ('light', 'blur', 'depth', 'state', 'effects', 'meant', 'gone'):
+                v = {**u.get(k, {}), **s.get(k, {})} if isinstance(s.get(k, u.get(k)), dict) else s.get(k, u.get(k))
+                if v: row[k] = v
+            if n < 2 * b.get('fps', 24) and s['reason'] in ('LOOK', 'ACTION', 'BLOW'): row['meant'] = {'quick': s['reason'], **row.get('meant', {})}
+            for k, id_ in ('people', 'who'), ('things', 'thing'):
+                v = rows_of(u, s, k, id_)
+                if k == 'people': v = [{**q, 'posture': how} if (how := ledger(b)[1](at + 2).get(q['who'], {}).get('posture')) and ('take' in q or 'stands' in q) else q for q in v]
+                if v: row[k] = v
+            c = s.get('camera')
+            if c:
+                row['ease'] = [c['first'] - at, c['stop'] - at]; to = s.get('to') or (None if c['kind'] == 'follow' else pushed(u['camera'], c, f, i))
+                if to: row['to'] = to
+                if c['kind'] == 'follow': row['follow'] = c.get('who') or row['people'][0]['who']
+            says = [dict({k: v for k, v in q.items() if k in ('who', 'file', 'loud', 'pan')}, says=q['text'], at=q['first'] - at) for q in b.get('lines', ()) if at <= q['first'] < s['stop']]
+            if says: row['says'] = says
+            for k, v in ('sounds', noises), ('music', tunes):
+                v = [{**q, 'at': q['at'] - at} for q in v if at <= q['at'] < s['stop']]
+                if v: row[k] = v
+            table['shots'].append(row); planned[name] = u['heads'], f.name, s['setup'], ledger(b)[1](at + 2), ledger(b)[1](s['stop'] - 1), {q['first'] - at: q['stop'] - q['first'] for q in b.get('lines', ()) if at <= q['first'] < s['stop']}
+    one = lambda v: json.dumps(v, ensure_ascii=False)
+    (home / 'film.json').write_text('{\n' + ''.join(f' "{k}": {one(v)},\n' for k, v in table.items() if k != 'shots') + ' "shots": [\n  ' + ',\n  '.join(one(r) for r in table['shots']) + ']}\n', encoding='utf-8')
+    print(f"\n{home / 'film.json'}: {len(table['shots'])} shots, {sum(r['frames'] for r in table['shots']) / table.get('fps', 24):.0f} seconds"); return measure(home, planned)
+
+
+def steps_of(b, f, who):
+    """The pictures of the scene on which the feet of somebody land, in every shot in which this person walks or runs."""
+    from night import takes
+    home, out = Path(f).resolve().parent.parent, set()
+    for s in b['shots']:
+        for p in rows_of(b['setups'][s['setup']], s, 'people', 'who'):
+            if p['who'] != who or not takes.file_of(home, p.get('take', '-')).exists(): continue
+            first = s['first'] + int(p.get('from', 0))
+            out |= {first + k for k in takes.take(home, p['take']).get('lands', {}).get(who, ()) if s['first'] <= first + k < s['stop'] and int(p.get('enters', 0)) <= first + k - s['first'] < int(p.get('leaves', 10 ** 9))}
+    if not out: print(f'  LOOK   {Path(f).name}: "at": "feet of {who}", but no take of {who} knows yet when a foot lands. First chart.py make (a "walk" or a "run"), then board.py film again')
+    return sorted(out)
+
+
+def heard(b, f):
+    """Noises and music of a scene, each with the picture on which it begins. "at" may be a list, or "feet of ann"."""
+    when = lambda a: steps_of(b, f, a.removeprefix('feet of ').strip()) if isinstance(a, str) and a.startswith('feet of ') else a if isinstance(a, list) else [a]
+    noises = [{**q, 'at': a} for q in b.get('sounds', ()) for a in when(q['at'])]
+    tunes = [{**{k: v for k, v in q.items() if k not in ('from', 'to')}, 'at': q['from'], 'for': q['to'] - q['from'], 'hits': [[h[0] - q['from'], h[1]] if isinstance(h, list) else h - q['from'] for h in q.get('hits', ())]} for q in b.get('music', ())]
+    first, stop = b['shots'][0]['first'], b['shots'][-1]['stop']
+    for q in noises + tunes:
+        if not first <= q['at'] < stop: raise Wrong(f"{Path(f).name}: {q.get('sound') or q.get('music')} begins on picture {q['at']}, the scene has the pictures {first} to {stop}")
+        if q.get('for', 1) < 1: raise Wrong(f"{Path(f).name}: the music {q.get('music')} must end after it begins")
+    return noises, tunes
+
+
+def pushed(camera, c, f, i):
+    if c['kind'] != 'push': raise Wrong(f"{f.name}, shot {i}: a camera that reveals needs \"to\": where it ends")
+    k = 1 + c['percent'] / 100
+    return {**camera, 'head': round(camera.get('head', .22) * k, 4)} if isinstance(camera, dict) else [camera[0], camera[1], round(camera[2] / k, 1)]
+
+
+def measure(home, planned):
+    """The heads in the pictures must be as large as the form says. Without this the form is only a promise."""
+    sys.path[:0] = [str(Path(__file__).resolve().parent)]
+    from night import checks, film as machine
+    try: m = machine.Film(home)
+    except machine.Wrong as e: raise Wrong(str(e))
+    bad, done = 0, set()
+    for s in m.shots:
+        heads, f, letter, first, last, spoken = planned[s.name]
+        for q in s.lines:
+            want, real = spoken.get(q.get('at', 0)), len(q['loud_at'])
+            if want and abs(want - real) > max(8, .2 * want): bad += 1; print(f"  FAULT  shot {s.name}: \"{q['says']}\" is {real} pictures long, the form says {want}{'' if q['recorded'] else ' (measured with the mumbling voice, there is no recording yet)'}")
+        try: s.layout(.25)
+        except machine.Wrong as e: print(f'  LOOK   {letter} of {f}: cannot be measured yet: {e}'); bad += 1; continue
+        if abs(getattr(s, 'drift', 0)) * s.camera.k > .06 * m.w: print(f"  LOOK   shot {s.name}: the camera goes {abs(s.drift):.0f} points {'farther' if s.drift * s.camera.go[0] > 0 else 'less far'} than {s.row['follow']}, who drifts through the picture. Leave \"to\" out, then both go equally far")
+        quiet = checks.only_faces(s)
+        if quiet and 'body' not in s.row.get('meant', {}): print(f"  LOOK   shot {s.name}: from picture {quiet[0]} to {quiet[1]} ({(quiet[1] - quiet[0]) / m.fps:.1f} s) only faces move. A body changes every two to four seconds: somebody leans in, nods, breathes out, shifts the weight. The cheapest is a bend: chart.py new bend NAME WHO FILM, and \"then\": [[{quiet[0] + 60}, \"NAME\"]] in the row of the person")
+        for g, text in checks.joins(s):
+            if 'join' not in s.row.get('meant', {}): bad += 1; print(f'  FAULT  shot {s.name}, picture {g}: {text}')
+        for _, _, kind, text in checks.cut_heads(s):           # the form asks how large a head is; whether it is whole, only the picture knows
+            if kind not in s.row.get('meant', {}): bad += 1; print(f'  FAULT  shot {s.name}: {text}')
+        for p in s.persons:
+            for line in filter(None, (trembles(s, p), outside(s, p))): print(f'  LOOK   shot {s.name}: {line}')
+            for words, frame, when in ((first, 0, 'begins'), (last, s.n - 1, 'ends')) if hasattr(p, 'hips_high') else ():
+                want, high = words.get(p.who, {}).get('posture', ''), p.hips_high(frame); a, z = next((v for k, v in POSTURE.items() if k in want), (-9, 99))
+                if not a <= high <= z: bad += 1; print(f'  FAULT  shot {s.name} {when}: "states" says {p.who} {want}, but in the drawing the hips are {high:.1f} heads over the ground')
+        if (f, letter) in done: s.forget(); continue
+        done.add((f, letter)); real = {}
+        for p in s.persons:
+            for g in (0, s.n // 2, s.n - 1):                  # who walks into the picture is measured where one sees them
+                if not p.there(g): continue
+                x, y, k = checks.head_of(s, p, g)
+                if checks.inside(x, y, k, m.w, m.h) > .5: real[p.who] = k / m.h; break
+        for who in sorted(set(heads) | set(real)):
+            a, z = heads.get(who), real.get(who)
+            if a is None or z is None or not .85 < z / a < 1.18: bad += 1; print(f"  FAULT  {letter} of {f}: the head of {who} is {'not in the form' if a is None else f'{a:.2f} in the form'} and {'not in the picture' if z is None else f'{z:.2f} in the picture'}")
+        s.forget()
+    for line in turned_away(home) + silent(home): print(f'  LOOK   {line}')
+    print('OK: heads, postures and lines are as in the form' if not bad else f'LOOK: {bad} differences. Change the camera or the form'); return int(bool(bad))
+
+
+def silent(home):
+    """A noise of a storyboard that neither the film nor the kit has: otherwise only the print would say it, in the middle of the night."""
+    from night import sound, soundkit
+    said = []
+    for f in sorted((home / 'boards').glob('*.json')):
+        for q in load(f).get('sounds', ()):
+            if sound.own(home, q['sound']) is not None: continue
+            try: soundkit.sort(q['sound'], q.get('how', ''))
+            except soundkit.Unknown as e: said.append(f"{f.name}, noise at {q.get('at')}: {e}")
+    return list(dict.fromkeys(said))
+
+
+def outside(s, p):
+    """Drawings that nobody sees: the person is still, or already, outside the picture."""
+    if 'take' not in p.row or not hasattr(p, 'head_now'): return None
+    from night import checks
+    def gone(g):
+        x, y, k = checks.head_of(s, p, g); return x < -4 * k or x > s.film.w + 4 * k
+    here = [not gone(g) for g in range(0, s.n, 2)]
+    if not any(here): return f"{p.who} is never in the picture"
+    a, z = here.index(True) * 2, here[::-1].index(True) * 2
+    if a > 8: return f"{p.who} is outside the picture for the first {a} pictures. Let the walk begin nearer (\"way\"), or the shot later: nobody sees these drawings"
+    if z > 24: return f"{p.who} is outside the picture for the last {z} pictures. The take may end there"
+    return None
+
+
+def trembles(s, p):
+    """The camera has a new place on every picture. Who goes along with it on drawings that stay for two pictures jumps to and fro in the frame, by half a step each time."""
+    if not (s.row.get('to') or s.row.get('follow')) or not hasattr(p, 'head_now') or 'take' not in p.row: return None
+    a, z = s.row.get('ease') or [0, s.n]; f = [g for g in range(int(a) + 1, min(int(z), s.n) - 1) if p.there(g)]
+    if len(f) < 12: return None
+    way = [p.head_now(g)[0] for g in f]; steps = [abs(q - w) for w, q in zip(way, way[1:])]
+    steps = steps[:max((i for i, d in enumerate(steps) if d > 1e-6), default=0) + 1]; still = sum(d < 1e-6 for d in steps) / len(steps)
+    if abs(way[-1] - way[0]) < 2 * p.size or not .3 < still < .7: return None
+    return f"{p.who} moves on every second picture, the camera on every one: {p.who} will tremble in the frame. A walk or a run that the camera follows is drawn on ones: \"on\": 1 in \"walk\" or \"run\""
+
+
+def turned_away(home):
+    """Somebody stands left of the other and looks to the left. It may be meant, so it is a question and no fault."""
+    said = []
+    for f in sorted((home / 'boards').glob('*.json')):
+        b = load(f); rows = [(s, q) for s, u in b['setups'].items() for q in u.get('people', ()) if 'take' in q and 'stands' in q]
+        at = {q['who']: q['stands'][0] for _, q in rows}
+        for s, q in rows:
+            chart = home / 'charts' / f"{q['take']}.json"; others = [x for w, x in at.items() if w != q['who']]
+            if not chart.exists() or not others: continue
+            c = load(chart); turn = (c.get('seen') or {}).get('looks', 40) * (-1 if q.get('mirror') else 1); there = min(others, key=lambda x: abs(x - q['stands'][0])) - q['stands'][0]
+            if c.get('kind') in ('pose', 'gesture', 'talk_accent', 'point') and abs(turn) > 15 and turn * there < 0: said.append(f"{f.name}, {s}: {q['who']} looks to the {'right' if turn > 0 else 'left'}, but the nearest other person is on the {'right' if there > 0 else 'left'}. Meant? If not: \"looks\": {-turn:g} in charts/{q['take']}.json")
+    return list(dict.fromkeys(said))
+
+
+def plan(path):
+    b = load(path); shape(b, path); fps = b.get('fps', 24); print(f"{b['scene']}: {b['sentence']}"); at = ledger(b)[1]; tell = lambda f: '; '.join(f"{w}: " + ', '.join(v if k in ('posture', 'where') else f'{k} {v}' for k, v in q.items()) for w, q in at(f).items())
+    for i, s in enumerate(b['shots'], 1):
+        u = b['setups'][s['setup']]; print(f"{i:>3}  {(s['stop'] - s['first']) / fps:4.1f} s  {s['setup']:<3} {u.get('what', '')}\n        {s['reason']}: {s['because']}" + ''.join(f"\n        {q['who']}: {q['text']}" for q in b.get('lines', ()) if s['first'] <= q['first'] < s['stop']) + f"\n        at the end: {tell(s['stop'] - 1)}")
+    return 0
+
+
+def new(name, home):
+    f = Path(home) / 'boards' / f'{name}.json'
+    if f.exists(): raise Wrong(f'{f} is there already')
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text("""{"scene": "%s", "sentence": "", "kind": "talk", "people": 2, "key": "A", "line": "who stands left, who right, on which side the camera stays",
+ "beats": [{"first": 0, "name": ""}],
+ "setups": {
+  "A": {"place": "", "what": "everybody and the room", "master": true, "angle": 90, "heads": {}, "camera": [1920, 1080, 3400], "people": [], "things": []}},
+ "states": {"start": {"NAME": {"posture": "stands", "left hand": "empty", "right hand": "empty", "wears": ""}},
+            "changes": []},
+ "lines": [],
+ "sounds": [],
+ "music": [],
+ "shots": [
+  {"first": 0, "stop": 144, "setup": "A", "reason": "NEW", "because": "", "alive": []}]}
+""" % name, encoding='utf-8'); print(f'{f}\nNow fill in: sentence, beats, set-ups, lines, shots. Then: board.py check {f}'); return 0
+
+
+def cost(home):
+    """How many drawings the film needs, and how long this computer draws at them. Said before the first one is made."""
+    home = Path(home); names, seconds = {}, 0
+    for f in sorted((home / 'boards').glob('*.json')):
+        b = load(f); seconds += (b['shots'][-1]['stop'] - b['shots'][0]['first']) / b.get('fps', 24) if b.get('shots') else 0
+        for s in b.get('shots', ()):
+            for p in rows_of(b['setups'].get(s.get('setup'), {}), s, 'people', 'who'):
+                if p.get('take'): names.setdefault(p['take'], f.name)
+    if not names: return []
+    speed = home / 'takes' / 'kept' / 'speed.json'; one = load(speed)['seconds'] if speed.exists() else None
+    count, unknown, done = {}, [], 0
+    for n in names:
+        c = home / 'charts' / f'{n}.json'; t = home / 'takes' / f'{n}.json.gz'
+        if not c.exists(): unknown.append(n); count[n] = GUESS; continue
+        k = load(c); whole = 0
+        for q in [k] + list(k.get('and', ())):
+            if 'run' in q and not q.get('drawings'): whole += q['run'].get('for', 0) // q['run'].get('on', 2) + 1
+            elif 'walk' in q and not q.get('drawings'):
+                way = q['walk'].get('way', [[0, 0], [0, -4]]); whole += round(sum(math.dist(a, z) for a, z in zip(way, way[1:])) / 1.2 * 24 / q['walk'].get('on', 2)) + 4
+            else: whole += len(q.get('drawings', ())) + (4 if len(q.get('drawings', ())) > 2 else 0)
+        count[n] = whole
+        if t.exists() and t.stat().st_mtime >= c.stat().st_mtime and b'"rough":true' not in __import__('gzip').decompress(t.read_bytes())[:4000]: done += whole
+    n = sum(count.values()); left = n - done; minutes = left * (one or 8) / 60
+    said = [f"Drawings: about {n} for {seconds:.0f} seconds of film, {done} are made, {left} are left: about {minutes:.0f} minutes at {one or 8:g} s for one ({'measured here' if one else 'a guess: make one take, then it is measured'})"
+            + (f'. Not planned yet, counted with {GUESS} each: {", ".join(unknown)}' if unknown else '')]
+    if minutes > 60:
+        most = sorted(count, key=count.get)[::-1][:3]
+        said.append(f"LOOK: that is long. Fewer movements before weaker ones: a held drawing costs one. The largest: {', '.join(f'{m} {count[m]}' for m in most)}. A finished drawing is kept, so make may run in the background and be stopped")
+    return said
+
+
+def main(a):
+    if not a or a[0] in ('-h', '--help'): print(__doc__); return 0
+    word, rest = a[0], a[1:]
+    if word not in ('new', 'check', 'film', 'plan') or not rest: raise Wrong('board.py new NAME [FILM], check FILE or FILM ..., film FILM, plan FILE')
+    if word == 'new': return new(rest[0], rest[1] if len(rest) > 1 else '.')
+    if word == 'film': return film(rest[0])
+    if word == 'plan': return plan(rest[0])
+    files = [f for p in rest for f in (sorted((Path(p) / 'boards').glob('*.json')) if Path(p).is_dir() else [p])]
+    if not files: raise Wrong(f'no boards/*.json in {rest[0]}. First board.py new NAME {rest[0]}')
+    n = sum(check(p) for p in files)
+    for home in dict.fromkeys(Path(p) for p in rest if Path(p).is_dir()):
+        for line in cost(home): print(f'\n{line}')
+    print(f"\n{'LOOK: ' + str(n) + ' faults' if n else 'OK'}"); return int(bool(n))
+
+
+if __name__ == '__main__':
+    sys.dont_write_bytecode = True
+    try: sys.exit(main(sys.argv[1:]))
+    except Wrong as e: print(f'CANNOT RUN: {e}'); sys.exit(2)

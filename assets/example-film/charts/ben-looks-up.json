@@ -1,0 +1,5 @@
+{"who": "ben", "kind": "bend", "of": "ben-waits", "because": "she stands before him now", "leaves": "he looks at her, a little straighter", "hands": "go",
+ "drawings": [{"at": 0, "is": "start"},
+              {"at": 5, "is": "windup", "nod": 2, "down": 0.02},
+              {"at": 15, "is": "over", "nod": -6, "down": -0.03, "breath": 0.03},
+              {"at": 23, "is": "rest", "nod": -4.5, "down": -0.02, "breath": 0.015, "hold": 24}]}

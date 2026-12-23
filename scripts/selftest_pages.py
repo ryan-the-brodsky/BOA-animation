@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Reads the pages of this skill the way somebody follows them: does every link lead somewhere, is every page found, is SKILL.md short enough? One second.
+
+  selftest_pages.py [WORD ...]      WORD: names from your own film or client that must not stand in the skill (they are not stored)
+"""
+import re
+import sys
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parent.parent
+LONGEST = {"SKILL.md": 1900, "1-cut.md": 1100, "2-state.md": 1000, "3-body.md": 1100, "4-movement.md": 1400, "5-place-and-light.md": 1000, "6-acting-and-voice.md": 1000, "7-print.md": 1000, "bodies-in-3d.md": 900, "places.md": 900, "numbers.md": 600, "judging.md": 900, "look-study.md": 900, "critics.md": 1200, "one-night.md": 1200, "whole-film.md": 2100, "clean-up.md": 1050, "drawn-over.md": 800}      # words
+bad = []
+
+
+def say(page, text):
+    bad.append(f"{page}: {text}")
+
+
+def main(names):
+    pages = [SKILL / "SKILL.md", *sorted((SKILL / "systems").glob("*.md")), *sorted((SKILL / "references").glob("*.md"))]
+    old = sorted((SKILL / "references" / "archive").glob("*.md"))      # history: only no names and no paths
+    texts = {p.name: p.read_text(encoding="utf-8") for p in pages}
+    others = [*(SKILL / "scripts").glob("*.*"), *(SKILL / "assets").rglob("*.md"), *(SKILL / "assets").rglob("*.txt"), *(SKILL / "assets").rglob("*.py")]
+    there = {str(q.relative_to(SKILL)) for q in SKILL.rglob("*") if q.is_file()}
+    anchor = lambda h: re.sub(r"[^\w\- ]", "", h.lower()).strip().replace(" ", "-")
+    heads = {n: re.findall(r"^#+ (.+)$", t, re.M) for n, t in texts.items()}
+    commands = set(re.findall(r"^  filmcheck\.py (\w+)", (SKILL / "scripts" / "filmcheck.py").read_text(encoding="utf-8"), re.M))
+    for n, t in texts.items():
+        links = re.findall(r"\]\(#([^)]+)\)", t)
+        for a in links:
+            if a not in map(anchor, heads[n]):
+                say(n, f"the link #{a} leads nowhere")
+        if "\nContents:" in t:
+            for h in re.findall(r"^## (.+)$", t, re.M):
+                if anchor(h) not in links:
+                    say(n, f"'{h}' is missing in the line of contents")
+        for f in re.findall(r"`((?:references|scripts|assets|systems)/[\w/.-]+\.\w+)", t):
+            if f not in there and "ID" not in f:
+                say(n, f"names the file '{f}', which does not exist")
+        for f in re.findall(r"`([\w-]+\.md)`", t):
+            if not any(q.endswith("/" + f) or q == f for q in there):
+                say(n, f"names the page '{f}', which does not exist")
+        folder = next(p for p in pages if p.name == n).parent
+        for f in re.findall(r"!\[[^\]]*\]\(([^)#]+)\)", t):
+            if not (folder / f).exists():
+                say(n, f"shows the picture '{f}', which does not exist")
+        for f, h in re.findall(r"`(?:references/)?([\w-]+\.md)`, \"([^\"]+)\"", t):
+            if f in heads and not any(h.lower().rstrip(".") in x.lower() for x in heads[f]):
+                say(n, f"{f} has no section '{h}'")
+        for c in re.findall(r"filmcheck\.py (\w+)", t):
+            if c not in commands:
+                say(n, f"there is no 'filmcheck.py {c}'")
+        if n in LONGEST and len(t.split()) > LONGEST[n]:
+            say(n, f"{len(t.split())} words, at most {LONGEST[n]}")
+        if n != "SKILL.md" and n not in texts["SKILL.md"] and not any(n in texts[m] for m in texts if (SKILL / "systems" / m).exists()):
+            say(n, "is not named in SKILL.md or in a systems page, so nobody finds it")
+    for p in [*pages, *old, *others]:
+        t = p.read_text(encoding="utf-8", errors="ignore")
+        if p.suffix in (".md", ".txt") and re.search(r"/Users/\w|/home/\w|[A-Z]:\\\w", t):
+            say(p.name, "a path of one computer")
+        if p in pages and re.search("[\u2013\u2014]", t):
+            say(p.name, "a long dash")
+        for w in names:
+            if re.search(rf"(?i)\b{re.escape(w)}\b", t):
+                say(p.name, f"the name '{w}'")
+    print("\n".join(bad) or f"ALL GOOD: {len(pages)} pages, " + ", ".join(f"{n} {len(texts[n].split())} words" for n in LONGEST))
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

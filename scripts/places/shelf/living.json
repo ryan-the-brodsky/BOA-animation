@@ -1,0 +1,24 @@
+{
+ "name": "living",
+ "about": "A living room with a fireplace, a sofa and a tall window.",
+ "kind": "room",
+ "size": [6.4, 5.0, 2.9],
+ "hour": "evening",
+ "of": {"floor": "darkboards", "wall": "wallpaper"},
+ "outside": "street",
+ "things": [
+    {"fireplace": "north", "at": 3.3}, {"picture": "north", "at": 3.3, "up": 1.95, "size": [0.9, 0.6]},
+    {"shelf": "north", "at": 0.95, "size": [1.5, 0.32, 2.3], "holds": ["books", "books", "frame", "books", "pile"]},
+    {"window": "west", "at": 2.2, "size": [1.5, 1.9], "up": 0.5, "curtain": "8a4a42", "long": true}, {"door": "east", "at": 3.9}, {"piano": "east", "at": 1.9},
+    {"pictures": "north", "at": 5.4}, {"sofa": [1.75, 2.3], "turn": 90}, {"armchair": [4.7, 3.1], "turn": -50},
+    {"table": [3.2, 2.4], "size": [1.1, 0.6, 0.42], "with": ["cup", "books", "cup"]}, {"rug": [3.2, 2.4], "size": [2.8, 2.0]}, {"floorlamp": [0.4, 3.05]},
+    {"floorlamp": [5.4, 4.2], "name": "reading lamp"}, {"plant": [0.5, 0.6], "size": 1.4}, {"sideboard": "south", "at": 3.2}],
+ "people": {
+    "ida": {"at": [1.75, 2.3], "faces": "east", "posture": "sits"},
+    "leo": {"at": [4.2, 3.55], "faces": "ida"}},
+ "views": {
+    "wide": {"from": [3.3, -2.4], "to": [3.2, 2.6], "wide": 6.2, "high": 1.45},
+    "ida": {"from": [3.26, 0.62], "to": "ida", "wide": 2.3, "high": 1.15},
+    "leo": {"from": [2.3, 1.7], "to": "leo", "wide": 2.6},
+    "corner": {"from": [6.1, 0.3], "to": [2.6, 3.0], "wide": 5.2, "high": 1.6}}
+}

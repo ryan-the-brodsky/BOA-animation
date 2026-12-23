@@ -1,0 +1,102 @@
+{
+ "size": [
+  3840,
+  2160
+ ],
+ "head": 464.8,
+ "eye": 1071,
+ "layers": [
+  [
+   "sky",
+   9.0
+  ],
+  [
+   "far",
+   5.0
+  ],
+  [
+   "back",
+   1.95
+  ],
+  [
+   "ground",
+   1.0
+  ]
+ ],
+ "ledges": {
+  "ground": [
+   "ground",
+   [
+    0,
+    3840
+   ],
+   [
+    3609,
+    2152
+   ]
+  ]
+ },
+ "high": {
+  "ground": 0
+ },
+ "singles": {},
+ "light": {
+  "warm": "ffc7ad",
+  "cold": "bdb5cd",
+  "angle": 125,
+  "strength": 0.55
+ },
+ "marks": {
+  "ann": {
+   "stands": [
+    -388,
+    4393
+   ],
+   "head": [
+    -388,
+    1490
+   ],
+   "away": 0.822,
+   "seen": {
+    "looks": 88,
+    "high": 1.35,
+    "away": 4.93
+   }
+  },
+  "ben": {
+   "stands": [
+    2426,
+    3800
+   ],
+   "head": [
+    2426,
+    728
+   ],
+   "away": 1.0,
+   "seen": {
+    "looks": -2,
+    "high": 1.35,
+    "away": 6.0
+   }
+  }
+ },
+ "made": {
+  "by": "places.py",
+  "place": "stop",
+  "hour": "evening",
+  "camera": {
+   "at": [
+    -4.893,
+    3.89,
+    1.35
+   ],
+   "to": [
+    1.103,
+    4.1,
+    1.35
+   ],
+   "distance": 6.0,
+   "points_for_a_metre": 2021.1
+  }
+ }
+}

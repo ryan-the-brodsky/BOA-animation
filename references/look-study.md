@@ -1,0 +1,65 @@
+# Studying a look: from "like that series" to numbers
+
+Read when the client names a series, a comic or a film as the direction, before the first figure is drawn. Half an hour. The tool is `scripts/lookcheck.py` (Python with numpy and opencv).
+
+Contents: [what you may take](#what-you-may-take) · [collect](#collect) · [look](#look) · [measure](#measure) · [write it for artists](#write-it-for-artists) · [compare](#compare) · [where the numbers mislead](#where-the-numbers-mislead)
+
+## What you may take
+
+The way of drawing: line, paint, light, amount of detail. Never a person, costume, pose, place or composition.
+The stills are study material. They stay in a temporary folder outside the project, with a note where each one came from. They never go into a project, a package, a brief or a delivery. We say "thin even ink, flat paint, one shadow", not the name of the series: ten artists have ten memories of a name.
+
+## Collect
+
+- Ten to fourteen official stills from finished episodes, at least 1920 wide. No posters, covers or fan art, because those are drawn differently.
+- A talk, a street by day, a night, a face close up (young, old, fair, dark), a hand, a full figure, a crowd, a fight. Day and night apart.
+- Two or three stills of the look you do NOT want. The difference tells most.
+
+## Look
+
+Enlarge a face and a hand and count: lines in the face, brow as line or as shape, lips, ear, wrinkles, knuckles, nails. **Write down what is left out.** Memory gets that wrong. Then hair, glass, metal, and what a room has that a figure has not: outline, soft changes, blur.
+
+## Measure
+
+| Question | Command | What the number says |
+|---|---|---|
+| How thick is the pen? | `lookcheck.py line STILL` | Pixels in a picture 1920 wide. "Middle" is the usual pen. If the widest tenth is over 1.8 times the middle, there are two pens |
+| Outline heavier than the rest? | the same | "contour" against "inner lines". 1 = one pen for everything |
+| How deep is a shadow? | `lookcheck.py tones STILL box=x,y,w,h` | Light is 100. 85 is hardly a shadow, 70 is clear, 50 is dramatic |
+| Which colour is the shadow? | the same | Three factors for red, green and blue: shadow = paint times these. If skin and cloth have the same three, one colour lies over the whole shot |
+| How much shadow? | `lookcheck.py share STILL box=x,y,w,h` | Per cent of one material. For a whole figure name every paint with `light=` and `shadow=` |
+| How much black? | `lookcheck.py share STILL` | Per cent of the picture under 20 of 255 |
+
+Draw the box tightly round one material that has light and shadow in it. Skin first, then one cloth, then hair.
+
+## Write it for artists
+
+One table with ranges, day and night apart. Ranges, because one still is one accident. Then ten short instructions, each with a number and something to do:
+
+- "One pen, 2 to 2.5 px at 1920, outline and inside alike. In a close-up the same pen, not a thicker one."
+- "Shadow is the paint times .74 / .72 / .73, on skin and cloth. No second shadow, no soft edge."
+- "One shadow shape for each form, at most a quarter of a face."
+- "Black hair is dark grey. Nearly black stays under 3 per cent of a day picture."
+
+Last a list "this makes it look wrong", from the stills you did not want. (These numbers are an example. Yours come from your stills.)
+
+## Compare
+
+`lookcheck.py compare OURS.png STILL1.png STILL2.png …` puts our number beside the range of the stills, says in words where we are outside, and names the one thing to change first. Add a box with the same material behind each name to compare the paint too: `OURS.png@590,160,300,400`.
+
+**First ONE figure in one place,** through the tool, then beside a still at the same size, then to the client. We drew the first round from memory: lines three times too thick, a third of the picture black. The reviewers were asked about anatomy, nobody about the look. The client saw it at once.
+
+Without stills, `line`, `tones` and `share` judge by the aims of one look (`AIM` in the file: thin even ink, flat paint, daylight). For another look put your own ranges there.
+
+## Where the numbers mislead
+
+| What | What happens | What to do |
+|---|---|---|
+| Enlarged or blurred still | lines read too thick; the tool says SOFT PICTURE | leave it out for the line |
+| Cut-out | the same | `full=` with the width of the uncut picture |
+| Black cloth, leaves, lattices | count as line, above all in the widest tenth | a box round the figure |
+| `tones` picks the wrong two colours | hair instead of skin | it prints both: look, then give `light=` and `shadow=` |
+| Grey paint | the hue jumps | use the factors |
+| Two copies of one still | differ by 4 points of saturation, 3 degrees of hue | smaller differences mean nothing |
+
+**"Inside the range" is not "good".** The numbers see no anatomy, no expression and no dull shape. `references/judging.md` begins where they end.

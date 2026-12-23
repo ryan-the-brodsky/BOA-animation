@@ -1,0 +1,7 @@
+{"who": "ann", "kind": "bend", "of": "ann-stands-up", "picture": 0, "because": "there is no bus any more", "leaves": "her head comes up again: she has decided", "hands": "stay",
+ "drawings": [{"at": 0, "is": "start"},
+              {"at": 4, "is": "windup", "nod": -1.5, "breath": 0.02},
+              {"at": 18, "is": "over", "nod": 10, "down": 0.06},
+              {"at": 26, "is": "key", "nod": 8.5, "down": 0.05},
+              {"at": 58, "is": "key", "nod": 8.5, "down": 0.05},
+              {"at": 74, "is": "rest", "nod": 0, "down": 0, "hold": 12}]}

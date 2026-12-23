@@ -1,0 +1,1442 @@
+#!/usr/bin/env python3
+"""The timing chart: ONE file for a movement. The animator fills it in, the 3D stage draws from it, the film machine plays it, movement.py measures against it.
+
+    chart.py new KIND NAME WHO [FILM]   a chart with the usual drawings, spacing and order of parts for this kind of movement: FILM/charts/NAME.json. KIND pose = one held drawing
+                                        KIND set_down+24+reach_take = several movements in a row, 24 pictures of rest between them
+    chart.py kinds                      the kinds, their lengths and their poses in words
+    chart.py check FILE ...             before anybody draws: OK, or what is missing (exit 0 / 1)
+    chart.py sheet FILE                 the exposure sheet: every picture, every part, what moves and what rests
+    chart.py test FILE ...              the line test: a rough strip and a clip in true speed, in seconds. Correct the movement HERE
+    chart.py large FILE [PICTURE ...]   a drawing as on a desk: the person, the head, both hands. Look at it before you say that it is good: takes/NAME-large.jpg
+    chart.py make FILE ...              the real drawings: dressed and in ink, for the film machine. takes/NAME.json.gz, .jpg (all drawings) and .mp4 (true speed)
+
+test and make need poses in the chart and FILM/cast/WHO.json. The fields are explained in systems/4-movement.md."""
+if __name__ == "__main__":                                     # the Python that has the packages
+    import sys, right_python; right_python.go(must=sys.argv[1:2] not in (["new"], ["kinds"], []))
+import csv, gzip, json, math, os, subprocess, sys, threading, time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+KEYS = ("start", "windup", "extreme", "contact", "over", "rest", "key")
+WAYS = ("breakdown", "between")
+PARTS = ("eyes", "head", "chest", "hips", "arm", "hand", "foot", "hair", "cloth", "thing")
+FIELDS = {"who", "kind", "because", "leaves", "leads", "follows", "stops", "without", "contacts", "drawings", "seen", "always", "things", "air", "and", "note", "curves", "walk", "run", "begins", "spots", "stands", "place"}
+ROW = {"at", "is", "share", "name", "drawing", "hold", "points", "move", "smear", "pose"}
+SEEN = {"looks": 40, "high": 1.4, "away": 6., "at": (0, 0, 0), "light": None, "tall": .9}
+EVEN = ("walk", "run", "wheel", "machine")
+NO_WINDUP = ("trip", "hit", "startled", "blink", "look", "walk", "run", "stop", "pose")
+STRIKES = ("fall", "throw", "blow", "hit")
+HEIGHT = ("fall", "trip", "jump")
+TRUNK = ("gesture", "point", "reach_take", "walk", "run", "stop", "set_down", "sit_down", "stand_up", "turn_round", "lean", "throw", "blow", "hit", "trip", "fall", "get_up", "lift_heavy", "hug", "take", "jump")
+
+
+class Wrong(Exception):
+    pass
+
+
+def table():
+    with open(HERE / "movement-table.csv", newline="", encoding="utf-8") as f:
+        return {r["kind"]: r for r in csv.DictReader(f)}
+
+
+def limits_():
+    """Every number a chart is judged by, in one table: chart-limits.csv. It says for each one whether it was measured, comes from the trade or is ours."""
+    with open(HERE / "chart-limits.csv", newline="", encoding="utf-8") as f:
+        return {r["name"]: float(r["value"]) for r in csv.DictReader(f)}
+
+
+def parts_of(text):
+    out = {}
+    for w in (text or "").split():
+        i = max(w.rfind("+"), w.rfind("-"))
+        out[w[:i]] = int(w[i:])
+    return out
+
+
+def rested(pose, where):
+    """A resting pose by its name from scripts/stage/rests.json: "pose": "sits, hands in the lap", alone or with changes of your own."""
+    pose = {"pose": pose} if isinstance(pose, str) else pose
+    name = pose.get("pose")
+    if not isinstance(name, str) or "," not in name:
+        return pose
+    rests = json.loads((HERE / "stage" / "rests.json").read_text(encoding="utf-8"))
+    if name not in rests:
+        raise Wrong(f"{where}: no resting pose is called {name!r}. There are: {'; '.join(rests)}")
+    rest = rests[name]
+    if rest["pose"] == "sit" and "on" in pose:                 # another seat: the hands go up and down with it
+        up = pose["on"] - rest["on"]
+        rest = {k: {**v, "to": [*v["to"][:-1], round(v["to"][-1] + up, 3)]} if isinstance(v, dict) and "hand" in k and isinstance(v.get("to"), list) else v for k, v in rest.items()}
+    return {**rest, **{k: v for k, v in pose.items() if k != "pose"}}
+
+
+def _runs(q, file):
+    """A run is one line of a chart, like a walk: "run": {"for": 72, "on": 1} (scripts/stage/runs.py). It becomes curves and drawings."""
+    r = q["run"] if isinstance(q["run"], dict) else {}
+    if set(r) - {"for", "on", "phase", "start", "round"} or not isinstance(r.get("for"), int) or r["for"] < 4 or r.get("on", 2) not in (1, 2):
+        raise Wrong(f"{file}: \"run\" is {{\"for\": 72, \"on\": 1}}: so many pictures, a new drawing on every picture (1) or every second (2). It also knows phase, start, round (scripts/stage/runs.py)")
+    q["curves"] = {**q.get("curves", {}), "run": r}
+    q["drawings"] = [{"at": 0, "is": "start", "name": "runs already"}] + [{"at": t, "is": "between"} for t in range(r.get("on", 2), r["for"], r.get("on", 2))] + [{"at": r["for"], "is": "rest", "name": "still runs"}]
+    q["without"] = {**{k: "a run that begins before the shot and goes on after it" for k in ("windup", "tail", "length", "breakdown", "spacing")}, **(q.get("without") or {})}
+
+
+def load(file):
+    try:
+        c = json.loads(Path(file).read_text(encoding="utf-8"))
+        for q in [c, *(c.get("and") or ())] if isinstance(c, dict) else ():
+            if "run" in q and not q.get("drawings"):
+                _runs(q, Path(file).name)
+            for r in q.get("drawings", ()):
+                if r.get("pose"):
+                    r["pose"] = rested(r["pose"], Path(file).name)
+            rows = q.get("drawings") or ()
+            if len(rows) > 1 and rows[0].get("hold") and q.get("kind") != "bend":      # she waits before she begins: the way to the next key starts when the hold is over
+                wait = rows[0].pop("hold")
+                if rows[1].get("at", 0) <= rows[0].get("at", 0) + wait:
+                    raise Wrong(f"{Path(file).name}: the first drawing stays until picture {rows[0].get('at', 0) + wait} (\"hold\": {wait}), but the second comes on {rows[1].get('at', 0)}. All pictures count from the start of the take")
+                rows[0]["at"] = rows[0].get("at", 0) + wait
+        return c
+    except FileNotFoundError:
+        raise Wrong(f"there is no {file}")
+    except json.JSONDecodeError as e:
+        raise Wrong(f"{file}, line {e.lineno}: {e.msg}. Often it is a comma too many or too few on the line before")
+
+
+# ---------------------------------------------------------------- the check
+def is_pose(c):
+    """One drawing that is held: a pose, not a movement."""
+    return len(c.get("drawings", ())) == 1
+
+
+def arrival(rows):
+    for word in ("contact", "over", "extreme"):
+        for r in rows:
+            if r["is"] == word:
+                return r["at"]
+    return rows[-1]["at"]
+
+
+def strokes(c):
+    """A chart of several movements in a row ("set_down+24+reach_take") as charts of one movement each. Every "rest" ends one, its "hold" is the pause."""
+    kinds = [k for k in str(c["kind"]).split("+") if not k.strip().isdigit()]
+    rows, out, first = c["drawings"], [], 0
+    ends = [i for i, r in enumerate(rows) if r.get("is") == "rest"]
+    if len(ends) != len(kinds):
+        raise Wrong(f"\"kind\" {c['kind']!r} names {len(kinds)} movements, but {len(ends)} drawings are \"rest\". Each movement ends with one")
+    for k, i in zip(kinds, ends):
+        part = [dict(r) for r in rows[first:i + 1]]
+        if first:
+            part[0] = {**{x: v for x, v in part[0].items() if x != "hold"}, "is": "start", "at": part[0]["at"] + part[0].get("hold", 0)}
+        a, z = part[0]["at"], part[-1]["at"]
+        out.append({**{x: v for x, v in c.items() if x != "contacts"}, "kind": k.strip(), "drawings": part,
+                    "contacts": [{**x, "at": max(x["at"], a), "until": min(x.get("until", x["at"]), z)} for x in c.get("contacts", ()) if x["at"] <= z and x.get("until", x["at"]) >= a]})
+        first = i
+    return out
+
+
+def check(c, made=None):
+    """What is wrong with a chart, in words. made: points of the finished take, to test path, weight and slipping."""
+    if "+" in str(c.get("kind", "")) and c.get("drawings") and all(isinstance(r.get("at"), (int, float)) for r in c["drawings"]):
+        try:
+            parts = strokes(c)
+        except Wrong as e:
+            return [str(e)]
+        if made and "still" in made and any(0 <= q["drawings"][-1]["at"] - made["still"][0] <= 16 for q in parts[:-1]):
+            made = {k: v for k, v in made.items() if k not in ("still", "after")}      # the pause after it is meant
+        only = {k: v for k, v in (made or {}).items() if k not in ("still", "after", "largest", "trunk", "card", "hang", "sunk")} or None      # these are measured once, over the whole
+        return list(dict.fromkeys(b if b.startswith(("'because'", "'leaves'", "no field", "\"seen\"")) else f"{q['kind']}: {b}" for i, q in enumerate(parts) for b in check(q, only if i else made)))
+    bad = []
+    say = bad.append
+    for k in sorted(set(c) - FIELDS):
+        say(f"no field is called {k!r}. There are: {', '.join(sorted(FIELDS))}")
+    for k in sorted(set(c.get("seen") or {}) - set(SEEN)):
+        say(f"\"seen\" knows no {k!r}. It knows: {', '.join(SEEN)}")
+    rows = c.get("drawings") or []
+    if ("walk" in c or "run" in c) and not rows:
+        return bad + [f"{k} is empty" for k in ("because", "leaves") if not c.get(k)]
+    if not rows or "who" not in c:
+        return bad + ["a chart needs \"who\" and \"drawings\""]
+    for i, r in enumerate(rows):
+        for k in sorted(set(r) - ROW):
+            say(f"drawing {i + 1}: no field is called {k!r}. There are: {', '.join(sorted(ROW))}")
+        if r.get("is") not in KEYS + WAYS:
+            say(f"drawing {i + 1}: \"is\" must be one of {', '.join(KEYS + WAYS)}")
+        if not isinstance(r.get("at"), (int, float)):
+            say(f"drawing {i + 1}: \"at\" (the picture on which it appears) is missing")
+        if r.get("is") in WAYS and "share" not in r and "curves" not in c:
+            say(f"drawing {i + 1} at {r.get('at')}: \"share\" is missing: how much of the way to the next key is done, 0 to 1")
+        if str(r.get("name", "")).isupper():
+            say(f"drawing {i + 1} at {r.get('at')}: answer the question in \"name\"")
+    if bad:
+        return bad
+    at = [r["at"] for r in rows]
+    if any(b <= a for a, b in zip(at, at[1:])):
+        return ["the pictures in \"at\" must rise from drawing to drawing"]
+    for side in ("left", "right"):
+        deep = [q for q in (made or {}).get("sunk", ()) if q[1] == side]
+        if deep and not str((c.get("without") or {}).get("sunk", "")).strip():
+            t, _, share = max(deep, key=lambda q: q[2])
+            say(f"the {side} hand is inside the body on {len(deep)} drawings, on picture {t} {share * 100:.0f} percent of it. Bring it further out: \"off\": [side, forward, up] in metres")
+    if is_pose(c):
+        return bad
+    for k in ("because", "leaves"):
+        if not str(c.get(k, "")).strip():
+            say(f"{k!r} is empty. " + ("What makes the person move? A cause the viewer can see or hear" if k == "because" else "What is different afterwards? The next shot begins with it"))
+    kind, known, without, lim = c.get("kind"), table(), c.get("without") or {}, limits_()
+    meant = lambda k: str(without.get(k, "")).strip()
+    if kind not in known and kind not in ("wheel", "machine", "other"):
+        say(f"\"kind\" {kind!r} is not in the table. There are: {', '.join(known)}, or wheel, machine, other")
+    words = set(c.get("follows") or {}) | set(c.get("stops") or {}) | {c.get("leads")}
+    for k in sorted(str(w) for w in words - set(PARTS) - {None}):
+        say(f"no part is called {k!r}. There are: {', '.join(PARTS)}")
+    if not c.get("leads") and kind not in EVEN:
+        say("\"leads\" is missing: which part goes first?")
+    keys = [i for i, r in enumerate(rows) if r["is"] in KEYS]
+    if not keys or keys[0] != 0 or keys[-1] != len(rows) - 1:
+        return bad + ["the first and the last drawing must be keys (start ... rest)"]
+    steps_seen = []
+    for a, b in zip(keys, keys[1:]):
+        way, first, last = rows[a + 1:b], rows[a], rows[b]
+        where, long = f"way from {first['at']} to {last['at']}", last["at"] - first["at"]
+        downs = [r for r in way if r["is"] == "breakdown"]
+        if long > (lim["breakdown_settle"] if first["is"] in ("over", "extreme", "contact") and last["is"] == "rest" else lim["breakdown"]) and not downs and kind not in EVEN and "curves" not in c:
+            say(f"{where}: {long} pictures and no breakdown. Add the drawing that says what is ahead and what drags")
+        for r in downs:
+            if .45 <= r.get("share", 0) <= .55 and "pose" not in r and not str(r.get("name", "")).strip():
+                say(f"{where}: the breakdown lies exactly in the middle and says nothing in \"name\". A breakdown is not the middle of two keys")
+        if "curves" in c:
+            continue
+        s = [0.] + [r["share"] for r in way] + [1.]
+        if any(y <= x for x, y in zip(s, s[1:])):
+            say(f"{where}: the shares do not rise: {s[1:-1]}")
+            continue
+        d = [y - x for x, y in zip(s, s[1:])]
+        if len(d) > 2 and max(d) - min(d) < .03 and kind not in EVEN:
+            say(f"{where}: all steps are equal ({d[0]:.2f}). Bodies start and stop, only machines go evenly")
+        if len(d) > 2:
+            steps_seen.append(tuple(round(x, 2) for x in d))
+        if len(d) > 2 and kind not in STRIKES + HEIGHT + EVEN and not meant("neighbours"):
+            i = max(range(len(d)), key=lambda j: d[j])
+            near = [d[j] / d[i] for j in (i - 1, i + 1) if 0 <= j < len(d)]
+            if max(near) < lim["neighbours"]:
+                say(f"{where}: one big step ({d[i]:.2f} of the way) between small ones. The drawings before and after the fastest one move nearly as far: share it out")
+        if kind in STRIKES and last["is"] == "contact" and len(d) > 1:
+            t = [r["at"] for r in [first] + way + [last]]
+            speed = [x / (q - p) for x, p, q in zip(d, t, t[1:])]
+            if speed[-1] < max(speed) - 1e-6:
+                say(f"{where}: a {kind} is fastest when it arrives, here the last step is not the fastest. What brakes looks like a feather")
+    if len(steps_seen) > 2 and len(set(steps_seen)) == 1 and kind not in EVEN:
+        say("every way has the same steps. A blow, a slow reach and a settling do not have the same spacing")
+    for k in ("follows", "stops"):
+        v = c.get(k) or {}
+        if k == "follows" and len(v) < 2 and kind in known and len(parts_of(known[kind]["follows"])) > 1:
+            say("\"follows\" is missing or too short: which parts come later, and how many pictures?")
+        elif len(v) >= 3 and len(set(v.values())) < 3 and kind not in EVEN:
+            say(f"{k!r}: less than three different numbers. Not everything {'starts' if k == 'follows' else 'stops'} at the same time")
+    names = [r["is"] for r in rows]
+    if "windup" not in names and not str(without.get("windup", "")).strip() and kind not in NO_WINDUP:
+        say("no windup, and \"without\" does not say why. Before a movement the body goes a little the other way")
+    if kind in known:
+        wind, tail = float(known[kind]["windup_pictures"] or 0), float(known[kind]["settle_pictures"] or 0)
+        up = next((i for i, r in enumerate(rows) if r["is"] == "windup"), None)
+        if up and rows[up]["at"] - at[0] < lim["windup"] * wind and not meant("windup"):
+            say(f"the preparation lasts {rows[up]['at'] - at[0]} pictures, usual are {wind:.0f} for a {kind}. Give the body time to go the other way, or say why not: \"without\": {{\"windup\": \"...\"}}")
+        if tail and rows[-1]["at"] - arrival(rows) < lim["tail"] * tail and not meant("tail"):
+            say(f"dead stop: {rows[-1]['at'] - arrival(rows)} pictures between the arrival and the rest, usual are {tail:.0f} for a {kind}. Go a little too far (\"over\"), then come back in three to five drawings. Or say why not: \"without\": {{\"tail\": \"...\"}}")
+    steps = [b - a for a, b, r in zip(at, at[1:], rows) if not r.get("hold")]
+    odd = sum(1 for i, x in enumerate(steps) if 0 < i < len(steps) - 1 and x != steps[i - 1] and x != steps[i + 1])
+    if odd > lim["odd_holds"] and not meant("holds"):
+        say(f"drawings on ones, twos and threes in disorder ({odd} times). Twos means twos; ones only for a whole fast stretch")
+    if made and made.get("still", (0, 0))[1] > lim["still"] and kind in TRUNK and kind not in EVEN and not meant("tail"):
+        say(f"dead stop: in the 16 pictures after the largest step (it ends on {made['still'][0]}) nothing new comes for {made['still'][1]} pictures. Professionals: 1 or 2. Go too far, come back, and let head, other arm, hands and hair arrive later, smaller and smaller")
+    if made and made.get("after", 9) < lim["after"] and kind in TRUNK and kind not in STRIKES + HEIGHT + EVEN + ("startled",) and not meant("tail"):
+        say(f"it arrives and is dead: after the largest step only {made['after']:.1f} times as much changes as in that step. Let the fast part come early and the rest arrive in many smaller and smaller steps. Do not add a wobble at the end")
+    if made and made.get("largest", 0) > lim["largest"] and kind in TRUNK and kind not in STRIKES + HEIGHT + EVEN and not meant("neighbours"):
+        say(f"one jump: a single step makes {made['largest'] * 100:.0f} percent of the whole change (professionals 13). Share it out over its neighbours")
+    if made and kind in TRUNK and made.get("trunk", 99) < lim["trunk"] and not meant("trunk"):
+        say(f"the trunk stands still: hips, chest and shoulders turn at most {made['trunk']:.1f} degrees in the whole movement. Give the poses \"spine\" (bend, twist, lean) and \"hips\"")
+    for a, b, far in (made or {}).get("card", ()):
+        if not meant("card"):
+            say(f"picture {a} to {b}: the whole person travels {far:.2f} heads and nothing in the body changes. That is a paper figure that is pushed")
+    if (made or {}).get("hang") and not c.get("things") and "air" not in c and kind not in HEIGHT + ("run", "jump") and not meant("hang"):
+        t, z = max(made["hang"], key=lambda q: q[1])
+        say(f"nobody stands: on {len(made['hang'])} drawings, for example picture {t}, the lowest point of the body is {z * 100:.0f} cm over the ground. A foot that carries has \"to\" on the floor, or let the hips come down")
+    if kind in HEIGHT or any(x.get("part") == "body" for x in c.get("contacts", ())):
+        hit = [r["at"] for r in rows if r["is"] == "contact"]
+        if not hit and "contact" not in without:
+            say(f"a {kind} needs a drawing that is \"contact\"")
+        if hit and not any(r["is"] in ("over", "extreme") and 1 <= r["at"] - hit[0] <= 8 for r in rows) and "over" not in without:
+            say(f"after the contact at {hit[0]} nothing gives way. Add \"over\" 2 to 6 pictures later: knees, elbows, back or the ground must take the weight")
+    last = rows[-1]
+    if last["is"] != "rest":
+        say("the last drawing must be \"rest\"")
+    elif last.get("hold", 0) < lim["hold"] and "rest" not in without and kind not in EVEN:
+        say("\"rest\" needs \"hold\" of at least 12 pictures, or the eye cannot read where the movement ended")
+    body = [v for k, v in (c.get("stops") or {}).items() if k not in ("hair", "cloth")]
+    if body and last["at"] < arrival(rows) + max(body):
+        say(f"\"rest\" at {last['at']} comes before the last part stops: arrival {arrival(rows)} + {max(body)}")
+    if kind in known:
+        lo, hi = int(known[kind]["pictures_min"]), int(known[kind]["pictures_max"])
+        if not lo <= last["at"] - at[0] <= hi and "length" not in without and kind not in EVEN:
+            say(f"{last['at'] - at[0]} pictures from start to rest. A {kind} takes {lo} to {hi} (movement-table.csv). If this is meant, say why: \"without\": {{\"length\": \"...\"}}")
+        slow = [(r["at"], q["at"]) for r, q in zip(rows, rows[1:]) if q["at"] - r["at"] > 2 and not r.get("hold")]
+        if slow and "drawings" not in without:
+            say(f"no new drawing for more than 2 pictures inside the movement: {', '.join(f'{p} to {q}' for p, q in slow[:4])}. If it is a rest on purpose, give the drawing a \"hold\"")
+    points = [(r["at"], r.get("points") or (made or {}).get(str(r["at"])), r) for r in rows]
+    points = [q for q in points if q[1]]
+    for (t0, p, _), (t1, q, r) in zip(points, points[1:]):
+        for part in ("head", "chest", "hips"):
+            if part in p and part in q and math.dist(p[part], q[part]) > lim["jump"] * (1.3 if t1 - t0 == 1 else 1) and not r.get("smear"):
+                say(f"picture {t0} to {t1}: the {part} jumps {math.dist(p[part], q[part]):.1f} heads in one step. Add drawings between, or \"smear\": true if it is stretched on purpose")
+    for x in c.get("contacts", ()):
+        until = x.get("until", x["at"])
+        on = [(t, q[x["part"]]) for t, q, _ in points if x["at"] <= t <= until and x.get("part") in q]
+        gone = max((math.dist(on[0][1], v) for _, v in on), default=0)
+        if gone > lim["slip"] and not x.get("slides"):
+            say(f"the {x['part']} is on the {x.get('on', 'ground')} from {x['at']} to {until}, but moves {gone:.2f} heads in that time. If it slides on purpose: \"slides\": true")
+    air = (made or {}).get("air")
+    if air and air["down"] and air["push"] > lim["thrown"]:
+        say(f"in the air from {c['air'][0]} to {c['air'][1]}: from this height a body needs about {air['needs']} pictures. Now it looks thrown down")
+    return bad
+
+
+# ---------------------------------------------------------------- a new chart
+LENGTHS = ("s", "c", "z", "hsL", "hcL", "hzL", "hsR", "hcR", "hzR", "fsL", "fcL", "fzL", "fsR", "fcR", "fzR")
+
+
+def shelf(name=None):
+    """Finished movements, scripts/stage/movements: a table of joint curves that fits every body. A part of one that can stand alone has a name too. (movement, first, last picture)"""
+    all_ = {}
+    for f in sorted((HERE / "stage" / "movements").glob("*.json")):
+        m = json.loads(f.read_text(encoding="utf-8"))
+        all_[m["name"]] = m, m["first"], m["draw"][-1]
+        all_.update({k: (m, *v) for k, v in m.get("alone", {}).items()})
+    if name is None:
+        return all_
+    if name not in all_:
+        raise Wrong(f"no finished movement is called {name!r}. There are: {'; '.join(all_)}")
+    return all_[name]
+
+
+def _finished(name, who, height):
+    """A chart from the shelf. Lengths grow with the leg, and the time with its square root: a tall person falls longer."""
+    m, a, z = shelf(name)
+    slower = round(math.sqrt(max(.5, height * (.547 if height > 1.5 else .5) / m["leg"])), 2)
+    draw, rows, at, end = m["draw"], [], 0, round((z - a) * slower)
+    while at < end:                                            # ones where the movement is on ones, twos where it settles, also when it takes longer
+        rows.append({"at": at, "is": "between"})
+        t = a + at / slower
+        k = min(range(len(draw) - 1), key=lambda i: abs(draw[i] - t))
+        at += min(2, draw[k + 1] - draw[k])
+    rows.append({"at": end, "is": "between"})
+    for name_, t in m["marks"].items():
+        if a <= t <= z:
+            min(rows, key=lambda r: abs(r["at"] - (t - a) * slower)).setdefault("name", name_)
+    rows[0]["is"], rows[-1]["is"], rows[-1]["hold"] = "start", "rest", 24
+    lands = [r for r in rows if "land" in r.get("name", "")]
+    if len(lands) > 1:                                         # the first thing that lands is the contact, with the last one the body has given way
+        lands[0]["is"], lands[-1]["is"] = "contact", "over"
+    return dict(who=who, kind=m.get("kind", "trip") if len(lands) > 1 else "lean", because="", leaves="", leads=m.get("leads", "foot"), follows=m.get("follows", {"hips": 1, "chest": 2, "hand": 3}), curves={"movement": m["name"], "from": a, "slower": slower},
+                seen={"looks": m.get("looks", 80), "high": 1.0}, without={k: "a finished movement from the shelf, tested as a whole" for k in ("windup", "tail", "length", "breakdown")}, drawings=rows)
+
+
+def new(kind, who, height=1.7):
+    """Drawings, spacing and order of parts as the table has them. The animator changes what this moment needs."""
+    if kind == "bend":
+        import bend
+        return bend.form(who)
+    if "+" in kind and kind not in shelf():
+        return _row(kind, who, height)
+    if kind == "pose":
+        return dict(who=who, kind="pose", seen={"looks": 40, "high": 1.4}, drawings=[{"at": 0, "is": "rest", "name": "", "pose": {"pose": "stand"}}])
+    if kind in shelf():
+        return _finished(kind, who, height)
+    if kind == "walk":
+        return dict(who=who, kind="walk", because="", leaves="", seen={"looks": 80, "high": 1.4}, walk={"mood": "calm", "way": [[0, 0], [0, -4]], "stop": True})
+    if kind == "run":
+        return dict(who=who, kind="run", because="", leaves="", leads="hips", follows={"hips": 1, "chest": 2, "hand": 3}, seen={"looks": 80, "high": 1.4}, run={"for": 72, "on": 2, "phase": 0})
+    k = table().get({"walk from standing": "walk"}.get(kind, kind))
+    if not k:
+        raise Wrong(f"no kind is called {kind!r}. There are: pose, {', '.join(table())}. Finished movements: {'; '.join(shelf())}")
+    if kind == "walk from standing":
+        return _walk(who, k)
+    n = lambda q: int(float(k[q] or 0))
+    wind, act, settle, over = n("windup_pictures"), n("action_pictures"), n("settle_pictures"), float(k["over"] or 0)
+    shares = [float(x) for x in k["shares"].split()]
+    words = [w.strip() for w in (k.get("keys") or "").split("/")]
+    follows = parts_of(k["follows"])
+    c = dict(who=who, kind=kind, because="", leaves="", leads=k["leads"], follows=follows)
+    rows, t, free = [{"at": 0, "is": "start", "name": words[0] if words else "", "pose": {"pose": "stand"}}], 0, kind in EVEN
+    if wind:
+        for q in range(2, wind, 2):
+            rows.append({"at": q, "is": "between", "share": round(.5 - .5 * math.cos(math.pi * q / wind), 2)})
+        if wind > 6:
+            rows[1 + (len(rows) - 1) // 2].update({"is": "breakdown", "name": "WHAT GOES BACK FIRST?"})
+        t = wind
+        rows.append({"at": t, "is": "windup", "share": -.12, "name": words[1] if len(words) > 1 else "a little the other way"})
+    m = len(shares) + 1
+    middle = min(range(len(shares)), key=lambda i: abs(shares[i] - .36)) if shares and not free else -1
+    even_ = lambda x: 2 * round(x / 2) if str(k["on"]).strip() == "2" else round(x)      # on twos means on twos
+    for i, s in enumerate(shares):
+        r = {"at": t + even_(act * (i + 1) / m), "is": "between", "share": s}
+        if i == middle:
+            r.update({"is": "breakdown", "name": "WHAT IS AHEAD, WHAT DRAGS?"})
+        rows.append(r)
+    t += act
+    land = t
+    if kind in STRIKES + HEIGHT:
+        rows += [{"at": t, "is": "contact", "name": "", "pose": {}}, {"at": t + 2, "is": "between", "share": .65}, {"at": t + 4, "is": "over", "name": "what gives way?", "pose": {}}]
+        t, settle = t + 4, max(6, settle - 4)
+    elif kind in ("reach_take", "set_down"):
+        rows.append({"at": t, "is": "contact", "name": "the hand is on the thing, the fingers close" if kind == "reach_take" else "the thing stands, the fingers open", "pose": {}})
+    elif over and settle:
+        rows.append({"at": t, "is": "over", "share": round(1 + over, 2), "name": "a little too far"})
+    way = []
+    for q in range(2, settle, 2):
+        way.append({"at": t + q, "is": "between", "share": round(1 - (1 - q / settle) ** 1.8, 2)})
+    if settle > 10 and way:
+        way[len(way) // 3].update({"is": "breakdown", "name": "WHAT IS STILL ON ITS WAY?"})
+    rows += way
+    t += settle
+    rows.append({"at": t, "is": "rest", "name": words[-1] if words else "", "hold": max(12, n("rest_after")), "pose": {}})
+    if len(set(follows.values())) > 1:
+        c["stops"] = {p: min(max(0, v), t - land) if p not in ("hair", "cloth") else max(0, v) for p, v in follows.items()}
+    if not wind and kind not in NO_WINDUP:
+        c["without"] = {"windup": ""}
+    c["seen"] = {"looks": 40, "high": 1.4}
+    seen, c["drawings"] = set(), []
+    for r in rows:                                             # never two on the same picture; a key wins
+        if r["at"] in seen:
+            i = [x["at"] for x in c["drawings"]].index(r["at"])
+            c["drawings"][i] = r if r["is"] in KEYS else c["drawings"][i]
+        else:
+            c["drawings"].append(r)
+            seen.add(r["at"])
+    return c
+
+
+def _row(kinds, who, height):
+    """Several movements in a row, in one chart: the rest of one is the start of the next. A number between them is the pause in pictures."""
+    c, pause, names = None, None, []
+    for k in (x.strip() for x in kinds.split("+")):
+        if k.isdigit():
+            pause = int(k)
+            continue
+        q = new(k, who, height)
+        if len(q.get("drawings") or []) < 2 or "curves" in q:
+            raise Wrong(f"{k!r} cannot stand in a row of movements: a walk, a held pose or a finished movement is a take of its own. Let the next take begin with the pose in which this one ends")
+        names.append(k)
+        if c is None:
+            c = q
+            continue
+        end = c["drawings"][-1]
+        end["hold"] = max(12, 2 * round(pause / 2)) if pause is not None else end.get("hold", 12)
+        begin, pause = end["at"] + end["hold"], None
+        c["drawings"] += [{**r, "at": r["at"] + begin} for r in q["drawings"][1:]]
+        c["without"] = {**c.get("without", {}), **q.get("without", {})}
+        if not c["without"]:
+            del c["without"]
+    c["kind"] = "+".join(x.strip() for x in kinds.split("+"))
+    return c
+
+
+def _walk(who, k, rounds=2, step=12):
+    """From standing, some rounds of two steps, and to a stop. The way over the ground comes by itself: the foot that carries does not slide."""
+    def way(a, b):
+        return [{"at": t, "is": "between", "share": round((t - a) / (b - a), 3)} for t in range(a + 2, b, 2)]
+    first, last = 14, 14 + 2 * step * rounds
+    follows = parts_of(k["follows"])
+    return dict(who=who, kind="walk", because="", leaves="", leads="hips", follows=follows, stops={p: v if p in ("hair", "cloth") else 0 for p, v in follows.items()}, seen={"looks": 80, "high": 1.4},
+                note=f"phase 0: the left heel lands, .5: the right one. One round (phase 1) is two steps, {2 * step} pictures. For a longer way: a larger phase and later pictures",
+                drawings=[{"at": 0, "is": "start", "name": "stands, the weight goes forward", "pose": {"pose": "stand"}}] + way(0, first)
+                + [{"at": first, "is": "contact", "name": "the first heel lands", "pose": {"pose": "walk", "phase": 0}}] + way(first, last)
+                + [{"at": last, "is": "contact", "name": "the last heel lands", "pose": {"pose": "walk", "phase": rounds}}] + way(last, last + 12)
+                + [{"at": last + 12, "is": "rest", "name": "the other foot comes beside it", "hold": 12, "pose": {"pose": "stand", "stays": "left foot"}}])
+
+
+def text(c):
+    """JSON with one line for each drawing, so that a person can read and change it."""
+    one = lambda v: json.dumps(v, ensure_ascii=False)
+    return "{" + ",\n ".join(f'"{k}": {one(v)}' for k, v in c.items() if k != "drawings") + (',\n "drawings": [\n  ' + ",\n  ".join(one(r) for r in c["drawings"]) + "]}\n" if "drawings" in c else "}\n")
+
+
+# ---------------------------------------------------------------- the exposure sheet
+def sheet(c):
+    rows, stops = c["drawings"], c.get("stops") or {}
+    parts = [p for p in [c.get("leads")] + [p for p in PARTS if p in (c.get("follows") or {}) and p != c.get("leads")] if p]
+    go = {p: rows[0]["at"] + (c.get("follows") or {}).get(p, 0) for p in parts}
+    end = {p: arrival(rows) + stops.get(p, 0) for p in parts}
+    out = ["picture  drawing  way      " + "".join(f"{p:<6}" for p in parts) + "what"]
+    for f in range(int(rows[0]["at"]), int(max(rows[-1]["at"], *end.values(), 0)) + 3):
+        i = max(j for j, r in enumerate(rows) if r["at"] <= f)
+        r, here = rows[i], rows[i]["at"] == f
+        share = "" if not here else r["is"] if r["is"] in KEYS else f"{r.get('share', 0):.2f}" + (" B" if r["is"] == "breakdown" else "")
+        out.append(f"{f:>5}    {i + 1 if here else '|':>4}    {share:<9}" + "".join(f"{'|' if go[p] <= f <= end[p] else '.':<6}" for p in parts) + (r.get("name", "") if here else ""))
+    return "\n".join(q.rstrip() for q in out)
+
+
+# ---------------------------------------------------------------- the machine draws
+def stage():
+    sys.path[:0] = [p for p in (str(HERE / "stage"), str(HERE.parent / "assets" / "kit")) if p not in sys.path]
+    import turn
+    turn.take()
+    import stage as G, clothes, body, move
+    if not hasattr(G.Scene, "first_body"):                     # every body learns first how its own hand rests and how thick its cloth is: then grey test, walk and ink have the same hands
+        import wardrobe
+        G.Scene.first_body = G.Scene.body
+
+        def with_hands(self, *a, **k):
+            b = self.first_body(*a, **k)
+            wardrobe.at_rest(b)
+            b.cloth = .013
+            return b
+        G.Scene.body = with_hands
+    return G, clothes, body, move
+
+
+WALK = {"mood", "way", "at", "on", "until", "stop", "first", "changes", "steps", "gap", "more"}
+
+
+def walked(c, home):
+    """A walk is one line of a chart: a mood and a way over the floor. Steps, weight, arms, drawings and contacts follow from it (scripts/stage/walks.py). {who: the walk}"""
+    out = {}
+    for q in [c] + list(c.get("and", ())):
+        if "walk" not in q:
+            continue
+        G, _, _, _ = stage()
+        import walks
+        w, look = dict(q["walk"]), load(home / "cast" / f"{q['who']}.json").get("body", {})
+        if set(w) - WALK:
+            raise Wrong(f"a walk knows no {', '.join(sorted(set(w) - WALK))}. It knows: {', '.join(sorted(WALK))}")
+        spec = {**q.get("always", {}), **_who(q["who"], look), "name": q["who"], "pose": "stand"}
+        body = G.Scene(dict(people=[spec]), _measured({q["who"]: {"body": look}})).body(spec)
+        on, stop, until, changes = w.pop("on", 2), w.pop("stop", False), w.pop("until", None), [tuple(x) for x in w.pop("changes", ())]
+        w = {"at": 4, **w, "way": [tuple(x) for x in w.get("way", ((0, 0), (0, -4)))]}
+        long = sum(math.dist(a, b) for a, b in zip(w["way"], w["way"][1:]))
+        go = lambda more=(), end=600, **own: walks.Walk(body, until=end, changes=changes + list(more), **{**w, **own})
+        try:
+            if stop is True:                                   # arrives exactly at the end of the way: the first step begins a little behind its start
+                free = go(end=int(24 * (long / .5 + 3)))
+                near = min(free.steps, key=lambda x: abs(x["far"] - long + .3))
+                stop = near["lands"]
+                far = go([(stop, "stop")], stop + 60).steps[-1]["far"]
+                w["gap"] = w.get("gap", 0) + far - long
+            more = [(int(stop), "stop")] if stop else []
+            if until is None:
+                until = go(more, int(stop) + 60).steps[-1]["lands"] + 14 if stop else 72
+            it = go(more, int(until) + int(until) % 2)
+        except SystemExit as e:
+            raise Wrong(str(e))
+        made = it.chart(q["who"], on=on)
+        for k in ("drawings", "contacts", "leads", "follows", "stops"):
+            q.setdefault(k, made[k])
+        out[q["who"]] = it
+    return out
+
+
+def make(file, quick=False):
+    import numpy as np
+    c, file = load(file), Path(file).resolve()
+    home, name = file.parent.parent, file.stem
+    all_, ways = [c] + list(c.get("and", ())), walked(c, home)
+    bad = [b for q in all_ for b in check(q)]
+    if bad:
+        print(f"LOOK {file.name}: not drawn yet")
+        for b in bad:
+            print("  -", b)
+        return 1
+    G, D, B, M = stage()
+    import spots
+    looks = {}
+    for q in all_:
+        p = home / "cast" / f"{q['who']}.json"
+        if not p.exists():
+            raise Wrong(f"{p} is missing: what {q['who']} looks like (systems/3-body.md)")
+        looks[q["who"]] = load(p)
+    import person_words
+    if (bad := [x for w, look in looks.items() for x in person_words.wrong(look, f"cast/{w}.json")]):
+        raise Wrong("\n  ".join(bad))
+    who = [q["who"] for q in all_]
+    v = {**SEEN, **(c.get("seen") or {})}
+    a, mid = math.radians(-float(v["looks"])), np.array(v["at"], float)
+    aim = mid + np.array([0, 0, float(v["tall"])])
+    eye = mid + np.array([math.sin(a) * v["away"], -math.cos(a) * v["away"], v["high"]])
+    things = c.get("things", [])
+    if isinstance(things, str):                                # furniture that several takes share
+        things = load(home / "stage" / f"{things}.json")
+    named = spots.Spots(c, name, home, eye, aim, mid, G.R.camera(tuple(eye), tuple(aim), (1000, 1000), wide=2.), things)
+    try:
+        for q in all_:                                         # "to": "thing:tray" becomes a point of the room
+            q["always"] = named.fill(q.get("always", {}))
+            for r in q["drawings"]:
+                if r.get("pose"):
+                    r["pose"] = named.fill(r["pose"], r["at"])
+    except spots.NoSpot as e:
+        raise Wrong(f"{file.name}: {e}")
+    room = dict(things=[{k: x for k, x in q.items() if k not in ("colour", "front")} for q in things], camera=dict(at=tuple(eye), to=tuple(aim)), light=v["light"] or dict(sun="left front", height=50))
+    if quick:
+        looks = {w: _simple(x) for w, x in looks.items()}
+    specs, cast = [{**q.get("always", {}), **_who(w, looks[w].get("body", {})), "name": w} for w, q in zip(who, all_)], _measured(looks)
+    first = [{**s, **next((r["pose"] for r in q["drawings"] if r.get("pose")), {"pose": "stand"})} for s, q in zip(specs, all_)]
+    base = G.Scene(dict(room, people=first), cast)
+    base.build(first)
+    if base.words:
+        raise Wrong("; ".join(str(w) for w in base.words))
+    names, people, never, small = list(base.names), {}, [], []
+
+    def joints(q, n, p, at):
+        """Said for a little too far, refused for what nobody can do."""
+        for x in G.limits.broken(p, 1.5):
+            if x[4] <= limits_()["joint"] or str((q.get("without") or {}).get("joints", "")).strip():
+                small.append((x[4], f"{n}, picture {at:.0f}: {x[5]}"))
+            else:
+                never.append(f"{n}, picture {at:.0f}: {x[5]}. Nobody can do that. {'Leave out \"palm\" or \"fingers\": then the hand turns as it is comfortable. Or bring' if x[1] in ('bend', 'side', 'forearm', 'turn') else 'Bring'} the goal nearer, let the trunk help, or choose another pose")
+    for n, q, s in zip(names, all_, specs):
+        if "curves" in q or "walk" in q:
+            people[n] = _Curved(base.people[n], q["curves"], np) if "curves" in q else _Walked(base.people[n], ways[q["who"]], np)
+            continue
+        poses = [r for r in q["drawings"] if r.get("pose")]
+        if len(poses) < 2:
+            if len(q["drawings"]) > 1:
+                raise Wrong(f"{file.name}: a movement needs a \"pose\" in at least two drawings (or \"curves\")")
+            people[n] = base.people[n]
+            if hasattr(people[n].b, "goal"):
+                joints(q, n, people[n], q["drawings"][0]["at"])
+            continue
+        lag = [abs(x) for p, x in (q.get("follows") or {}).items() if p in ("head", "chest", "hips", "arm", "hand")]
+        lead = {"hips": "hips", "foot": "hips", "chest": "chest", "arm": "chest", "hand": "chest", "head": "head", "eyes": "head"}.get(q.get("leads"), "hips")
+        moves, before = [], {}
+        for r in poses:
+            p = {**before, **r["pose"]} if "pose" not in r["pose"] else dict(r["pose"])      # what is not named stays as it was
+            before = {k: x for k, x in p.items() if k not in ("stays", "hold", "stop", "late", "overlap", "first")}
+            moves.append({"first": lead, **({"overlap": min(8, max(lag))} if lag else {}), **({"stop": True} if r["is"] in ("start", "rest") or r.get("hold") else {}), **p, "frame": r["at"]})
+        m = M.Move(base.body(s), {**s, "moves": moves}, camera=eye, others={k: x for k, x in base.people.items() if k != n})
+        if q.get("begins"):
+            _begins(m, q, home, base.people[n], M, np)
+        for k in m.keys[1 if q.get("begins") else 0:]:
+            if hasattr(m.b, "goal") and not k["dense"]:
+                joints(q, n, k["p"], k["frame"])
+        m.free_feet = bool(c.get("air")) or any(k in HEIGHT + ("run", "jump", "trip", "hit", "get_up") for k in q["kind"].split("+"))
+        _beyond(m, q["drawings"], M, np)
+        people[n] = m
+    if never and not quick:
+        print(f"LOOK {name}: not drawn")
+        for b in never:
+            print("  -", b)
+        return 1
+    union = sorted({r["at"] for q in all_ for r in q["drawings"]})
+    late = list(range(union[-1] + 2, union[-1] + _Swing.LONG + 1, 2)) if len(union) > 1 else []
+    got = {}
+    for n, q in zip(names, all_):
+        m = people[n]
+        when = _times(m, q["drawings"], np) if isinstance(m, M.Move) else {t: t for t in union}
+        ts = sorted(when)
+        if isinstance(m, M.Move):
+            m = people[n] = _Swing(m, when, q, B, np) if q["kind"] not in EVEN and not q.get("air") else _Still(m, when, np)
+        got[n] = {t: m.at(t) if callable(getattr(m, "at", None)) else m for t in union + late}
+    about = _fly(c, got[names[0]], np)
+    hang = {n: _hanging(got[n], np) for n in names}
+    loose = lambda n: {k for k, x in (("hair", looks[who[names.index(n)]].get("hair", {}).get("style") in ("bob", "long", "tail")), ("skirt", (looks[who[names.index(n)]].get("bottom") or {}).get("kind") == "skirt" or (looks[who[names.index(n)]].get("top") or {}).get("kind") == "dress" or "coat" in looks[who[names.index(n)]])) if x}
+    went = lambda a, b: max(float(np.mean([np.linalg.norm(got[n][a].P[k] - got[n][b].P[k]) for k in ("head", "spine01", "lowerarm01.L", "lowerarm01.R", "wrist.L", "wrist.R")])) for n in names) / .23
+    tail = [t for t in late if went(t - 2, t) > limits_()["visible"] or any(np.linalg.norm(hang[n](t)[k]) > .003 for n in names for k in loose(n))]
+    tail = [t for t in late if tail and t <= tail[-1]]        # what comes after the arrival without anybody asking: arms, hands and head swing out, hair and cloth fall
+    every = union + tail
+    f0 = got[names[0]][union[0]]
+    cam = _camera(G, eye, aim, mid, [got[n][t] for n in names for t in every], f0, np)
+    area = cam["W"] * cam["H"]
+    scale = 1. if quick or area > 4e6 else 1.5 if area > 2.2e6 else 2.
+    big = dict(cam, W=int(cam["W"] * scale), H=int(cam["H"] * scale), f=cam["f"] * scale)
+    here = lambda P: G.R.project(cam, np.atleast_2d(P))[0]
+    o = here(mid)
+    tall = lambda p: float(np.linalg.norm(p.mesh()[p.b.marks["crown"]] - p.mesh()[p.b.marks["chin"]]))
+    size = {n: tall(got[n][union[0]]) * cam["f"] / float((mid - eye) @ np.array(cam["fwd"])) for n in names}
+    scale23 = round(.23 * cam["f"] / float((mid - eye) @ np.array(cam["fwd"])), 2)        # "head" in a take: 23 cm, the head of a grown-up. A child's head is smaller, and so the child is not too tall
+    out = dict(origin=[round(float(x), 1) for x in o[:2]], size=[cam["W"], cam["H"]], rough=bool(quick), people={w: dict(look=looks[w], head=scale23, tall=_height(looks[w]), rows=[], drawings=[]) for n, w in zip(names, who)})
+    sc = G.Scene(dict(room, people=first, things=[]), cast)
+    sc.build(first)
+    sc.look()
+    wear = {}
+    if not quick:                                              # the real drawing: cloth and hair with their own weight
+        import dressed
+        for n, w in zip(names, who):
+            try:
+                wear[n] = dressed.Wearer(looks[w], got[n][union[0]].b, *_clock(people[n], got[n], every, np), cam, side="right" if "right" in str((v["light"] or {}).get("sun", "")) else "left")
+            except dressed.Missing as e:
+                raise Wrong(f"cast/{w}.json: {e}")
+        ink = _drawn(dressed, wear, every, home / "takes" / "kept", name, G.turn.next_please)
+        for t in every:
+            for n, w in zip(names, who):
+                p = got[n][t]
+                q, down = {**ink[n, t], **D.places(p, p.mesh(), cam)}, _down(p)
+                q["head"], q["floor"] = scale23, [[round(float(z), 1) for z in here(np.array(x) * [1, 1, 0])[:2]] for x, on in down if on]
+                out["people"][w]["rows"].append(t)
+                out["people"][w]["drawings"].append(q)
+    for t in every if quick else ():
+        now = {n: got[n][t] for n in names}
+        sc.people, sc.things = now, []
+        geo = D.geometry(sc, dict(zip(names, (looks[w] for w in who))), {n: hang[n](t) for n in names})
+        buf, = G.shoot([big], sc.light, geo)
+        res = D.extract(sc, cam, buf, scale, size[names[0]], dict(zip(names, (looks[w] for w in who))))
+        for n, w in zip(names, who):
+            q, down = res[n], _down(now[n])
+            q["head"], q["floor"] = scale23, [[round(float(z), 1) for z in here(np.array(p) * [1, 1, 0])[:2]] for p, on in down if on]
+            out["people"][w]["rows"].append(t)
+            out["people"][w]["drawings"].append(q)
+        G.turn.next_please()
+    out["things"] = [_thing(G, q, cam, eye, got[names[0]][union[0]].P["root"], sc.light, np) for q in things if "colour" in q]
+    out["points"] = {w: {str(t): _points(got[n][t], here, o, size[n]) for t in every} for n, w in zip(names, who)}
+    out["lands"] = {w: _landings(people[n], union[-1], np) for n, w, q in zip(names, who, all_) if "walk" in q or "run" in q}
+    out["touch"] = {w: {str(t): _touch(got[n][t], here, o, scale23, eye, np) for t in every} for n, w in zip(names, who) if hasattr(got[n][every[0]], "touch")}
+    out["posture"] = {w: {str(t): _posture(got[n][t], np) for t in every} for n, w in zip(names, who)}
+    out["eye"] = round(float(eye[2]), 3)
+    out["air"], out["rest"], out["length"] = about, union[-1], max(every[-1] + 2, union[-1] + int(c["drawings"][-1].get("hold", 0)))
+    folder = home / "takes"
+    folder.mkdir(exist_ok=True)
+    whole(folder / f"{name}.json.gz", out)
+    B.keep(G.BODIES.values())
+    picture(out, folder / f"{name}.jpg")
+    if len(union) > 1:
+        clip(out, folder / f"{name}.mp4")
+    gone = {w: (np.subtract(out["points"][w][str(union[-1])]["hips"], out["points"][w][str(union[0])]["hips"]) * size[n] / scale23 * .23)[0] for n, w in zip(names, who)}
+    far = "".join(f". {w} goes {abs(x):.1f} m to the {'right' if x > 0 else 'left'}: {abs(x) * 1000:.0f} points in a place with HEAD 230" for w, x in gone.items() if abs(x) > .4)
+    bad = never + [b for n, q in zip(names, all_) for b in check(q, {**out["points"][q["who"]], "air": about, **_alive([got[n][t] for t in sorted({r["at"] for r in q["drawings"]} | set(tail))], sorted({r["at"] for r in q["drawings"]} | set(tail)), tail, size[n], here, np)})]
+    print(f"{'LOOK' if bad else 'OK'} {name}: {len(union) + len(tail)} drawings" + (f", the last {len(tail)} while arms, hair and cloth come to rest" if tail else "") + (" (ROUGH, run make before the film)" if quick else "") + far + f". Look at {folder / name}.jpg" + (" and .mp4" if len(union) > 1 else ""))
+    for b in bad:
+        print("  -", b)
+    for w, at in out["lands"].items():
+        print(f"  (feet of {w} land on {', '.join(map(str, at))}. In the storyboard: {{\"sound\": \"step\", \"at\": \"feet of {w}\"}}, and every step sounds)")
+    if any("walk" in q or "curves" in q for q in all_) and union[-1] > 0:
+        print(f'  (what this person does next: \"begins\": \"{name}\" in that chart, and the first drawing is the body as it is now)')
+    if small:                                                  # a few degrees past what most people can: no fault, but the place to look first
+        print(f"  (at the edge of what a body can, {len(small)} times, most of all {max(small)[1]}. Look at it large; if it looks comfortable, leave it)")
+    return int(bool(bad))
+
+
+def _drawn(dressed, wear, every, folder, name, turn):
+    """All drawings of a take. What was drawn before, by this run, a stopped one or another one that works beside it, is taken from the folder."""
+    store, out, others, begun, new, said, slow = dressed.Kept(folder), {}, [], time.time(), 0, time.time(), 0.
+    todo = len(every) * len(wear)
+
+    def tell(last=False):
+        nonlocal said
+        if (last or time.time() - said > 12) and (new or others):
+            left = (todo - len(out)) * (time.time() - begun) / max(new, 1)
+            print(f"  {len(out)} of {todo} drawings" + (f", about {left:.0f} s left" if not last else f", {new} of them new, {time.time() - begun:.0f} s")
+                  + (f". The last one took {slow:.0f} s: the computer is full. Put scripts/wait_turn.py in front, or stop something" if slow > 20 and not last else ""), flush=True)
+            said = time.time()
+    over = threading.Event()
+
+    def alive():                                               # one drawing can take minutes on a full computer: nobody should wonder whether this still runs
+        while not over.wait(20):
+            if time.time() - said > 40:
+                print(f"  still at drawing {len(out) + 1} of {todo}, {time.time() - said:.0f} s without a new one: the computer is busy with something else", flush=True)
+    threading.Thread(target=alive, daemon=True).start()
+    for t in every:
+        for n, w in wear.items():
+            key, draw = w.ask(t)
+            d = store.get(key)
+            if d is None and store.mine(key):
+                at = time.time()
+                d, new = draw(), new + 1
+                store.put(key, d)
+                slow = time.time() - at
+            if d is None:
+                others.append((n, t, key, draw))
+            else:
+                out[n, t] = d
+            tell()
+        turn()
+    for n, t, key, draw in others:                             # somebody else has begun these
+        while (d := store.get(key)) is None:
+            if store.mine(key):
+                d, new = draw(), new + 1
+                store.put(key, d)
+                break
+            time.sleep(.5)
+            tell()
+        out[n, t] = d
+    over.set()
+    store.tidy()
+    if not new:
+        print(f"  all {todo} drawings were there already")
+    tell(new > 0)
+    if new > 2:                                                # what a drawing costs on this computer: board.py counts with it
+        speed = Path(folder) / "speed.json"
+        before = json.loads(speed.read_text())["seconds"] if speed.exists() else None
+        one = (time.time() - begun) / new
+        speed.write_text(json.dumps({"seconds": round(one if before is None else (one + before) / 2, 1)}))
+    return {(n, t): dressed.moved(d, *wear[n].middle) for (n, t), d in out.items()}
+
+
+def _clock(m, got, union, np):
+    """The movement as two functions of the picture: bones, and corners of the skin. Between two drawings the body goes on evenly, as the cloth feels it."""
+    from move import Move
+    if not callable(getattr(m, "at", None)):
+        V = got[union[0]].mesh()
+        return (lambda t: (got[union[0]].G, got[union[0]].P)), (lambda t: V)
+    kept = {}
+
+    def person(t):
+        t = round(min(max(float(t), union[0]), union[-1]), 3)
+        if t not in kept:
+            kept[t] = m.at(t)
+            if len(kept) > 40:
+                kept.pop(next(iter(kept)))
+        return kept[t]
+    return (lambda t: (person(t).G, person(t).P)), (lambda t: person(t).mesh())
+
+
+def _begins(m, q, home, base, M, np):
+    """"begins": "ann-walks": the first drawing is the body in which that walk, run or finished movement has ended, bone by bone. Nobody can copy that by eye."""
+    f = home / "charts" / f"{q['begins']}.json"
+    c = load(f)
+    old = next((x for x in [c, *c.get("and", ())] if x.get("who") == q["who"]), None)
+    if old is None:
+        raise Wrong(f"\"begins\": {f.name} is not about {q['who']}")
+    if "walk" in old:
+        w = walked(c, home)[q["who"]]
+        G, P = w.pose(old["drawings"][-1]["at"])
+    elif "curves" in old:
+        P = _Curved(base, old["curves"], np).at(old["drawings"][-1]["at"])
+        G, P = P.G, P.P
+    else:
+        raise Wrong(f"\"begins\": {f.name} is made of poses. Copy its last \"pose\" into your first drawing")
+    k = m.keys[0]
+    g, p = k["p"].bones
+    way = np.array([*(p["root"] - P["root"])[:2], 0.])         # the body stands where the first drawing says, as it has ended
+    P = {n: x + way for n, x in P.items()}
+    turned, was = lambda a: np.degrees(np.arctan2(a[0], -a[1])), dict(k["feet"])
+    for one in {id(x["p"]): x["p"] for x in m.keys if x["p"] is k["p"]}.values():
+        one.bones, one._mesh = (G, P), None
+    for key in (x for x in m.keys if x["p"] is k["p"]):
+        key["L"], key["root"] = M.locals_of(G), np.array(P["root"], float)
+        for x in "LR":
+            st = key["feet"][x]
+            if st is None:
+                raise Wrong("\"begins\": the first pose stands on both feet, for example {\"pose\": \"stand\"}")
+            yaw = st["yaw"] + (turned(G["foot." + x] @ np.array([0, -1., 0])) - turned(g["foot." + x] @ np.array([0, -1., 0])) + 180) % 360 - 180
+            off, a = st["to"] - p["foot." + x], math.radians(yaw - st["yaw"])
+            to = P["foot." + x] + np.array([off[0] * math.cos(a) - off[1] * math.sin(a), off[0] * math.sin(a) + off[1] * math.cos(a), off[2]])
+            key["feet"] = {**key["feet"], x: {**st, "to": np.array([to[0], to[1], st["to"][2]]), "yaw": float(yaw), "heel": 0., "roll": 0.}}
+        key["hands"] = {x: None for x in "LR"}
+    for x in "LR":                                             # a foot that the next poses do not lift stays where the walk has set it
+        for key in m.keys[1:]:
+            st = key["feet"][x]
+            if st is None or np.linalg.norm(st["to"] - was[x]["to"]) > .015 or abs((st["yaw"] - was[x]["yaw"] + 180) % 360 - 180) > 5:
+                if st is not k["feet"][x]:
+                    break
+            key["feet"] = {**key["feet"], x: {**st, **{a: k["feet"][x][a] for a in ("to", "yaw")}}}
+
+
+class _Curved:
+    """A person whose every joint has its own curve (scripts/stage/doll.py): for falls, throws, runs and everything that is copied from a recording."""
+
+    def __init__(self, p, curves, np):
+        import doll
+        self.first, self.slower = 0., 1.
+        if "run" in curves:                                    # a run of any length (scripts/stage/runs.py)
+            import runs
+            curves = {**runs.curves(shelf("runs, trips and falls")[0], float(p.b.J["root"][2]), curves["run"]), **{k: v for k, v in curves.items() if k != "run"}}
+        if "movement" in curves:
+            m = shelf(curves["movement"])[0]
+            self.first, self.slower, big = float(curves.get("from", m["first"])), float(curves.get("slower", 1)), float(p.b.J["root"][2]) / m["leg"]
+            way = np.interp(self.first, range(m["first"], m["first"] + len(m["curves"]["s"])), m["curves"]["s"])
+            own = {k: v for k, v in curves.items() if k not in ("movement", "from", "slower")}
+            curves = {k: [(m["first"] + i, round((x - way * (k == "s" or k[:2] in ("hs", "fs"))) * (big if k in LENGTHS else 1), 4)) for i, x in enumerate(v)] if isinstance(v, list) else v * (big if k in LENGTHS else 1) for k, v in m["curves"].items()}
+            curves.update(own)                                 # what this moment needs otherwise: the head looks elsewhere, one arm holds a bag. Pictures as in the movement
+        bad = set(curves) - set(doll.REST)
+        if bad:
+            raise Wrong(f"no joint is called {', '.join(sorted(bad))}. There are: {', '.join(doll.REST)}")
+        self.p, self.doll, self.curves, self.np = p, doll.Doll(p.b), doll.Curves({k: [tuple(q) for q in v] if isinstance(v, list) else v for k, v in curves.items()}), np
+
+    def at(self, t):
+        import copy
+        np, v = self.np, self.curves.at(self.first + t / self.slower)
+        p = copy.copy(self.p)
+        p.G, p.P = self.doll.pose(v)
+        p.bones, p._mesh, p.notes, p.root = (p.G, p.P), None, [], p.P["root"]
+        g = lambda k: float(v.get(k, 0))
+        p.angles = {"arm.L": dict(elbow=abs(g("faL") - g("uaL"))), "arm.R": dict(elbow=abs(g("faR") - g("uaR"))), "leg.L": dict(knee=g("bnL")), "leg.R": dict(knee=g("bnR"))}
+        return p
+
+
+class _Walked:
+    """Somebody who walks (scripts/stage/walks.py), as a person of the stage."""
+
+    def __init__(self, p, walk, np):
+        self.p, self.walk, self.np = p, walk, np
+
+    def at(self, t):
+        import copy
+        p, v = copy.copy(self.p), self.walk.values(t)[0]
+        p.G, p.P = self.walk.pose(t)
+        p.bones, p._mesh, p.notes, p.root = (p.G, p.P), None, [], p.P["root"]
+        bend = lambda a, b, c: float(self.np.degrees(self.np.arccos(self.np.clip((a - b) @ (c - b) / self.np.linalg.norm(a - b) / self.np.linalg.norm(c - b), -1, 1))))
+        p.angles = {**{f"arm.{x}": dict(elbow=abs(float(v["fa" + x] - v["ua" + x]))) for x in "LR"}, **{f"leg.{x}": dict(knee=180 - bend(p.P["upperleg01." + x], p.P["lowerleg01." + x], p.P["foot." + x])) for x in "LR"}}
+        return p
+
+
+class _Still:
+    """A movement in the time of its chart, as it was posed."""
+
+    def __init__(self, m, when, np):
+        self.m, self.ts, self.when, self.np = m, sorted(when), when, np
+
+    def at(self, t):
+        return self.m.at(float(self.np.interp(t, self.ts, [self.when[k] for k in self.ts])))
+
+
+class _Swing(_Still):
+    """What hangs free goes on when the body stops: arms that hold nothing, the head, the trunk. Each is a weight on a spring, driven by the joint it hangs on, so a movement has a tail without anybody drawing it. A hand that lies somewhere stays there. At the rest everything is exactly in its pose."""
+    PARTS = (("trunk", "spine03", .62, .32, .45, 1.1, 6.), ("head", "head", .45, .35, .22, .7, 6.),
+             ("L", "upperarm02.L", .75, .22, .33, 1., 11.), ("R", "upperarm02.R", .70, .22, .33, 1., 11.),
+             ("foreL", "lowerarm01.L", .60, .22, .28, 1., 12.), ("foreR", "lowerarm01.R", .56, .22, .28, 1., 12.),
+             ("handL", "wrist.L", .42, .26, .12, .6, 10.), ("handR", "wrist.R", .40, .26, .12, .6, 10.))
+    """name, joint, seconds of one swing, how fast it calms down, length in metres, how much of it we want, at most so many degrees"""
+    LONG = 10                                                  # so many pictures after the last drawing of the chart everything is still
+
+    def __init__(self, m, when, c, B, np):
+        super().__init__(m, when, np)
+        a, z = self.ts[0], self.ts[-1]
+        t = np.arange(a, z + 1 + self.LONG)
+        self.kids = kids = {}
+        for n in m.at(m.keys[0]["frame"]).G:
+            q = n
+            while q in B.PARENT:
+                kids.setdefault(q, []).append(n)
+                q = B.PARENT[q]
+            kids.setdefault(q, []).append(n)
+        self.over = B.PARENT
+        late = lambda part, other, least: max(least, (c.get("follows") or {}).get(part, 0) - (c.get("follows") or {}).get(other, 0))
+        held = {side: any(q.get("part") == side + " hand" for q in c.get("contacts", ())) for side in ("left", "right")}
+        way = {side: sum(np.linalg.norm(q["p"].P["wrist." + side[0].upper()] - q["p"].P["spine01"] - w["p"].P["wrist." + side[0].upper()] + w["p"].P["spine01"]) for w, q in zip(m.keys, m.keys[1:])) for side in held}
+        self.lags = {}                                         # the arm that acts comes a little later than the trunk, the other one later still, every hand after its arm
+        for side in held:
+            if not held[side]:
+                air = np.interp(t, [np.interp(k["frame"], [self.when[x] for x in self.ts], self.ts) for k in m.keys], [float(self.free(k["s"], side) > 0) for k in m.keys])
+                arm = late("arm", "chest", 2) + (0 if way[side] >= max(way.values()) else 2)
+                self.lags[side[0].upper()] = t, air * min(arm, 6), air * min(arm + late("hand", "arm", 2), 9)
+        self.known = {}
+        go = [self.base(x) for x in t]
+        kept = lambda i, side: np.interp(t, [k["frame"] for k in m.keys], [self.free(k["s"], side) for k in m.keys]) * np.array([not any(q.get("part") == side + " hand" and q["at"] <= x <= q.get("until", z + self.LONG) for q in c.get("contacts", ())) for x in t])
+        free = {"L": kept(0, "left"), "R": kept(0, "right")}
+        both = np.minimum(free["L"], free["R"])
+        self.turns, up = {}, {"L": "foreL", "R": "foreR"}
+        for name, joint, T, calm, long_, much, most in self.PARTS:
+            x = np.array([p.P[joint] for p in go])
+            x = np.stack([np.convolve(np.r_[x[0, i], x[:, i], x[-1, i]], [.25, .5, .25], "valid") for i in range(3)], 1)
+            acc = np.gradient(np.gradient(x, axis=0), axis=0) * 576 if len(t) > 2 else x * 0
+            way = {"trunk": lambda p: p.P["neck01"] - p.P[joint], "head": lambda p: p.G["head"] @ np.array([0, 0, 1.])}.get(name, lambda p, k="lowerarm01." if len(name) == 1 else "wrist." if name[0] == "f" else "finger3-1.": p.P[k + name[-1]] - p.P[joint])
+            d = np.array([way(p) / (np.linalg.norm(way(p)) or 1) for p in go])
+            k, q, v, out = (2 * np.pi / T) ** 2, np.zeros(3), np.zeros(3), []
+            for i in range(len(t)):
+                push = -np.cross(d[i], acc[i]) / long_ * much
+                for _ in range(4):
+                    v = v + (push - k * q - 2 * calm * k ** .5 * v) / 96
+                    q = q + v / 96
+                size = np.degrees(np.linalg.norm(q))
+                out.append(q * (most * np.tanh(size / most) / size if size > 1e-6 else 0))
+            hold = both if name == "trunk" else np.ones(len(t)) if name == "head" else free[name[-1]]
+            self.turns[name] = (joint, np.array(out) * (hold * np.clip((z + self.LONG - t) / 6., 0, 1))[:, None])
+        self.t = t
+
+    @staticmethod
+    def back(R, most):
+        """As much of the turn R as is needed so that no more than so many degrees are left of it."""
+        import cv2
+        import numpy as np
+        v = cv2.Rodrigues(np.asarray(R, float))[0]
+        a = float(np.degrees(np.linalg.norm(v)))
+        return np.eye(3) if a <= most else cv2.Rodrigues(v * (1 - most / a))[0]
+
+    @staticmethod
+    def free(s, side):
+        """1 the arm hangs or gestures in the air, 0 the hand lies on something or holds on to something."""
+        to = (s.get(side + " hand") or {}).get("to") if isinstance(s.get(side + " hand"), dict) else None
+        return 1. if to is None else .5 if isinstance(to, (list, tuple)) and to and to[0] == "own" else 0.
+
+    def base(self, t):
+        """The pose, every part in its own time: an arm hangs on the shoulder of now, but it points in space where it pointed some pictures ago. A trunk that straightens does not lift it."""
+        t = round(float(t), 3)
+        if t not in self.known:
+            np, p = self.np, _Still.at(self, t)
+            G, P = dict(p.G), dict(p.P)
+            for side, (ts, arm, hand) in self.lags.items():
+                for joint, by, most in (("upperarm02." + side, arm, 50.), ("wrist." + side, hand, 20.)):
+                    d = float(np.interp(t, ts, by))
+                    if d > .05:
+                        q, at = _Still.at(self, max(self.ts[0], t - d)), P[joint].copy()
+                        R = self.back(G[joint] @ q.G[joint].T, most)
+                        for n in self.kids[joint]:
+                            G[n], P[n] = R @ q.G[n], at + R @ (q.P[n] - q.P[joint])
+            p.G, p.P, p.bones, p._mesh = G, P, (G, P), None
+            self.known[t] = p
+        return self.known[t]
+
+    def at(self, t):
+        import copy
+        np, p = self.np, copy.copy(self.base(t))
+        G, P = dict(p.G), dict(p.P)
+        for name, (joint, all_) in self.turns.items():
+            q = np.array([np.interp(t, self.t, all_[:, i]) for i in range(3)])
+            a = np.linalg.norm(q)
+            if a < 1e-4:
+                continue
+            x, y, z = q / a
+            K = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
+            R, at = np.eye(3) + np.sin(a) * K + (1 - np.cos(a)) * K @ K, P[joint].copy()
+            for n in self.kids.get(joint, ()):
+                G[n], P[n] = R @ G[n], at + R @ (P[n] - at)
+        p.G, p.P, p.bones, p._mesh = G, P, (G, P), None
+        return p
+
+
+def _thing(G, t, cam, eye, root, light, np):
+    """A box or a round thing of the scene as flat faces: furniture in the right perspective, under the people or in front of them."""
+    q = G.thing({k: x for k, x in t.items() if k not in ("colour", "front")})
+    P, fwd, faces = np.asarray(q["P"], float), np.array(cam["fwd"]), []
+    middle = P.mean(0)
+    for f in q["F"]:
+        v = P[np.asarray(f)]
+        n = np.cross(v[1] - v[0], v[2] - v[0])
+        n = n / (np.linalg.norm(n) or 1)
+        n = n if n @ (v.mean(0) - middle) > 0 else -n
+        if n @ (eye - v.mean(0)) > 0:
+            faces.append((float((v.mean(0) - eye) @ fwd), [round(float(x), 1) for p in G.R.project(cam, v) for x in p[:2]], round(float(np.clip(n @ np.array([-.45, -.45, .77]), -1, 1)), 2)))
+    faces.sort(key=lambda x: -x[0])
+    return dict(name=t.get("name", "thing"), colour=t["colour"], front=bool(t.get("front", (middle - eye) @ fwd < (root - eye) @ fwd - .12)), far=round(float((middle - eye) @ fwd), 3), faces=[x[1:] for x in faces])
+
+
+def _down(p):
+    """Both feet: the middle of the sole, and is it near the ground?"""
+    return [((p.P["foot" + e] + p.P["toes" + e]) / 2, min(p.P["foot" + e][2] - .075, p.P["toes" + e][2] - .02) < .06) for e in (".L", ".R")]
+
+
+def _camera(G, eye, to, mid, people, first, np):
+    """A head is 110 points high over the origin, and the picture is as wide as the whole way needs. So all takes that are seen in the same way fit each other."""
+    cam = G.R.camera(tuple(eye), tuple(to), (1000, 1000), wide=2.)
+    V = first.mesh()
+    head = np.linalg.norm(V[first.b.marks["crown"]] - V[first.b.marks["chin"]])
+    cam = dict(cam, f=float(110. * ((mid - eye) @ np.array(cam["fwd"])) / head), ortho=False)
+    q = G.R.project(cam, np.concatenate([np.array(list(p.P.values())) for p in people] + [mid[None]]))[:, :2] - 500
+    cam["W"], cam["H"] = (int(2 * (np.abs(q[:, i]).max() + 110)) // 4 * 4 for i in (0, 1))
+    if cam["W"] * cam["H"] > 1.6e7:
+        raise Wrong("the way of this take is too long for one camera. Cut it in two takes, or let \"seen\" stand further \"away\"")
+    return cam
+
+
+def _beyond(m, rows, M, np):
+    """windup and over without a pose of their own: a little beyond the neighbour, away from where it goes, or on in the same direction."""
+    import copy
+    for r in rows:
+        if r["is"] not in ("windup", "over") or r.get("pose") or "share" not in r:
+            continue
+        before, after = [k for k in m.keys if k["frame"] < r["at"]], [k for k in m.keys if k["frame"] > r["at"]]
+        if not before or not after:
+            continue
+        a, z, s = before[-1], after[0], float(r["share"])
+        near, s = (z, s - 1) if r["is"] == "over" else (a, s)
+        L = {n: near["L"][n] @ M.exp(M.log(a["L"][n].T @ z["L"][n]) * s) for n in a["L"]}
+        root = near["root"] + (z["root"] - a["root"]) * s
+        p = copy.copy(near["p"])
+        g0, g1 = a["p"].bones[0]["head"], z["p"].bones[0]["head"]
+        turned, places = M.forward(m.b, L, root)
+        p.bones = dict(turned, head=near["p"].bones[0]["head"] @ M.exp(M.log(g0.T @ g1) * s)), places
+        i = next(i for i, k in enumerate(m.keys) if k is z)
+        m.keys.insert(i, dict(near, frame=float(r["at"]), L=L, root=root, p=p, stop=False, dense=False))
+
+
+def _times(m, rows, np):
+    """For every drawing the moment of the smooth movement at which its share of the way is done. The parts still lead and drag."""
+    have = {k["frame"] for k in m.keys}
+    keys = [i for i, r in enumerate(rows) if float(r["at"]) in have]
+    out = {rows[i]["at"]: float(rows[i]["at"]) for i in keys}
+    names = ("head", "root", "wrist.L", "wrist.R", "lowerarm01.L", "lowerarm01.R", "lowerleg01.L", "lowerleg01.R", "foot.L", "foot.R")
+    for a, b in zip(keys, keys[1:]):
+        way = [r for r in rows[a + 1:b] if "share" in r]
+        t = np.linspace(rows[a]["at"], rows[b]["at"], 13)
+        if not way:
+            continue
+        q = np.array([[m.at(x).P[n] for n in names] for x in t])
+        go, rest = np.linalg.norm(q - q[0], axis=2).sum(1), np.linalg.norm(q - q[-1], axis=2).sum(1)
+        g = np.maximum.accumulate(go / np.maximum(go + rest, 1e-9)) + np.arange(13) * 1e-6
+        for r in way:
+            out[r["at"]] = float(np.interp(r["share"], g, t))
+    return out
+
+
+def _fly(c, got, np):
+    """In the air only weight works: the hips follow the curve of a thrown body. Both ends stay where the poses put them."""
+    if not c.get("air"):
+        return None
+    a, b = c["air"]
+    if a not in got or b not in got:
+        raise Wrong("\"air\": [from, to] must name two pictures that have a drawing")
+    T, r0, r1 = (b - a) / 24., got[a].P["root"], got[b].P["root"]
+    v = (r1[2] - r0[2] + 4.905 * T * T) / T
+    for t, p in got.items():
+        if a < t < b and "curves" not in c:
+            s = (t - a) / 24.
+            d = r0 + (r1 - r0) * s / T
+            d = np.array([d[0], d[1], r0[2] + v * s - 4.905 * s * s]) - p.P["root"]
+            p.P, p._mesh = {k: q + d for k, q in p.P.items()}, None
+    return dict(push=round(float(-v), 2), needs=int(math.ceil(math.sqrt(max(0., 2 * (r0[2] - r1[2]) / 9.81)) * 24)), down=bool(r1[2] < r0[2] - .15))
+
+
+def _hanging(people, np):
+    """Hair and cloth hang on the body like a weight on a spring: they stay behind when it starts and swing on when it stops."""
+    ts = sorted(people)
+    none = dict(hair=np.zeros(3), skirt=np.zeros(3))
+    if len(ts) < 2:
+        return lambda t: none
+    f, out = np.arange(int(ts[0]), int(ts[-1]) + 15), {}
+    for name, bone, pull, brake, most in (("hair", "head", .10, .30, .12), ("skirt", "root", .12, .34, .15)):
+        x = np.array([people[t].P[bone] for t in ts])
+        way = np.stack([np.interp(f, ts, x[:, i]) for i in range(3)], 1)
+        way = np.stack([np.convolve(np.r_[way[0, i], way[:, i], way[-1, i]], [.25, .5, .25], "valid") for i in range(3)], 1)
+        hangs, v, all_ = way[0].copy(), np.zeros(3), []
+        for w in way:
+            v = v * (1 - brake) + (w - hangs) * pull * 2
+            hangs = hangs + v
+            d = hangs - w
+            d = d * min(1., most / max(np.linalg.norm(d), 1e-9))
+            hangs = w + d
+            all_.append(d * [1, 1, .6])
+        out[name] = dict(zip(f.tolist(), all_))
+    return lambda t: {k: out[k].get(int(t), none[k]) for k in out}
+
+
+def _simple(look):
+    """The look for the grey figure, which knows only a top and something below it: a dress is a top with a skirt of the same colour."""
+    look = {k: x for k, x in look.items() if x is not None}
+    top = look.get("top") or {}
+    if top.get("kind") == "dress" and not look.get("bottom"):
+        look["bottom"] = {"kind": "skirt", "colour": top.get("colour", "808080"), "length": top.get("length", .5)}
+    for part in ("hair", "top", "bottom", "coat"):             # and it reads lengths and widths as numbers; the words of the wardrobe ("loose": "wide") mean nothing to it
+        if isinstance(look.get(part), dict):
+            look[part] = {k: x for k, x in look[part].items() if x is not None and not (isinstance(x, str) and k in ("thick", "low", "parting", "length", "loose", "high"))}
+    return look
+
+
+def _sunk(p, np):
+    """Hands that are inside the own body: side, share of the hand that is more than 8 mm deep. A hand that lies on the hip is not."""
+    from body import PARTS
+    from pose import closest
+    b, V, out = p.b, p.mesh(), []
+    if "_trunk" not in b.__dict__:
+        solid = [PARTS.index(k) for k in ("torso", "hips", "head", "neck", "thigh.L", "thigh.R", "shin.L", "shin.R")]
+        b._trunk = b.faces[np.isin(b.face_part, solid)]
+        b._hands = [(k, np.unique(b.faces[np.isin(b.face_part, [PARTS.index(q + e) for q in ("hand", "thumb", "index", "middle", "ring", "little")])])[::3]) for k, e in (("left", ".L"), ("right", ".R"))]
+    C = V[b._trunk]
+    mid, n = C.mean(1), np.cross(C[:, 2] - C[:, 0], C[:, 3] - C[:, 1])
+    n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-12
+    for side, ix in b._hands:
+        y = V[ix]
+        j = closest(mid, y)
+        off = mid[j] - y
+        deep = (off * n[j]).sum(1) - .008
+        deep[np.linalg.norm(off, axis=1) > .14] = 0
+        share = float((deep > 0).mean())
+        if share > limits_()["sunk"]:
+            out.append((side, share))
+    return out
+
+
+def _alive(people, at, late, head, here, np):
+    """Does the trunk take part, is there a step in which the person is only pushed, how large is the largest step, and what comes after it? late: drawings in which only hair and cloth move."""
+    turn = lambda a, b: float(np.degrees(np.arccos(np.clip((np.trace(a.T @ b) - 1) / 2, -1, 1))))
+    trunk = max((turn(p.G[k], people[0].G[k]) for p in people for k in ("root", "spine01")), default=0)
+    names = [k + e for k in ("upperarm01", "lowerarm01", "wrist", "lowerleg01", "foot") for e in (".L", ".R")] + ["spine01", "head"]
+    seen = [np.array([here(p.P[k])[:2] for k in names]) / head for p in people]
+    card, lim = [], limits_()["one_piece"]
+    for a, b, t, u in zip(seen, seen[1:], at, at[1:]):
+        way = b - a
+        far = float(np.linalg.norm(way[-1]))
+        if far > .2 and np.abs(way - way.mean(0)).max() < lim:
+            card.append((t, u, far))
+    low = [(t, float(p.mesh()[:, 2].min())) for t, p in zip(at, people)]
+    out = dict(trunk=trunk, card=card, hang=[(t, z) for t, z in low if z > limits_()["hang"]], sunk=[(t, *q) for t, p in zip(at, people) for q in _sunk(p, np)])
+    if len(people) > 4:                                        # the same two numbers as in movement.py, from the joints and not from the picture
+        go = np.array([np.linalg.norm(b - a, axis=1).mean() for a, b in zip(seen, seen[1:])])
+        i, end = int(go.argmax()), np.array(at[1:])
+        near = np.abs(end - end[i]) <= 12
+        t = int(end[i])
+        new = {int(e) for e, g in zip(end, go) if g > limits_()["visible"]}      # a drawing in which nothing can be seen to move is not a new one
+        all_ = [t] + [x for x in [*at, *late] if t < x < t + 16 and (x in new or x in late)] + [t + 16]
+        out["largest"], out["still"] = float(go[i] / go[near].sum()), (t, max(b - a for a, b in zip(all_, all_[1:])))
+        out["after"] = float(go[(end >= t + 4) & (end <= t + 16)].sum() / go[i])
+        if os.environ.get("CHART_STEPS"):
+            print("   steps:", " ".join(f"{e}:{g:.3f}" for e, g in zip(end, go)), f"| largest {out['largest']:.2f}, after it {out['after']:.2f} times as much, still {out['still'][1]}")
+    return out
+
+
+MEASURES = ("sex", "age", "height", "kg", "muscle", "weight", "build", "origin")
+
+
+def _who(name, body):
+    """The body of a cast file for the stage: one of the finished ones, or a person with own measures."""
+    return {"who": name if set(body) & set(MEASURES) else body.get("who", "woman"), **{k: x for k, x in body.items() if k != "who" and k not in MEASURES}}
+
+
+BUILDS = {"very slight": (-1.3, 18), "slight": (-1., 19.5), "thin": (-.9, 18.5), "slim": (-.6, 20.5), "normal": (0., None), "average": (0., None), "strong": (.7, 26), "broad": (1., 26),
+          "stout": (.6, 32), "heavy": (.6, 32), "fat": (.6, 35), "very heavy": (.8, 37), "very broad": (1.4, 28)}      # width of the shoulders, and kg by height x height
+
+
+def _measured(looks):
+    """People with own measures: what is not said comes from the finished body that is named, else a grown-up of 30 of usual height."""
+    import bodies
+    out = {}
+    for w, look in looks.items():
+        b = look.get("body", {})
+        if set(b) & set(MEASURES):
+            if b.get("who") and b["who"] not in bodies.TYPES:
+                raise Wrong(f"cast/{w}.json: nobody is called {b['who']!r}. There are: {', '.join(bodies.TYPES)}")
+            like = {k: v for k, v in bodies.TYPES.get(b.get("who"), {}).items() if k != "kg" or not {"height", "age", "sex"} & set(b)}
+            e = {**like, **{k: b[k] for k in MEASURES if k in b}}
+            e["sex"] = str(e.get("sex", "f"))[0].replace("w", "f")
+            e.setdefault("age", 30)
+            e.setdefault("height", 1.80 if e["sex"] == "m" else 1.68)
+            if isinstance(e.get("build"), str):
+                if e["build"].lower() not in BUILDS:
+                    raise Wrong(f"cast/{w}.json: \"build\" is a number from -1.5 (very slight) to 1.5 (very broad), or one of {', '.join(BUILDS)}")
+                e["build"], mass = BUILDS[e["build"].lower()]
+                if mass and "kg" not in b:
+                    tall = float(e["height"])
+                    e["kg"] = mass * (tall / 100 if tall > 3 else tall) ** 2
+            try:
+                e = {k: float(x) if k in ("age", "height", "kg", "build") else x for k, x in e.items()}
+                e["height"] = e["height"] / 100 if e["height"] > 3 else e["height"]      # somebody wrote centimetres
+                bodies.person(w, e)
+            except ValueError as x:
+                raise Wrong(f"cast/{w}.json: {x}")
+            out[w] = e
+    return out
+
+
+def _height(look):
+    """In metres, standing."""
+    import bodies
+    b = look.get("body", {})
+    return float({**bodies.TYPES.get(b.get("who", "woman"), {}), **b}.get("height") or 1.7)
+
+
+def _points(p, here, o, head):
+    q = lambda P: [round(float(x), 3) for x in (here(P)[:2] - o[:2]) / head]
+    V, m = p.mesh(), p.b.marks
+    return {"head": q((V[m["crown"]] + V[m["chin"]]) / 2), "chest": q(p.P["spine01"]), "hips": q(p.P["root"]), "left hand": q(p.P["wrist.L"]), "right hand": q(p.P["wrist.R"]),
+            "left foot": q(p.P["toes.L"]), "right foot": q(p.P["toes.R"]), "left knee": q(p.P["lowerleg01.L"]), "right knee": q(p.P["lowerleg01.R"])}
+
+
+def whole(file, take):
+    """Written beside it and then renamed: whoever prints the film at this moment sees the old take or the new one, never half of one."""
+    beside = file.with_name(f".{file.name}.{os.getpid()}")
+    with gzip.open(beside, "wt", encoding="utf-8", compresslevel=6) as f:
+        json.dump(take, f, separators=(",", ":"))
+    os.replace(beside, file)
+
+
+def _landings(m, last, np):
+    """The pictures on which a foot of somebody who walks or runs comes to the ground: for the sound of the steps."""
+    out = []
+    for x in "LR":
+        low = np.array([min(p.P["toes." + x][2] - p.b.J["toes." + x][2], p.P["foot." + x][2] - p.b.J["foot." + x][2]) for p in map(m.at, range(last + 1))])
+        out += [t for t in range(1, last + 1) if low[t] < .015 <= low[t - 1] and low[max(0, t - 6):t].max() > .03]
+    return sorted(out)
+
+
+TOUCH = [f"{s} {k}" for k in ("shoulder", "upper arm", "forearm", "knee", "cheek") for s in ("left", "right")] + ["back"]
+
+
+def _touch(p, here, o, head, eye, np):
+    """Where somebody in another take can lay a hand: right and down in heads of 23 cm, and metres nearer to the camera than the body stands. The place lies a palm's thickness over the skin."""
+    out, far = {}, lambda P: float(np.linalg.norm((np.asarray(P) - eye)[:2]))
+    for k in TOUCH:
+        q, n = p.touch(k)
+        q = q + .025 * n
+        out[k] = [*[round(float(x), 3) for x in (here(q)[:2] - o[:2]) / head], round(far(p.P["root"]) - far(q), 3)]
+    return out
+
+
+def _posture(p, np):
+    """Where head, hands and feet are, seen from the hips: metres to the side, to the front, up. The same from every camera, so two shots can be compared."""
+    P, up = p.P, np.array([0, 0, 1.])
+    side = np.array(P["upperleg01.L"]) - P["upperleg01.R"]
+    side = side * [1, 1, 0] / max(1e-6, float(np.linalg.norm(side * [1, 1, 0])))
+    V, m = p.mesh(), p.b.marks
+    spots = {"head": (V[m["crown"]] + V[m["chin"]]) / 2, "left hand": P["wrist.L"], "right hand": P["wrist.R"], "left foot": P["toes.L"], "right foot": P["toes.R"]}
+    return {k: [round(float((v - P["root"]) @ a), 2) for a in (side, np.cross(up, side), up)] for k, v in spots.items()}
+
+
+# ---------------------------------------------------------------- to look at
+def _paint(take, k, box, i):
+    """Drawing i of everybody in a take, on paper, k times as large."""
+    import skia as sk
+    sys.path[:0] = [p for p in [str(HERE)] if p not in sys.path]
+    from night import takes
+    s = sk.Surface(max(2, round((box[2] - box[0]) * k)) // 2 * 2, max(2, round((box[3] - box[1]) * k)) // 2 * 2)
+    c = s.getCanvas()
+    c.clear(0xffe6e1d6)
+    c.scale(k, k)
+    c.translate(-box[0], -box[1])
+    y = take["origin"][1]
+    c.drawLine(box[0], y, box[2], y, sk.Paint(Color=0xffc9c2b2, StrokeWidth=1 / k))
+    takes.furniture(c, take, False, k)
+    for q in take["people"].values():
+        takes.play_one(c, q, min(i, len(q["rows"]) - 1), k)
+    takes.furniture(c, take, True, k)
+    return s.makeImageSnapshot()
+
+
+def _box(take, room=26):
+    sys.path[:0] = [p for p in [str(HERE)] if p not in sys.path]
+    from night import takes
+    x0, y0, x1, y1 = takes.box(take)
+    return x0 - room, y0 - room, x1 + room, max(y1, take["origin"][1]) + room
+
+
+def picture(take, file, tall=300):
+    """All drawings side by side with their picture numbers."""
+    import skia as sk
+    rows, box = next(iter(take["people"].values()))["rows"], _box(take)
+    k = min((640 if len(rows) == 1 else tall) / (box[3] - box[1]), 700 / (box[2] - box[0]))
+    ims = [_paint(take, k, box, i) for i in range(len(rows))]
+    w, h = ims[0].width(), ims[0].height()
+    cols = max(1, min(len(rows), 2200 // w))
+    s = sk.Surface(cols * w, -(-len(rows) // cols) * h)
+    c = s.getCanvas()
+    c.clear(0xffe6e1d6)
+    from night.drawing import font
+    for i, im in enumerate(ims):
+        c.drawImage(im, i % cols * w, i // cols * h)
+        c.drawString(str(rows[i]), i % cols * w + 6, i // cols * h + 17, font(15), sk.Paint(Color=0xff333333))
+    s.makeImageSnapshot().save(str(file), sk.kJPEG, 88)
+
+
+def large(take, file, pictures=None):
+    """Whole person, head and both hands of some drawings, as large as one looks at a drawing on a desk."""
+    import skia as sk
+    from night.drawing import font
+    first = next(iter(take["people"].values()))
+    wanted = [i for i, t in enumerate(first["rows"]) if pictures is None or t in pictures]
+    if not wanted:
+        raise Wrong(f"no drawing lies on this picture. There are: {', '.join(map(str, first['rows']))}")
+    wanted = wanted if pictures is not None or len(wanted) < 5 else [wanted[round(j * (len(wanted) - 1) / 3)] for j in range(4)]
+    box, rows = _box(take), []
+    k = min(720 / (box[3] - box[1]), 620 / (box[2] - box[0]))
+    for i in wanted:
+        for who, q in take["people"].items():
+            d, h = q["drawings"][min(i, len(q["rows"]) - 1)], q["head"]
+            f = d["face"]["points"]
+            x, y = ((a + b) / 2 for a, b in zip(f["crown"], f["chin"]))
+            spots = [("head", x, y, .85 * h)] + [(side + " hand", d["grip"][side][0], d["grip"][side][1], .55 * h) for side in ("left", "right")]
+            rows.append((f"{who}, picture {first['rows'][i]}", [_paint(take, k, box, i)] + [_paint(take, 360 / r, (a - r, b - r, a + r, b + r), i) for _, a, b, r in spots], ["", *(s[0] for s in spots)]))
+    w = max(r[1][0].width() for r in rows)
+    s = sk.Surface(w + 3 * 720, 730 * len(rows))
+    c = s.getCanvas()
+    c.clear(0xffe6e1d6)
+    ink = sk.Paint(Color=0xff333333)
+    for n, (name, ims, words) in enumerate(rows):
+        for j, im in enumerate(ims):
+            at = 0 if not j else w + (j - 1) * 720
+            c.drawImage(im, at, 730 * n)
+            c.drawString(words[j] or name, at + 10, 730 * n + 26, font(20), ink)
+    s.makeImageSnapshot().save(str(file), sk.kJPEG, 88)
+
+
+def clip(take, file, tall=420):
+    """The take in true speed, twice, with the hold at its end."""
+    import skia as sk
+    rows, box = next(iter(take["people"].values()))["rows"], _box(take)
+    from night import sound, takes
+    k = min(tall / (box[3] - box[1]), 1280 / (box[2] - box[0]))
+    first = _paint(take, k, box, 0)
+    ims = [_paint(take, k, box, i).tobytes() for i in range(len(rows))]
+    n = max(rows[-1] + 10, min(take["length"], rows[-1] + 24))
+    pix = "bgra" if sk.kN32_ColorType == sk.kBGRA_8888_ColorType else "rgba"
+    p = subprocess.Popen([sound.tool("ffmpeg"), "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", pix, "-s", f"{first.width()}x{first.height()}", "-r", "24", "-i", "-", "-pix_fmt", "yuv420p", "-crf", "20", str(file)], stdin=subprocess.PIPE)
+    for f in list(range(-8, n)) * 2:
+        p.stdin.write(ims[takes.number(rows, f)])
+    p.stdin.close()
+    p.wait()
+
+
+# ---------------------------------------------------------------- from the shell
+def main(a):
+    if not a or a[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+    word, rest = a[0], [x for x in a[1:] if not x.startswith("--")]
+    if word == "kinds":
+        print("pose          one held drawing\nbend          a small movement out of a finished drawing: breathe, nod, lean in, shrug. In a second (scripts/bend.py)")
+        for k, r in table().items():
+            print(f"{k:<12} {r['pictures_min']:>3} to {r['pictures_max']:>3} pictures, {r['drawings_min']} to {r['drawings_max']} drawings, {r['leads']} leads: {r.get('keys', '')}")
+        print("\nfinished movements, for every body (scripts/stage/movements):")
+        for k, (m, a, z) in shelf().items():
+            print(f"{k:<40} {z - a:>3} pictures" + (f": {m['what']}. {m['note']}" if k == m["name"] else ""))
+        return 0
+    if word == "new":
+        if len(rest) < 3:
+            raise Wrong("chart.py new KIND NAME WHO [FILM]")
+        file = Path(rest[3] if len(rest) > 3 else ".") / "charts" / f"{rest[1]}.json"
+        if file.exists():
+            raise Wrong(f"{file} is there already")
+        cast, height = file.parent.parent / "cast" / f"{rest[2]}.json", 1.7
+        if rest[0] in shelf() and cast.exists():
+            sys.path.append(str(HERE / "stage"))
+            height = _height(json.loads(cast.read_text(encoding="utf-8")))
+        c = new(rest[0], rest[2], height)
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text(c), encoding="utf-8")
+        print(f"{file}\nNow fill in " + ("the pose" if is_pose(c) else "because and leaves. The drawings are finished" if {"curves", "walk", "run"} & set(c) else "because, leaves, every \"pose\" that is {} and every \"name\"") + ". Then: chart.py test FILE")
+        return 0
+    if word not in ("sheet", "make", "test", "check", "large"):
+        raise Wrong(f"{word}? There are: new, kinds, check, sheet, test, make, large")
+    if not rest:
+        raise Wrong(f"chart.py {word} FILE")
+    if word == "sheet":
+        print(sheet(load(rest[0])))
+        return 0
+    if word == "large":
+        f = Path(rest[0]).resolve()
+        t = f.parent.parent / "takes" / (f.stem + ".json.gz")
+        if not t.exists():
+            raise Wrong(f"{t} is missing. First chart.py make (or test) {rest[0]}")
+        large(json.loads(gzip.decompress(t.read_bytes())), t.with_name(f.stem + "-large.jpg"), [int(x) for x in rest[1:]] or None)
+        print(f"Look at {t.with_name(f.stem + '-large.jpg')}")
+        return 0
+    if word in ("make", "test"):
+        def one(f):
+            if load(f).get("kind") == "bend":
+                import bend
+                return bend.make(f)
+            return make(f, word == "test")
+        return max(one(f) for f in rest)
+    worst = 0
+    for f in rest:
+        c, t = load(f), Path(f).resolve().parent.parent / "takes" / (Path(f).stem + ".json.gz")
+        if c.get("kind") == "bend":
+            import bend
+            bad = bend.check(c)
+            print("\n  - ".join([f"{'LOOK' if bad else 'OK'} {Path(f).name}", *bad]))
+            worst = max(worst, int(bool(bad)))
+            continue
+        walked(c, t.parent.parent)
+        fresh = t.exists() and t.stat().st_mtime >= Path(f).stat().st_mtime
+        old = json.loads(gzip.decompress(t.read_bytes())) if fresh else {}
+        if t.exists() and not fresh:
+            print(f"  ({Path(f).name} has changed since it was drawn: only the chart is judged. The movement itself: chart.py test {f})")
+        for q in [c] + list(c.get("and", ())):
+            bad = check(q, {**old.get("points", {}).get(q.get("who"), {}), "air": old.get("air")})
+            print(f"{'LOOK' if bad else 'OK'} {Path(f).name}" + (f" ({q['who']})" if c.get("and") else ""))
+            for b in bad:
+                print("  -", b)
+            worst = max(worst, int(bool(bad)))
+    return worst
+
+
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except Wrong as e:
+        print(f"CANNOT RUN: {e}")
+        sys.exit(2)

@@ -1,0 +1,1 @@
+One page for each gesture that belongs to this film: a greeting, a habit, a joke that comes back. NAME.md, and NAME.jpg if a picture helps. First line `# NAME | in one sentence`, then `who:`, `order:` (what moves first), `never:`. How people point or drink in general is in the skill.
