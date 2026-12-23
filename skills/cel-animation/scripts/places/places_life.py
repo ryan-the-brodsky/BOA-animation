@@ -18,7 +18,7 @@ def wind(plan):
     return float(w['force']), d / np.linalg.norm(d)
 
 
-def phases(kind): return [(0., i) for i in range(6)] if kind == 'water' else [(q, i) for q in STRONG[kind] for i in range(TURNS)]
+def phases(q): kind = q.kind; return q.ways if kind == 'pass' else [(0., i) for i in range(6)] if kind == 'water' else [(q, i) for q in STRONG[kind] for i in range(TURNS)]
 
 
 # ---------------------------------------------------------------- how each kind bends. V: its corners at rest, in metres. Back: where they are in this phase, and how far each frame has gone
@@ -27,6 +27,7 @@ def bend(a, G, V, vf, q, turn, way):
     k = a['kind']
     if k in ('tree', 'bush'): return crown(a, G, V, vf, q, turn, way)
     if k == 'grass': return grass(a, V, q, turn, way), {}
+    if k == 'pass': d = np.array([0, q, a['up']]); return V + d, {int(f): d for f in np.unique(vf)}      # q: how many metres along its street
     return cloth(a, V, q, turn, way), {}
 
 
@@ -71,12 +72,12 @@ class Piece:
     def __init__(s, kind, layer, rows, mask, box, far, along): s.kind, s.layer, s.rows, s.mask, s.box, s.far, s.along = kind, layer, rows, mask, box, far, along
 
 
-def pieces(p, c, lay, way):
+def pieces(p, c, lay, way, far):
     """All that lives and is seen by this camera. Small far things become one piece for each part of the picture; the meadow is cut into five strips, so a gust can cross it."""
     G, e = p.G, c['eye']; W, H = c['W'], c['H']; k = c['one'] / 3840; out, small = [], {}; nt = len(G['T']); see = lambda V: (lambda q, z: np.stack([e.cx + q @ c['r3'] * e.k / z, e.cy - q[:, 2] * e.k / z, z], 1))(V - np.array(e.at), np.maximum((V - np.array(e.at)) @ c['f3'], .05))
     for a in G['alive']:
-        nm = lay[a['thing']]
-        if nm is None or nm == 'people' or a['kind'] not in STRONG and a['kind'] != 'water': continue
+        nm = 'back' if a['kind'] == 'pass' else lay[a['thing']]
+        if nm is None or nm == 'people' or a['kind'] not in STRONG and a['kind'] not in ('water', 'pass'): continue
         V = G['V'][a['v'][0]:a['v'][1]]; S = see(V)
         if a['kind'] == 'grass':
             T = G['T'][a['t'][0]:a['t'][1]] - a['v'][0]; q = S[T[:, 2]]; near = (q[:, 2] > .3) & (q[:, 2] < 26) & (q[:, 0] > -60) & (q[:, 0] < W + 60) & (q[:, 1] < H + 90) & (q[:, 1] > -60)
@@ -84,6 +85,15 @@ def pieces(p, c, lay, way):
             for i in range(n):
                 m = near & (np.floor(q[:, 0] / W * n).clip(0, n - 1) == i)
                 if m.sum() > 12: mask = np.zeros(nt, bool); mask[a['t'][0]:a['t'][1]] = m; b = S[np.unique(T[m])]; out.append(Piece('grass', nm, [a], mask, [b[:, 0].min(), b[:, 1].min(), b[:, 0].max(), b[:, 1].max()], float(np.median(b[:, 2])), float((V[np.unique(T[m])] @ way).mean())))
+            continue
+        if a['kind'] == 'pass':                                      # where can it be seen, on its way across the end of the street? A new place for every drawing, seven metres a second
+            on = []
+            for y in np.arange(-26, 26, 7 / 12) * a['way']:
+                S = see(V[::7] + (0, y, a['up']))
+                if S[:, 2].min() < 20: continue
+                x_, y_ = np.clip(S[:, 0] / W * far.shape[1], 0, far.shape[1] - 1).astype(int), np.clip(S[:, 1] / H * far.shape[0], 0, far.shape[0] - 1).astype(int)
+                if ((S[:, 0] > 0) & (S[:, 0] < W) & (far[y_, x_] > S[:, 2] - 2)).mean() > .02: on.append((float(y), 0)); b = [S[:, 0].min(), S[:, 1].min(), S[:, 0].max(), S[:, 1].max()]
+            if len(on) > 5 and b[3] - b[1] > 24 * k: mask = np.zeros(nt, bool); mask[a['t'][0]:a['t'][1]] = True; q = Piece('pass', nm, [a], mask, None, float(S[:, 2].mean()), 0.); q.ways = [(y, 0) for y in np.arange(on[0][0], on[-1][0] + .3 * a['way'], 7 / 12 * a['way'])]; out.append(q)
             continue
         S = S[S[:, 2] > .3]; l_, r_ = (lambda q: (q[0], q[0] + q[1]))(c['beyond'].get(nm, (0, W)))
         if len(S) < 3: continue
@@ -93,26 +103,28 @@ def pieces(p, c, lay, way):
         if a['kind'] in ('tree', 'bush') and b[2] - b[0] < 520 * k: small.setdefault((nm, a['kind'], int((b[0] + b[2]) / 2 // (760 * k)), int(q.far // 30)), []).append(q)
         else: out.append(q)
     for (nm, kind, *_), Q in small.items(): B = np.array([q.box for q in Q]); out.append(Piece(kind, nm, [q.rows[0] for q in Q], np.any([q.mask for q in Q], 0), [*B[:, :2].min(0), *B[:, 2:].max(0)], float(np.mean([q.far for q in Q])), float(np.mean([q.along for q in Q]))))
-    return sorted(out, key=lambda q: -q.far)
+    return sorted(out, key=lambda q: -q.far)                         # far ones first: near ones are laid over them
 
 
-def paint(p, c, sc, lay, out, ss, ground, put=None):
+def paint(p, c, sc, lay, out, order, ss, ground, put=None):
     """{layer: the layer without what lives}, and the rows for the film machine, each with a strip of its phases. ground(back): the copy of the ground that lies over the back. put: a Saver."""
     import places_paint as P
     G, e = p.G, c['eye']; force, w2 = wind(p.plan); c['f3'], c['r3'] = np.array([*c['f'], 0.]), np.array([*c['r'], 0.]); W, H = c['W'], c['H']; k = c['one'] / 3840; span = lambda nm: (lambda q: (q[0], q[0] + q[1]))(c['beyond'].get(nm, (0, W)))
     a_, b_ = w2 @ c['r'], w2 @ c['f']; way = (c['r3'] * np.sign(a_ or 1) * max(abs(a_), .62) + c['f3'] * b_ * .8); way /= np.linalg.norm(way)      # it always blows a little across the picture, or nobody would see it
-    Q = pieces(p, c, lay, np.array([*w2, 0.])); living = np.any([q.mask for q in Q], 0) if Q else np.zeros(len(G['T']), bool); in_ = lambda *n: np.array([x in n for x in lay])[G['thing']]; group = lambda nm: ('back', 'ground') if nm in ('back', 'ground') else (nm,)
+    f_ = max(1, H // 270); far = sc.who(P.eye(e.at, e.r, e.u, e.f, e.k / f_, e.cx / f_, e.cy / f_, W // f_, H // f_), np.array([x in ('back', 'ground', 'far') for x in lay])[G['thing']])[0]; Q = pieces(p, c, lay, np.array([*w2, 0.]), far); living = np.any([q.mask for q in Q], 0) if Q else np.zeros(len(G['T']), bool); in_ = lambda *n: np.array([x in n for x in lay])[G['thing']]; group = lambda nm: ('back', 'ground') if nm in ('back', 'ground') else (nm,)
     bare, rows = {}, []; base_V, base_F = G['V'], G['F']; V, F = base_V.copy(), base_F.copy(); names = {}
     for q in Q:                                                      # first the layer as it is without them
+        if q.kind == 'pass': continue
         g = group(q.layer); pad = 12 * k; l_, r_ = span(q.layer); x0, y0, x1, y1 = [int(v) for v in (max(l_, q.box[0] - pad), max(0, q.box[1] - pad), min(r_, q.box[2] + pad), min(H, q.box[3] + pad))]
         if x1 - x0 < 4 or y1 - y0 < 4: continue
         nm = g[0]; bare[nm] = bare[nm] if nm in bare else put.read(nm) if put else out[nm].copy(); bare[nm][y0:y1, x0 - l_:x1 - l_] = sc.paint(P.window(e, x0, y0, x1 - x0, y1 - y0), in_(*g) & ~living, ss, calm=s_calm(p, c, nm))
     if put:
         for nm in list(bare): im = bare.pop(nm); put.bare(nm, im); put.bare('ground', ground(im)) if nm == 'back' else None
     elif 'back' in bare: bare['ground'] = ground(bare['back'].copy())
+    lights(p, c, sc, lay, order, in_, living, ss, put, rows)
     try:
         for q in Q:
-            g = group(q.layer); hides = in_(*g) & ~living; frames, boxes = phases(q.kind), None; bent = []
+            g = group(q.layer); hides = in_(*g, *(['far'] if q.kind == 'pass' else [])) & ~living; frames, boxes = phases(q), None; bent = []
             for lv, turn in frames:                                  # where it is in each phase, and so how large its box has to be
                 b = q.box; now = []
                 if q.kind != 'water':
@@ -130,20 +142,51 @@ def paint(p, c, sc, lay, out, ss, ground, put=None):
                 sc.bent(V, F, q.kind in ('edge', 'sheet', 'curtain')); sc.L.phase = turn if q.kind == 'water' else 0.; strip.append(sc.paint(ew, hides | q.mask, ss, calm=s_calm(p, c, g[0]), mine=q.mask))
             for v0, v1, _, _ in now: V[v0:v1] = base_V[v0:v1]
             F[:] = base_F; on = np.max([s[:, :, 3] for s in strip], 0) > 0; ys, xs = np.nonzero(on.any(1))[0], np.nonzero(on.any(0))[0]
-            if not len(ys): continue
+            if not len(ys) or ys[-1] - ys[0] < 12 * k or xs[-1] - xs[0] < 12 * k: continue
             ya, yb, xa, xb = ys[0], ys[-1] + 1, xs[0], xs[-1] + 1; names[q.kind] = names.get(q.kind, 0) + 1; strip = [s[ya:yb, xa:xb] for s in strip]
-            rows.append((dict(name=f'{q.kind} {names[q.kind]}', kind=q.kind, layer=q.layer, box=[x0 + int(xa), y0 + int(ya), x0 + int(xb), y0 + int(yb)], phases=[[lv, t] for lv, t in frames], along=round(q.along, 2), far=round(q.far, 1), **(put(len(rows), strip) if put else {})), None if put else strip))
+            rows.append((dict(name=f'{q.kind} {names[q.kind]}', kind=q.kind, layer=q.layer, box=[x0 + int(xa), y0 + int(ya), x0 + int(xb), y0 + int(yb)], phases=[[round(float(lv), 2), t] for lv, t in frames], along=round(q.along, 2), far=round(q.far, 1), **(put(len(rows), strip) if put else {})), None if put else strip))
     finally: sc.bent(base_V, base_F, False); sc.L.phase = 0.
     return bare, rows
+
+
+PLAY = ((.940, -.02, 0.), (.972, .012, .01), (1., 0., 0.), (1.028, .015, -.01))      # how far the light of a fire reaches in each phase, and where the flame stands, in metres
+
+
+def lights(p, c, sc, lay, order, in_, living, ss, put, rows):
+    """The light of a fire is never quite still. The edges of its pool on wall, floor and furniture are drawn anew, a little nearer or further. Its strength stays, or the picture would pump."""
+    import cv2, places_paint as P
+    G, e, W, H = p.G, c['eye'], c['W'], c['H']; on, L = sc.lamps; fires = [i for i, q in enumerate(on) if G['things'][q['thing']]['kind'] == 'fireplace']; f = max(1, H // 270)
+    if not fires: return
+    rest = {i: (L[i].reach, tuple(L[i].at)) for i in fires}; e8 = P.eye(e.at, e.r, e.u, e.f, e.k / f, e.cx / f, e.cy / f, W // f, H // f)
+    def phase(q):
+        for i, (r, at) in rest.items(): L[i].reach = r * q[0]; L[i].at = type(L[i].at)(at[0] + q[1], at[1], at[2] + q[2])
+    try:
+        for nm in [n for n, _ in order if n not in ('sky', 'far', 'ground') and n not in c['beyond']]:
+            use = in_(*(('back', 'ground') if nm == 'back' else (nm,))) & ~living; small = []; [(phase(q), small.append(sc.paint(e8, use, 1).astype('i2'))) for q in (PLAY[0], PLAY[2], PLAY[3])]
+            ch = cv2.dilate((np.max([np.abs(a - small[1]).max(2) for a in small], 0) > 5).astype('u1'), np.ones((3, 3), 'u1')); ys, xs = np.nonzero(ch.any(1))[0], np.nonzero(ch.any(0))[0]
+            if ch.mean() < .002: continue
+            x0, y0, x1, y1 = [int(v) for v in (xs[0] * f, ys[0] * f, min(W, (xs[-1] + 1) * f), min(H, (ys[-1] + 1) * f))]; strip = []
+            for q in PLAY: phase(q); strip.append(sc.paint(P.window(e, x0, y0, x1 - x0, y1 - y0), use, ss, calm=s_calm(p, c, nm)))
+            for g in range(0, y1 - y0, 256):                         # only what changes is kept: the rest is the painting below
+                rows_ = [s[g:g + 264] for s in strip]; m = cv2.dilate((np.max([np.abs(s.astype('i2') - rows_[2]).max(2) for s in rows_], 0) > 3).astype('u1'), np.ones((5, 5), 'u1'))[:256]
+                for s in strip: s[g:g + 256, :, 3][m == 0] = 0
+            rows.append((dict(name=f'light {len(rows) + 1}', kind='light', layer=nm, box=[x0, y0, x1, y1], phases=[[i, 0] for i in range(len(PLAY))], along=0., far=round(order_far(order, nm) * c['D'], 1), **(put(len(rows), strip) if put else {})), None if put else strip))
+    finally: phase((1., 0., 0.))
+
+
+def order_far(order, nm): return dict(order)[nm]
 
 
 def s_calm(p, c, nm): return p.heads(c, .42) if nm in ('far', 'back') else ()
 
 
 def sheet(strip):
-    """All phases in one picture, side by side in rows. Back: the picture and how many stand in a row."""
+    """All phases in one picture, side by side in rows. Back: the picture and how many stand in a row. Where nothing is seen it gets the colour of the edge beside it, or the compression draws a dark seam."""
+    import cv2
+    def edge(s):
+        a = s[:, :, 3:].astype('f4') / 255; b = cv2.blur(a, (15, 15))[:, :, None]; c = cv2.blur(s[:, :, :3] * a, (15, 15)) / np.maximum(b, 1e-4); return np.dstack([np.where((a == 0) & (b > 0), c, s[:, :, :3] * (a > 0)).astype('u1'), s[:, :, 3]])
     h, w = strip[0].shape[:2]; n = len(strip); cols = max(1, min(n, 16000 // max(w, 1), int(np.ceil(np.sqrt(n * h / w))) or 1)); r = -(-n // cols); im = np.zeros((r * h, cols * w, 4), 'u1')
-    for i, s in enumerate(strip): im[i // cols * h:(i // cols + 1) * h, i % cols * w:(i % cols + 1) * w] = s
+    for i, s in enumerate(strip): im[i // cols * h:(i // cols + 1) * h, i % cols * w:(i % cols + 1) * w] = edge(s)
     return im, cols
 
 
@@ -197,5 +240,7 @@ class Saver:
 
 def save(folder, name, p, facts, write):
     """The rows for the film machine, and NAME.deep.png: how far away everything on the ground is, so that a leaf goes behind a tree."""
-    rows = p.life[1]; facts['alive'] = [row for row, _ in rows]; force, w2 = wind(p.plan); c = p.last[0]
-    facts['wind'] = dict(force=force, way=1 if w2 @ c['r'] >= 0 else -1); write(folder / f'{name}.deep.png', np.repeat(p.deep[:, :, None], 3, 2)); facts['deep'] = f'{name}.deep.png'
+    facts['alive'] = [row for row, _ in p.life[1]]; force, w2 = wind(p.plan); c = p.last[0]
+    facts['wind'] = dict(force=force, way=1 if w2 @ c['r'] >= 0 else -1)
+    if p.plan.get('still'): facts['wind']['still'] = True; return
+    write(folder / f'{name}.deep.png', np.repeat(p.deep[:, :, None], 3, 2)); facts['deep'] = f'{name}.deep.png'

@@ -438,6 +438,70 @@ def finished_drawings(home):
     ok("a camera that follows goes as fast as the runner", max(x) - min(x) < .02 * s.film.w and s.camera.go[0] > 200, (min(x), max(x), s.camera.go))
 
 
+# -------------------------------------------------------------------- places that live
+YARD = {"name": "yard", "kind": "open", "box": [-8, -6, 8, 9], "hour": "noon", "light": "southwest", "beyond": {q: "hills" for q in ("north", "south", "east", "west")}, "leaves": 1,
+        "things": [{"tree": [2.2, 4.5], "size": 5.5}, {"tree": [-6, 7.5], "size": 6}, {"bush": [-1.2, 4.4]}, {"pond": [-2.6, 1.6], "size": [3, 1.6]}, {"lamppost": [3.4, 1.2]}],
+        "people": {"ann": {"at": [-.6, .6], "faces": "south"}, "ben": {"at": [1.6, .7], "faces": "west"}},
+        "views": {"wide": {"from": [0, -6], "to": [0, .8], "wide": 7, "high": 1.6}, "walk": {"from": [-3, -6], "to": [-3, .8], "wide": 7, "goes": 6, "high": 1.6}}}
+
+
+def life(home):
+    """A yard is painted in half size with everything that lives in it, and the film machine plays it without a word in the table."""
+    from night import life as L
+    from night.effects import Effect
+    try:
+        sys.path.insert(0, str(HERE / "places"))
+        import cv2
+        import places
+        import places_life
+    except ImportError as e:
+        return print(f"  not tested: places that live ({e})")
+    w = L.Wind("yard", .5)
+    t = np.arange(0, 240, 1 / 24)
+    near, far = w(t), w(t, 14.)
+    ok("the wind is calm half of the time, a gust comes at least every ten seconds, and it is two seconds later fourteen metres away",
+       .45 < (near < .1).mean() < .85 and all(near[i:i + 240].max() > .3 for i in range(0, len(t) - 240, 48)) and np.abs(near[:-48] - far[48:]).max() < 1e-6, ((near < .1).mean(), near.max()))
+    ph = [(q, i) for q in (0., .33, .67, 1.) for i in range(3)]
+    for start in (0, 7):
+        k = L.play("tree", ph, 480, start, 24, w, 3., "tree 1", set(range(100, 160)))
+        new = [i for i in range(1, 480) if k[i] != k[i - 1]]
+        gaps = np.diff(new)
+        ok(f"a tree changes on twos, is never a clock, never jumps, and keeps still behind a face that speaks (shot at {start})",
+           len(k) == 480 and all((i + start) % 2 == 0 for i in new) and len(set(gaps)) > 4 and max(abs(k[i] // 3 - k[i - 1] // 3) for i in new) <= 1 and not any(ph[k[i]][0] for i in range(120, 160)) and len([i for i in new if 110 < i < 160]) < 3, (new, sorted(set(gaps))))
+    g = Effect({"effect": "gust", "area": [0, 1300, 3840, 2160], "eye": 900, "high": 1.6}, 230, "test", w).ground
+    way = [g.at(i) for i in range(240)]
+    step = np.array([np.hypot(b[0] - a[0], (b[1] - a[1])) for a, b in zip(way, way[1:])])
+    ok("leaves lie, run with a gust, never faster than the wind, and lie again on the ground", (step < .004).mean() > .4 and (step > .08).mean() > .02 and np.sort(step.ravel())[-40:].min() < .6 and min(s[2].min() for s in way) >= 0 and all((a[2] < .8).all() for a in way), ((step < .004).mean(), (step > .08).mean(), step.max()))
+
+    place = places.Place(copy.deepcopy(YARD), people=False)
+    c = [place.camera(v) for v in ("wide", "walk")]
+    q = [abs(place.put(x, (-.6, .6))[0] - place.put(x, (1.6, .7))[0]) for x in c]
+    ok("a view that goes along for six metres is that much longer and has the same scale", c[0]["W"] == 3840 and abs(c[1]["W"] - 3840 * 13 / 7) < 3 and abs(q[0] / q[1] - 1) < .03, (c[1]["W"], q))
+    d = home / "places"
+    save = places_life.Saver(d, "yard_wide", places.save)
+    _, facts = place.paint("wide", (1920, 1080), life=save, say=False)
+    places_life.save(d, "yard_wide", place, facts, places.save)
+    (d / "yard_wide.json").write_text(json.dumps(facts), encoding="utf-8")
+    kinds = {q["kind"] for q in facts["alive"]}
+    ok("trees, bush, grass and water live by themselves, leaves lie ready", {"tree", "bush", "grass", "water"} <= kinds and "gust" in [q["effect"] for q in facts["effects"]], (kinds, facts["effects"]))
+    r = max((q for q in facts["alive"] if q["kind"] == "tree"), key=lambda q: q["box"][2] - q["box"][0])
+    im, (x0, y0, x1, y1) = cv2.imread(str(d / r["file"]), -1)[..., 3], r["box"]
+    cell = lambda i: im[i // r["across"] * (y1 - y0):][:y1 - y0, i % r["across"] * (x1 - x0):][:, :x1 - x0].astype("i2")
+    rest, gale = cell(0), cell(len(r["phases"]) - 2)
+    apart = np.abs(rest - gale).sum()
+    slid = min(np.abs(rest - np.roll(gale, (y, x), (0, 1))).sum() for x in range(-24, 25, 2) for y in range(-6, 7, 2))
+    ok("a gust is a new drawing of the tree, not the old one moved", slid > .5 * apart > 0, slid / max(apart, 1))
+
+    row = {"shot": "91", "place": "yard_wide", "frames": 96, "camera": [960, 540, 1920]}
+    F = film.Film(home, {"title": "yard", "shots": [row, {**row, "shot": "92", "still": True}, {**row, "shot": "93", "state": {"wind": 0}}]})
+    keys = {n: [F.shot(n).arrange(.25).key(f) for f in range(96)] for n in ("91", "92", "93")}
+    new = {n: sum(a != b for a, b in zip(k, k[1:])) for n, k in keys.items()}
+    level = lambda n: max(q.row["phases"][q.key(f)][0] for q in F.shot(n).items if isinstance(q, film.Alive) and q.row["kind"] == "tree" for f in range(96))
+    ok("it lives without a word: more than eight new drawings a second, no more than twelve; \"still\" stops it, \"wind\": 0 keeps the trees calm", 32 <= new["91"] <= 48 and new["92"] == 0 and level("93") == 0 < level("91"), (new, level("91"), level("93")))
+    a, b = (picture(F.shot("91"), f) for f in (0, 60))
+    ok("and one sees it", (np.abs(a - b).max(2) > 12).mean() > .004, (np.abs(a - b).max(2) > 12).mean())
+
+
 def main():
     start, keep = time.time(), Path(sys.argv[sys.argv.index("--keep") + 1]).resolve() if "--keep" in sys.argv else None
     with tempfile.TemporaryDirectory() as d:
@@ -461,6 +525,7 @@ def main():
         recordings(home)
         words(home)
         weather()
+        life(home)
         things_in_hands(home)
         finished_drawings(home)
     print(f"{len(bad)} FAULTS: {'; '.join(bad)}" if bad else f"ALL GOOD: {n} planted faults found, the clean film without a warning, {time.time() - start:.0f} seconds")

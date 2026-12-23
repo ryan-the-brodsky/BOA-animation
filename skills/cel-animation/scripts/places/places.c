@@ -13,7 +13,7 @@
 
 typedef struct { double at[3], r[3], u[3], f[3], k, cx, cy; int32_t W, H, ortho, pad, ox, oy, FW, FH; } Eye;        /* k: points for one metre at one metre. A window of a larger picture: it begins at ox, oy, and the whole is FW x FH */
 typedef struct { int32_t kind, pad; float col[3], col2[3], vary, warm, a, b, c, d; } Mat;
-typedef struct { float at[3], col[3], reach, down, power; int32_t cube; } Lamp;                                    /* down: light only below, 0 all round; cube: number of its shadow map or -1 */
+typedef struct { float at[3], col[3], reach, down, power, rest; int32_t cube; } Lamp;                              /* rest: how far it reaches when it is still; down: light only below, 0 all round; cube: number of its shadow map or -1 */
 typedef struct {
     int64_t nt; const double *V; const int32_t *T, *part, *frame; const uint16_t *mat, *flag; const float *tone; const uint32_t *seed; const double *F; const Mat *M;
     const float *noise;                                                                                            /* four fields of TILE x TILE: soft, cloudy, grain, strokes */
@@ -242,7 +242,7 @@ static void colour(const Look *L, const Eye *e, int32_t t, float px, float py, d
     if (k != GLOW) for (int i = 0; i < L->nlamp; i++) {
         const Lamp *q_ = L->lamp + i; double d[3]; EACH d[a] = q_->at[a] - X[a]; double r = sqrt(dot(d, d)) + 1e-6; if (r > 4 * q_->reach) continue; double co = dot(d, n) / r; if (co <= .02 && r > .16) continue; if (q_->down > 0 && d[2] / r < 1 - q_->down) continue;
         float in = (float)((r < .16 ? 1 : .25 + .75 * co) / (1 + (r / q_->reach) * (r / q_->reach))) + .010f * noise(L, SOFT, (float)(X[0] + X[2]) / 9.f, (float)(X[1] - X[2]) / 9.f); float s = 0;
-        { double h_ = 0; EACH h_ += (X[a] - q_->at[a]) * n[a]; h_ /= q_->reach; float top_ = (float)(1 / (1 + h_ * h_)); static const float T_[4] = {.15f, .275f, .46f, .81f}, S_[4] = {.16f, .26f, .31f, .27f};      /* a pool that would only just reach this surface is left out: it would be a small blurred spot */
+        { double h_ = 0; EACH h_ += (X[a] - q_->at[a]) * n[a]; h_ /= q_->rest; float top_ = (float)(1 / (1 + h_ * h_)); static const float T_[4] = {.15f, .275f, .46f, .81f}, S_[4] = {.16f, .26f, .31f, .27f};      /* a pool that would only just reach this surface is left out: it would be a small blurred spot */
           for (int i = 0; i < 4; i++) if (top_ > 1.12f * T_[i]) s += S_[i] * step(in, T_[i], T_[i] * 1.01f); } if (s <= 0) continue; float hd = lampshadow(L, q_, X, n, r); s *= step(hd, .54f, .46f) * q_->power; { float g_ = (.30f * base[0] + .55f * base[1] + .15f * base[2]) * 1.05f; EACH c[a] += (base[a] + .38f * (g_ - base[a])) * mul * q_->col[a] * s * (1 - .55f * l); } }
     if (k == GLOW) { float on = clamp(L->night * 1.6f, .12f, 1); EACH c[a] = M->col[a] * (.62f * (L->light[a] * .5f + L->shade[a] * .5f) * (1 - on) + on); }
     /* ---- air */

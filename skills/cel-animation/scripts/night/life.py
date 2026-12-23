@@ -7,7 +7,7 @@ import numpy as np
 
 from .acting import hash_of
 
-SPEED, GAP, LONG = 7., (3.1, 5.4), (1.5, 3.)                   # metres a second; from one gust to the next, and how long each lasts, in seconds
+SPEED, GAP, LONG = 7., (3.6, 6.8), (1.5, 2.8)                   # metres a second; from one gust to the next, and how long each lasts, in seconds
 SLOW = dict(tree=(.22, .55), bush=(.12, .35), grass=(.08, .30), edge=(.05, .25), sheet=(.12, .45), curtain=(.30, .80))        # how fast each kind gives way, and comes back
 HOLD = dict(tree=((4, 6), (4, 4, 6, 2), (4, 4, 2, 6)), bush=((4, 6), (4, 4, 2, 6), (4, 2, 4)), grass=((4, 6), (4, 4, 6), (4, 2, 4)), edge=((4, 6), (4, 2, 4), (2, 4, 2)),
             sheet=((4, 6), (4, 4, 6), (4, 2, 4)), curtain=((6, 8), (6, 4, 6), (4, 6)))      # pictures for each phase, one of these: in a light wind, a fresh one, a strong one. All on twos
@@ -22,7 +22,7 @@ class Wind:
         t = np.atleast_1d(np.asarray(t, float)) - along / SPEED
         while self.end < t.max() + 9:
             n = float(self.r.uniform(*LONG))
-            self.gusts.append((self.end, n, float(self.r.uniform(.55, 1.)), float(self.r.uniform(0, 6.28))))
+            self.gusts.append((self.end, n, float(self.r.uniform(.62, 1.)), float(self.r.uniform(0, 6.28))))
             self.end += float(self.r.uniform(*GAP))
         out = np.zeros(len(t))
         for a, n, strong, beat in self.gusts:
@@ -39,20 +39,31 @@ def words(row, place):
 
 
 def play(kind, phases, n, start, fps, wind, along, name, quiet=()):
-    """The number of the phase for every picture of a shot. quiet: pictures on which it has to keep still, because somebody speaks before it.
+    """The number of the phase for every picture of a shot, or None where it is not seen. quiet: pictures on which it has to keep still, because somebody speaks before it.
     Everything changes on twos, on the same pictures of the film; how long one phase stays is never the same for long, or it would be a clock."""
     r, lead, on = np.random.default_rng(hash_of(f"{name} {start}")), 3 * fps, start % 2
     out, f = [], -on - 2 * int(r.integers(0, 4))
-    if kind == "water":                                        # there and back through the row, so it never jumps
-        i, way = int(r.integers(len(phases))), 1
+    if kind in ("water", "light"):                             # there and back through the row, so it never jumps
+        i, way, slow = int(r.integers(len(phases))), 1, (4, 6, 4, 8, 6)
+        if kind == "light":                                    # all things in the light of one fire change together
+            r = np.random.default_rng(hash_of(f"{name.split()[0]} {start}"))
+            f, i = -on - 2 * int(r.integers(0, 4)), int(r.integers(len(phases)))
         while f < n:
-            hold = int(r.choice((4, 4, 2) if wind((start + f) / fps, along)[0] > .3 else (4, 6, 6, 8)))
+            hold = int(r.choice(slow if kind == "light" else (4, 4, 2) if wind((start + f) / fps, along)[0] > .3 else (4, 6, 6, 8)))
             out += [(f + j, i) for j in range(hold)]
             f += hold
             if f not in quiet:
                 way = -way if not 0 <= i + way < len(phases) or r.random() < .12 else way
                 i = min(max(i + way, 0), len(phases) - 1)
         return [i for f, i in out if 0 <= f < n]
+    if kind == "pass":                                         # somebody crosses, far away: once at the beginning or soon after, then not for a good while
+        out, f, long = [None] * n, -on + 2 * int(r.integers(3 * fps, 5 * fps) if name[-1] in "24" else r.integers(-len(phases) // 3, fps)), 2 * len(phases)
+        while f < n:
+            if not any(j in quiet for j in range(f, f + long)):
+                for j in range(max(f, 0), min(f + long, n)):
+                    out[j] = (j - f) // 2
+            f += long + 2 * int(r.integers(5 * fps, 9 * fps))
+        return out
     blows, give, back = wind((start + np.arange(-lead, n + 1)) / fps, along), *(1 / (s * fps) for s in SLOW[kind])
     lv, felt = 0., []
     for w in blows:                                            # a crown is heavy: it gives way slowly and comes back more slowly

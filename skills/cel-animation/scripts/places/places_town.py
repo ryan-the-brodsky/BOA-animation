@@ -220,6 +220,24 @@ def lamppost(m, t, R):
     h, = size(t, 3.8); c = 'lamppost'; m.lathe(c, [(.17, 0), (.17, .1), (.12, .16), (.13, .45), (.09, .55), (.06, .7), (.045, h - .5), (.08, h - .46), (.03, h - .4)], n=10)
     if t.get('like') == 'bow': m.tube(c, [(0, 0, h - .5), (0, -.1, h + .2), (0, -.6, h + .45), (0, -1.1, h + .3)], .035, 7); m.lathe(c, [(.3, 0), (.12, .16), (.04, .22)], 0, -1.1, h + .08, 12); m.lathe('glow', [(.2, .0), (0, -.09)], 0, -1.1, h + .08, 10); m.lamp(0, -1.1, h, reach=3.8, down=.95, power=1.)
     else: m.lathe('glow', [(.09, 0), (.15, .36), (.14, .37)], 0, 0, h - .4, 6); [m.rod(c, (np.cos(a) * .10, np.sin(a) * .10, h - .4), (np.cos(a) * .16, np.sin(a) * .16, h - .02), .010, 4) for a in np.arange(6) * np.pi / 3 + .52]; m.lathe(c, [(.21, 0), (.10, .13), (.05, .16), (.02, .27)], 0, 0, h - .03, 6); m.lamp(0, 0, h - .2, reach=3.5, power=1.)
+def wheel(m, x, y, s):
+    with m.here(x, y, .31, R=[[1, 0, 0], [0, 0, 1], [0, -1, 0]] if s > 0 else [[1, 0, 0], [0, 0, -1], [0, 1, 0]]): m.lathe('hollow', [(.38, -.01), (.38, .004)], n=16, flag=NOLINE); m.lathe('tyre', [(.31, 0), (.31, .03), (.20, .035)], n=16); m.lathe('chrome', [(.19, .034), (.05, .05)], n=12)
+
+
+def van(m, t, R):
+    """4.9 long, 2.2 high, nose to -x; seen from far away only"""
+    c = m.mat('enamel', col=t.get('colour', R.pick(('b9b2a2', '9a5a48', '6c8a94', 'a8935c'))), vary=0.); L, w = 4.9, 1.8; x0 = -L / 2; m.shape(c, [(x0 + a, b) for a, b in ((0, .35), (.04, .95), (.85, 1.15), (1.42, 2.03), (1.7, 2.18), (L - .05, 2.18), (L, .35))], w, -w / 2)
+    for s in (-1, 1): m.add('skyglass', [(x0 + a, s * (w / 2 + .008), b) for a, b in ((1.12, 1.2), (2.05, 1.2), (2.05, 1.95), (1.58, 1.95))], [[0, 1, 2], [0, 2, 3]]); [wheel(m, x0 + a, s * (w / 2 - .02), s) for a in (.85, 3.95)]
+    m.add('skyglass', [(x0 + .88, -w / 2 + .12, 1.19), (x0 + .88, w / 2 - .12, 1.19), (x0 + 1.41, w / 2 - .16, 2.0), (x0 + 1.41, -w / 2 + .16, 2.0)], [[0, 1, 2], [0, 2, 3]]); m.slab('hollow', 0, 0, .02, L - .3, w - .2, .3, flag=NOLINE)
+
+
+def passers(m, side, x):
+    """A car and a van that cross the street far away, now and then. They lie deep under the ground, until places_life.py paints them where they drive."""
+    for way, f in ((1, car), (-1, van)):
+        R = m.begin(f'{side} {f.__name__} that passes', 'passer', casts=False)
+        with m.here(x + 1.6 * way, 0, -60., -90 * way), m.lives('pass', way=way, up=59.87): f(m, {}, R)
+
+
 def car(m, t, R):
     """4.1 long, 1.65 wide, nose to -x; colour"""
     c = m.mat('enamel', col=t.get('colour', R.pick(('8a4a42', '5f7a86', 'c2a86a', '6f7f68', 'cfc6b4', '4a5468'))), vary=0.); L, w = 4.1, 1.62; x0 = -L / 2
@@ -230,7 +248,7 @@ def car(m, t, R):
     for s in (-1, 1):
         q = lambda a, z, s=s: (x0 + a, s * (w / 2 - (.06 if z < 1 else .16)), z); m.add(glass, [q(1.18, .91), q(3.4, .91), q(2.98, 1.41), q(1.64, 1.41)], [[0, 1, 2], [0, 2, 3]]); m.add(c, [q(2.22, .91), q(2.32, .91), q(2.32, 1.42), q(2.22, 1.42)], [[0, 1, 2], [0, 2, 3]], tone=0) ; m.rod(c, (x0 + 1.15, s * (w / 2 - .07), .9), (x0 + 1.64, s * (w / 2 - .17), 1.42), .025); m.rod(c, (x0 + 3.42, s * (w / 2 - .07), .9), (x0 + 2.97, s * (w / 2 - .17), 1.42), .03)
         for a in (.78, 3.28):
-            with m.here(x0 + a, s * (w / 2 - .02), .31, R=[[1, 0, 0], [0, 0, 1], [0, -1, 0]] if s > 0 else [[1, 0, 0], [0, 0, -1], [0, 1, 0]]): m.lathe('hollow', [(.38, -.01), (.38, .004)], n=16, flag=NOLINE); m.lathe('tyre', [(.31, 0), (.31, .03), (.20, .035)], n=16); m.lathe('chrome', [(.19, .034), (.05, .05)], n=12)
+            wheel(m, x0 + a, s * (w / 2 - .02), s)
         m.box('hollow', x0 + 1.5, s * (w / 2) - .003, .42, .008, .006, .48, flag=THIN); m.box('hollow', x0 + 2.45, s * (w / 2) - .003, .42, .008, .006, .48, flag=THIN); m.box('chrome', x0 + 2.2, s * (w / 2) - .01, .74, .16, .02, .03, flag=THIN)
     for y in (-.55, .55):
         with m.here(x0 + .10, y, .62, R=[[0, 0, -1], [0, 1, 0], [1, 0, 0]]): m.lathe('china', [(.10, 0), (.10, .05), (0, .07)], n=10)
@@ -404,6 +422,7 @@ def build(m, plan, s):
             else:
                 for i in range(6):                                  # the street goes on
                     for sd, y, deg in ((1, F, 0), (-1, -F, 180)): h = dict(wide=8., floors=R.whole(2, 4), detail=.35); nm = f'{side} on {i} {sd}'; q = m.begin(nm, 'house'); a = xe + sg * (8 * i + (0 if sg > 0 else 8)); m.here(a if deg == 0 else a + 8, y, 0, deg).__enter__(); house(m, h, q, .35); m.__exit__()
+                passers(m, side, xe + sg * 52)
                 if e in ('town', 'bridge'): town(m, side + ' town', *sorted((xe + sg * 90, xe + sg * 190)), -75, 75, 22)
                 if e == 'trees': m.begin(side + ' trees', 'trees'); [m.here(xe + sg * (56 + R(0, 14)), -20 + 5 * i, 0).__enter__() and (tree(m, dict(size=R(7, 10), leaves=60, leaf=.5), R), m.__exit__()) for i in range(9)]
                 if e == 'bridge': m.begin(side + ' bridge', 'bridge'); m.here(xe + sg * 46, 0, 0, 90).__enter__(); bridge(m, dict(size=[2 * F + 8]), R); m.__exit__()

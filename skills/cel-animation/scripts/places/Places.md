@@ -40,7 +40,16 @@ x goes to the right, y goes away, both from the corner on the left in front. z g
 
 ## What comes out
 
-`NAME_VIEW.json` with one picture for each layer, as the film machine reads it. In the board write `"place": "cafe", "painting": "cafe_ann"`, in the film table `"place": "cafe_ann"`. Everything that stands before a person is a layer of its own. The grey people are only in `places/looks`. `ledges` are tables, counters and sills. `high` says how many metres each of them is over the floor. Rain and snow fall by themselves. `marks` tells for each person where they stand in this painting: copy `stands` and `away` into the shot, `in_front_of` too if it is there, and `seen` (`looks`, `high`, `away`) into the chart of `scripts/stage`.
+`NAME_VIEW.json` with one picture for each layer, as the film machine reads it. In the board write `"place": "cafe", "painting": "cafe_ann"`, in the film table `"place": "cafe_ann"`. Everything that stands before a person is a layer of its own. The grey people are only in `places/looks`. `ledges` are tables, counters and sills. `high` says how many metres each of them is over the floor. Rain and snow fall by themselves. `NAME_VIEW.life0.webp` and so on are the phases of what lives, `NAME_VIEW.back.alive.png` is the layer without it. `marks` tells for each person where they stand in this painting: copy `stands` and `away` into the shot, `in_front_of` too if it is there, and `seen` (`looks`, `high`, `away`) into the chart of `scripts/stage`.
+
+## What lives in it
+
+You write nothing for this: a wide picture is never dead. Trees, grass, awnings, washing, curtains and water are painted in several phases, each one a new drawing, and the film machine plays them. One wind goes through the place. It is calm, and every few seconds a gust comes, which reaches first what stands on the side it comes from. A chimney smokes, a cup on a table steams, candles and a fire burn when the lamps are on, and the edge of the firelight moves. A clock has a second hand, birds cross an open sky, now and then a car passes where a street ends, and leaves run over the ground if the plan has `"leaves"`. Behind a face that speaks, trees, cloth, water and cars keep still.
+
+- **Calmer or stronger:** `"wind": 0.2` in the plan or in a shot (0: no gust, 1: rough; usual 0.5, in a room 0.3). `"wind": {"from": "west", "force": 0.5}` in the plan also says from where. `"still": true` stops everything, for a held breath. In a storyboard both stand in `state`: `"state": {"wind": 0.2}`.
+- **Somebody walks and the camera goes along:** `"goes": 7` in a view paints the place seven metres longer to the right (-7: to the left). `from` and `to` are the picture at the beginning of the way.
+- **Your own thing** lives if you build it inside `with m.lives('bush', fork=0, top=1.2, r=0.6):`. It steams or smokes with `m.spot('steam', x, y, z)`. How each kind bends stands in `places_life.py`.
+- **Look at a strip of twelve pictures.** Does one still see the person first? If not, give the shot less wind.
 
 ## What to look at
 
@@ -51,4 +60,4 @@ x goes to the right, y goes away, both from the corner on the left in front. z g
 
 ## Limits
 
-Cameras are level: no look from above or below. Things are plain furniture and houses. For a machine or a boat write a function `NAME(m, t, R)` in `places_things.py` and add the name to `ROOM` at its end. Nothing moves inside a painting: a door that opens is a second plan (`"open": 60`). Signs carry pictures, never words.
+Cameras are level: no look from above or below. Things are plain furniture and houses. For a machine or a boat write a function `NAME(m, t, R)` in `places_things.py` and add the name to `ROOM` at its end. Doors, cars that stand and furniture do not move: a door that opens is a second plan (`"open": 60`). Signs carry pictures, never words.

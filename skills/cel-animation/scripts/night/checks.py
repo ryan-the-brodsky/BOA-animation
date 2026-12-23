@@ -10,7 +10,7 @@ import skia as sk
 
 from .effects import AREA
 from . import gate, sound, takes
-from .film import Front, Fx, Layer, Person, Taken, Thing
+from .film import Alive, Front, Fx, Layer, Person, Taken, Thing
 
 SMALL = .25                                                    # the pictures for looking are 480 points wide
 KINDS = dict(
@@ -420,7 +420,7 @@ def one_shot(film, s):
 def _name(q):
     if isinstance(q, Front):
         return f"the arm of {q.person.who}"
-    return f"the layer {q.name}" if isinstance(q, Layer) else q.who if isinstance(q, Person) else f"the {q.effect.name}" if isinstance(q, Fx) else f"the {q.name}" if isinstance(q, Thing) else "something"
+    return f"the layer {q.name}" if isinstance(q, Layer) else q.who if isinstance(q, Person) else f"the {q.effect.name}" if isinstance(q, Fx) else f"the {q.name}" if isinstance(q, (Thing, Alive)) else "something"
 
 
 class Seen:

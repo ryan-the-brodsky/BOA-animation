@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 import skia as sk
 
-from . import acting, life, sound, takes
+from . import acting, airs, life, sound, takes
 from .drawing import KIT, Canvas, Plate, Wrong, extent, files_of, find, open_code, open_picture, plate, play, recorded, sheet_for, surface, visible
 from .effects import FIELDS as EFFECT_FIELDS
 from .effects import Effect, paint
@@ -242,13 +242,13 @@ class Alive(Item):
         room, big = s.camera.room(self.away)
         k = s.out * min(big, 2.5)
         k, soft, (x0, y0, x1, y1) = math.ceil(room.width() * k - 1e-3) / room.width(), s.blur(self.away) * k, q["box"]
-        strip = sk.Image.open(str(s.place.file.parent / q["file"])).toarray(colorType=sk.kN32_ColorType)
+        strip = sk.Image.open(str(s.place.file.parent / q["file"])).makeRasterImage()      # pieces are cut out of the picture itself: by way of an array the edges would get a black seam
         w, h, self.plates = x1 - x0, y1 - y0, {}
-        for i in {self.key(f) for f in range(s.n)}:
+        for i in {self.key(f) for f in range(s.n)} - {None}:
             c = Canvas(zoom=1.)
             c.translate(x0, y0)
             a, b = i // q["across"] * h, i % q["across"] * w
-            c.drawImage(sk.Image.fromarray(np.ascontiguousarray(strip[a:a + h, b:b + w]), colorType=sk.kN32_ColorType), 0, 0)
+            c.drawImage(strip.makeSubset(sk.IRect.MakeXYWH(b, a, w, h)), 0, 0)
             p = plate(c.ops, s.camera.paint(), room, k)
             if p and soft > .4:
                 pad = math.ceil(3 * soft)
@@ -260,7 +260,7 @@ class Alive(Item):
     def paint(self, c, f):
         if self.plates is None:
             self._paint_all()
-        p = self.plates[self.key(f)]
+        p = self.plates.get(self.key(f))
         if p:
             p.lay(c)
 
@@ -858,8 +858,8 @@ class Feet(Item):
 
 
 class Fx(Item):
-    def __init__(self, shot, row, order, away, seed):
-        self.shot, self.order, self.away = shot, order, away
+    def __init__(self, shot, row, order, away, seed, frozen=False):
+        self.shot, self.order, self.away, self.frozen = shot, order, away, frozen      # frozen: smoke and flames of a place that is told to be still stay as they are on the first picture
         try:
             told = shot.place.told
             camera = (told.get("made") or {}).get("camera", {}).get("at", (0, 0, 1.5))
@@ -870,12 +870,12 @@ class Fx(Item):
             raise Wrong(f"shot {shot.name}, {e}") from None
 
     def key(self, f):
-        return self.effect.drawing(f)
+        return self.effect.drawing(0 if self.frozen else f)
 
     def paint(self, c, f):
         c.save()
         c.concat(self.shot.camera.paint())
-        self.effect.draw(c, f)
+        self.effect.draw(c, 0 if self.frozen else f)
         c.restore()
 
 
@@ -1087,7 +1087,7 @@ class Shot:
         for i, q in enumerate(place.alive if self.lives else ()):      # trees and grass over the ground, which lies over the back but never over them
             items.append(Alive(self, q, level["ground" if q["layer"] == "back" and "ground" in level else q["layer"]] + .5 + i * .001))
         for i, q in enumerate(place.effects):
-            items.append(Fx(self, q, level[q.get("layer", place.layers[0][0])] + 1 + i * .01, place.away[q.get("layer", place.layers[0][0])], f"{place.name} {i}"))
+            items.append(Fx(self, q, level[q.get("layer", place.layers[0][0])] + 1 + i * .01, place.away[q.get("layer", place.layers[0][0])], f"{place.name} {i}", not self.lives and q["effect"] in airs.DRAW))
         for i, q in enumerate(self.row.get("effects", ())):
             layer = q.get("layer")
             if layer is not None and layer not in level:

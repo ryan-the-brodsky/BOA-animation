@@ -10,7 +10,7 @@ F3, D3 = C.c_float * 3, C.c_double * 3
 
 class Eye(C.Structure): _fields_ = [(n, D3) for n in ('at', 'r', 'u', 'f')] + [(n, C.c_double) for n in ('k', 'cx', 'cy')] + [(n, C.c_int32) for n in ('W', 'H', 'ortho', 'pad', 'ox', 'oy', 'FW', 'FH')]
 class Mat(C.Structure): _fields_ = [('kind', C.c_int32), ('pad', C.c_int32), ('col', F3), ('col2', F3)] + [(n, C.c_float) for n in ('vary', 'warm', 'a', 'b', 'c', 'd')]
-class Lamp(C.Structure): _fields_ = [('at', F3), ('col', F3), ('reach', C.c_float), ('down', C.c_float), ('power', C.c_float), ('cube', C.c_int32)]
+class Lamp(C.Structure): _fields_ = [('at', F3), ('col', F3), ('reach', C.c_float), ('down', C.c_float), ('power', C.c_float), ('rest', C.c_float), ('cube', C.c_int32)]
 class Look(C.Structure):
     _fields_ = [('nt', C.c_int64)] + [(n, C.c_void_p) for n in ('V', 'T', 'part', 'frame', 'mat', 'flag', 'tone', 'seed', 'F', 'M', 'noise')] + [(n, C.c_int32) for n in ('sunny', 'nlamp', 'nao', 'outside')] + [('sun', D3)] + [(n, C.c_void_p) for n in ('sunnear', 'sunfar', 'mapnear', 'mapfar', 'lamp', 'cubes')] + [('cube', C.c_int32), ('pad0', C.c_int32), ('aoeye', C.c_void_p), ('aomap', C.c_void_p)] + \
         [(n, F3) for n in ('light', 'shade', 'air')] + [(n, C.c_float) for n in ('airfar', 'airfrom', 'night')] + [(n, F3) for n in ('skyhi', 'skymid', 'skylo', 'key')] + [('line', C.c_float), ('lineink', F3)] + [(n, C.c_float) for n in ('linedark', 'wobble', 'lost', 'brush', 'stones', 'joints', 'hatch', 'wet', 'snow')] + [('bounce', F3), ('leaves', C.c_float), ('mirror', C.c_void_p), ('mw', C.c_int32), ('mh', C.c_int32)] + [(n, C.c_float) for n in ('seedling', 'tones', 'detail', 'phase')] + [('round', C.c_void_p), ('calm', C.c_float * 32), ('ncalm', C.c_int32), ('pad2', C.c_int32), ('home', C.c_void_p)]
@@ -85,11 +85,11 @@ class Scene:
         # ---- lamps
         N = 384; on = [q for q in G['lamps'] if H.get('lamps', 0) > .05 or q['always']]; P = (Lamp * max(1, len(on)))(); near = sorted(range(len(on)), key=lambda i: np.linalg.norm(np.array(on[i]['at']) - focus))[:6]; cubes = np.empty((max(1, len(near)), 6, N, N), 'f4')
         for i, q in enumerate(on):
-            P[i] = Lamp(F3(*q['at']), F3(*q['col']), q['reach'], q['down'], q['power'] * (1 if q['always'] else min(1, H.get('lamps', 0) * 1.25)) * H.get('lamp_strength', .8), near.index(i) if i in near and q['shadow'] else -1)
+            P[i] = Lamp(F3(*q['at']), F3(*q['col']), q['reach'], q['down'], q['power'] * (1 if q['always'] else min(1, H.get('lamps', 0) * 1.25)) * H.get('lamp_strength', .8), q['reach'], near.index(i) if i in near and q['shadow'] else -1)
             if P[i].cube >= 0:
                 for ax in range(3):
                     for g, sg in enumerate((1, -1)): e = eye(q['at'], np.eye(3)[(ax + 1) % 3] * sg, np.eye(3)[(ax + 2) % 3], np.eye(3)[ax] * sg, N / 2, N / 2, N / 2, N, N); lib().depth(C.byref(e), C.byref(L), C.c_int64(s.nv), ptr((casts & (G['thing'] != q['thing'])).astype('u1')), ptr(cubes[P[i].cube, 2 * ax + g]), None)
-        s.hold += [P, cubes]; L.nlamp = len(on); L.lamp = C.cast(P, C.c_void_p); L.cubes = ptr(cubes); L.cube = N; L.mirror = None
+        s.hold += [P, cubes]; s.lamps = on, P; L.nlamp = len(on); L.lamp = C.cast(P, C.c_void_p); L.cubes = ptr(cubes); L.cube = N; L.mirror = None
 
     def map(s, e, casts, hold=True):
         m = np.empty((e.H, e.W), 'f4'); lib().depth(C.byref(e), C.byref(s.L), C.c_int64(s.nv), ptr(np.ascontiguousarray(casts, 'u1')), ptr(m), None)

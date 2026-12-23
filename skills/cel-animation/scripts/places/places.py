@@ -167,7 +167,7 @@ class Place:
         for i, t in enumerate(th):
             d = dep(i); mid = seat.get(i, (d[0] + d[-1]) / 2); row = rows.get(t['name'], {})
             if i not in seat and max(s.hi[i, 0] - s.lo[i, 0], s.hi[i, 1] - s.lo[i, 1]) > 3: mid = s.seen_depth(c, i, mid)      # a long wall counts where the camera sees it, not in its middle
-            if t['kind'] == 'person': out[i] = 'people'; continue
+            if t['kind'] in ('person', 'passer'): out[i] = 'people' if t['kind'] == 'person' else None; continue
             if t['name'] in hide or t.get('wall') in gone or (isinstance(row.get('where'), str) and row['where'] in gone) or d[-1] < .1: out[i] = None; continue
             if t.get('layer') == 'ground' or t.get('floor'): out[i] = 'ground'; continue
             if t.get('layer') == 'far' or t.get('outside') and s.kind == 'room': out[i] = 'far'; continue
@@ -205,10 +205,10 @@ class Place:
                 if more: c['beyond'][nm] = [-more if c['goes'] < 0 else 0, c['W'] + more]
             del a
         facts = s.facts(c, order, who, sc, lay); facts.update({'beyond': c['beyond']} if c['beyond'] else {}); s.last = c, lay, out, facts; s.life = {}, []
-        if life:
+        if life and not s.plan.get('still'):
             def ground(b):                                           # the ground lies over the back: it needs the same places without trees and grass
                 g_ = np.array([x == 'ground' for x in lay]); alive = np.zeros(len(s.G['T']), bool); [alive.__setitem__(slice(*a['t']), True) for a in s.G['alive']]; f_, t_ = sc.who(q, use('back', 'ground') & ~alive); keep = cv2.erode(((t_ >= 0) & g_[s.G['thing'][t_.clip(0)]]).astype('u1'), np.ones((r, r), 'u1')); soft = cv2.GaussianBlur((keep * (f_ < c['D'] * 1.55)).astype('f4'), (0, 0), 1.2 * k + .3); b[:, :, 3] = (b[:, :, 3] * soft).astype('u1'); b[cv2.dilate(b[:, :, 3], np.ones((9, 9), 'u1')) == 0] = 0; return b
-            bare, rows = life_.paint(s, c, sc, lay, out, ss, ground, life if callable(life) else None)
+            bare, rows = life_.paint(s, c, sc, lay, out, order, ss, ground, life if callable(life) else None)
             s.life = bare, rows; facts['effects'] = facts.get('effects', []) + life_.stirs(s, c, sc, lay, out, order)
         for t in [*s.quiet(c, out, facts, tid), *s.covered(c, out, facts)] if say else (): print('  LOOK ' + t, flush=True)
         if say: print(f'{s.name} {view if isinstance(view, str) else ""} {hour}: {s.solid} things, {len(s.G["T"])} triangles, layers {", ".join(n for n, _ in order)}; {time.time() - t0:.1f} s', flush=True)
