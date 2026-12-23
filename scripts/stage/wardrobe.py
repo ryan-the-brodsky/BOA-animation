@@ -1011,7 +1011,7 @@ def settled(S, pile, h):
         if small.any(): _, lab = cv2.distanceTransformWithLabels((small | ~U).astype('u1'), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL); ys, xs = np.nonzero(~(small | ~U)); whose = np.zeros(lab.max() + 1, 'u1'); whose[lab[ys, xs]] = new[ys, xs]; new = np.where(small, whose[lab], new)
         own = np.zeros(L.shape, bool)
         for n, (_, p) in enumerate(ps, 1): v = at(p); own[v] |= new[v] == n
-        new = np.where(own, new, L); S.common = getattr(S, 'common', {}); how = ps[0][1].how; shade_ = shadow(types.SimpleNamespace(off=np.array([x0, y0], float), how=how), S.u, how['eps'] * S.u, max(how.get('least', 60) * S.u ** 2, .075 * h * h * calm(S)), U, D); top = S.top;      # (a speck of shadow that comes and goes is worse than none)
+        new = np.where(own, new, L); S.common = getattr(S, 'common', {}); how = ps[0][1].how; shade_ = shadow(types.SimpleNamespace(off=np.array([x0, y0], float), how=how, parts=[p for _, p in ps]), S.u, how['eps'] * S.u, max(how.get('least', 60) * S.u ** 2, .075 * h * h * calm(S)), U, D); top = S.top;      # (a speck of shadow that comes and goes is worse than none)
         a, b = max(0, -y0), max(0, -x0); T = top[max(0, y0):max(0, y1), max(0, x0):max(0, x1)]; q = np.s_[a:a + T.shape[0], b:b + T.shape[1]]
         for n, (i, p) in enumerate(ps, 1): S.common[p.name] = shade_
         old = np.array([-9] + [i for i, _ in ps]); T[...] = np.where((new[q] != L[q]) & (T == old[L[q]]), old[new[q]], T)
@@ -1094,8 +1094,30 @@ def sewn(S, p, by, later=None, gap=0, before=()):
 
 
 def shadow(p, u, eps, least, mask=None, dark=None, by=0):
-    """The shadow of a piece with straight edges; it reaches a little over the edge of the piece, so that no sliver of light stays there."""
-    r = int(max(6 * u, 0 if not getattr(p, 'how', {}).get('points') else 1.9 * eps)) | 1; k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (r, r)); d = np.pad((p.dark if dark is None else dark).astype('u1'), r); m = np.pad(p.mask if mask is None else mask, r); k5 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(5 * u) | 1,) * 2); d = d | (cv2.morphologyEx(d | (~m).astype('u1'), cv2.MORPH_CLOSE, k5) & m.astype('u1') & cv2.dilate(d, k5)); d = np.where(m, d, cv2.dilate(d, k)); return ink.angular(d, eps, least, p.off - r - by, few=5. * bool(getattr(p, 'how', {}).get('points')))
+    """The shadow of a piece; it reaches a little over the edge of the piece, so that no sliver of light stays there. Its edge is eased (ink.py) for people who are drawn, else straight."""
+    r = int(max(6 * u, 0 if not getattr(p, 'how', {}).get('points') else 1.9 * eps)) | 1; k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (r, r)); d = np.pad((p.dark if dark is None else dark).astype('u1'), r); m = np.pad(p.mask if mask is None else mask, r); k5 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(5 * u) | 1,) * 2); d = d | (cv2.morphologyEx(d | (~m).astype('u1'), cv2.MORPH_CLOSE, k5) & m.astype('u1') & cv2.dilate(d, k5)); d = np.where(m, d, cv2.dilate(d, k)); return ink.angular(d, eps, least, p.off - r - by, few=5. * bool(getattr(p, 'how', {}).get('points')), on=on_piece(getattr(p, 'parts', [p]), m, p.off - r - by, u) if getattr(p, 'how', {}).get('points') else None)
+
+
+def on_piece(ps, mask, off, u):
+    """What ink.eased asks about the cloth under a shade. ps: the pieces that share it, a shirt and its sleeves. mask: all of them together, its corner lies at off."""
+    core = cv2.erode(mask.astype('u1'), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(5 * u) | 1,) * 2)) > 0; h, w = core.shape; whole = lambda q: (q[..., 0].round().astype(int).clip(0, w - 1), q[..., 1].round().astype(int).clip(0, h - 1))
+    def at(p, q): x, y = (np.atleast_2d(q) + off - p.off).round().astype(int).T; ok = (x >= 0) & (y >= 0) & (x < p.mask.shape[1]) & (y < p.mask.shape[0]); return x * ok, y * ok, ok
+    def where(q): x, y = whole(np.atleast_2d(q)); return core[y, x]
+    def which(q, seen):
+        out = np.zeros(len(q), int)
+        for i, p in enumerate(ps, 1):
+            x, y, ok = at(p, q); m = p.mask[y, x] & ok
+            if seen and getattr(p, 'open', None) is not None: m &= p.open[(y // 2).clip(0, p.open.shape[0] - 1), (x // 2).clip(0, p.open.shape[1] - 1)]
+            out = np.where(m, i, out)
+        return out
+    def turn(a, b):
+        got = []
+        for q in (a, b):
+            for p in ps:
+                x, y, ok = at(p, q)
+                if ok[0] and p.mask[y[0], x[0]]: w_ = int(12 * u); s = p.tid[max(0, y[0] - w_):y[0] + w_ + 1:4, max(0, x[0] - w_):x[0] + w_ + 1:4]; n = p.N[p.T[s[s >= 0]]].mean((0, 1)) if (s >= 0).any() else np.zeros(3); got.append(n / (np.linalg.norm(n) + 1e-9)); break      # (over a patch: one triangle of a wrinkled cloth says nothing)
+        return float(np.clip(np.degrees(np.arccos(np.clip(got[0] @ got[1], -1, 1))) / 50, 0, 1)) if len(got) == 2 else .5
+    return types.SimpleNamespace(core=core, where=where, seen=lambda q: where(q) & (which(q, True) > 0), who=lambda q, seen=True: which(q, seen), most={i: 1 if p.name.startswith(('sleeve', 'arm', 'low', 'leg')) else 2 for i, p in enumerate(ps, 1)}, tiny=300 * u * u, turn=turn)
 
 
 OVER = (('arm', 'sleeve', .012), ('top', 'low', .05), ('top', 'belt', .05), ('leg', 'low', .03), ('arm', 'armc', .016), ('low', 'top', .05), ('sleeve', 'coat', .05), ('coat', 'low', .05))

@@ -152,14 +152,76 @@ def tips(p, short):
     return p
 
 
-def angular(mask, eps, least, off=(0, 0), few=0):
-    """A shadow with straight edges and points. few: how much of its small notches goes (fewer)."""
-    path = sk.Path(); path.setFillType(sk.PathFillType.kEvenOdd); con, tree = cv2.findContours(mask.astype('u1'), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
+def reaching(p, way):
+    """Which corners of a shade reach into the light, and how flat each one is. way: 1 or -1, the turn of its outline (turning)."""
+    a, b = p - np.roll(p, 1, 0), np.roll(p, -1, 0) - p; size = lambda v: np.linalg.norm(v, axis=-1); return (a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]) * way > 0, (a * b).sum(1) / (size(a) * size(b) + 1e-9)
+
+
+def turning(p, hole): q = np.roll(p, -1, 0); return (1 if (p[:, 0] * q[:, 1] - q[:, 0] * p[:, 1]).sum() > 0 else -1) * (-1 if hole else 1)
+
+
+def plain_edge(p, hole, on):
+    """A corner that is nearly flat is none: the bow of the longer stretch (eased) says the same, and says it in every drawing. Nothing of the old edge may lie further from the new one than such a bow."""
+    way = turning(p, hole); all_ = p; at = list(range(len(p))); n = len(p); firm = ~on.where(p); up = lambda e: way * np.array([e[1], -e[0]]) / max(1e-6, np.hypot(*e))
+    while len(at) > 4:
+        best = None
+        for j, i in enumerate(at):
+            if firm[i]: continue
+            a, b = at[j - 1], at[(j + 1) % len(at)]; e = all_[b] - all_[a]; L = np.hypot(*e); u = up(e); between = [(a + k) % n for k in range(1, (b - a) % n)]; h = (all_[between] - all_[a]) @ u / max(L, 1e-6)
+            if L < 1 or h.min() < -.02 or h.max() > .075: continue
+            q = on.who(np.stack([all_[i] + u * 7, all_[i] - u * 7]), False)
+            if q[0] != q[1]: firm[i] = True; continue      # (the edge of a sleeve that lies over the body)
+            big = np.abs(h).max() * L * L
+            if best is None or big < best[0]: best = (big, j)
+        if best is None: break
+        at.pop(best[1])
+    return all_[at]
+
+
+def folds(p, hole, on):
+    """Only a few points of a shade stay sharp, on every piece of cloth the flattest give way: a tiny one goes, a larger one is only rounded, else a whole piece of shade would come and go from one drawing to the next. Gives the corners and which of the points are rounded (on: as for eased)."""
+    p = plain_edge(p, hole, on); way = turning(p, hole); dull = np.zeros(len(p), bool)
+    while len(p) > 4:
+        tip, flat = reaching(p, way); own = np.where(tip & ~dull & on.seen(p), on.who(p), 0); more = [w for w in set(own.tolist()) - {0} if (own == w).sum() > on.most[w]]
+        if not more: break
+        i = np.nonzero(np.isin(own, more))[0]; i = i[flat[i].argmax()]; a, b = p[i - 1] - p[i], p[(i + 1) % len(p)] - p[i]
+        if abs(a[0] * b[1] - a[1] * b[0]) / 2 < on.tiny: p, dull = np.delete(p, i, 0), np.delete(dull, i)
+        else: dull[i] = True
+    return p, dull
+
+
+def eased(p, dull, hole, on, path, off, full):
+    """The edge of a shade as a hand draws it: every stretch bows a little towards the light, as the body under it is round. Points that reach into the light stay sharp, they are folds; what points back into the dark is rounded, and so is what is dull (folds). on: the cloth (core, where: is this point on it, seen: does nothing cover it, who: which piece, most: so many points on that piece, tiny: the area of a point nobody misses, turn: how far the cloth turns between two points). full: the whole shade, filled; a narrow tongue of light bows less, else it breaks in two."""
+    way = turning(p, hole); size = lambda v: np.linalg.norm(v, axis=-1); n = len(p); tip, flat = reaching(p, way); q = np.roll(p, -1, 0); d = q - p; L = size(d); here = on.where(p); inner = np.sum([on.where(p + d * k) for k in (.25, .5, .75)], 0) > 1
+    bow = np.array([.03 + .04 * on.turn(p[i] + d[i] * .15, p[i] + d[i] * .85) if inner[i] else 0. for i in range(n)]); up = way * np.stack([d[:, 1], -d[:, 0]], 1) / np.maximum(L, 1e-6)[:, None]
+    for i in np.nonzero(bow)[0]:
+        s = np.arange(4., 4 * bow[i] * L[i] + 6, 2.); room = 1e9; seam = 0
+        for k in (.25, .5, .75):
+            m = p[i] + d[i] * k; x, y = (m + up[i] * s[:, None]).round().astype(int).T; x, y = x.clip(0, full.shape[1] - 1), y.clip(0, full.shape[0] - 1); shut = (full[y, x] > 0) | ~on.core[y, x]; a, b = on.who(np.stack([m + up[i] * 7, m - up[i] * 7]), False)
+            room = min(room, s[shut.argmax()] if shut.any() else 1e9); seam += a != b and a > 0 and b > 0
+        bow[i] = 0. if seam > 1 else min(bow[i], .3 * room / L[i])      # (where a sleeve lies over the body the edge is the edge of the sleeve)
+    c = (p + q) / 2 + up * (2 * bow * L)[:, None]      # (a curve of this kind reaches half way to its handle)
+    cut = np.where(here & (~tip | dull), np.clip(.12 * np.tan(np.arccos(np.clip(flat, -1, 1)) / 2), .15, .3) * np.minimum(L, np.roll(L, 1)), 0.); a, z = cut / np.maximum(L, 1e-6), 1 - np.roll(cut, -1) / np.maximum(L, 1e-6); at = lambda i, k: (1 - k) ** 2 * p[i] + 2 * k * (1 - k) * c[i] + k * k * q[i]; P2 = lambda v: tuple(float(x) for x in v + off)
+    path.moveTo(*P2(at(0, a[0])))
+    for i in range(n):
+        if bow[i]: m = (1 - z[i]) * ((1 - a[i]) * p[i] + a[i] * c[i]) + z[i] * ((1 - a[i]) * c[i] + a[i] * q[i]); path.quadTo(*P2(m), *P2(at(i, z[i])))
+        else: path.lineTo(*P2(at(i, z[i])))
+        j = (i + 1) % n
+        if cut[j]:
+            u, v = c[i] * (1 - z[i]) + q[i] * z[i] - p[i] * (1 - z[i]) - c[i] * z[i], c[j] * (1 - a[j]) + q[j] * a[j] - p[j] * (1 - a[j]) - c[j] * a[j]; s, e = at(i, z[i]), at(j, a[j]); x = u[0] * v[1] - u[1] * v[0]; k = ((e - s)[0] * v[1] - (e - s)[1] * v[0]) / x if abs(x) > 1e-6 else 0.; m = s + u * k; path.quadTo(*P2(m if k > 0 and size(m - q[i]) < 2 * cut[j] else q[i]), *P2(e))
+    path.close()
+
+
+def angular(mask, eps, least, off=(0, 0), few=0, on=None):
+    """A shadow with straight edges and points. few: how much of its small notches goes (fewer). on: the cloth it lies on (eased)."""
+    path = sk.Path(); path.setFillType(sk.PathFillType.kEvenOdd); con, tree = cv2.findContours(mask.astype('u1'), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE); round_ = []
     for c, h in zip(con, tree[0] if tree is not None else ()):
         if cv2.contourArea(c) < least: continue
         p = cv2.approxPolyDP(soft(c[:, 0].astype(float), 2., True).astype('f4')[:, None], eps, True)[:, 0]
         if few and len(p) > 3: p = tips(fewer(p, few * eps * eps), 3.2 * eps)
+        if on is not None and len(p) > 2: round_.append((*folds(p.astype(float), h[3] >= 0, on), h[3] >= 0)); continue
         if len(p) > 2: p = p + np.array(off); path.moveTo(*map(float, p[0])); [path.lineTo(*map(float, q)) for q in p[1:]]; path.close()
+    if round_: full = np.zeros(mask.shape, 'u1'); cv2.fillPoly(full, [p.round().astype('i4') for p, _, _ in round_], 1); [eased(p, dull, hole, on, path, np.array(off, float), full) for p, dull, hole in round_]
     return path
 
 
@@ -275,7 +337,7 @@ class Sheet:
                 if x1 <= x0 or y1 <= y0: continue
                 A, B_ = (np.s_[y0 - r.box[1]:y1 - r.box[1], x0 - r.box[0]:x1 - r.box[0]] for r in (p, q)); more = q.mask[B_] & ~mask[A]; lit, mask = lit.copy(), mask.copy(); lit[A] = np.where(more, q.lit[B_], lit[A]); mask[A] |= more
             own = p.mask if not mates else (cv2.dilate(p.mask.astype('u1'), np.ones((3, 3), 'u1')) > 0) & mask; p.big = own
-            if p.how.get('points'): p.dark = pointed(lit, mask, p.how.get('blur', 2.2) * s.u, p.how.get('thin', 3.) * s.u, p.how['points'], s.open_to(p) | (mask & ~p.mask)[::2, ::2]) & (cv2.dilate(own.astype('u1'), np.ones((3, 3), 'u1')) > 0); continue
+            if p.how.get('points'): p.open = s.open_to(p); p.dark = pointed(lit, mask, p.how.get('blur', 2.2) * s.u, p.how.get('thin', 3.) * s.u, p.how['points'], p.open | (mask & ~p.mask)[::2, ::2]) & (cv2.dilate(own.astype('u1'), np.ones((3, 3), 'u1')) > 0); continue
             sig = p.how.get('blur', 2.2) * s.u; k = cv2.GaussianBlur(mask.astype('f4'), (0, 0), sig); l = cv2.GaussianBlur(np.clip(lit, -.5, .5), (0, 0), sig) / np.maximum(k, 1e-3); d = (l < 0) & mask; disc = lambda r: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * int(r * s.u) + 1,) * 2); thin = p.how.get('thin', 3.); light = cv2.morphologyEx((mask & ~d).astype('u1'), cv2.MORPH_OPEN, disc(thin)); d = cv2.morphologyEx((mask & (light == 0)).astype('u1'), cv2.MORPH_OPEN, disc(thin * .8)); p.dark = (cv2.dilate(d, np.ones((3, 3), 'u1')) > 0) & (cv2.dilate(own.astype('u1'), np.ones((3, 3), 'u1')) > 0)      # no slivers of light or shadow
 
     def expose(s): pass      # (wardrobe.py: how much of the person lies in shade)
