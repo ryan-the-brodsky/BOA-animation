@@ -42,5 +42,13 @@
     ]
    ]
   }
- ]
+ ],
+ "measured": {
+  "found": "5 of 6",
+  "wolf": "2 of 36",
+  "model": "gemini-4-hydrogen-high",
+  "on": "2026-12-24",
+  "note": "the echo and the loudspeaker on a voice. Where somebody stands was right 4 of 6 times and only makes a remark",
+  "real film": "the client's complaint about a voice as through a loudspeaker was named"
+ }
 }
