@@ -169,16 +169,27 @@ def cards(M, pieces, folder):
     return out
 
 
+def alone(M, shot, f, here):
+    """The picture of a foreign film, cut round the only person in it, if somebody has read where that person is."""
+    im = M.pictures([(shot, f)], 1920 if here else 960)[shot, f]
+    for q in here.values():
+        (x0, y0, x1, y1), e = q["box"], .15 * (q["box"][3] - q["box"][1])
+        im = im[int(max(0, y0 - e)):int(min(im.shape[0], y1 + e)), int(max(0, x0 - 2 * e)):int(min(im.shape[1], x1 + 2 * e))]
+        im = D.fit(im, min(960, max(im.shape[:2])))
+    return im
+
+
 def foreign(M, pieces, folder):
     """Any film: its shots.csv says in the column "what" what is seen, and joints.json where the people are. Without the words there is nothing to choose from."""
     out = []
     for p in pieces:
         s = M.shot(p.shots[0])
-        if not s["what"] or len(s["people"]) != 1:
-            continue
         f = s["n"] // 2
+        here = {w: q for w, q in M.people(s["shot"], f).items() if q.get("box")}      # who.py has read it: then this one person is cut out
+        if not s["what"] or len(here or s["people"]) != 1:
+            continue
         name = shelf(s["what"])
-        out.append({**make(p.key, s["shot"], folder / f"doing-{p.key}.jpg", M.pictures([(s["shot"], f)], 960)[s["shot"], f], "the main person", BY[name][1] if name else plain(s["what"], names(M)), name, None, p.seconds), "piece": p.key})
+        out.append({**make(p.key, s["shot"], folder / f"doing-{p.key}.jpg", alone(M, s["shot"], f, here), next((f"the {q['wears']}" for q in here.values()), "the main person"), BY[name][1] if name else plain(s["what"], names(M)), name, None, p.seconds), "piece": p.key})
     return out
 
 

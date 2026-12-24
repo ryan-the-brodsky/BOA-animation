@@ -14,7 +14,9 @@ def one(file, P, boxes):
     return str(card(file, [Q.fit(Q.corners(p, b) if b else p, 480) for p, b in zip(P, boxes)], letters=["1", "2", "3"]))
 
 
-def said(s, who):
+def said(s, who, made=True):
+    if s["says"] and not made:                                 # nobody knows which of the people in the picture says it
+        return "words in this shot: " + ", ".join(f"\"{q['says'][:70]}\"" for q in s["says"])
     L = [f"\"{q['says'][:70]}\" (said by {'the marked person' if q['who'] == who else 'somebody else'})" for q in s["says"]]
     return "words in this shot: " + ", ".join(L) if L else "nobody speaks in this shot"
 
@@ -35,7 +37,7 @@ def cards(m, pieces, d):
             if not seen or max(min(b[3], 1080) - max(b[1], 0) for b in seen) < LARGE * 1080:
                 continue
             G = G or m.pictures([(shot, f) for f in F], 960)
-            out.append(dict(key=p.key, shot=shot, seconds=p.seconds, file=one(d / f"staging-{p.key}.jpg", [G[shot, f] for f in F], B), say=said(s, who)))
+            out.append(dict(key=p.key, shot=shot, seconds=p.seconds, file=one(d / f"staging-{p.key}.jpg", [G[shot, f] for f in F], B), say=said(s, who, m.made)))
     return out
 
 
