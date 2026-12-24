@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Faults planted into the storyboard and the table of the example film, one at a time: do the gates speakers, sides, idle, arrive and jump find each of them, and are they silent about what is right?
+"""Faults planted into the storyboard and the table of the example film, one at a time: do the gates speakers, sides, idle, arrive and posture_cut find each of them, and are they silent about what is right?
 About half a minute, costs nothing. The narrow questions have their own exam: cards.py exam cut (view, staging, retell, why)."""
 if __name__ == "__main__":
     import right_python; right_python.go()
@@ -36,7 +36,7 @@ def ask(gate, change=None, table=None, second=None):
         second(n)
         (film / "boards" / "2-next.json").write_text(json.dumps(n))
     m = material.Material(film)
-    per = "cut" if gate == "jump" else "scene"
+    per = "cut" if gate == "posture_cut" else "scene"
     R = importlib.import_module(gate).look(m, m.pieces(per, ("103", "104")) if per == "cut" else m.pieces(per))
     r = max(R.values(), key=lambda q: q["weight"])
     return r["weight"], r["say"]
@@ -47,7 +47,7 @@ def see(what, gate, weight, part="", **how):
     w, said = ask(gate, **how)
     good = (w >= weight if weight else w == 0) and part in said
     bad += not good
-    print(f"{'  good' if good else '  BAD '}  {gate:9}{what}" + ("" if good else f"   wanted {weight} {part!r}, got {w} {said!r}"))
+    print(f"{'  good' if good else '  BAD '}  {gate:12}{what}" + ("" if good else f"   wanted {weight} {part!r}, got {w} {said!r}"))
 
 
 def line(k, **new):
@@ -63,7 +63,7 @@ def both(*F):
 
 
 print("Nothing is planted")
-for g in "speakers", "sides", "idle", "arrive", "jump":
+for g in "speakers", "sides", "idle", "arrive", "posture_cut":
     see("the example is right", g, 0)
 
 print("Speakers")
@@ -142,12 +142,12 @@ see("the next scene is in a kitchen", "arrive", 1, "How did they get there", sec
 see("the same, and the board says how", "arrive", 0, second=both(next_door, lambda b: b["states"].update(meanwhile="we see her door and hear the key")))
 
 print("In the drawings")
-see("she stands already after the cut", "jump", 3, "another posture", table=lambda R: R["104"]["people"][0].update({"from": -60}))
+see("she stands already after the cut", "posture_cut", 3, "another posture", table=lambda R: R["104"]["people"][0].update({"from": -60}))
 def sides(R):
     P = R["103"]
     P["people"], P["place"], P["camera"] = copy.deepcopy(R["104"]["people"][1:2]) + copy.deepcopy(R["104"]["people"][:1]), "stop_wide", R["104"]["camera"]
     P["people"][0].update(stands=[1207, 1905]), P["people"][0].pop("leaves", 0), P["people"][1].update(stands=[2633, 1905])
-see("he is on the left and she on the right", "jump", 2, "changed sides", table=sides)
+see("he is on the left and she on the right", "posture_cut", 2, "changed sides", table=sides)
 print("ALL GOOD" if not bad else f"{bad} BAD")
 shutil.rmtree(work)
 sys.exit(bool(bad))
