@@ -171,9 +171,39 @@ def holes():
     ok("a shape with a hole keeps its hole on a body that breathes", p.contains(10, 10) and not p.contains(50, 50), alive.fine(text, 30)[:60])
 
 
+def smiles(home):
+    """A full smile on a face that a chart has drawn was a flat line: the mouth is drawn as an arch, and the smile only pulled it straight. And the line round an open mouth was pale: it took the paint of the shade below the lip."""
+    import skia as sk
+    from night import face, film
+    seen, was = [], face.Face.__init__
+
+    def init(self, drawing):
+        was(self, drawing)
+        seen.append(self)
+    face.Face.__init__ = init
+    s = film.Film(home).shot("103")
+    s.arrange(.5)
+    s.picture(40, .5)
+    face.Face.__init__ = was
+    mine = [f for f in seen if f.mouth]
+    ok("faces with a mouth are found in a take", mine)
+    for f in mine[:3]:
+        a, line = np.array([.08, .5, .92]), {}
+        for k in 0, 1:
+            p = f.mouth.world(a, f.mouth.line(a))
+            q = f.bend(p, "mouth", 0, face.numbers({"smile": k})) @ f.ey
+            line[k] = (q[1] - (q[0] + q[2]) / 2) / f.mm
+        ok("a full smile: the corners stand clearly above the middle", line[1] > 3 and line[1] > line[0] + 3, line)
+        up = f.opening(face.numbers({"mouth": "open", "smile": 1}), 2.)[0][:41] @ f.ey
+        ok("a laugh too", up[20] - (up[1] + up[39]) / 2 > 1.5 * f.mm, (up[20] - (up[1] + up[39]) / 2) / f.mm)
+        c = f.lip_ink.paint.getColor()
+        ok("the line round an open mouth is ink", max(sk.ColorGetR(c), sk.ColorGetG(c), sk.ColorGetB(c)) < 90, hex(c))
+
+
 def main(keep=None):
     numbers()
     holes()
+    smiles(FILM)
     with tempfile.TemporaryDirectory() as t:
         d = Path(t).resolve()
         home = d / "two"

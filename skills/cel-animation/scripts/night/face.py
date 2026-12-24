@@ -182,6 +182,8 @@ class Face:
         for op in ops:
             op.role = self._role(op) if op.part == "face" and op.lines and op not in self.skin else None
         self.after_mouth = next((o for o in reversed(ops) if o.part == "mouth"), None)
+        dark = lambda o: sk.ColorGetR(o.paint.getColor()) + sk.ColorGetG(o.paint.getColor()) + sk.ColorGetB(o.paint.getColor())
+        self.lip_ink = min((o for o in ops if o.part == "mouth" and o.kind == "fill"), key=dark, default=self.after_mouth)      # the line, not the shade below the lip, which comes last
         eyes = np.mean([q.world([.5], [0])[0] for q in self.eyes], 0) if self.eyes else self.middle + self.ey * 6 * self.mm
         lips = self.mouth.world([.5], [self.mouth.line(.5)])[0] if self.mouth else self.middle + self.ey * 70 * self.mm
         self.nose = eyes + (lips - eyes) * .62
@@ -265,12 +267,19 @@ class Face:
         return (a - self.centre) / side, side * self.mouth.length
 
     def _corners(self, u, h, s):
-        """The smile: the corners go out and up, the cheeks go along."""
-        k = np.clip(np.abs(u), 0, 1) ** 1.6 * bell(np.maximum(np.abs(u) - 1, 0) / .5) * bell(h / (13 * self.mm)) * s["smile"] * self.mm
+        """The smile: the corners go out and up, the cheeks go along. A mouth that is drawn as an arch, as one sees it from below or on a serious face, is made straight first: else a full smile was a flat line."""
+        near = bell(np.maximum(np.abs(u) - 1, 0) / .5) * bell(h / (13 * self.mm))
+        k = np.clip(np.abs(u), 0, 1) ** 1.6 * near * s["smile"] * self.mm
         half = np.where(u < 0, self.centre, 1 - self.centre) * self.mouth.length / (24 * self.mm)
-        return np.sign(u) * 4.4 * k * np.clip(half, .3, 1.2), -6.4 * k
+        flat = 0.
+        if s["smile"] > 0:
+            a = np.clip(self.centre + u * np.where(u < 0, self.centre, 1 - self.centre), .06, .94)
+            ends = self.mouth.line(np.array([.06, .94]))
+            flat = -np.minimum(self.mouth.line(a) - np.interp(a, (.06, .94), ends), 0) * min(1., s["smile"]) * near
+        return np.sign(u) * 4.4 * k * np.clip(half, .3, 1.2), flat - 6.4 * k
 
-    def _on_mouth(self, p, s):
+    def _on_mouth(self, p, s, own=False):
+        """own: the line of the mouth itself. The small hooks at its ends turn down on a serious face; in a smile they turn up."""
         if self.mouth is None:
             return np.zeros_like(p)
         m, z = s["mouth"], self.mm
@@ -283,7 +292,10 @@ class Face:
         side = smooth((1.9 - np.abs(u)) / .9)
         jaw = m["jaw"] * smooth((86 - np.abs((a - self.centre) * self.mouth.length) / z) / 70)      # it hangs from the ears: the chin goes furthest
         y = np.where(h < 0, -m["up"] * f * bell(h / (7.5 * z)), m["low"] * f * (1 - b) * side + jaw * b) * z
-        y += m["drop"] * z * np.clip(np.abs(u), 0, 1) ** 2 * side * bell(h / (11 * z))
+        glad = min(1., max(0., s["smile"]))
+        y += m["drop"] * (1 - glad) * z * np.clip(np.abs(u), 0, 1) ** 2 * side * bell(h / (11 * z))
+        if own and glad:
+            y -= 1.5 * glad * np.maximum(h, 0) * smooth((np.abs(u) - .84) / .1)
         x = -(1 - m["width"]) * .75 * np.clip(u, -1, 1) * half * bell(h / (11 * z)) * side
         dx, dy = self._corners(u, h, s)
         return np.outer(x + dx, self.mouth.e) + np.outer(y + dy, self.mouth.n)
@@ -317,7 +329,7 @@ class Face:
             own = min(self.brows, key=lambda b: np.hypot(*(b.world([.5], [b.line(.5)])[0] - m)))
             d = self._on_brows(p, s, own)
         elif part == "mouth":
-            d = self._on_mouth(p, s)
+            d = self._on_mouth(p, s, own=True)
         elif part == "iris" and block in self.irises:
             d = d + self.gaze(block, s)
         q = p + d
@@ -345,7 +357,7 @@ class Face:
         a = self.centre + u * m["width"] * half / self.mouth.length
         f = (1 - np.abs(u) ** m["blunt"]) ** m["full"]
         dx, dy = self._corners(u, np.zeros_like(u), s)
-        base = self.mouth.line(np.clip(a, 0, 1)) + m["drop"] * z * np.abs(u) ** 2 + dy
+        base = self.mouth.line(np.clip(a, 0, 1)) + m["drop"] * (1 - min(1., max(0., s["smile"]))) * z * np.abs(u) ** 2 + dy
 
         def lay(v):
             p = self.mouth.world(a, v) + np.outer(dx * m["width"], self.mouth.e)
@@ -445,7 +457,7 @@ class Face:
 
     def _paint_mouth(self, c, s):
         told = self.told
-        ink = self.after_mouth.paint
+        ink = self.lip_ink.paint
         hole, teeth, below, tongue, middle, upper, lower, lips = self.opening(s, told.get("pen", 1.9 * self.mm))
         colour = lambda k, usual: sk.Paint(AntiAlias=True, Color=int(told.get(k, usual), 16) | 0xff000000)
         if lips is not None:                                   # skin with a little more blood in it

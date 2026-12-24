@@ -31,7 +31,9 @@ Hold the end. A reaction needs 24 pictures to be read, and a face that has just 
 
 ## Faces
 
-`mouth`, `smile`, `lids`, `squint`, `brow`, `look`, `turn`, `nod`, `listen`: the values stand in `scripts/night/Night.md`, "A face". Thick brows and a bent head look angry: give such a face `"brow": "worried"` or lift the head. Both eyes look at the same thing, and that thing is where the picture says it is. People blink every 3 to 6 seconds, and when they turn their eyes away. Turn a speaker at least a little to us: in a full profile the open mouth stays inside the outline.
+**Whoever is seen large has a mood from the first picture on (`"face"`), and it changes when something happens (`"changes"`).** A chart draws every face neutral.
+
+`mouth`, `smile`, `lids`, `squint`, `brow`, `look`, `turn`, `nod`, `listen`: values in `scripts/night/Night.md`, "A face". Thick brows and a bent head look angry: `"brow": "worried"`, or lift the head. Both eyes look at the same thing, where the picture says it is. People blink every 3 to 6 seconds and when they look away. Turn speakers a little to us.
 
 ## Voices
 

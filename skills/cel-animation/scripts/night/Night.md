@@ -128,7 +128,7 @@ What is not named stays as it was drawn.
 | Word | Values |
 |---|---|
 | `mouth` | rest seal teeth fv small open wide round purse tongue shout yell. A line of speech sets them by itself. **Words in CAPITALS in a sentence with "!" are shouted** (`"says": "GO, GO! Out of here."`): the mouth opens three times as far, upright, with both rows of teeth and the tongue, and the head goes back before the shout and forward with it |
-| `smile` | -1 to 1 |
+| `smile` | -1 to 1. At 1 the corners stand clearly up, also in a mouth that is drawn as an arch. With `"mouth": "wide"` or `"open"` it is a laugh, with `"teeth"` a grin; `"squint": 0.4` makes it reach the eyes |
 | `lids`, `squint` | 0 as drawn, 1 shut, -0.25 wide open; 0 to 1, the lower lids come up |
 | `brow` | rest angry worried surprised doubt, or `["angry", 0.5]` |
 | `look` | [right, down], each -1 to 1 |

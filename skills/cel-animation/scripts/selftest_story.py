@@ -88,6 +88,22 @@ see("a change of the face at another moment", "faces", 2, change=smiles, table=f
 see("a blink that nobody has set", "faces", 2, "a blink", change=lambda b: b["shots"][2].update(alive=[[380, "Ann blinks"]]))
 see("the blink is set", "faces", 0, change=lambda b: b["shots"][2].update(alive=[[380, "Ann blinks"]]), table=face(("blinks", [70])))
 
+
+def bare(near=None):
+    """Nobody in shot 103 has a mood, and the camera stands near or far."""
+    def change(t):
+        for q in t["103"]["people"]:
+            q.pop("changes", None), q.pop("face", None)
+        if near:
+            t["103"]["camera"] = near
+    return change
+
+
+see("somebody is seen large for six seconds, and the face is blank", "faces", 2, "the face is blank", table=bare({"on": "ann", "head": .3}))
+see("the same, with the camera given as a window", "faces", 2, "the face is blank", table=bare([1900, 900, 1500]))
+see("in a wide picture nobody reads a face", "faces", 0, table=bare([1900, 1080, 3700]))
+see("a mood from the first picture on is enough", "faces", 0, table=lambda t: (bare({"on": "ann", "head": .3})(t), [q.update(face={"brow": "worried"}) for q in t["103"]["people"]]))
+
 print("Sides")
 def swap(b):
     b["setups"]["D"] = copy.deepcopy(b["setups"]["A"])
