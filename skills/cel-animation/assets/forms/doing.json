@@ -1,0 +1,50 @@
+{
+ "id": "doing",
+ "station": "drawing",
+ "back": "pose",
+ "per": "person",
+ "class": "i",
+ "from": "normal",
+ "needs": [
+  "takes"
+ ],
+ "many": 12,
+ "title": "What is this person doing?",
+ "finds": "a pose that is read as something else than what the storyboard wants, and a hand held up for no reason",
+ "about": "Each picture shows one person of a drawn film, at one moment. Behind its name stands who it is. Things that the person holds or touches may be missing in the picture. Look at the whole body: legs, trunk, head, and where each hand is.",
+ "ask": [
+  {
+   "id": "doing",
+   "ask": "Which of these descriptions fits this body best?",
+   "choices": true,
+   "wrong": 2,
+   "cannot": 2
+  },
+  {
+   "id": "hand",
+   "ask": "Look at each hand that does not simply hang or lie somewhere. What is it there for?",
+   "answers": [
+    [
+     "no hand is raised, or none is to be seen",
+     0
+    ],
+    [
+     "each raised hand touches, holds, supports or shows something, or makes a gesture that has a name",
+     0
+    ],
+    [
+     "a hand is held in the air and I cannot say what for",
+     2,
+     "a hand is held in the air for no reason one can see: let the arm hang or rest, or give it a gesture that has a name"
+    ]
+   ]
+  }
+ ],
+ "measured": {
+  "found": "18 of 19",
+  "wolf": "3 of 37",
+  "model": "sonnet medium",
+  "on": "2026-12-23",
+  "note": "haiku, effort low, found 19 of 22 with 7 false alarms in 32: not good enough"
+ }
+}
