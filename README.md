@@ -2,7 +2,13 @@
 
 **A plugin that lets a coding agent make hand-drawn 2D animation.** Every picture is a drawing made by a program: ink line, flat paint, held until something changes. No image generator, no video model, no puppets that are pushed around.
 
-It was written while one director made two animated films with Claude Opus 5.6 and GPT-6.3 Astra. The director's notes became rules, and the rules became programs that refuse work which breaks them.
+**BOA** stands for Brodsky, Opus and Astra: a director, and the two models, Claude Opus 5.6 and GPT-6.3 Astra, whose leap in ability made this possible. It was written while the three of them made two animated films. The director's notes became rules, and the rules became programs that refuse work which breaks them.
+
+## See it
+
+<a href="https://youtu.be/G1enB1jDewM"><img src="https://i.ytimg.com/vi/G1enB1jDewM/maxresdefault.jpg" width="640" alt="So Go Do It: a cartoon made by the plugin it is about"></a>
+
+**[So Go Do It (round 1)](https://youtu.be/G1enB1jDewM)**, five and a half minutes: how this plugin came about, told in a cartoon that was made with it.
 
 ## Install
 
@@ -19,8 +25,6 @@ claude plugin marketplace add ryan-the-brodsky/BOA-animation && claude plugin in
 ```
 codex plugin marketplace add ryan-the-brodsky/BOA-animation && codex plugin add boa-animation@boa-animation
 ```
-
-This repository is private for now, so you need read access and a git that is signed in to GitHub (`gh auth login`, then `gh auth setup-git`).
 
 To get the newest version later: `claude plugin marketplace update boa-animation && claude plugin update boa-animation@boa-animation`, or `codex plugin marketplace upgrade boa-animation`.
 
@@ -44,6 +48,7 @@ One chain, and each link has a form and a program that says no:
 |---|---|---|
 | Storyboard | why the picture changes, who holds what | a cut without a reason, a cup that was in the other hand |
 | Timing chart | every drawing of a movement | a movement that is one drawing on its way, a trunk that takes no part |
+| Proof of the plan | the grey body moves only on the planned drawings, on a page where you decide | a movement that looks fine as a list and jerks on the screen |
 | Grey figure | the body, in 3D, with fixed bones | joints that cannot bend like that |
 | Drawn person | ink, clothes, hair, face, hands | |
 | Film machine | faces that speak, camera, light, sound, print | a drawing nobody has looked at |
@@ -108,7 +113,7 @@ Three modes set this and more with one word: `sketch` for a grey draft with voic
 
 - Two people who hold each other, animals and crowds have to be drawn by hand in code.
 - It has no taste. It keeps the known faults out; whether a scene is worth watching is up to whoever directs it.
-- Nobody has made a five minute film with it yet. The small example inside shows what each file looks like. It is not a model for how much should move.
+- One cartoon of five and a half minutes has been made with it so far, the one above. The small example inside shows what each file looks like. It is not a model for how much should move.
 - Voices are yours to bring. Without any, the figures mumble.
 
 ## Contents

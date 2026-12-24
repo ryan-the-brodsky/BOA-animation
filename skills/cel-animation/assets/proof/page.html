@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}: do the movements work?</title>
+<style>
+:root { color-scheme: light dark; --page: #f6f4ef; --card: #fffefb; --ink: #26231f; --soft: #6c665d; --line: #dcd6ca; --mark: #2d5f8a; --good: #22704a; --so: #96620f; --bad: #b0341f }
+@media (prefers-color-scheme: dark) { :root { --page: #1d1c1a; --card: #282624; --ink: #ece7de; --soft: #a9a297; --line: #403c37; --mark: #8fbde0; --good: #7ccba0; --so: #e2b264; --bad: #f09880 } }
+* { box-sizing: border-box }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif }
+header, main, footer > div { max-width: 1080px; margin: 0 auto; padding: 0 16px }
+header { padding-top: 28px }
+h1 { font-size: 1.6rem; line-height: 1.2; margin: 0 0 6px }
+header p { margin: 0 0 18px; color: var(--soft); max-width: 46rem }
+article { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin: 0 0 20px }
+h2 { font-size: 1.15rem; margin: 0 }
+h2::first-letter { text-transform: uppercase }
+.why { margin: 2px 0 10px; color: var(--soft) }
+video { display: block; width: 100%; height: auto; max-height: 78vh; object-fit: contain; border-radius: 8px; background: #faf9f6 }
+article p { margin: 10px 0 0 }
+.smooth b { color: var(--good) } .a-little-jerky b { color: var(--so) } .very-jerky b { color: var(--bad) }
+.seen { border-left: 3px solid var(--line); padding-left: 10px }
+.old { color: var(--so) }
+.choice { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 10px }
+button { font: inherit; min-height: 44px; padding: 8px 16px; border-radius: 9px; border: 1px solid var(--line); background: transparent; color: inherit; cursor: pointer }
+button:hover { border-color: var(--mark) }
+button:focus-visible, textarea:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px }
+button[aria-pressed="true"] { background: var(--mark); border-color: var(--mark); color: var(--card); font-weight: 600 }
+label { display: block; color: var(--soft); font-size: .92rem }
+textarea { display: block; width: 100%; margin-top: 4px; font: inherit; color: var(--ink); background: var(--page); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; resize: vertical }
+footer { position: sticky; bottom: 0; background: var(--card); border-top: 1px solid var(--line) }
+footer > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding-top: 10px; padding-bottom: 10px }
+#count { flex: 1 1 14rem }
+#text { width: 100%; margin: 0 }
+[hidden] { display: none !important }
+</style>
+</head>
+<body>
+<header>
+<h1>{{TITLE}}: do the movements work?</h1>
+<p>Nothing is drawn yet. The grey body moves only on the drawings that are planned, beside the same movement on fewer and on more. The marks below each picture are the drawings. Every clip plays twice at true speed, then once slowly.</p>
+</header>
+<main>
+{{CARDS}}
+</main>
+<footer><div><span id="count" role="status"></span><button type="button" id="copy">Copy my answers</button><button type="button" id="done" hidden>I am done</button><textarea id="text" rows="5" readonly hidden aria-label="My answers"></textarea></div></footer>
+<script>
+"use strict";
+const DESK = {{DESK}}, KEPT = {{KEPT}}, cards = [...document.querySelectorAll("article")], store = "proofs " + document.title;
+let kept = KEPT;
+if (!DESK) { try { kept = JSON.parse(localStorage.getItem(store)) || {} } catch { kept = {} } }
+const all = {};
+const count = document.getElementById("count"), text = document.getElementById("text");
+function words() {
+  return cards.map(c => { const q = all[c.dataset.name]; return q.choice || q.note ? c.dataset.name + ": " + (q.choice ? c.querySelector(`[data-choice="${q.choice}"]`).textContent : "no decision") + (q.note ? ". " + q.note : "") : "" }).filter(Boolean).join("\n");
+}
+function tell(more) {
+  const n = cards.filter(c => all[c.dataset.name].choice).length;
+  count.textContent = `${n} of ${cards.length} decided` + (more ? ". " + more : "");
+}
+async function save(c) {
+  const q = all[c.dataset.name];
+  if (!DESK) { try { localStorage.setItem(store, JSON.stringify(all)) } catch { } tell(); return }
+  try {
+    const r = await fetch("save", { method: "POST", body: JSON.stringify({ name: c.dataset.name, chart: c.dataset.chart, ...q }) });
+    tell(r.ok ? "Saved" : "NOT saved: copy your answers");
+  } catch { tell("The desk is closed. Copy your answers") }
+}
+for (const c of cards) {
+  const old = kept[c.dataset.name], q = all[c.dataset.name] = { choice: old && old.choice || null, note: old && old.note || "" }, note = c.querySelector("textarea");
+  const show = () => c.querySelectorAll("[data-choice]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.choice === q.choice)));
+  c.querySelectorAll("[data-choice]").forEach(b => b.addEventListener("click", () => { q.choice = q.choice === b.dataset.choice ? null : b.dataset.choice; show(); save(c) }));
+  let wait = 0;
+  note.value = q.note;
+  note.addEventListener("input", () => { q.note = note.value.trim(); clearTimeout(wait); wait = setTimeout(() => save(c), 500) });
+  show();
+}
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const eye = new IntersectionObserver(E => E.forEach(e => { if (e.isIntersecting && !calm) e.target.play().catch(() => { }); else e.target.pause() }), { threshold: .5 });
+document.querySelectorAll("video").forEach(v => eye.observe(v));
+document.getElementById("copy").addEventListener("click", async () => {
+  const w = words() || "No answers yet";
+  try { await navigator.clipboard.writeText(w); tell("Copied"); text.hidden = true } catch { text.hidden = false; text.value = w; text.focus(); text.select(); tell("Copy the text below") }
+});
+const done = document.getElementById("done");
+done.hidden = !DESK;
+done.addEventListener("click", async () => { try { await fetch("done", { method: "POST" }) } catch { } done.disabled = true; tell("Thank you. You can close this page") });
+tell();
+</script>
+</body>
+</html>

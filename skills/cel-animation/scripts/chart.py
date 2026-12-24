@@ -609,8 +609,9 @@ def _joints_3d(p):
             "hands in the room": {s + " hand": {**hand(x), "shape": "hold" if how(x).get("hold") else how(x).get("shape", "relaxed")} for s, x in (("left", "L"), ("right", "R"))}}
 
 
-def make(file, quick=False, bones=False, only=False):
-    """quick: the line test. bones: no strip and no clip, and nobody is painted whom the film paints by itself. only: measure the bodies and draw nothing."""
+def make(file, quick=False, bones=False, only=False, whole_way=None):
+    """quick: the line test. bones: no strip and no clip, and nobody is painted whom the film paints by itself. only: measure the bodies and draw nothing.
+    whole_way: a function that gets the bodies themselves, which know their pose on every picture and not only on the drawings (proof.py)."""
     import numpy as np
     c, file = load(file), Path(file).resolve()
     home, name = file.parent.parent, file.stem
@@ -618,7 +619,7 @@ def make(file, quick=False, bones=False, only=False):
     bad = [b for q in all_ for b in check(q)]
     if bad and only:
         raise Wrong("; ".join(bad))
-    if bad:
+    if bad and not whole_way:                                  # a proof shows a bad plan too: that is what it is for
         print(f"LOOK {file.name}: not drawn yet")
         for b in bad:
             print("  -", b)
@@ -748,6 +749,8 @@ def make(file, quick=False, bones=False, only=False):
     out["chart"] = stamp(file)
     if only:
         return out["notes"]
+    if whole_way:
+        return whole_way(dict(c=c, name=name, names=names, who=who, charts=all_, people=people, looks=looks, union=union, tail=tail, got=got, cam=cam, eye=eye, mid=mid, sc=sc, G=G, D=D, out=out, bad=bad, never=never, things=things, tall=tall))
     wear, inked = {}, [(n, w) for n, w in zip(names, who) if w in own or not quick]
     if inked:                                                  # the real drawing: cloth and hair with their own weight. Or the bones for a file of the film: that is quick, also in a line test
         import dressed

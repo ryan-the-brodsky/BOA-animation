@@ -9,7 +9,7 @@ What separates us from a studio is not the number of drawings in a second. It is
 1. **Watch it first.** A recording (`scripts/natural.py show GESTURE`) or a film you may use. How do people do it?
 2. **`chart.py new KIND ann-NAME ann FILM`** writes the usual drawings, spacing and order of parts. `chart.py kinds` lists them all; `pose` is one held drawing.
 3. **Fill in** the cause, what is left behind, a sentence and a pose for each key.
-4. **`chart.py check`, then `chart.py test`**: a rough strip and a clip, in seconds; when several programs draw, `wait_turn.py` in front. Look at every drawing. **Correct the movement HERE**, where a round costs seconds.
+4. **`chart.py check`, then `proof.py film`**: the grey body on your plan, beside fewer and more (`references/plan-proof.md`); `chart.py test` gives a rough strip. Look at every drawing. **Correct the movement HERE**, where a round costs seconds.
 5. **`chart.py make`**: the same poses, dressed, in ink, 3 to 10 seconds for a drawing. Own figures need only bones: `chart.py take`. **Every finished drawing is kept** (`takes/kept`): a stopped make goes on, one changed pose draws only what changed. Then `chart.py large`: heads and hands.
    Whatever hangs free (arms that hold nothing, head, trunk, hair, skirt) swings on after the stop by itself.
 6. **`line.py gate FILM SHOT station=motion`**: jumps, one speed, everything together, trembling, swivelling shoulders, sliding feet, weight beside the feet.

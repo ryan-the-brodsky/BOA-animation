@@ -52,7 +52,7 @@ FILM is your folder. All programs lie in `scripts/` of this skill; step 0 puts a
 | 1 | **Story.** One page: who wants what, what stands in the way, what is different at the end. Few places (2 or 3), few people (2 to 4), every scene one sentence | each scene changes something for somebody |
 | 2 | **Voices.** Write the lines, record or make them, `sounds/`. No voices? The machine mumbles in their place | you know how long every line is |
 | 3 | **People.** `cast/NAME.json`, a sheet of each (`chart.py new pose NAME-sheet NAME FILM`, `make`, `large`). Page 3. Painted cartoon: `scripts/toon/Toon.md` | seen large, the client said yes |
-| 4 | **The line.** Storyboards first, all of them. Then the whole film in grey, `night.py print FILM`: watch it, move shots, show it to the client | nothing in the story has to change any more |
+| 4 | **The line.** Storyboards first, all of them. Then the whole film in grey, `night.py print FILM`, and its movements, `cel proof desk FILM`: watch, move shots, show the client | nothing in the story has to change any more |
 | 5 | **Round after round,** the places for most shots first | `line done` says OK, and a stranger understands it |
 
 After every change of a storyboard `board.py film FILM`. Never edit `film.json` by hand. `mode.py FILM sketch` keeps a film grey and cheap until the story is right.
@@ -95,24 +95,25 @@ Length, deadline, whose voices, whether paid services are allowed, how much of t
 
 | The job | Open |
 |---|---|
-| Only a grey draft, or a finished film made better overnight, without touching it | `cel mode FILM`, `cel highres`, `references/modes.md` |
-| Somebody's animation to check: "is this all right?" | `scripts/filmcheck.py all FILE OUT`, `references/checking.md` |
+| The client wants to see and decide before anything is drawn | `cel proof`, `references/plan-proof.md` |
+| A grey draft only, or a finished film made better overnight | `cel mode FILM`, `cel highres`, `references/modes.md` |
+| Somebody's animation to check | `scripts/filmcheck.py all FILE OUT`, `references/checking.md` |
 | A finished film to improve, extend, match | `references/remake.md` |
-| "It should look like that series" | `references/look-study.md`, `references/look.md` |
-| Something looks wrong and you do not know why | `scripts/faults.py find "what you see"` |
+| "Like that series" | `references/look-study.md`, `references/look.md` |
+| Something looks wrong, and why? | `scripts/faults.py find "what you see"` |
 | Before a difficult action | `scripts/faults.py before "she takes the glass"`, `scripts/natural.py show GESTURE` |
 | Hands and arms in your own drawing code | `references/arms-and-hands.md`, `assets/kit` |
 | Draw a view by hand over the model | `references/drawn-over.md`, `references/clean-up.md` |
-| Seams between hand, sleeve and collar; figures in soft paint instead of ink | `references/soft-renderer.md` (`scripts/soft`) |
+| Seams at hand, sleeve and collar; soft paint instead of ink | `references/soft-renderer.md` (`scripts/soft`) |
 | A cartoon that your own code paints with a brush | `scripts/toon/Toon.md` |
-| Room, street or house for many shots, built in 3D | `scripts/places/Places.md`, `references/places.md` |
+| A place for many shots, built in 3D | `scripts/places/Places.md`, `references/places.md` |
 | Somebody leans, two people touch, a table is in the way | `references/bodies-in-3d.md`, `references/natural-poses.md` |
 | A drawn transition between two scenes | `references/transitions.md` |
 | Many shots with a team of helpers | `references/team.md`, `references/one-night.md`, `references/whole-film.md` |
 | Readers and critics of several makers | `references/critics.md`, `references/judging.md` |
-| Longer about acting, sound, printing | `references/acting.md`, `references/sound.md`, `references/printing.md` |
+| More about acting, sound, printing | `references/acting.md`, `references/sound.md`, `references/printing.md` |
 | A case study, documentary or explainer with real clips and words on the picture | the chain as usual. A line whose `who` is nobody in the scene is a narrator, and may run over cuts. Clips on a drawn screen, titles, signs: `scripts/toon/Toon.md` |
-| A project of many weeks: who is who | `scripts/bible.py`, `references/project-folder.md` |
+| A project of weeks: who is who | `scripts/bible.py`, `references/project-folder.md` |
 
 All commands: `scripts/README.md`. Texts to hand out to helpers: `assets/templates/README.md`.
 
