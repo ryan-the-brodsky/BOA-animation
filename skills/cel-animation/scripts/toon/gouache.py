@@ -102,6 +102,12 @@ def _home(f):
     return Path(getattr(f, "__wrapped__", f).__code__.co_filename).resolve()
 
 
+def _borrowed(f):
+    """Is this the place of another film, which this one only has a link to? Both share the painted boards then, and only the film that has the place itself deletes old ones."""
+    p = Path(os.path.abspath(getattr(f, "__wrapped__", f).__code__.co_filename))
+    return p.parents[1].resolve() / p.parent.name / p.name != p.resolve()
+
+
 @functools.lru_cache(None)
 def _loaded(file):
     """The text of a helper as this program has loaded it. What is changed later counts for the next program."""
@@ -146,7 +152,7 @@ def _board(f, own, size, k):
     x, y = int(xs[0]), int(ys[0])
     a = a[y:ys[-1] + 1, x:xs[-1] + 1]
     file.parent.mkdir(parents=True, exist_ok=True)
-    for old in file.parent.glob(f"{file.name[:-15]}.??????????.*"):      # the same layer from an older version of the file
+    for old in () if _borrowed(f) else file.parent.glob(f"{file.name[:-15]}.??????????.*"):      # the same layer from an older version of the file
         old.unlink(missing_ok=True)
     file.with_suffix(".txt").write_text(f"{x} {y}")
     part = file.with_name(f"part{os.getpid()}.png")

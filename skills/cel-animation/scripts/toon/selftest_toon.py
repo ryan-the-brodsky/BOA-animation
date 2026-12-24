@@ -292,6 +292,15 @@ def gouache():
             mine = paint()[0]
             f.write_text(PLACE.replace("seed=4", "seed=5"))
             check("a new colour repaints only who uses it, and a change of the file is seen", other == [] and mine == ["wall", "lamp"] and paint()[0] == ["wall", "lamp"], f"{other} {mine}")
+            kept, trial = set((home / "out" / "paint").iterdir()), home / "trial"
+            trial.mkdir()
+            (trial / "places").symlink_to(home / "places")     # a copy of the film that is made of links, to try something
+            style.S.paint = {**style.S.paint, "cloth": "884422"}
+            drawing._modules.pop(trial / "places" / "shop.py", None)
+            m = drawing.open_code(trial / "places" / "shop.py", trial)
+            picture(lambda c: [getattr(m, n)(c, {}) for n, _ in m.LAYERS], 400, 300)
+            check("a copy of the film made of links deletes no board of the film", m.TIMES == ["wall", "lamp"] and all(p.exists() for p in kept) and len(kept) >= 4, f"{m.TIMES} {[p.name for p in kept if not p.exists()]}")
+            style.S.paint = {**style.S.paint, "cloth": "5d8683"}
             f.write_text(PLACE.replace("seed=4", "seed=6"))
             drawing._modules.pop(f, None)
             m = drawing.open_code(f, home)                     # it is loaded, then somebody changes it, and only then it is painted
