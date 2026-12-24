@@ -21,6 +21,7 @@ Contents: [hands and arms](#hands-and-arms) · [charts](#charts) · [held things
 - A gesture that touches nothing comes 2 to 4 pictures late (`free` in `chart.py`).
 - `begins` takes over the end of a walk or of a path, not the end of a chart made of poses. It says so.
 - `share` cannot steer the turn of a head alone.
+- The small last step of a walk is missing in `lands`, or comes too early, so "feet of NAME" has no sound for it: a foot counts only if it was lifted more than 3 cm (`_landings()` in `chart.py`).
 - A goal on the body of another person knows only the first pose of that person.
 - The strip shows no held things, and it paints two people in the order of the chart. The film paints them in the order of the set-up.
 - Nobody answers "which angles bring the hand to this place of the picture?". Wanted: `chart.py aim NAME PICTURE X Y`.
@@ -46,6 +47,7 @@ Contents: [hands and arms](#hands-and-arms) · [charts](#charts) · [held things
 
 ## The film machine
 
+- `night.py print` prints one shot after the other in one program. A film of 57 shots was printed by a program beside it: one process for each shot, several at a time, each shot claimed by one of them, and a pause when disk or memory run short.
 - A print keeps every painted place: 1.5 GB after two shots. Until then: print a few shots at a time, `night.py print FILM 03 04`.
 - The video encoder takes as many threads as it finds and keeps pictures for each of them, 450 MB. Three are enough.
 - Whoever is drawn by your own code gets a head at rest, and it is thrown away for the one with the right face. Only for people with `lives` it is left out.
@@ -67,6 +69,7 @@ Contents: [hands and arms](#hands-and-arms) · [charts](#charts) · [held things
 Each of them was made by hand for one film. They need no painting, only the bones of the finished takes, and a second or two for all of them.
 
 - A held thing covers the face. For arms and hands there is `toon/handcheck.py`.
+- `swarm.py new` paints its pictures anew. Wanted: the same pages out of a printed film, as `board.py marks FILM movie=FILM.mp4` has them.
 - The hand has another shape than the thing it holds needs.
 - A thing jumps when it goes from a hand to a path of its own.
 - A flinch comes before or after the blow that causes it.
