@@ -1,0 +1,11 @@
+{
+ "note": "What a program can hear: the recordings one by one, the mix shot by shot, the music, the finished file. The questions for somebody with ears stand in assets/forms: speaks, stands_where, wants, clearer. Limits and where they come from: the first lines of each program.",
+ "gates": [
+  {"id": "voice", "station": "sound", "per": "line", "class": "j", "finds": "a recording that is broken, cut off at its peaks, whispered, in an empty hall, too soft, too fast, or the voice of another age, sex or person", "own films only": true},
+  {"id": "words", "station": "sound", "per": "line", "class": "j", "finds": "a recording that does not say what the storyboard says", "own films only": true, "from": "normal"},
+  {"id": "heard", "station": "sound", "per": "heard", "class": "k", "finds": "dead pauses, words under noise, weak blows, a step nobody hears, a noise nobody makes", "needs": ["takes", "table"]},
+  {"id": "music", "station": "sound", "per": "sound", "class": "k", "finds": "music that comes, goes or hangs over for no reason, that covers a voice, that never ends, that is cut off", "needs": ["table"], "own films only": true},
+  {"id": "mix", "station": "scene", "per": "mix", "class": "k", "finds": "the finished file: too loud, too soft, rattling, one ear only, sound and picture of different length", "needs": ["print"], "back": "sound"},
+  {"id": "outsider", "station": "scene", "per": "sound", "class": "k", "finds": "what somebody hears and sees who knows nothing about the film (outside.py)", "needs": ["print"], "back": "sound", "from": "high-res"}
+ ]
+}

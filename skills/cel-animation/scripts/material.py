@@ -17,6 +17,7 @@ import csv
 import gzip
 import hashlib
 import json
+import os
 import subprocess
 import sys
 from dataclasses import dataclass, field
@@ -50,7 +51,7 @@ def read(f, other=None):
 def write(f, what, **how):
     f = Path(f)
     f.parent.mkdir(parents=True, exist_ok=True)
-    new = f.with_name(f.name + ".new")
+    new = f.with_name(f"{f.name}.{os.getpid()}.new")        # several gates write at once
     new.write_text(json.dumps(what, ensure_ascii=False, **how), encoding="utf-8")
     new.replace(f)
 
@@ -234,7 +235,7 @@ class Material:
                 rows = s["row"].get("says") or s["says"]
                 for i, q in enumerate(rows, 1):
                     f = self.recording(q.get("file")) if self.made else None
-                    out.append(Piece(f"{s['shot']}-{q['who']}-{i}", [s["shot"]], sha(q, self._content(f)) if self.made else sha(q, self._sound_print(s)), (q.get("for") or s["n"]) / self.fps,
+                    out.append(Piece(f"{s['shot']}-{q['who']}-{i}", [s["shot"]], sha(q, self._content(f) if f else "") if self.made else sha(q, self._sound_print(s)), (q.get("for") or s["n"]) / self.fps,
                                      {"who": q["who"], "says": q["says"], "at": q.get("at", 0), "file": str(f) if f else "", "row": q}))
         elif per == "heard":
             out = [Piece(s["shot"], [s["shot"]], self._sound_print(s), s["n"] / self.fps) for s in S]
