@@ -68,7 +68,7 @@ This is a whole film:
 }
 ```
 
-**The film** (you write this into `about.json`, `board.py film` copies it): `title`, `frame` (usual [1920, 1080]; [1280, 720] prints faster), `fps` (24), `voices` (a mumbling voice for each person: `pitch`, `speed`, `loud`), `marks` (where people stand in each place: the middle of the head), `rooms` (the tone of each place: `{"kitchen": "kitchen", "stop": "street night"}`), `beds` (a sound under several shots, for example a clock: `sound`, `how`, `from` and `to` as names of shots, `loud`, `pan`, `fade` in seconds), `loudness` (of the whole film, usual -20 LUFS), `shots`.
+**The film** (you write this into `about.json`, `board.py film` copies it): `title`, `frame` (usual [1920, 1080]; [1280, 720] prints faster), `fps` (24), `voices` (a mumbling voice for each person: `pitch`, `speed`, `loud`), `marks` (where people stand in each place: the middle of the head), `rooms` (the tone of each place: `{"kitchen": "kitchen", "stop": "street night"}`; the close-up of a thing gets the tone of the room it lies in, with `"none"` it makes a hole in the middle of the scene), `beds` (a sound under several shots, for example a clock: `sound`, `how`, `from` and `to` as names of shots, `loud`, `pan`, `fade` in seconds), `loudness` (of the whole film, usual -20 LUFS), `paper` (1: the tooth of a painted sheet over every finished picture, 0.5: half as strong), `shots`.
 
 **A shot:**
 

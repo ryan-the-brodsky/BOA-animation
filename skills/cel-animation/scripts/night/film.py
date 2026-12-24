@@ -23,7 +23,7 @@ from .effects import FIELDS as EFFECT_FIELDS
 from .effects import Effect, paint
 from .face import Face
 
-FILM = {"title", "frame", "fps", "voices", "marks", "beds", "rooms", "loudness", "shots", "note"}
+FILM = {"title", "frame", "fps", "voices", "marks", "beds", "rooms", "loudness", "paper", "shots", "note"}
 SHOT = {"shot", "place", "frames", "camera", "to", "ease", "follow", "depth", "state", "people", "things", "effects", "light", "blur", "says", "sounds", "music", "note", "gone", "meant", "wind", "still", "heat"}
 PERSON = {"who", "take", "posture", "wanted", "only_things", "stands", "arms_over", "from", "drawing", "at", "head", "size", "away", "mirror", "in_front_of", "face", "changes", "state", "blinks", "light", "enters", "leaves", "lives"}
 THING = {"thing", "which", "turns", "name", "on", "x", "y", "at", "hand", "path", "ends", "begins", "size", "away", "mirror", "in_front_of", "behind", "state", "changes", "from", "until", "shadow", "held"}
@@ -1191,12 +1191,37 @@ class Shot:
         if self.light.get("veil") and only is None:
             colour, k = self.light["veil"]
             c.drawPaint(sk.Paint(Color=_mix("ffffff", colour, float(k)), BlendMode=sk.BlendMode.kMultiply))
-        return s.makeImageSnapshot()
+        return s.makeImageSnapshot() if only is not None or not self.film.paper else on_paper(s, self.film.paper)
 
     def forget(self):
         """Give the memory back."""
         self.items = self.merged = self.out = None
         self.persons = self.things = ()
+
+
+@lru_cache(2)
+def _desk(w, h, strength):
+    """What on_paper needs for every picture of this size: the tooth of the sheet, how much of it each grey gets, and sheets to work on. Fresh ones for each picture cost more than the sums."""
+    takes.figure()                                             # now the kit is on the path
+    import pen
+    much = np.interp(np.arange(256), (0, 45, 130, 205, 255), (.3, 1, 1, .5, .4)).astype("f4") * float(strength)
+    return pen._sheet(w, h), much, np.empty((h, w), "f4"), np.empty((h, w), "u1"), np.empty((h, w), "u1"), np.empty((h, w, 4), "u1"), np.zeros((h, w), "u1")
+
+
+def on_paper(s, strength):
+    """The last step for a film that is painted on paper ("paper": 1 in about.json): the tooth of the sheet, the same in every picture. Most of it in the middle tones, as in assets/kit/pen.py.
+    It is painted on the surface itself."""
+    import cv2
+    sheet, much, m, grey, k, four, none = _desk(s.width(), s.height(), strength)
+    s.notifyContentWillChange(sk.Surface.kRetain_ContentChangeMode)      # an image that was taken from this surface before stays as it was
+    a = sk.Pixmap()
+    s.peekPixels(a)
+    a = np.array(a, copy=False)
+    cv2.LUT(cv2.cvtColor(a, cv2.COLOR_BGRA2GRAY if sk.kN32_ColorType == sk.kBGRA_8888_ColorType else cv2.COLOR_RGBA2GRAY, grey), much, m)
+    for way, side in ((cv2.add, 1), (cv2.subtract, -1)):       # both stop at 0 and 255
+        cv2.multiply(sheet, m, k, side, cv2.CV_8U)             # in whole steps; what is below 0 comes in the other round
+        way(a, cv2.merge([k, k, k, none], four), a)
+    return s.makeImageSnapshot()
 
 
 class _Still(Item):
@@ -1240,6 +1265,7 @@ class Film:
         self.fps = table.get("fps", 24)
         self.title, self.voices, self.marks, self.beds = table.get("title", self.home.name), table.get("voices", {}), table.get("marks", {}), table.get("beds", ())
         self.rooms, self.loudness = table.get("rooms", {}), table.get("loudness", sound.LUFS)
+        self.paper = float(table.get("paper", 0))
         for q in self.beds:
             known("beds", q, BED, ("sound",))
         self.shots, at = [], 0
@@ -1294,7 +1320,7 @@ class Film:
 
     def stamp(self, shot, wide):
         """Changes when anything changes that this shot is made of: its row, its drawings, the machine, a line that runs into it."""
-        h = hashlib.sha256(f"{wide} {self.w} {self.h} {self.fps}".encode())
+        h = hashlib.sha256(f"{wide} {self.w} {self.h} {self.fps}{f' paper {self.paper}' if self.paper else ''}{f' small boards {q}' if (q := os.environ.get('DRAFT')) else ''}".encode())
         h.update(json.dumps([shot.row, self.marks.get(shot.row["place"]), shot.start % 2], sort_keys=True).encode())
         files = {f for f in Path(__file__).parent.glob("*.py") if f.stem not in SILENT} | self.files(shot)
         for f in sorted(f for f in files if f.exists()):
