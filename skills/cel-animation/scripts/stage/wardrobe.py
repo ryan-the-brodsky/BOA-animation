@@ -1519,6 +1519,31 @@ class Sheet(ink.Sheet):
     def expose(s): getattr(s, 'much', 0) and freehand.expose(s.p, s.much)
 
 
+def underjaw(S, o, skin):
+    """The edge of a face is the lower jaw: from the chin to the angle of the jaw and up to the lobe of the ear. What lies below it, back to the throat, is in shade and belongs to the neck. The skin of the head goes on
+    down to the throat, and its outline was drawn there: every face was a tenth too long below the mouth, and a head that looks up had one empty cheek down to the collar, as if it were blown up.
+    Where the jaw lies is taken from the form of the head at rest, so it is the same place in every tilt."""
+    p = next((q for q in S.p if q.name == 'head'), None); S.jaw = []
+    if p is None or not p.mask.any(): return
+    if getattr(o, 'under', None) is None:      # how far each corner of the head lies below the lower jaw: a line from the chin to the angle of the jaw, and from there up to the lobe of the ear
+        V = B.fine(o.b, o.b.V, 1)[0]; c, a_ = o.m['chin'], (o.m['jaw.L'] + o.m['jaw.R']) / 2; e_ = (o.m['ear lobe.L'] + o.m['ear lobe.R']) / 2; lift = .004 * o.g
+        o.under = (np.interp(V[:, 1], [c[1] - .02 * o.g, c[1], a_[1], max(e_[1], a_[1] + .01)], [c[2] + lift, c[2] + lift, a_[2] + lift, max(e_[2], a_[2] + lift)]) - V[:, 2]) / o.h
+    t = p.tid; m = p.mask & (t >= 0); ys, xs = np.nonzero(m); A = p.q[p.T[t[ys, xs]]]; x, y = xs + .5, ys + .5; d = (A[:, 1, 1] - A[:, 2, 1]) * (A[:, 0, 0] - A[:, 2, 0]) + (A[:, 2, 0] - A[:, 1, 0]) * (A[:, 0, 1] - A[:, 2, 1]); d = np.where(np.abs(d) < 1e-9, 1e-9, d)
+    a = ((A[:, 1, 1] - A[:, 2, 1]) * (x - A[:, 2, 0]) + (A[:, 2, 0] - A[:, 1, 0]) * (y - A[:, 2, 1])) / d; b = ((A[:, 2, 1] - A[:, 0, 1]) * (x - A[:, 2, 0]) + (A[:, 0, 0] - A[:, 2, 0]) * (y - A[:, 2, 1])) / d; w = np.clip(np.stack([a, b, 1 - a - b], 1), 0, 1); F = np.full(m.shape, -1., 'f4'); F[ys, xs] = (o.under[p.T[t[ys, xs]]] * w).sum(1)
+    H = tall(S); r = int(max(1, .012 * H)); area = cv2.GaussianBlur(((F > 0) & m).astype('f4'), (0, 0), max(1., .014 * H)) > .5; area &= m; area = cv2.morphologyEx(area.astype('u1'), cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1,) * 2)); n_, lab, info, _ = cv2.connectedComponentsWithStats(area)
+    if n_ < 2: return
+    i = 1 + int(info[1:, 4].argmax())
+    if info[i, 4] < .003 * H * H: return
+    area = lab == i
+    c = max(cv2.findContours(area.astype('u1'), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0], key=len)[:, 0].astype(float) + .5; inner_ = cv2.erode(m.astype('u1'), np.ones((3, 3), 'u1'), iterations=max(2, int(.022 * H))) > 0; at = c.astype(int); ok = inner_[at[:, 1].clip(0, m.shape[0] - 1), at[:, 0].clip(0, m.shape[1] - 1)]
+    if not ok.any() or ok.all(): return
+    j = int(np.argmin(ok)); c, ok = np.roll(c, -j, 0), np.roll(ok, -j); a, z = max(runs(ok, 3), key=lambda k: k[1] - k[0], default=(0, 0))
+    if z - a < .16 * H: return
+    n = len(c); k = int(.026 * H) + 1; a, z = (a - k, z + k) if z - a + 2 * k < n else (a, z); c = np.concatenate([c, c, c]); a, z = a + n, z + n; edge = ink.soft(c[a:z], max(1.5, .035 * H), False); c = c[n:2 * n]; a, z = a - n, z - n; rest = np.concatenate([c[i % n][None] for i in range(z, a + n)]) if z - a < n else c[:0]; out = rest + unit(rest - c.mean(0)) * .06 * H      # the other sides of it lie on the outline of the head: a little beyond, so that no light is left there
+    S.jaw = [edge + p.off, np.concatenate([edge, out]) + p.off, None]; q = next((q for q in S.p if q.name == 'neck'), None)
+    if q is not None and q.mask.any(): r = max(1, int(.004 * H)); S.jaw[2] = ink.outline(cv2.dilate(np.pad(q.mask, r).astype('u1'), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1,) * 2)) > 0, err=.8, least=20, off=q.off - r)      # over the neck there is no edge at the throat; against the background there is
+
+
 def leaves(S):
     """A collar as one draws it: two calm lines, the fold and the edge of the leaf, and between them the near half, before the neck and on the coat. Decided point by point the stand under the leaf shone through as
     splinters, and the neck cut a white collar in two. What one sees of the far half is its inside (a piece of its own); that lies behind the neck. Under a coat the shirt collar goes on down into the coat collar."""
@@ -1573,7 +1598,7 @@ def draw(skin, st, view, W, H, unit_, face={}, pen=1.15, sun=drawn.SUN):
     for x in 'LR': S.below('arm' + x, 'sleeve' + x); S.below('sock' + x, 'low' + x); S.below('shoe' + x, 'low' + x); S.below('sleeve' + x + ' inside', 'arm' + x); S.below('low' + x + ' inside', 'shoe' + x, 'sock' + x)
     for a, c in o.rules: [S.below(i, j) for i in (wide(a) or [a]) for j in (wide(c) or [c])]
     S.below('neck', 'head', 'cap'); S.below('head', 'cap'); S.below('cap inside', 'head', 'neck'); S.below('top inside', 'neck'); S.below('top', 'head')
-    S.look(); leaves(S); closed(S, G_of); tucked_in(S, skin.bare); calm(S) and cuffs(S, G_of, st, skin, o.g); calm(S) and tucked(S); px = view.f / max(.35, float((P['head'] - view.at) @ view.R[2])) * o.h; [behind(S, *q, size=.03 * px * (q[0] == 'collar') + .008 * px * q[0].startswith(('thing', 'strap', 'dial'))) for q in o.hide if not (q[0] in S.leaves and q[1] in ('neck', 'top'))]; quiet(S, 'head', 'neck', .035 * px); quiet(S, 'top', 'neck', .025 * px); quiet(S, 'collar', 'top', .030 * px); S.head = px; calm(S) and own and neckhole(S, G_of, st, o); rounded(S, 'collar', .016 * px); S.head = px; filled(S); calm(S) and crumbs(S, px); calm(S) and peeping(S); pile = S.order(); calm(S) and scraps(S); calm(S) and unseen(S, pile); settled(S, pile, px); S.part = 'body'; S.names, S.tint = {}, {}; ops = []; contour = []; again = None; first = {}; bent = {}
+    S.look(); calm(S) and underjaw(S, o, skin); leaves(S); closed(S, G_of); tucked_in(S, skin.bare); calm(S) and cuffs(S, G_of, st, skin, o.g); calm(S) and tucked(S); px = view.f / max(.35, float((P['head'] - view.at) @ view.R[2])) * o.h; [behind(S, *q, size=.03 * px * (q[0] == 'collar') + .008 * px * q[0].startswith(('thing', 'strap', 'dial'))) for q in o.hide if not (q[0] in S.leaves and q[1] in ('neck', 'top'))]; quiet(S, 'head', 'neck', .035 * px); quiet(S, 'top', 'neck', .025 * px); quiet(S, 'collar', 'top', .030 * px); S.head = px; calm(S) and own and neckhole(S, G_of, st, o); rounded(S, 'collar', .016 * px); S.head = px; filled(S); calm(S) and crumbs(S, px); calm(S) and peeping(S); pile = S.order(); calm(S) and scraps(S); calm(S) and unseen(S, pile); settled(S, pile, px); S.part = 'body'; S.names, S.tint = {}, {}; ops = []; contour = []; again = None; first = {}; bent = {}
     def named(l, a): l.append(a); S.names[id(a)] = S.part      # S.names: id of every painted shape -> the part it belongs to: body, armL, armR, hair, hat, beard, face, eye1 (own left), eye-1, iris1, iris-1, brow1, brow-1, mouth, glasses
     def do(kind, *a): named(ops, (kind,) + a)
     hairy = lambda p: p.name.startswith('cap')
@@ -1622,8 +1647,11 @@ def draw(skin, st, view, W, H, unit_, face={}, pen=1.15, sun=drawn.SUN):
         f = looks(f); J = jaw(f); sm = max(0, f['corner']); out = {'mouth': []}; way = {n: bend(path, J, sm) for n, (p, path, bend) in bent.items()}
         for n, (p, path, bend) in bent.items():
             S.part = 'face' if n == 'head' else 'beard'; a = way[n]; l = out[n] = []; put = lambda *q: named(l, q); put('fill', a, p.tone[0]); p.dark is not None and put('clip', a, bend(p.shade, J, sm), p.tone[1])
-            if n == 'head': features(S, p, skin, st, f, put, a, w, u, view, lambda *q: named(out['mouth'], q), J, way.get('beard')); S.part = 'face'
-            put('line', a, w); out[n + ' edge'] = []; named(out[n + ' edge'], ('line', heavy(a), w * 1.7))
+            jaw_ = [bend(ink.polygon(S.jaw[1]), J, sm), bend(ink.brush(S.jaw[0], w, w, 1.), J, sm)] if n == 'head' and getattr(S, 'jaw', ()) else None
+            if n == 'head': jaw_ and (put('clip', a, jaw_[0], p.tone[1]), put('clip', a, jaw_[1], ink.INK)); features(S, p, skin, st, f, put, a, w, u, view, lambda *q: named(out['mouth'], q), J, way.get('beard')); S.part = 'face'
+            if jaw_:      # the outline of the face ends at the jaw; at the throat there is no edge
+                rest = sk.Path(); rest.addRect(sk.Rect.MakeLTRB(-1e5, -1e5, 1e5, 1e5)); none = sk.Op(jaw_[0], S.jaw[2], sk.PathOp.kIntersect_PathOp) if S.jaw[2] is not None else jaw_[0]; rest = sk.Op(rest, none, sk.PathOp.kDifference_PathOp); put('clipline', none, a, 2.6 * u, p.tone[1]); put('clipline', rest, a, w); out[n + ' edge'] = []; named(out[n + ' edge'], ('clipline', rest, heavy(a), w * 1.7))
+            else: put('line', a, w); out[n + ' edge'] = []; named(out[n + ' edge'], ('line', heavy(a), w * 1.7))
         return out
     first = again(face) if bent else {}; paint = Paint(contour + ops, again if bent else None, first); paint.sheet = S
     if own: S.neck_before = necks.put(paint.ops, o, st, view, w, done, len(contour), S.c.skin)      # one column from the jaw into the collar

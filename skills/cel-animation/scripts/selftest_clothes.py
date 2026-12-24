@@ -78,6 +78,30 @@ e = [edges(az, **holds) for az in (-30, 0, 30)]
 ok("the forearm has its edge on the upper arm too, from the cuff to the crook of the elbow", max(map(sum, e)) > .25, e)
 ok("an arm that hangs has none", not edges(0, **{"left arm": {"front": 2, "out": 9, "bend": 10}, "right arm": {"front": 2, "out": 9, "bend": 10}}))
 
+print("The edge of a face")
+
+
+def jaw(az, nod):
+    """The line of the lower jaw in heads: how far its middle lies below the chin of the skeleton, how wide it is, how much of the underside one sees."""
+    seen, was = [], wardrobe.underjaw
+
+    def spy(S, o, skin):
+        was(S, o, skin)
+        seen.append((S, o))
+    wardrobe.underjaw = spy
+    at = necks.shown(SUIT, az, {"nod": nod} if nod else {}, size=520)[1]
+    wardrobe.underjaw = was
+    S, o = seen[-1]
+    if not S.jaw:
+        return None
+    q, h = S.jaw[0], wardrobe.tall(S)
+    return round(float(np.ptp(q[:, 0])) / h, 2), round(float(cv2.contourArea(S.jaw[1].astype("f4"))) / h ** 2, 3), at
+
+
+for az in 0, 32, 80:
+    a, b = jaw(az, 0), jaw(az, -28)
+    ok(f"from {az} degrees the face ends at the jaw, and whoever looks up shows more of the underside", a and b and a[0] > .25 and b[1] > a[1] + (.02 if az < 60 else .005), (a and a[:2], b and b[:2]))
+
 print("A shape that cannot be cut")
 import skia
 import cutsafe
