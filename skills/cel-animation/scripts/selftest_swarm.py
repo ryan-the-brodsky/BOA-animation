@@ -42,7 +42,7 @@ out = re.search(r"with the Write tool into (.+?)[.] Then reply", t).group(1)
 if name in plant.get("silent", []):
     print(json.dumps({"is_error": True, "result": "the limit of the subscription is reached"})); sys.exit(1)
 A = {}
-if name.startswith("points"):
+if name.startswith("places"):
     A = {k: plant["points"][k] for k in re.findall(r"^- (\\S+) \\(", t, re.M)}
 else:
     form = json.load(open(os.environ["FORM"]))["pages"]
@@ -264,7 +264,7 @@ def main(d):
     swarm.write_rows(p, R[:2])
     code, said = ask("points", p)
     x0, y0, k = R[0]["x0"], R[0]["y0"], swarm.SIZE["points"] / 540
-    rule = lambda a: [[round((q[0] - x0) * k), round((q[1] - y0) * k)] if q else None for q in (a["hair_top"], a["chin"], *a["right"].values(), *a["left"].values())]
+    rule = lambda a: [[round((q[0] - x0) * k) + swarm.EDGE, round((q[1] - y0) * k) + swarm.EDGE] if q else None for q in (a["hair_top"], a["chin"], *a["right"].values(), *a["left"].values())]
     P = rule(J["one"]["ann"])
     x0 = R[1]["x0"]
     Q = rule(J["one"]["ben"])

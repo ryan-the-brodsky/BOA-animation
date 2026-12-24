@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The gates that look at one drawing of one person: do the programs find what was planted, does every question get its cards by itself, does a wrong pose stand among the answers? Half a minute, no checkers, no tokens.
-How well the checkers answer is another test, and costs tokens: cards.py exam doing (or doinggrey, seam, twolegs)."""
+How well the checkers answer is another test, and costs tokens: cards.py exam doing (or doinggrey, seam, twolegs, samehand, feeling)."""
 if __name__ == "__main__":
     import right_python; right_python.go()
 import gzip
@@ -12,7 +12,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE / "gates")]
-import cards, doing, doinggrey, line, onedrawing, samelook, seam, tracedlook, twolegs
+import cv2
+import numpy as np
+import cards, doing, doinggrey, feeling, line, onedrawing, samehand, samelook, seam, tracedlook, twolegs
 from material import Material
 
 bad = 0
@@ -91,6 +93,44 @@ M = Material(film)
 C = doinggrey.cards(M, M.pieces("take"), d)
 ok("a grey take is", [c["piece"] for c in C] == ["ben-waits"], C)
 ok("and in the shot nobody asks about it before it is drawn", not any("ben" in c["key"] for c in doing.cards(M, [p for p in M.pieces("person") if p.key == "101-ben"], d)))
+
+print("Which one was drawn by another hand")
+d2 = work / "hand"
+d2.mkdir()
+pool = []
+for i in range(23):
+    cv2.imwrite(str(d2 / f"{i}.png"), np.full((90, 60, 3), 40 + 8 * i, np.uint8))
+    pool.append(dict(id=f"s{i} figure", shot=f"s{i}", kind="figure", file=str(d2 / f"{i}.png"), print="p"))
+C = samehand.deal(pool, pool, d2)
+on = {c["id"]: [x for x in C if c["id"] in {q["id"] for q in x["of"]}] for c in pool}
+ok("every crop lies on three cards or more, five different shots on each", min(map(len, on.values())) >= 3 and all(len({q["shot"] for q in c["of"]}) == 5 for c in C), {k: len(v) for k, v in on.items()})
+ok("and cards that fill up are few", len(C) <= 1.3 * 3 * len(pool) / 5, len(C))
+
+
+def answered(who_is_picked):
+    return {c["key"]: {**c, "seen": [{"by": "x", "sees": "no line", "said": [next(("ABCDE"[j] for j, q in enumerate(c["of"]) if q["id"] in who_is_picked), "F"), "F"]}]} for c in C}
+
+
+R = samehand.tally(answered({"s4 figure"}))
+ok("what is picked on all of its cards is a fault, and nothing else is", [k for k, r in R.items() if r["weight"]] == ["s4 figure"] and R["s4 figure"]["weight"] == 2, R)
+B = answered({"s4 figure"})
+first = next(k for k, c in B.items() if "s4 figure" in {q["id"] for q in c["of"]})
+for k, c in B.items():
+    c["seen"][0]["said"] = c["seen"][0]["said"] if k == first else ["F", "F"]
+ok("picked once: chance", not any(r["weight"] for r in samehand.tally(B).values()))
+ok("one new shot: only its own crop is dealt again", len(samehand.deal(pool[:1], pool, d2)) == 3)
+
+print("What a face says")
+ok("words to feelings; two at once say nothing", [feeling.feeling(t) for t in ("she is afraid of him", "he grins", "she smiles and is angry", "he opens the door")] == ["afraid", "happy", None, None])
+A, right = feeling.six("worried", "a")
+ok("nothing that is nearly the same stands beside it", right == 0 and len(A) == 6 and not {"afraid", "sad", "calm, nothing special"} & set(A[1:4]), A)
+H = {f: (960., 200., 600., None) for f in range(6)}
+F = {f: np.full((540, 960, 3), 170, np.uint8) for f in H}
+cv2.ellipse(F[3], (480, 265), (16, 11), 0, 0, 360, (20, 15, 40), -1)
+O = feeling.openings(F, H)
+ok("the picture on which the mouth is open is found", max(O, key=O.get) == 3 and O[3][0] > feeling.OPENS and not O[2][0], O)
+C = feeling.cards(M, [p for p in M.pieces("person") if p.shots[0] in ("102", "103")], d)
+ok("faces that speak or feel something get a card", {c["shot"] for c in C} >= {"103"}, [c["key"] for c in C])
 
 print("What has nothing to ask about does not stay open")
 S, G = line.table()

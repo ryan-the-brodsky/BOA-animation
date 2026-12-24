@@ -29,6 +29,10 @@ Why pieces: in a long film it forgets the seconds. Why a folder for each: it mus
 4. **Two versions: ask twice, with the order swapped.** It chose the file called "a" six times out of eight. Only what it says in both orders counts. The page does this and tells how often it chose "a".
 5. No remark is no praise. Taste, story and whether a joke works stay with people.
 
+## Narrow questions for the ear
+
+`line.py round` also asks who speaks, where, what the voice wants (`"wants": "threaten"` in the row of the line; the words: `scripts/gates/wants.py`), and which of two takes is clearer (the others lie in `sounds/takes/`). It sends them only if `about.json` says `"ears": {"who": "gemini", "yes": "who allowed it, and when"}`. Otherwise a person answers on `out/line/ask/listen.html`: `cards.py listened FILM listened.json`.
+
 ## Order
 
 First `night.py hear` until every LOOK has an answer, then the outside viewer, then the client. A remark that comes back in many pieces is one fault of the mix.

@@ -254,12 +254,12 @@ if sys.argv[1:] != ["quick"]:
     s.arrange(.25)
     r = {"acts": [night._acts(s, f) for f in range(s.n)]}
     ok("what the storyboard of the example promises happens", not night.kept(s, told, r), night.kept(s, told, r))
-    lies = {**told, "alive": [[268, "Ben waves to somebody"]]}
+    lies = {**told, "alive": [[100, "Ben waves to somebody"]]}
     ok("an event that nobody acts", len(night.kept(s, lies, r)) == 1 and "no new drawing of ben" in night.kept(s, lies, r)[0][2], night.kept(s, lies, r))
     s, told = M.machine.shot("104"), M.shot("104")
     s.arrange(.25)
     r = {"acts": [night._acts(s, f) for f in range(s.n)]}
-    ok("and if it is said of the wrong person", bool(night.kept(s, {**told, "alive": [[474, "Ben sits down"]]}, r)) and not night.kept(s, {**told, "alive": [[474, "Ann gets up"]]}, r))
+    ok("and if it is said of the wrong person", bool(night.kept(s, {**told, "alive": [[18, "Ben sits down"]]}, r)) and not night.kept(s, {**told, "alive": [[18, "Ann gets up"]]}, r))
 
 print("Print and join")
 film = new("print")

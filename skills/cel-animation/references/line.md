@@ -31,7 +31,7 @@ Do not wait for a whole station to finish: a shot that has passed goes on. Six t
 
 ## The stations
 
-plan → pose → drawing → motion → place → shot → sound → scene. `cel line list` prints every gate of each, what it finds and who looks. You need not remember one of them.
+plan → people → pose → drawing → motion → place → shot → sound → scene. `cel line list` prints every gate of each, what it finds and who looks. You need not remember one of them.
 
 A fault goes to the earliest station that can repair it, and that station only. Never mend on top: a hand is wrong because the arm is, the arm because the pose is, and the pose often because the storyboard asks for something no body does.
 

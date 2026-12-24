@@ -4,9 +4,10 @@
     m = Material(FILM)               a film of this skill, or any other film: a folder whose about.json says {"movie": "film.mp4"}. Its shots.csv (shot, first, stop, and if you know it scene, who, says,
                                      what) is written by itself from the cuts, without the last four columns
     m.pieces("shot")                 film, scene, shot, cut (two shots), person (one in one shot), take, cast (one person in the whole film) or place -> [Piece]: key, shots, print, seconds, about
+                                     for the ear: line (one spoken line), heard (the sound of a shot), sound (the sound of a scene), mix (of the film). Their prints change with the sound files too
     m.shot("102")                    what the storyboard and the table say about it: scene, first (in the whole film), n, reason, because, sentence, says, people, posture; "every": [(who, take)], all of them, also those that follow one another in one shot
     m.pictures([("102", 12), ...])   -> {("102", 12): picture as BGR}, wide= pixels
-    m.people("102", 12)              -> {"ann": {"box": [x0, y0, x1, y1], "joints": {...}, "wears": "..."}} in pixels of a picture 1920 wide; of a foreign film only what stands in its joints.json
+    m.people("102", 12)              -> {"ann": {"box": [x0, y0, x1, y1], "joints": {...}, "wears": "..."}} in pixels of a picture 1920 wide; of a foreign film what who.py has read into its joints.json
     card(FILE, [picture, ...])       pictures side by side in one file for a checker
 
 material.py FILM   prints the pieces. Pictures and fingerprints of a foreign film come out of the file itself."""
@@ -226,6 +227,20 @@ class Material:
         files += [self.home / "things" / f"{q.get('thing')}.py" for q in s["row"].get("things", ())]
         return sha(row or [s["n"], s["setup"], s["because"]], [self._content(f) for f in files])
 
+    def recording(self, name):
+        """The file in sounds/ that is meant, or None. The name may have its ending or not, as in the film machine."""
+        d = self.home / "sounds"
+        return next((f for f in [d / str(name), *sorted(d.glob(f"{name}.*"))] if f.is_file() and f.suffix != ".py"), None) if name else None
+
+    def _sound_print(self, s):
+        """Everything that decides how a shot sounds: its picture too, because the size of a head and the landing of a foot do."""
+        if not self.made:
+            return sha(s["print"], s["says"], self._content(self.movie))
+        table, row = read(self.home / "film.json") or {}, s["row"]
+        files = [self.recording(q.get("file") or q.get("sound")) for q in [*row.get("says", ()), *row.get("sounds", ()), *table.get("beds", ())]]
+        return sha(self._shot_print(s), s["says"], [row.get(k) for k in ("says", "sounds", "music", "meant")], [table.get(k) for k in ("voices", "rooms", "beds", "loudness")],
+                   [self._content(f) for f in [*files, self.home / "sounds" / "code.py"] if f])
+
     def pieces(self, per, shots=()):
         S, want = self.shots(), {str(x) for x in shots}
         out = []
@@ -245,7 +260,12 @@ class Material:
             if want:
                 return [p for p in out if want & {p.about["from"], p.about["to"]}]
         elif per == "person":
+            J = {} if self.made else self.joints()
             for s in S:
+                known = {k: v for k, v in J.items() if k.rpartition("_")[0] == s["shot"]}
+                if known:                                      # a foreign film in which somebody has read where everybody is
+                    out += [Piece(f"{s['shot']}-{w}", [s["shot"]], sha(self._shot_print(s), known), s["n"] / self.fps, {"who": w}) for w in dict.fromkeys(w for v in known.values() for w in v)]
+                    continue
                 for who in dict.fromkeys(s["people"]):
                     row, mine = [p for p in s["row"].get("people", ()) if p.get("who") == who], [t for w, t in s["every"] if w == who]
                     out.append(Piece(f"{s['shot']}-{who}", [s["shot"]], sha(row, [self._content(self.take_file(t)) for t in mine] or self._shot_print(s)), s["n"] / self.fps, {"who": who, "takes": mine}))
@@ -254,6 +274,21 @@ class Material:
                 mine = [s for s in S if any(t == x for _, x in s["every"])]
                 out.append(Piece(t, [s["shot"] for s in mine], self._content(self.take_file(t)), sum(s["n"] for s in mine) / self.fps, {"who": who,
                                  "file": str(self.take_file(t)), "chart": str(self.home / "charts" / f"{t}.json")}))
+        elif per == "line":
+            for s in S:
+                rows = s["row"].get("says") or s["says"]
+                for i, q in enumerate(rows, 1):
+                    f = self.recording(q.get("file")) if self.made else None
+                    out.append(Piece(f"{s['shot']}-{q['who']}-{i}", [s["shot"]], sha(q, self._content(f) if f else "") if self.made else sha(q, self._sound_print(s)), (q.get("for") or s["n"]) / self.fps,
+                                     {"who": q["who"], "says": q["says"], "at": q.get("at", 0), "file": str(f) if f else "", "row": q}))
+        elif per == "heard":
+            out = [Piece(s["shot"], [s["shot"]], self._sound_print(s), s["n"] / self.fps) for s in S]
+        elif per == "sound":
+            for name in dict.fromkeys(s["scene"] for s in S):
+                mine = [s for s in S if s["scene"] == name]
+                out.append(Piece(name, [s["shot"] for s in mine], sha([self._sound_print(s) for s in mine]), sum(s["n"] for s in mine) / self.fps))
+        elif per == "mix":
+            out = [Piece("film", [s["shot"] for s in S], sha([self._sound_print(s) for s in S]), sum(s["n"] for s in S) / self.fps)] if S else []
         elif per in ("cast", "place"):
             of = (lambda s: s["people"]) if per == "cast" else (lambda s: [s["place"]] if s["place"] else [])
             for k in dict.fromkeys(k for s in S for k in of(s)):
@@ -261,7 +296,7 @@ class Material:
                 files = [self.home / "cast" / f"{k}.json"] if per == "cast" else [self.home / "places" / f"{k}{e}" for e in (".json", ".py")] + sorted((self.home / "places").glob(f"{k}.*.png"))
                 out.append(Piece(k, [s["shot"] for s in mine], sha([self._content(f) for f in files]), sum(s["n"] for s in mine) / self.fps, {"who" if per == "cast" else "place": k}))
         else:
-            raise Wrong(f"a piece is film, scene, shot, cut, person, take, cast or place, not {per!r}")
+            raise Wrong(f"a piece is film, scene, shot, cut, person, take, cast, place, line, heard, sound or mix, not {per!r}")
         if self.__dict__.pop("_new", False):
             write(self.out / "files.json", self._known)
         return [p for p in out if not want or want & set(p.shots)]
@@ -305,10 +340,16 @@ class Material:
                 out[k] = out[min(near, key=lambda q: abs(q[1] - k[1]))]
         return out
 
+    def joints(self):
+        """joints.json of a foreign film: who.py writes it, or a program of your own."""
+        if "_joints" not in self.__dict__:
+            self._joints = read(self.home / "joints.json") or {}
+        return self._joints
+
     def people(self, shot, f):
         if not self.made:
-            J = self.__dict__.setdefault("_joints", read(self.home / "joints.json") or {})
-            return {w: {"joints": j, "box": j.get("box"), "wears": j.get("wears", w)} for w, j in J.get(f"{shot}_{int(f):03d}", {}).items()}
+            import who
+            return {w: {"joints": j, "box": j.get("box"), "wears": j.get("wears", w)} for w, j in who.follow(self, str(shot), int(f)).items()}
         import swarm
         from night import film
         s, out = self.machine.shot(shot), {}

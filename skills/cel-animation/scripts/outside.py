@@ -17,6 +17,7 @@ import argparse
 import html
 import json
 import re
+import shutil
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -158,6 +159,49 @@ def answer(D, P, q):
         m = re.search(r"(?:(\d+):)?(\d+(?:\.\d+)?)", r["second"])
         r["at"] = 60 * int(m[1] or 0) + float(m[2]) if m else None
     return rows
+
+
+# ------------------------------------------------------------------ narrow questions for the ear (cards.py)
+def listener(home):
+    """(critic, "") or (None, why not). Nothing goes to anybody of whom about.json does not say who allowed it."""
+    about = json.loads((Path(home) / "about.json").read_text(encoding="utf-8")).get("ears") or {}
+    if not about.get("who") or len(str(about.get("yes", "")).split()) < 3:
+        return None, 'nobody may have the sounds of this film. If the client agrees, write into about.json "ears": {"who": "gemini", "yes": "who allowed it, and when"}'
+    f = next((d / "critics.json" for d in (Path(home), *Path(home).parents) if (d / "critics.json").is_file()), None)
+    if f is None:
+        return None, "there is no critics.json (reading.py critics init)"
+    c = next((c for c in cr.settings(str(f))[0]["critics"] if c["name"] == about["who"]), None)
+    if c is None or "clip" not in c["views"] or c["how"] != "command" or not cr.usable(c):
+        return None, f"{about['who']} is not on in critics.json, cannot listen, or has no quota now"
+    return c, ""
+
+
+def listen(home, d, left):
+    """Sends pages of questions with their sounds, one after the other, and writes the answers where cards.py looks for them."""
+    c, why = listener(home)
+    if c is None:
+        print(f"   nothing was sent: {why}")
+        return 1
+    print(f"   {len(left)} pages with {sum(len(q) for _, q in left)} sounds go to {c['maker']} ({c['name']})", flush=True)
+    bad = 0
+    for name, cards in left:
+        w = d / "ears" / name
+        w.mkdir(parents=True, exist_ok=True)
+        for q in cards:
+            shutil.copy(q["file"], w / Path(q["file"]).name)
+        (w / "sent.txt").write_text("The files lie in the folder you are in. Open each one as sound or video and listen to it. Open nothing else, change no file.\n\n" + (d / "ears" / f"{name}.md").read_text(encoding="utf-8"), encoding="utf-8")
+        text, why = cr.call(c, w / "sent.txt", [w / Path(q["file"]).name for q in cards], w, w / "raw.txt", 60 * c.get("minutes", 10))
+        m = re.search(r"\{.*\}", text, re.S)
+        try:
+            a = json.loads(m[0]) if m else None
+        except ValueError:
+            a = None
+        if isinstance(a, dict) and set(a) & {q["id"] for q in cards}:
+            (d / "answers" / f"{name}.json").write_text(json.dumps(a), encoding="utf-8")
+        else:
+            bad += 1
+            print(f"   {name}: NO ANSWER. {why or ' '.join(text.split())[-160:]}")
+    return int(bool(bad))
 
 
 # ------------------------------------------------------------------ asking

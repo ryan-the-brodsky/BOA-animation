@@ -1,4 +1,4 @@
-"""Cards for the question "why": the plan of a scene as plain text, up to one shot, before anything is drawn. Does something that came before give the reason for what happens now, and how did it get there?
+"""Cards for the question "why", for films of this skill before they are drawn (whyseen.py asks the pictures): the plan of a scene as plain text, up to one shot, before anything is drawn. Does something that came before give the reason for what happens now, and how did it get there?
 The planner's own "because" is left out: the audience does not hear it either."""
 import sys
 from pathlib import Path
@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pictures as Q
 from plans import Scene
 
-MOST = 14                                                      # so many shots before this one are written down
+MOST = 10                                                      # so many shots before this one are written down
 
 
 def tells(m, s, scene=None, i=None):
@@ -18,18 +18,20 @@ def tells(m, s, scene=None, i=None):
     if scene is not None:
         a, z = scene.shots[i]["first"], scene.shots[i]["stop"]
         E += [(c["at"] - a, f"{c['who'].capitalize()}, {c['what']}: now \"{c['to']}\"") for c in (scene.b.get("states") or {}).get("changes", ()) if a <= c.get("at", -1) < z and c.get("what") not in ("posture",)]
-    if not E and s["because"] and not m.made:
-        E = [(0, s["because"])]
-    place = scene.setup(i).get("place") if scene is not None else s["place"]      # the place itself, not its painted side
+    if s["because"] and not m.made:                            # shots.csv of a foreign film: what is seen there. It counts also where somebody speaks
+        E = [(-1, s["because"].rstrip(". "))] + E
+    place = scene.setup(i).get("place") if scene is not None else s["place"] or s["scene"]      # the place itself, not its painted side
     return f"Place: {place or '?'}. In the picture: {who}. " + "; ".join(t for _, t in sorted(E, key=lambda q: q[0])) + ".", bool(E)
 
 
 def sheet(file, before, now):
     L = ["*What the audience has seen so far"] + ([f"{k}. {t}" for k, t in before] or ["Nothing. The film begins here."]) + ["", "*What happens now", now]
-    return Q.save(file, Q.text(L, 900, 20))
+    return Q.save(file, Q.text(L, 860, 17))
 
 
 def cards(m, pieces, d):
+    if not m.made:                                             # of a finished film the words are not the audience's: whyseen asks the pictures
+        return []
     S, T, out = m.shots(), {}, []
     for f in dict.fromkeys(s["scene"] for s in S):
         c = Scene(m, f) if m.made else None
@@ -37,6 +39,11 @@ def cards(m, pieces, d):
         mine = [s for s in S if s["scene"] == f]
         for i, s in enumerate(mine):
             T[s["shot"]] = tells(m, s, c, i)
+    if not m.made:                                             # a line that runs on over the next cut stands in both rows of shots.csv: it is said once
+        for a, b in zip(S, S[1:]):
+            old = {(q["who"], q["says"]) for q in a["says"]}
+            if a["scene"] == b["scene"] and old & {(q["who"], q["says"]) for q in b["says"]}:
+                T[b["shot"]] = tells(m, {**b, "alive0": 0, "says": [q for q in b["says"] if (q["who"], q["says"]) not in old]})
     names, want = [s["shot"] for s in S], {p.key: p for p in pieces}
     for k, s in enumerate(S):
         if s["scene"] not in want or not T[s["shot"]][1] or not k:

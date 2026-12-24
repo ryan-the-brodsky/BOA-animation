@@ -60,6 +60,7 @@ WHY = {"comes in": "arms that come in", "goes out": "arms that go out", "moves":
 SIZE = {"arm": 700, "hand": 560, "neck": 640, "follow": 560, "points": 800}              # the longest side of a picture for a checker
 EDGE = 44                                                      # white frame with a ruler, for reading points
 MOST = 48                                                      # pictures for one checker; with more it gets careless
+FEW, TOGETHER = 10, 24                                         # people with fewer pictures than this share a page, about so many pictures on it
 USUAL = {"level": "light", "tokens": 300000, "effort": "medium", "model": "sonnet", "neck_effort": "low", "neck_model": "opus", "at_once": 5}
 ROUNDS = {"off": 0, "light": 1, "normal": 2, "full": 3}
 START, SMALL = 49000, 5000                                     # tokens before a checker has looked at anything: a usual helper, the small one of this skill
@@ -160,24 +161,24 @@ def ruler(i):
     h, w = i.shape[:2]
     o = np.full((h + 2 * EDGE, w + 2 * EDGE, 3), 255, "u1")
     o[EDGE:EDGE + h, EDGE:EDGE + w] = i
-    for k in range(0, max(h, w) + 1, 50):
+    for k in range(50, max(h, w) + EDGE + 1, 50):               # the numbers count from the corner of the whole file: a reader who measures the file and one who reads the ruler say the same
         n = 14 if k % 100 == 0 else 7
-        if k <= w:
+        if k <= EDGE + w:
             for a, b in ((EDGE - n, EDGE), (EDGE + h, EDGE + h + n)):
-                cv2.line(o, (EDGE + k, a), (EDGE + k, b), (0, 0, 0), 2)
-        if k <= h:
+                cv2.line(o, (k, a), (k, b), (0, 0, 0), 2)
+        if k <= EDGE + h:
             for a, b in ((EDGE - n, EDGE), (EDGE + w, EDGE + w + n)):
-                cv2.line(o, (a, EDGE + k), (b, EDGE + k), (0, 0, 0), 2)
+                cv2.line(o, (a, k), (b, k), (0, 0, 0), 2)
         if k % 100:
             continue
         t = str(k)
         s = cv2.getTextSize(t, 0, .5, 1)[0][0]
-        if k <= w:
+        if k <= EDGE + w:
             for y in (22, EDGE + h + 34):
-                cv2.putText(o, t, (EDGE + k - s // 2, y), 0, .5, (0, 0, 0), 1, cv2.LINE_AA)
-        if k <= h:
+                cv2.putText(o, t, (k - s // 2, y), 0, .5, (0, 0, 0), 1, cv2.LINE_AA)
+        if k <= EDGE + h:
             for x in (2, EDGE + w + 16):
-                cv2.putText(o, t, (x, EDGE + k + 5), 0, .45, (0, 0, 0), 1, cv2.LINE_AA)
+                cv2.putText(o, t, (x, k + 5), 0, .45, (0, 0, 0), 1, cv2.LINE_AA)
     return o
 
 
@@ -550,7 +551,7 @@ def points(d):
         i = cut(_picture(d, r), r["box"], SIZE["points"])[0]
         cv2.imwrite(str(d / "cuts" / f"{r['person']}-{r['picture']}-points.jpg"), ruler(i), [cv2.IMWRITE_JPEG_QUALITY, 90])
     for n, a in enumerate(range(0, len(R), 40)):
-        names.append(f"points-{n + 1}")
+        names.append(f"places-{n + 1}")
         _page(d, names[-1], [
             "# The places of the joints", "",
             "Each picture shows one person in a frame with rulers. Read the places of the joints from the rulers: [x, y], x from the ruler above, y from the ruler at the left.", "", *RULES, "## What to write",
@@ -578,8 +579,8 @@ def _picture(d, r):
 def joints(d, R):
     """{(picture, person): places}, in pixels of the picture: from joints.json, or from the pages of the points."""
     J = {(str(n), w): a for n, q in (read(d / "joints.json") or {}).items() for w, a in q.items()}
-    for f in sorted((d / "answers").glob("points-*.json")):
-        A = read(f, {})
+    for f in sorted([*(d / "answers").glob("points-*.json"), *(d / "answers").glob("places-*.json")]):
+        A, e = read(f, {}), EDGE if f.stem.startswith("places") else 0      # points: older pages, whose rulers began at the picture
         for r in R:
             v = A.get(f"{r['person']}-{r['picture']}")
             if not v or (r["picture"], r["person"]) in J:
@@ -589,7 +590,7 @@ def joints(d, R):
             k = SIZE["points"] / max(min(x1, i.shape[1]) - x0, min(y1, i.shape[0]) - y0)
             v = (list(v) + [None] * 14)[:14]
             line = dict(zip("ABC", NECK)).get(str(v.pop() or "").strip()[:1].upper())
-            v = [[q[0] / k + x0, q[1] / k + y0] if isinstance(q, list) and len(q) == 2 and None not in q else None for q in v]
+            v = [[(q[0] - e) / k + x0, (q[1] - e) / k + y0] if isinstance(q, list) and len(q) == 2 and None not in q else None for q in v]
             J[r["picture"], r["person"]] = {"hair_top": v[0], "chin": v[1], "right": dict(zip(JOINTS, v[2:6])), "left": dict(zip(JOINTS, v[6:10])), **dict(zip(("cloth", "neck_l", "neck_r"), v[10:])), "neckline": line}
     return J
 
@@ -700,7 +701,8 @@ def make(d, s):
         return 0
     (d / "cuts").mkdir(exist_ok=True)
     known, groups, hidden, twins, only = len(book), defaultdict(list), [], 0, s.get("only")
-    page_of = lambda b: "follow" if b["kind"] == "follow" else f"{only}s" if only else "necks" if b["kind"] == "neck" else b["person"]       # necks have a stronger reader, so pages of their own; one kind alone: several people share a page
+    shared = {}                                                # people of whom there are only a few pictures share a page: every new checker costs tokens before it has looked at anything
+    page_of = lambda b: "follow" if b["kind"] == "follow" else f"{only}s" if only else "necks" if b["kind"] == "neck" else shared.get(b["person"], b["person"])       # necks have a stronger reader, so pages of their own; one kind alone: several people share a page
     for r in R:
         a, found = J.get((r["picture"], r["person"])), set()
         big = _picture(d, r)
@@ -726,6 +728,10 @@ def make(d, s):
         hidden += [f"{r['person']} {r['picture']} {w}" for w in SIDES if ("arm", w) not in found and not r["why"]]
     # the most doubtful first, then what stands longest; what does not fit into the budget waits
     stands = {(r["person"], r["picture"]): 1e6 if r["why"] in ("comes in", "goes out") else r["stands"] for r in R}      # where an arm comes in or goes out nobody else looks, and it is one small picture
+    few, full = Counter(b["person"] for g in groups for b in groups[g] if b["kind"] in ("arm", "hand")), 0
+    for w, n in few.items():
+        if n < FEW and len(few) > 2:
+            shared[w], full = f"several{1 + (full + n) // TOGETHER}", full + n
     first = sorted((g for g in groups if groups[g]), key=lambda g: (-len(measured(J.get((g[1], g[0])), g[2])), -stands.get((g[0], g[1]), 1)))
     fresh, seen = [], 0.
     for g in first:

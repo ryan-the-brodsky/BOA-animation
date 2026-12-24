@@ -12,6 +12,7 @@
 WORDS   those of cards.py (tokens=300000, light, normal, full, model=, effort=, at_once=), only=GATE,GATE   station=NAME   until=NAME: up to this station   free: only the programs, no checkers
 Letters  + passed   x fault   ? somebody has to look   o open: new or changed since it was looked at   . not made yet   - left out, with a reason
 A gate that is wrong about one piece: FILM/line.json {"waive": {"GATE KEY": "why, in at least four words"}, "off": {"GATE": "why"}}. Every one of them is printed in the report.
+A film with a machine of its own says there also how a repair goes: "how": {"drawing": ["first ...", "then ..."], "all": [...]}. These steps stand in the orders instead of ours; {film} {shots} {unit} {skill} are filled in.
 The stations and gates are assets/stations/*.json; a program gate is gates/NAME.py: look(material, pieces), or "run": "gates/FILE.py:FUNCTION" -> {key: {"weight": 0 to 3, "say": "one sentence", "numbers": {}, "picture": file}}.
 Words of a gate in the table: "looks at": ["charts/{key}.json"] files that open it again when they change; "quick": it takes no time, so it is measured whenever somebody asks; "empty": it also looks
 at a film without a shot; "beside": its work need not wait for the drawings. A result may say "units": ["2-kitchen"], the pieces of work it is about, one order for each.
@@ -38,6 +39,7 @@ import swarm
 from material import Material, Piece, Wrong, read, sha, write
 
 TABLES, MODES = HERE.parent / "assets" / "stations", ("sketch", "normal", "high-res")
+EARS = "waits for ears"                                        # how a gate begins its "open" when only somebody who can hear, or a program that writes down speech, can close it
 UNIT = {"film": "the whole film", "person": "person", "scene": "scene", "shot": "shot", "take": "take", "place": "place"}
 
 
@@ -51,7 +53,7 @@ def table():
     if twice := [n for n, k in Counter([g["id"] for t in T for g in t.get("gates", ())] + list(cards.forms())).items() if k > 1]:
         raise Wrong(f"two gates have the same name: {', '.join(twice)}")
     for n, q in cards.forms().items():
-        G[n] = {"id": n, "kind": "narrow", "station": q["station"], "per": q["per"], "class": q.get("class", ""), "finds": q["finds"], "back": q.get("back", q["station"]), "from": q.get("from", "normal"), "needs": q.get("needs", [])}
+        G[n] = {"id": n, "kind": "narrow", "station": q["station"], "per": q["per"], "class": q.get("class", ""), "finds": q["finds"], "back": q.get("back", q["station"]), "from": q.get("from", "normal"), "needs": q.get("needs", []), "ear": q.get("ear", False)}
     order = [s["id"] for s in S]
     for g in G.values():
         for k in "station", "back":
@@ -97,7 +99,7 @@ def wanted(M, G, w):
             raise Wrong(f"there is no station {w[k]}. There are: {', '.join(order)}")
     near = lambda g: not w["until"] or w["until"] in (g["station"], g["back"]) or not g.get("beside") and order.index(g["station"]) < order.index(w["until"])
     return {n: g for n, g in G.items() if near(g) and MODES.index(g.get("from", "sketch")) <= level and n not in off and (not w["only"] or n in w["only"]) and (not w["station"] or g["station"] == w["station"])
-            and (M.made or not g.get("own films only"))}
+            and not g.get("foreign films only" if M.made else "own films only")}
 
 
 def pieces(M, g, shots=()):
@@ -197,7 +199,7 @@ def one(home, name, shots):
 
 def look(M, name, g, shots=()):
     P, R = pieces(M, g, shots), results(M, name)
-    todo = [p for p in P if R.get(p.key, {}).get("print") != mark(M, g, p) and there(M, g, p)]
+    todo = [p for p in P if (R.get(p.key, {}).get("print") != mark(M, g, p) or R[p.key].get("open")) and there(M, g, p)]      # an open one waits for something that may have come
     if todo:
         file, _, what = g.get("run", name).partition(":")      # "gates/printed.py:stands" is the function stands of that file
         got = getattr(cards.program(file.removesuffix(".py").split("/")[-1]), what or "look")(M, todo)
@@ -276,10 +278,19 @@ def questions(M, G, shots, W):
     ready = [s["shot"] for s in M.shots() if s["shot"] not in stopped and (not shots or s["shot"] in shots)]
     if not ready:
         return print("   no question to the checkers yet: every shot is stopped at a program")
+    if not M.made and any(G[n]["per"] == "person" or n in ("space", "doing") for n in mine):      # who is where? Only a film of this skill knows it by itself
+        import who
+        s, _, at = who.words(M.home, W)
+        if swarm.ROUNDS[s["level"]] and who.make(M, ready, at, int(s["tokens"])) == 0 and swarm.run(who.folder(M), s) < 2:
+            who.take(M)
+            M = Material(M.home)
+    before = None
     for turn in range(3):
         cards.make(M.home, [f"only={','.join(mine)}", *W, *ready], M)
-        if not any(read(cards.folder(M.home) / "answers" / f"{f.stem}.json") is None for f in (cards.folder(M.home) / "tasks").glob("*.md")):
+        ears = [x for x, _ in cards.ears(M.home)]
+        if not any(read(cards.folder(M.home) / "answers" / f"{f.stem}.json") is None for f in (cards.folder(M.home) / "tasks").glob("*.md")) and ears in ([], before):
             break
+        before = ears
         if cards.run(M.home, W) == 2:
             break
         cards.judge(M.home, quiet=True)
@@ -302,6 +313,8 @@ def questions(M, G, shots, W):
         for p in M.pieces(G[n]["per"], ready) if n in book else ():      # its program found nothing in this piece that one could ask about: that is an answer, not an open question
             if p.key not in asked and there(M, G[n], p):
                 R[p.key].update(print=p.print, shots=p.shots, back=G[n]["back"], by="nothing to ask")
+            elif G[n].get("ear") and p.key not in R and p.key in asked:
+                R[p.key].update(print=p.print, shots=p.shots, back=G[n]["back"], by="nobody", open=f"{EARS}: {cards.folder(M.home) / 'listen.html'}")
         write(M.out / "gates" / f"{n}.json", {**{k: v for k, v in results(M, n).items() if k in prints[n]}, **R}, indent=0)
 
 
@@ -329,7 +342,7 @@ def standing(M, S, G):
                 faults.append((r["weight"], n, p.key, r))
                 c = "o" if c == "o" and r["weight"] < 2 else "+?xx"[r["weight"]]
             for s in p.shots:
-                if g["per"] != "film" and rank.index(c) > rank.index(rows[s][g["station"]]):
+                if g["per"] not in ("film", "mix") and rank.index(c) > rank.index(rows[s][g["station"]]):
                     rows[s][g["station"]] = c
     if lost := set(waive) - used:
         print(f"   line.json lets through what does not exist: {', '.join(sorted(lost)[:6])}")
@@ -409,6 +422,22 @@ def units(M, unit, s, r, key):
     return s if unit == "shot" else "film"
 
 
+def told(M, st, mine):
+    """What the film's own folder says: the client's words for the planner, the people, the place and the light for everybody who draws. In the order itself, because nobody looks for a page that is not named."""
+    b = M.home / "bible"
+    if not (b / "film.md").exists():
+        return [f"The film is called \"{M.about.get('title', M.home.name)}\". What the client wants is not written down: ask whoever gave you this page, or write it into {b / 'film.md'} (bible.py new)."] if st["id"] == "plan" else []
+    if st["id"] in ("plan", "scene", "sound"):
+        L = [x.strip() for x in (b / "film.md").read_text(encoding="utf-8").splitlines() if x.strip() and "(" != x.partition(":")[2].strip()[:1]]
+        cards_ = [f.read_text(encoding="utf-8").splitlines()[0].lstrip("# ") for f in sorted((b / "characters").glob("*/card.md"))]
+        return ["What the client wants, word for word where it says client:"] + [f"  {x.lstrip('# ')}" for x in L] + (["The people: " + "; ".join(cards_)] if cards_ else [])
+    who, where = list(dict.fromkeys(w for s in mine for w in s["people"])), next((s["place"] for s in mine if s["place"]), "") or ""
+    ask = lambda place: subprocess.run([sys.executable, "-B", str(HERE / "bible.py"), "shot", f"{', '.join(who)}; {place}; ; ", "--bible", str(b)], capture_output=True, text=True) if who else None
+    r = ask(where)
+    r = ask("") if r and r.returncode == 2 else r              # the place has no card of its own: then the people alone
+    return ["What the bible of the film says about them:"] + [f"  {x}" for x in r.stdout.splitlines() if x.strip()][:60] if r and r.returncode < 2 and r.stdout.strip() else []
+
+
 def order(M, S, G, st, unit, u, F, helpers):
     shots = [s for s in M.shots() if any(s["shot"] in r["shots"] for *_, r in F)] or M.shots()
     mine = [s for s in shots if unit == "film" or unit == "scene" and s["scene"] == u or unit == "take" and u in [*(t for _, t in s["every"]), f"shot {s['shot']}"] or unit == "person" and u in s["people"] or unit == "place" and s["place"] == u or s["shot"] == u]
@@ -419,19 +448,27 @@ def order(M, S, G, st, unit, u, F, helpers):
     T = [f"# {st['title']}: {UNIT.get(unit, unit)} {u}" if unit != "film" else f"# {st['title']}: the whole film", "", f"You are the {st['who']}. Film: {M.home}. {st['does']}", "", "## What has to be put right"]
     for n, (w, g, k, r) in enumerate(sorted(F, key=lambda q: -q[0]), 1):
         T.append(f"{n}. {'' if w > 1 else '(only a remark) '}{r['say'] or G[g]['finds']}  [{g} {k}]" + (f"\n   Look at it: {r['picture']}" if r.get("picture") else ""))
-    T += ["", "## What the film wants here"] + ([] if mine else [f"Nothing is written about it yet. The film is called \"{M.about.get('title', M.home.name)}\". Its scenes so far: {', '.join(dict.fromkeys(s['scene'] for s in M.shots())) or 'none'}. "
+    T += ["", "## What the film wants here"] + ([] if mine or (M.home / "bible" / "film.md").exists() else [f"Nothing is written about it yet. The film is called \"{M.about.get('title', M.home.name)}\". Its scenes so far: {', '.join(dict.fromkeys(s['scene'] for s in M.shots())) or 'none'}. "
                                                                f"What the client wants stands in {M.home}: about.json, and the folder bible if there is one."])
     for s in mine[:12]:
         i = M.shots().index(s)
         before, after = M.shots()[i - 1] if i else None, M.shots()[i + 1] if i + 1 < len(M.shots()) else None
-        T.append(f"- Shot {s['shot']}, {s['n'] / M.fps:.1f} s, scene \"{s['scene']}\"" + (f" ({s['sentence']})" if s["sentence"] else "") + f". {s['what']}. {s['because']}" + (f". Seen: {', '.join(s['people'])}" if s["people"] else ""))
+        T.append(f"- Shot {s['shot']}, {s['n'] / M.fps:.1f} s, scene \"{s['scene']}\"" + (f" ({s['sentence']})" if s["sentence"] else "") + "".join(f". {x}" for x in dict.fromkeys((s["what"].rstrip("."), s["because"].rstrip("."), f"Seen: {', '.join(s['people'])}" if s["people"] else "")) if x))
         T += [f"  {q['who']} says on picture {q['at']}: \"{q['says']}\"" for q in s["says"]]
         T += [f"  Picture {a[0]}: {a[1]}" for a in s["alive"] if isinstance(a, (list, tuple)) and len(a) > 1]
         for who, q in s["begins"].items():
             if who in s["people"] and q:
                 T.append(f"  {who} {q}" + (f", and {s['ends'][who]} at the end" if s["ends"].get(who) not in (None, q) else ""))
-        T += [f"  Before it: shot {before['shot']}, {before['what'] or before['because']}" for _ in [0] if before] + [f"  After it: shot {after['shot']}, {after['what'] or after['because']}" for _ in [0] if after]
-    T += ["", "## How"] + [f"{n}. {fill(x)}" for n, x in enumerate(st["do"], 1)]
+        T += [f"  {word} it: shot {q['shot']}" + (f", {q['what'] or q['because']}" if q["what"] or q["because"] else "") for word, q in (("Before", before), ("After", after)) if q]
+    T += told(M, st, mine)
+    how = (read(M.home / "line.json", {}) or {}).get("how", {})
+    do = how.get(st["id"]) or how.get("all") or (st["do"] if M.made else [f"This film was not made with this skill, so no program knows where its drawings come from. Find the source of the shot and repair it there, never in the finished picture. "
+                                                                          f"Write down once how that goes, for the next one: {M.home / 'line.json'}, \"how\": {{\"{st['id']}\": [\"first ...\", \"then ...\"]}}", "Read {skill}/references/remake.md."])
+    T += ["", "## How"] + [f"{n}. {fill(x)}" for n, x in enumerate(do, 1)]
+    if not M.made:
+        T += ["", "## The gate", "You are finished when the fault is gone in a picture of the shot at full size and in its neighbours. The next round looks at it again as soon as the film is printed anew. Change nothing else in the film.",
+              f"You have {st.get('minutes', 45)} minutes. Then hand in the best you have.", "", "## Hand in", fill(st["hand in"])]
+        return "\n".join(T) + "\n"
     T += ["", "## The gate", f"You are finished when this says that {'the storyboards' if st['id'] == 'plan' else 'these shots'} have passed: `{fill('{cel} line gate {film} station=plan' if st['id'] == 'plan' else '{cel} line gate {film} {shots} until=' + st['id'])}`. It costs nothing, call it as often as you like. After you, others look who do not know what you intended.",
           "Repair the cause, never the gate: no limits, no line.json, no words in \"meant\". Change nothing else in the film. If a fault is wrong or cannot be repaired from here, say so in your report and why.",
           f"You have {st.get('minutes', 45)} minutes. Then hand in the best you have.", "", "## Hand in", fill(st["hand in"])]
@@ -479,8 +516,8 @@ def gate(home, W):
     for n, k, why in left[:12]:
         print(f"open  {n} {k}: {why}")
     bad = sum(q[0] > 1 for q in mine)
-    print(f"{'OK, passed' if not bad and not left and not broken else 'LOOK'}: {len(keys)} pieces at {len(G)} program gates, {bad} faults, {len(mine) - bad} to look at, {len(left)} open. The narrow questions come with line.py round")
-    return int(bool(bad or left or broken))
+    print(f"{'OK, passed' if not bad and not broken and all(q[2].startswith(EARS) for q in left) else 'LOOK'}: {len(keys)} pieces at {len(G)} program gates, {bad} faults, {len(mine) - bad} to look at, {len(left)} open. The narrow questions come with line.py round")
+    return int(bool(bad or broken or not all(q[2].startswith(EARS) for q in left)))      # what waits for somebody with ears does not hold up the one who hands in
 
 
 def done(home):
