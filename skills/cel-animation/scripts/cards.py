@@ -57,7 +57,7 @@ def program(name):
 
 def words(home, W):
     only = [x for w in W if w.startswith("only=") for x in w[5:].split(",")]
-    s, rest = swarm.settings(home, [w for w in W if not w.startswith("only=")])
+    s, rest = swarm.settings(Path(home).resolve(), [w for w in W if not w.startswith("only=")])
     return s, rest, only
 
 
