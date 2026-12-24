@@ -195,7 +195,7 @@ for c in crit["critics"]:
 shutil.copy(home / "sounds" / "ann-0.wav", home / "sounds" / "takes" / "ann-0.b.wav")
 cards.make(home, ["only=clearer"])
 cards.run(home, [])
-ok("with a yes it goes to the one who is named, with its sounds", bool(sent) and all(q[0] == "gemini" for q in sent) and all(f.endswith(".wav") for q in sent for f in q[2]), sent)
+ok("with a yes it goes to the one who is named, with its sounds", bool(sent) and all(q[0] == "gemini" for q in sent) and all(str(f).endswith(".mp4") for q in sent for f in q[2]), sent)       # as clips: of a .wav a model may read only a transcript
 B = json.loads((home / "out/line/ask/book.json").read_text())["clearer"]
 for c in B.values():                                           # one who always takes the first
     A = [a[0] for a in cards.answers_of(cards.forms()["clearer"], c, cards.forms()["clearer"]["ask"][0])]

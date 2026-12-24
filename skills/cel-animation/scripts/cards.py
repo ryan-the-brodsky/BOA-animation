@@ -130,6 +130,31 @@ def page(d, name, form, mine):
     (d / ("ears" if ear else "tasks") / f"{name}.md").write_text("\n".join(T) + "\n", encoding="utf-8")
 
 
+COURT = [("it is so, and somebody who simply watches the film stumbles over it", 2), ("it is so, but it is meant, or usual in films: a joke, a mirror, twins, a picture that wipes or closes, another place or another time, something that the words explain", 0),
+         ("it is not so: one sees something else", 0), ("nobody can tell from this picture", 1)]
+CLAIMS = 8                                                     # on one page
+
+
+def claims_page(d, name, mine, M):
+    """The last look before somebody gets an order: a stronger reader hears the claim AND what the film wants there. The narrow questions know nothing of the film, so they stumble over every mirror and every clone."""
+    T = ["# Is it really so?", "", "Checkers who saw nothing but one picture claim that something is wrong in a drawn film. Each knew one question and nothing of the story. Some claims are right, many are not. You decide, one by one: open the picture, "
+         "look for exactly what is claimed, then read what the film says about that place. A wrong claim costs an artist an hour; a right one that you turn down stays in the film for ever.", "", *RULES]
+    if M and (own := M.about.get("special")):
+        T += ["## What is special in this film, and meant", *(f"- {x}" for x in own), ""]
+    T += ["## The question, the same for every picture", "1. Is the claim right?", *(f"   {chr(65 + i)} {a}" for i, (a, _) in enumerate(COURT)), "", 'For every picture: ["what you see there that decides it, at most 12 words", "1"], with the letter of your answer in the place of the number.',
+          "", "## What to write", '{"NAME": ["...", "A"], ...}, one line for each picture, with the names as in the list.', f"Write this one JSON object with the Write tool into {d / 'answers' / (name + '.json')}. Then reply with one line: how many pictures.", "", "## Pictures"]
+    S = {q["shot"]: i for i, q in enumerate(M.shots())} if M else {}
+    for c in mine:
+        T += [f"- {c['id']}: {c['file']}", f"   The claim: {c['court']['say']}"]
+        if c["shot"] in S:
+            i, L = S[c["shot"]], M.shots()
+            told = lambda q: (q["because"] or q["what"] or "?").rstrip(".") + "".join(f'; {x["who"]}: "{x["says"]}"' for x in q["says"][:2])
+            T += [f"   What the film wants in shot {c['shot']}, scene \"{L[i]['scene']}\": {told(L[i])[:300]}"] + [f"   {w}: {told(L[j])[:200]}" for w, j in (("The shot before", i - 1), ("The shot after", i + 1)) if 0 <= j < len(L)]
+    for x in ("tasks", "answers"):
+        (d / x).mkdir(parents=True, exist_ok=True)
+    (d / "tasks" / f"{name}.md").write_text("\n".join(T) + "\n", encoding="utf-8")
+
+
 def cost(d, names):
     import cv2
     n = 0
@@ -151,6 +176,8 @@ def named(file, name):
     """The name of a card stands in the card too. Without it a checker with twelve pictures sometimes writes the answer for one beside its neighbour."""
     import cv2
     a = cv2.imread(str(file))
+    if a is None:                                              # a sound has no edge to write on
+        return
     wide = 12 * len(name) + 16
     a = cv2.copyMakeBorder(a, 30, 0, 0, max(0, wide - a.shape[1]), cv2.BORDER_CONSTANT, value=(255, 255, 255))
     cv2.putText(a, name, (8, 21), cv2.FONT_HERSHEY_SIMPLEX, .6, (150, 60, 0), 2, cv2.LINE_AA)
@@ -226,24 +253,32 @@ def make(home, W=(), M=None, book=None, stock=None):
             random.Random(number + 1).shuffle(part)
             for k in range(0, len(part), size):
                 names.append((name, f"{name}-r{number}-x{k // size + 1}", part[k:k + size]))
+    court = [c for name in F for c in B[name].values() if c.get("court") and not c["court"]["said"] and not c["court"]["page"] and Path(c["file"]).exists()]
+    if court and stock is None:
+        M = M or Material(home)
+        court.sort(key=lambda c: (next((i for i, q in enumerate(M.shots()) if q["shot"] == c["shot"]), 0), c["id"]))
+    names = [("", f"claims-r{number}-j{k // CLAIMS + 1}", court[k:k + CLAIMS]) for k in range(0, len(court), CLAIMS)] + names
     todo = []
     for form, n, mine in names:
-        page(d, n, F[form], mine)
+        claims_page(d, n, mine, M) if not form else page(d, n, F[form], mine)
         price = cost(d, [n])
         if todo and spent + price > s["tokens"]:
-            (d / ("ears" if F[form].get("ear") else "tasks") / f"{n}.md").unlink()
+            (d / ("ears" if form and F[form].get("ear") else "tasks") / f"{n}.md").unlink()
             waits += len(mine)
             continue
         spent += price
         todo.append(n)
         for c in mine:
+            if not form:
+                c["court"]["page"] = n
+                continue
             c.setdefault("pages", []).append(n)
             c["asked"] = True
     write(d / "book.json", B)
     write(d / "none.json", none)
     many = sum(len({c["key"] for _, n, m in names if n in todo for c in m if f == _}) for f in F for _ in [f])
     print(f"OK {len(todo)} pages with {many} cards" + (": " + ", ".join(f"{k} {len({c['key'] for q, n, m in names if q == k and n in todo for c in m})}" for k in F if any(q == k and n in todo for q, n, _ in names)) if todo else "")
-          + f". About {spent:,} tokens" + (f". {waits} more cards wait, they do not fit into tokens={s['tokens']}" if waits else ""))
+          + (f". {len(court)} claims go to a stronger reader" if court else "") + f". About {spent:,} tokens" + (f". {waits} more cards wait, they do not fit into tokens={s['tokens']}" if waits else ""))
     return 0
 
 
@@ -343,9 +378,31 @@ def judge(home, quiet=False):
                     if bad or len(w) * 2 > len(V):
                         worst = max(worst, 1)
                         says += [w[0][1] + (f" ({w[0][2]})" if w[0][2] else "")]
+            if not F[name].get("measured", {}).get("found"):       # nobody knows how much this question finds and how often it cries wolf: it may make a remark, never an order
+                worst = min(worst, 1)
+            say, waits, by = "; ".join(dict.fromkeys(says))[:400], False, f"{len(c['seen'])} checkers"
+            if worst > 1 and not doubt and not F[name].get("ear"):      # nobody gets an order before a stronger reader, who knows what the film wants there, has said that it is so
+                q = c.get("court")
+                if not q or q["of"] != sha(c["hash"], say):
+                    q = c["court"] = {"of": sha(c["hash"], say), "say": say, "page": "", "said": "", "why": ""}
+                if q["page"] and (d / "answers" / f"{q['page']}.json").exists():
+                    a = (read(d / "answers" / f"{q['page']}.json") or {}).get(c["id"])
+                    if isinstance(a, list) and len(a) > 1 and str(a[1]).strip()[:1].upper() in "ABCD"[:len(COURT)]:
+                        q.update(why=str(a[0])[:160], said=str(a[1]).strip()[:1].upper())
+                    else:
+                        left += 1
+                    q["page"] = ""
+                if q["said"]:
+                    worst = COURT[ord(q["said"]) - 65][1]
+                    by += " and a judge"
+                    say += f" [the judge: {q['why']}]" if q["why"] else ""
+                else:
+                    waits = True
+            elif c.get("court"):
+                c.pop("court")
             c["doubt"], c["ok"] = doubt, not worst and not doubt
-            out[name][c["key"]] = {"piece": c["piece"], "shot": c["shot"], "print": c["print"], "ok": None if doubt or c["asked"] else worst < 1, "weight": worst if not doubt else 0, "say": "; ".join(dict.fromkeys(says))[:400],
-                                   "picture": c["file"], "by": f"{len(c['seen'])} checkers", "sees": [v["sees"] for v in c["seen"]][:3]}
+            out[name][c["key"]] = {"piece": c["piece"], "shot": c["shot"], "print": c["print"], "ok": None if doubt or waits or c["asked"] else worst < 1, "weight": 0 if doubt or waits else worst, "say": say if worst or doubt else "",
+                                   "picture": c["file"], "by": by, "sees": [v["sees"] for v in c["seen"]][:3]}
     for name, R in out.items():                                # the same two things in the other order: whoever always says "the first" has said nothing
         for k, r in R.items():
             if (t := B[name][k].get("twin")) and not (t in R and (R[t]["weight"] or R[t]["ok"] is None)) and (r["weight"] or r["ok"] is None):
@@ -357,8 +414,8 @@ def judge(home, quiet=False):
         for n, k, r in sorted(R, key=lambda x: -x[2]["weight"]):
             if r["weight"]:
                 print(f"{('', 'look ', 'FAULT', 'FAULT')[r['weight']]} {n:10} {k}: {r['say']}   {r['picture']}")
-        two = sum(bool(c.get("doubt")) for q in B.values() for c in q.values())
-        print(f"{len(R)} cards were looked at, {sum(r['weight'] > 1 for _, _, r in R)} faults, {sum(r['weight'] == 1 for _, _, r in R)} to look at" + (f". {two} were named by one checker only: make and run once more, another one looks at them" if two else "")
+        two = sum(bool(c.get("doubt")) or bool(c.get("court") and not c["court"]["said"]) for q in B.values() for c in q.values())
+        print(f"{len(R)} cards were looked at, {sum(r['weight'] > 1 for _, _, r in R)} faults, {sum(r['weight'] == 1 for _, _, r in R)} to look at" + (f". {two} wait for another look: make and run once more" if two else "")
               + (f". {left} answers were missing" if left else ""))
     return out
 

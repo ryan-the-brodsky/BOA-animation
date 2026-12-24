@@ -58,7 +58,7 @@ def _one(M, n, shots):
         return False
 
 
-asked, red, seen_pages = [], set(), []
+asked, red, seen_pages, claims, judge = [], set(), [], [], ["A"]
 
 
 def checker(d, s):
@@ -68,6 +68,10 @@ def checker(d, s):
         if a.exists():
             continue
         text, out = f.read_text(), {}
+        if f.stem.startswith("claims-"):                       # the judge: says what `judge` says
+            claims.append((f.stem, text))
+            a.write_text(json.dumps({q[1]: ["I looked at it", judge[0]] for q in re.finditer(r"^- (\S+): (\S+\.png)$", text, re.M)}))
+            continue
         seen_pages.append((f.stem, text))
         for q in re.finditer(r"^- (\S+): (\S+z-(\S+)\.png)\n   2: (.*)$", text, re.M):
             letter = next(x[0] for x in q[4].split("   ") if x[2:] == "a square")
@@ -120,10 +124,16 @@ M = material.Material(film)
 r = line.results(M, "zcolour")[one]
 ok("one against two is something to look at, not a fault", r["weight"] == 1, r)
 
-asked.clear(); touch("ben-waits"); red.clear(); red.add(one)
+asked.clear(); touch("ben-waits"); red.clear(); red.add(one); claims.clear(); judge[0] = "B"
 line.round_(film, [])
 r = line.results(material.Material(film), "zcolour")[one]
-ok("two who name it: a fault", r["weight"] == 2 and "red" in r["say"], r)
+ok("two who name it go to a judge, who hears what the film wants there", len(claims) == 1 and claims[0][1].count("The claim: ") == 1 and "the square is red" in claims[0][1] and "What the film wants in shot" in claims[0][1], claims)
+ok("the judge says that it is meant: no fault, and nobody gets an order", r["weight"] == 0 and not r["open"] and not list((film / "out/line/orders").glob("drawing*.md")), r)
+
+asked.clear(); touch("ben-waits"); claims.clear(); judge[0] = "A"
+line.round_(film, [])
+r = line.results(material.Material(film), "zcolour")[one]
+ok("two who name it and a judge: a fault, with the reason of the judge", r["weight"] == 2 and "red" in r["say"] and "I looked at it" in r["say"], r)
 O = [f.read_text() for f in (film / "out/line/orders").glob("*.md")]
 ok("the order goes to the one who can repair it, with the picture and the fault", len(O) == 1 and "The drawings: shot 101" in O[0] and "ben-waits" in O[0] and "the square is red" in O[0] and "z-" in O[0], [t[:200] for t in O])
 ok("the order says what the film wants here", "Shot " in O[0] and "says on picture" in O[0] or "Picture " in O[0], O[0][:900])

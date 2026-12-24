@@ -170,6 +170,8 @@ def mark(M, g, p):
         more.append(file_mark(M, f))
     if g["kind"] == "program" and (p_ := HERE / "gates" / Path(g.get("run", g["id"]).partition(":")[0].removesuffix(".py")).with_suffix(".py").name).exists():
         more.append(M.__dict__.setdefault("_gates", {}).setdefault(p_.name, sha(p_.read_bytes())))      # a gate that was improved looks again
+    if g["kind"] == "program" and M.made and set(g.get("needs", ())) & {"takes", "table", "places", "print"}:      # what the film machine makes of the table: a machine that was repaired is measured anew, and so is a room that got another sound
+        more.append(M.__dict__.setdefault("_engine", sha([f.read_bytes() for f in sorted((HERE / "night").glob("*.py")) if "test" not in f.name], [M.about.get(k) for k in ("rooms", "beds", "music")])))
     if g["kind"] == "program" and g.get("with") == "film":
         more.append(M.__dict__.setdefault("_whole", [q.print for q in M.pieces("shot")]))
     return sha(p.print, more) if more else p.print
@@ -290,7 +292,7 @@ def questions(M, G, shots, W):
             who.take(M)
             M = Material(M.home)
     before = None
-    for turn in range(3):
+    for turn in range(4):                                      # one checker, a second one for what he names, the judge for what both name
         cards.make(M.home, [f"only={','.join(mine)}", *W, *ready], M)
         ears = [x for x, _ in cards.ears(M.home)]
         if not any(read(cards.folder(M.home) / "answers" / f"{f.stem}.json") is None for f in (cards.folder(M.home) / "tasks").glob("*.md")) and ears in ([], before):

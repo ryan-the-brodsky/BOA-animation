@@ -551,6 +551,9 @@ def outdated(home):
     return out
 
 
+LIVES = 1.                      # seconds in the picture from which on a body lives by itself (night/alive.py)
+
+
 def film(home):
     home = Path(home); files = sorted((home / 'boards').glob('*.json')); about = load(home / 'about.json') if (home / 'about.json').exists() else {}
     about = {k: v for k, v in about.items() if k not in HELPERS}
@@ -577,6 +580,7 @@ def film(home):
             if n < 2 * b.get('fps', 24) and s['reason'] in ('LOOK', 'ACTION', 'BLOW'): row['meant'] = {'quick': s['reason'], **row.get('meant', {})}
             for k, id_ in ('people', 'who'), ('things', 'thing'):
                 v = rows_of(u, s, k, id_)
+                if k == 'people': v = [{'lives': True, **q} if 'take' in q and n >= LIVES * table.get('fps', 24) and not row.get('still') else q for q in v]      # whoever is seen breathes, unless the storyboard says "lives": false (somebody dead, a picture that stands still)
                 if k == 'people': v = [{**q, 'posture': how} if (how := ledger(b)[1](at + 2).get(q['who'], {}).get('posture')) and ('take' in q or 'stands' in q) else q for q in v]
                 if v: row[k] = v
             c = s.get('camera')

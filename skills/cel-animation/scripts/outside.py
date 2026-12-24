@@ -18,6 +18,7 @@ import html
 import json
 import re
 import shutil
+import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -176,6 +177,16 @@ def listener(home):
     return c, ""
 
 
+def as_clip(sound, folder, least=9.):
+    """A sound as a video with a test picture, repeated until it is long enough. Measured with one maker's model: of a .wav and of every clip under about four seconds it got a transcript and heard nothing; the same eight sentences,
+    said again and again for nine seconds, it heard: a man or a woman, 8 of 8."""
+    out, n = Path(folder) / f"{Path(sound).stem}.mp4", fc.length(sound) if hasattr(fc, "length") else float(subprocess.run([fc.FP, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(sound)], capture_output=True, text=True).stdout or 1)
+    turns = max(1, int(-(-least // (n + 1))))
+    subprocess.run([fc.FF, "-nostdin", "-v", "error", "-y", "-i", str(sound), "-f", "lavfi", "-i", "testsrc2=s=640x360:r=12", "-filter_complex", f"[0:a]aformat=sample_rates=48000:channel_layouts=stereo,apad=pad_dur=1,aloop=loop={turns - 1}:size={int((n + 1) * 48000)}[a]",
+                    "-map", "1:v", "-map", "[a]", "-t", f"{turns * (n + 1):.2f}", "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", str(out)], check=True)
+    return out
+
+
 def listen(home, d, left):
     """Sends pages of questions with their sounds, one after the other, and writes the answers where cards.py looks for them."""
     c, why = listener(home)
@@ -187,10 +198,12 @@ def listen(home, d, left):
     for name, cards in left:
         w = d / "ears" / name
         w.mkdir(parents=True, exist_ok=True)
+        page, files = (d / "ears" / f"{name}.md").read_text(encoding="utf-8"), []
         for q in cards:
-            shutil.copy(q["file"], w / Path(q["file"]).name)
-        (w / "sent.txt").write_text("The files lie in the folder you are in. Open each one as sound or video and listen to it. Open nothing else, change no file.\n\n" + (d / "ears" / f"{name}.md").read_text(encoding="utf-8"), encoding="utf-8")
-        text, why = cr.call(c, w / "sent.txt", [w / Path(q["file"]).name for q in cards], w, w / "raw.txt", 60 * c.get("minutes", 10))
+            files.append(as_clip(q["file"], w))
+            page = page.replace(str(q["file"]), files[-1].name).replace(Path(q["file"]).name, files[-1].name)
+        (w / "sent.txt").write_text("The files lie in the folder you are in. Each one is a video with a test picture: only its SOUND matters. A short sound is repeated several times, with a second of silence between. Open each file by itself with your read_file tool and VideoOptions ContentLayers audio, and listen. Decide by the sound. Open nothing else, change no file.\n\n" + page, encoding="utf-8")
+        text, why = cr.call(c, w / "sent.txt", files, w, w / "raw.txt", 60 * c.get("minutes", 10))
         m = re.search(r"\{.*\}", text, re.S)
         try:
             a = json.loads(m[0]) if m else None

@@ -279,6 +279,37 @@ except machine.Wrong as e:
     said = str(e)
 ok("a hand that is not there is named", "neither a hand" in said, said)
 
+print("A thing in a hand")
+from night.drawing import Canvas, over_the_hand
+film = new("held")
+(film / "things").mkdir(exist_ok=True)
+CARD = "import skia as sk\n\nHEADS = {h}\n\n\ndef draw(c, state):\n    c.drawRect([0, 0, 60, 100], sk.Paint(AntiAlias=True, Color=0xffe8d8a0))\n    c.grip(30, {g})\n"
+card_ = lambda h, g: (film / "things" / "card.py").write_text(CARD.format(h=h, g=g))
+card_(.6, 95)
+change(film / "film.json", lambda t: (t["shots"][2].update(things=[{"thing": "card", "held": [[0, "ann right"]]}]), t["shots"][1].update(things=[{"thing": "card", "held": [[0, "ben left"]]}])))
+s = machine.Film(film).shot("103")
+s.arrange(.25)
+off = {}
+for f in (6, 60, 138):
+    t, who = next(q for q in s.things if q.seen(f)), next(q for q in s.persons if q.there(f))
+    x, y, _ = t.place(f)
+    g = who.at_frame("grip", f, "right")[0]
+    off[f] = way(((g[0] - s.camera.w / 2) / s.camera.k + s.camera.x, (g[1] - s.camera.h / 2) / s.camera.k + s.camera.y), (x, y)) / s.place.head
+ok("what somebody holds goes on with the next take", max(off.values()) < .5, off)
+import skia as sk
+c = Canvas(zoom=1.)
+for box, part in (((0, 0, 100, 100), "armR"), ((40, 0, 140, 100), "body")):
+    c.drawRect(sk.Rect.MakeLTRB(*box), sk.Paint(AntiAlias=True, Color=0xffaa7829))
+    c.ops[-1].part = part
+veil = over_the_hand(c.ops, {"armR"}, sk.Matrix(), sk.Rect.MakeLTRB(-20, -20, 200, 200), 1.)
+a = veil.image.toarray()[..., 3]
+ok("the body that lies over a hand covers what the hand holds", a[int(50 - veil.y), int(90 - veil.x)] > 200 and (veil.x > 30 or a[int(50 - veil.y), int(20 - veil.x)] < 20), (veil.x, veil.y, a.shape))
+seen_ = {"102": look(film, "things_seen", "102")}
+ok("a card that looks out of the hand is seen", seen_["102"]["weight"] == 0, seen_["102"])
+card_(.12, 50)
+seen_ = {"102": look(film, "things_seen", "102")}
+ok("a card that is smaller than the hand is not", seen_["102"]["weight"] == 2 and "nobody sees the card" in seen_["102"]["say"] and seen_["102"]["units"] == ["things"], seen_["102"])
+
 print("Print and join")
 film = new("print")
 call = lambda *a: subprocess.run([sys.executable, "-B", str(HERE / "night/night.py"), a[0], str(film), *a[1:]], capture_output=True, text=True)

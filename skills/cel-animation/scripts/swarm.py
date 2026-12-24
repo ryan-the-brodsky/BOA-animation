@@ -25,7 +25,8 @@ WORDS   light     one round, one checker for each person and one for all necks: 
         again           asks once more what was asked before; what any checker names counts
         effort=medium   model=sonnet   at_once=5
         neck_effort=low   neck_model=opus       the reader of the necks: a stronger one, on pages of its own
-The usual words of a film stand in its about.json: "checkers": {"level": "light", "tokens": 300000, "effort": "medium", "model": "sonnet", "neck_effort": "low", "neck_model": "opus", "at_once": 5}
+        judge_effort=medium   judge_model=opus  who says whether a claim of the small checkers is right, before anybody gets an order (cards.py)
+The usual words of a film stand in its about.json: "checkers": {"level": "light", "tokens": 300000, "effort": "medium", "model": "sonnet", "neck_effort": "low", "neck_model": "opus", "judge_effort": "medium", "judge_model": "opus", "at_once": 5}
 
 A drawing that is the same as another one is asked only once. After a repair call film (or make) again with the same folder: only what has changed is asked again.
 No Claude Code? Give each page in tasks/ to a helper of your own with nothing but: "Read PAGE and do exactly what it says."
@@ -61,7 +62,7 @@ SIZE = {"arm": 700, "hand": 560, "neck": 640, "follow": 560, "points": 800}     
 EDGE = 44                                                      # white frame with a ruler, for reading points
 MOST = 48                                                      # pictures for one checker; with more it gets careless
 FEW, TOGETHER = 10, 24                                         # people with fewer pictures than this share a page, about so many pictures on it
-USUAL = {"level": "light", "tokens": 300000, "effort": "medium", "model": "sonnet", "neck_effort": "low", "neck_model": "opus", "at_once": 5}
+USUAL = {"level": "light", "tokens": 300000, "effort": "medium", "model": "sonnet", "neck_effort": "low", "neck_model": "opus", "judge_effort": "medium", "judge_model": "opus", "at_once": 5}
 ROUNDS = {"off": 0, "light": 1, "normal": 2, "full": 3}
 START, SMALL = 49000, 5000                                     # tokens before a checker has looked at anything: a usual helper, the small one of this skill
 PAGE, ANSWER = 1500, 190                                       # tokens that a checker writes for a page, and for each picture
@@ -823,7 +824,7 @@ def run(d, s):
     began = time.time()
 
     def one(n):
-        k = "neck_" if re.search(r"-necks(-\d+)?$", n) else ""
+        k = "neck_" if re.search(r"-necks(-\d+)?$", n) else "judge_" if n.startswith("claims-") else ""
         r = subprocess.run([tool, "-p", f"Read {d / 'tasks' / (n + '.md')} and do exactly what it says.", "--agents", json.dumps(AGENT), "--agent", "drawing-checker", "--tools", "Read,Write",
                             "--allowedTools", "Read,Write", "--permission-mode", "acceptEdits", "--model", s[k + "model"], "--effort", s[k + "effort"], "--setting-sources", "", "--strict-mcp-config",
                             "--disable-slash-commands", "--no-session-persistence", "--output-format", "json"], cwd=d, stdin=subprocess.DEVNULL, capture_output=True, text=True)

@@ -218,6 +218,11 @@ def alpha(shot, f, items):
     return shot.picture(f, SMALL, items).toarray()[..., 3].astype(float) / 255
 
 
+def alpha_of(shot, f, items, out):
+    """The same in another size, for things that would be a few points only."""
+    return shot.picture(f, out, items).toarray()[..., 3].astype(float) / 255
+
+
 def ellipse(shape, x, y, a, b):
     v, u = np.mgrid[:shape[0], :shape[1]]
     return ((u + .5 - x) / max(a, 1e-6)) ** 2 + ((v + .5 - y) / max(b, 1e-6)) ** 2 < 1
@@ -578,7 +583,7 @@ def resting_hands(s):
         rows = [(p.start + r, d) for r, d in zip(p.told["rows"], p.told["drawings"])]
         rows = [(max(0, a), min(s.n, z), d) for (a, d), (z, _) in zip(rows, rows[1:] + [(s.n, None)]) if min(s.n, z) > max(0, a)]
         for w in ("left", "right"):
-            if any(p.who in str(k) and w in str(k) for t in s.thing_rows for k in t.get("held", ())):
+            if any(t.get("hand") == p.who and t.get("which") in (w, "both") or any(p.who in str(k) and w in str(k) for k in t.get("held", ())) for t in s.thing_rows):
                 continue
             since = place = where = None
             for a, z, d in rows + [(s.n, s.n, None)]:

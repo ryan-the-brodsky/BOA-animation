@@ -14,7 +14,7 @@ import numpy as np
 import skia as sk
 
 from . import acting, airs, alive, life, sound, takes
-from .drawing import KIT, Canvas, Plate, Wrong, extent, files_of, find, open_code, open_picture, plate, play, recorded, sheet_for, surface, visible
+from .drawing import KIT, Canvas, Plate, Wrong, extent, files_of, find, open_code, open_picture, over_the_hand, plate, play, recorded, sheet_for, surface, visible
 from .effects import FIELDS as EFFECT_FIELDS
 from .effects import Effect, paint
 from .face import Face
@@ -27,6 +27,7 @@ LINE = {"who", "says", "at", "file", "loud", "pan", "near"}
 SOUND = {"sound", "how", "at", "for", "loud", "pan", "hit"}
 MUSIC = {"music", "how", "at", "for", "hits", "leave", "loud", "pan"}
 BED = {"sound", "how", "from", "to", "loud", "pan", "fade"}
+LONG = 3.5                      # a held thing so many times longer than wide turns with the hand
 LIGHT = dict(warm="ffffff", cold="ffffff", angle=20., strength=.5, shadow="33243a", veil=None)
 
 
@@ -561,6 +562,12 @@ def grip_at(film, place, row, which, f):
     return row["stands"][0] + side * x, row["stands"][1] + y
 
 
+def on_stage(rows, who, f):
+    """The row of a person on picture f: whoever has several takes in one shot has several rows, and the last one that has begun counts."""
+    mine = [p for p in rows if p["who"] == who]
+    return max((p for p in mine if int(p.get("enters", 0)) <= f), key=lambda p: int(p.get("enters", 0)), default=mine[0] if mine else None)
+
+
 def phases(shot, row):
     """"held": [[0, "rosa both"], [40, {"on": "counter"}], ["meet", "tobias left"]]: one thing that goes from hand to hand or is set down. One row for each place it has.
     "meet": the picture on which it and the hand are nearest to each other."""
@@ -572,7 +579,7 @@ def phases(shot, row):
 
     def spot(r, f):
         if "hand" in r:
-            who = next((p for p in shot.people_rows if p["who"] == r["hand"]), None)
+            who = on_stage(shot.people_rows, r["hand"], f)
             if who is None:
                 raise Wrong(f"{where}: {r['hand']} is not in this shot")
             if "take" not in who or "stands" not in who:
@@ -584,9 +591,15 @@ def phases(shot, row):
             y = place.ledges.get(r.get("on"), (0, 0, (0, 0)))[2]
             return r["x"], r.get("y", sum(y) / 2) - lift         # there the hand takes hold of it
         return None
+    held = []
+    for i, (f, to) in enumerate(row["held"]):                  # somebody goes on with the next take: from there on the thing lies in the hand of that take
+        held.append((f, to))
+        if isinstance(to, str) and isinstance(f, int):
+            stop = next((g for g, _ in row["held"][i + 1:] if isinstance(g, int)), 10 ** 9)
+            held += [(g, to) for g in sorted({int(p.get("enters", 0)) for p in shot.people_rows if p["who"] == to.rpartition(" ")[0]}) if f < g < stop and not (i + 1 < len(row["held"]) and row["held"][i + 1][0] == "meet")]
     d = recorded(film.home, "things", row["thing"], dict(row.get("state", {})))
     lift = (d.box.bottom() - d.places["grip"][1] if d.places.get("grip") is not None else d.box.height() / 2) * d.heads * place.head / max(d.box.height(), 1e-6)
-    for f, to in row["held"]:
+    for f, to in held:
         if isinstance(to, str):
             who, _, which = to.rpartition(" ")
             if which not in ("left", "right", "both") or not who:
@@ -691,12 +704,13 @@ class Thing(Item):
     def __init__(self, shot, row, order, number):
         self.shot, self.row, self.order, self.name = shot, row, order, row.get("name", row["thing"])
         cam, place = shot.camera, shot.place
-        self.drawn, self.plates = {}, {}
+        self.drawn, self.plates, self.veils = {}, {}, {}
         self.states = [(-9, dict(row.get("state", {})))]
         for f, change in sorted(row.get("changes", ()), key=lambda q: q[0]):
             self.states.append((f, {**self.states[-1][1], **change}))
         d = self.first = self.drawing(0)
-        self.holder = next((p for p in shot.persons if p.who == row.get("hand")), None)
+        mine = [p for p in shot.persons if p.who == row.get("hand")]
+        self.holder = max((p for p in mine if int(p.row.get("enters", 0)) <= row.get("from", 0)), key=lambda p: int(p.row.get("enters", 0)), default=mine[0] if mine else None)
         self.ledge = place.ledges.get(row["on"]) if "on" in row else None
         if "on" in row and self.ledge is None:
             raise Wrong(f"shot {shot.name}, {self.name}: {place.name} has no ledge {row['on']!r}. It has: {', '.join(place.ledges) or 'none'}")
@@ -770,13 +784,36 @@ class Thing(Item):
         if isinstance(self.holder, Taken) and not self.path:
             cam, first = self.shot.camera, self.row.get("from", 0)
             (x, y), a = self._grip(f)
-            turn = (a - self._grip(first)[1] + 180) % 360 - 180 if self.row.get("turns", self.row.get("which") == "both") else 0.
+            turn = (a - self._grip(first)[1] + 180) % 360 - 180 if self.row.get("turns", self.row.get("which") == "both" or self.long()) else 0.
             dx, dy = self._late(f)
             return (x - cam.w / 2) / cam.k + cam.x + dx, (y - cam.h / 2) / cam.k + cam.y + dy, turn
         if not self.path:
             dx, dy = self._late(f)
             return self.at[0] + dx, self.at[1] + dy, 0.
         return along(self.path, f, self.row.get("begins", "rests"), self.row.get("ends", "rests"))
+
+    def long(self):
+        """A stick, a pen, a match, a spoon: it turns with the hand. A cup, a box, a lamp stays upright."""
+        b = self.first.box
+        return max(b.width(), b.height()) > LONG * max(min(b.width(), b.height()), 1e-6)
+
+    def hidden(self, f):
+        """The part of the body that lies over the hand that holds it, there where the thing is. A thing in a hand behind the back is behind the back."""
+        if not isinstance(self.holder, Taken) or self.path:
+            return None
+        who = self.holder
+        k = who.key(f)
+        if not k:
+            return None
+        if k[1] not in self.veils:
+            while len(self.veils) > 14:
+                self.veils.pop(next(iter(self.veils)))
+            d, _ = who.drawing(who.now(f)[1])
+            r = self.box(f)
+            r.outset(4, 4)
+            arms = {"both": {"armL", "armR"}, "left": {"armL"}}.get(self.row.get("which"), {"armR"})
+            self.veils[k[1]] = over_the_hand(d.ops, arms, who.matrix(d), r, self.shot.out * min(self.shot.camera.room(self.away)[1], 2.5))
+        return self.veils[k[1]]
 
     def _late(self, f):
         """The hand did not let go exactly where the other one takes it: six pictures make up for the little that is missing. More than half a head is a jump, and a question."""
@@ -809,7 +846,8 @@ class Thing(Item):
             return False
         x, y, a = self.place(f // 2 * 2 if self.path and self.path[-1][0] - self.path[0][0] > 16 else f)      # short, fast ways on ones, slow ones on twos
         self.drawing(f)
-        return round(x, 2), round(y, 2), round(a, 2), self.now
+        body = self.holder.key(f) if isinstance(self.holder, Taken) and not self.path else None
+        return round(x, 2), round(y, 2), round(a, 2), self.now, body and body[1]
 
     def matrix(self, x, y, a):
         cam = self.shot.camera
@@ -827,7 +865,8 @@ class Thing(Item):
         k = self.key(f)
         if not k:
             return
-        x, y, a, _ = k
+        x, y, a, *_ = k
+        k = k[:4]
         d = self.drawing(f)
         self._shadow(c, d, x, y)
         room, big = self.shot.camera.room(self.away)
@@ -838,7 +877,15 @@ class Thing(Item):
             if k not in self.plates:
                 self.plates[k] = lit(plate(d.ops, self.matrix(x, y, a), room, big), self.matrix(x, y, a).mapRect(d.box), self.shot.light)
             p = self.plates[k]
-        if p:
+        veil = self.hidden(f) if p else None
+        if veil:
+            c.saveLayer(None, sk.Paint())
+            p.lay(c)
+            c.saveLayer(None, sk.Paint(BlendMode=sk.BlendMode.kDstOut))
+            veil.lay(c)
+            c.restore()
+            c.restore()
+        elif p:
             p.lay(c)
 
     def _shadow(self, c, d, x, y):
