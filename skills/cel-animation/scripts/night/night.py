@@ -76,12 +76,21 @@ def clock(f, fps):
     return f"{int(f / fps // 60)}:{f / fps % 60:04.1f}"
 
 
+_lost = set()                                                  # shots of which it was said already that their clip is not there
+
+
 def picture(F, s, f, out):
     """One picture of a shot, with the clip on its screen if it has one: the strip gets it only when it is printed, and until then one would see an empty television."""
     if not s.row.get("clip"):
         return s.picture(f, out)
     import numpy as np
-    rgb = film.screens(F.home).into(F, s, wide=round(F.w * out), single=f, **s.row["clip"])
+    try:
+        rgb = film.screens(F.home).into(F, s, wide=round(F.w * out), single=f, **s.row["clip"])
+    except SystemExit as e:                                    # somebody still makes it. What is missing never stops a sheet
+        if s.name not in _lost:
+            _lost.add(s.name)
+            print(f"LOOK shot {s.name}: {e}. You see the painted screen", file=sys.stderr)
+        return s.picture(f, out)
     return sk.Image.fromarray(np.dstack([rgb, np.full(rgb.shape[:2], 255, "u1")]), colorType=sk.ColorType.kRGBA_8888_ColorType)
 
 

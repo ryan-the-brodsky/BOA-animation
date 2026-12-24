@@ -263,6 +263,15 @@ def shot(d):
     said = subprocess.run([sys.executable, "-B", S.__file__, "--film", str(d)], capture_output=True, text=True)
     check("printed anew, the clip is gone; --film FILM alone lays it in again as it was, and leaves alone what is right", calm and lost and strip.read_bytes() == once and "is in again: 1" in said.stdout, said.stdout[-90:] + said.stderr[-200:])
     check("the film machine keeps the finished strip", not F.print_shot(F.shot("1"), W) and strip.with_suffix(".txt").read_text() == note and strip.read_bytes() == once)
+    table = json.loads((d / "film.json").read_text())
+    waits = {**table, "shots": [{**table["shots"][0], "clip": {"clip": "nobody.mp4", "start": 4}}]}
+    (d / "film.json").write_text(json.dumps(waits))
+    said = subprocess.run([sys.executable, "-B", str(Path(S.__file__).parents[1] / "night" / "night.py"), "sheet", str(d), "1", "--out", str(d / "one.jpg")], capture_output=True, text=True)
+    check("a clip that nobody has made yet does not stop a sheet: the painted screen is there, and it is said once", (d / "one.jpg").exists() and said.stderr.count("there is no nobody.mp4") == 1, said.stdout[-90:] + said.stderr[-200:])
+    from night import checks
+    named = [str(q) for q in checks.check(Film(d, waits))[0] if q.kind == "missing"]
+    check("nor a check, which names it", any("nobody.mp4" in q for q in named), named)
+    (d / "film.json").write_text(json.dumps(table))
     (d / "places" / "room.py").write_text(PLACE.replace("SCREEN_LAYER", "OTHER").replace("SCREEN =", "ELSE =").replace("*SCREEN", "*ELSE"))
     said = subprocess.run([sys.executable, "-B", S.__file__, "--film", str(d), "--shot", "1", clip, "--look", "plain", "--wide", str(W)], capture_output=True, text=True)
     check("a place that does not say where its screen is, is told, also from the command line", said.returncode and "does not say where its screen is" in said.stderr, said.stderr.strip()[-90:])

@@ -46,6 +46,15 @@ ok("what a person does later in the scene stands on the same picture of the shot
 ok("states and noises go along", [q["at"] for q in b["states"]["changes"]] == [q["at"] - 20 for q in first["states"]["changes"]] and b["sounds"][-1]["at"] == first["sounds"][-1]["at"] - 20)
 refused("pairs that run backwards are refused", lambda: T.stretch(new(), [(0, 0), (100, 90), (200, 80)]), "forward")
 
+def moving(b):
+    """The example with a door of its place, dust on a spot, a clip on a drawn screen, and noises and hits that hang on the clip."""
+    b["shots"][0].update(effects=[{"effect": "door", "layer": "wall", "at": [[0, 0], [54, 0], [58, 1]]}, {"effect": "dust", "at": [900, 700], "from": 54}], clip={"clip": ["jump-1.mp4", "jump-2.mp4@60"], "start": 20, "until": 90, "look": "plain"})
+    b["sounds"].append({"sound": "hit", "at": "touch of jump-2"}); b["music"] = [{"music": "sad", "from": 0, "to": 160, "hits": [54, [58, "hush"], ["touch of jump-2 + 1", "hush"], "touch of jump-2"]}]; return b
+b = T.gap(moving(new()), 30, 10); s, q = b["shots"][0], b["music"][0]
+ok("a door of the place opens later too, and dust stays on its spot", s["effects"] == [{"effect": "door", "layer": "wall", "at": [[0, 0], [64, 0], [68, 1]]}, {"effect": "dust", "at": [900, 700], "from": 64}], s["effects"])
+ok("so does the clip on a drawn screen: the part after the gap", s["clip"] == {"clip": ["jump-1.mp4", "jump-2.mp4@70"], "start": 20, "until": 100, "look": "plain"}, s["clip"])
+ok("what hangs on the moment of a clip keeps its words, numbers go along", q["hits"] == [64, [68, "hush"], ["touch of jump-2 + 1", "hush"], "touch of jump-2"] and b["sounds"][-1]["at"] == "touch of jump-2", (q["hits"], b["sounds"][-1]))
+
 print("a shot more, a shot less")
 b = T.gap(new(), 168, 48); ok("room at a cut: the shot before it stays, the next one waits", numbers(b)[:2] == [(0, 168), (216, 360)], numbers(b))
 b["shots"].insert(1, {"first": 168, "stop": 216, "setup": b["shots"][0]["setup"], "reason": "LOOK", "because": "a trial", "alive": [[170, "something"]]}); b["lines"].append({"who": "ann", "first": 170, "stop": 190, "text": "Oh."})

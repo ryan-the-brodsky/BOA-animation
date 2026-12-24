@@ -40,7 +40,7 @@ KINDS = dict(
     edge="the painting ends inside the picture",
     empty="nothing is to be seen",
     late="something is ordered for a frame that the shot does not have",
-    missing="a drawing, a place, a thing or a sound is not there: a stand-in is used",
+    missing="a drawing, a place, a thing, a sound or a clip is not there: a stand-in is used",
     stops="this drawing cannot do what is ordered (turn its head, speak, blink): the print would stop here",
     approved="nobody has said yes to a drawing",
 )
@@ -252,6 +252,16 @@ def ellipse(shape, x, y, a, b):
     return ((u + .5 - x) / max(a, 1e-6)) ** 2 + ((v + .5 - y) / max(b, 1e-6)) ** 2 < 1
 
 
+def clip_of(s):
+    """The real film on a drawn screen: [(first, stop), ...], the pictures on which it runs, and what is wrong with it, or "". Somebody may still be making it."""
+    if "clip" not in s.row:
+        return [], ""
+    try:
+        return screens(s.film.home).runs(s.n, home=s.film.home, **s.row["clip"]), ""
+    except SystemExit as e:
+        return [], str(e)
+
+
 def one_shot(film, s):
     """Everything that can be seen in a shot alone."""
     w, h, out = film.w, film.h, []
@@ -260,6 +270,8 @@ def one_shot(film, s):
     # ---- what is not there
     if s.place.missing:
         say(0, "missing", f"there is no drawing of the place {s.place.name}")
+    if lost := clip_of(s)[1]:
+        say(0, "missing", f"the clip on the drawn screen: {lost}. Until then one sees the painted screen")
     for p in s.persons:
         if isinstance(p, Taken):
             if "wanted" in p.row:
@@ -640,10 +652,10 @@ def events(s):
             t.spot_of(s.film, q)
             f |= {q.get("from", 0) + r for r in t.told["rows"]}
     f |= {q.get("at", 0) for q in s.sounds} | {q.get("from", 0) for q in s.row.get("effects", ())}
+    f |= {r[0] for q in s.row.get("effects", ()) if isinstance(q.get("at"), list) for r in q["at"] if isinstance(r, list) and r}      # a door of the place opens (acts.py)
     if "to" in s.row or "follow" in s.row:
         f |= set(range(*map(int, s.row.get("ease", (0, s.n - 1))), 12))
-    if "clip" in s.row:                                        # while a real film runs on a drawn screen, there is something to see
-        f |= {g for a, b in screens(s.film.home).runs(s.n, home=s.film.home, **s.row["clip"]) for g in range(a, b, 12)}
+    f |= {g for a, b in clip_of(s)[0] for g in range(a, b, 12)}      # while a real film runs on a drawn screen, there is something to see
     return sorted(int(x) for x in f if 0 <= x < s.n) + [s.n]
 
 

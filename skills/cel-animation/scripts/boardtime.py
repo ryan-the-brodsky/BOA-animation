@@ -26,7 +26,7 @@ from pathlib import Path
 from board import Wrong, load
 
 MARK = re.compile(r"([\w-]+):([^#!+{}:]+?)(?:#(\d+))?(!)?([+-]\d+)?")
-WHEN, ROWS = ("from", "until", "enters", "leaves"), ("then", "changes", "held", "path")          # fields of a row that are one picture, or a list that begins with one
+WHEN, ROWS = ("from", "until", "enters", "leaves"), ("then", "changes", "held", "path", "at")    # fields of a row that are one picture, or a list that begins with one. "at": only the movement of a place, [[54, 0], [58, 1]]; a spot [x, y] stays
 KINDS = ("people", "things", "effects")
 
 
@@ -48,13 +48,16 @@ def _moved(b, m, stop):
             for k in ROWS:
                 if isinstance(q.get(k), list): q[k] = [[inner(r[0]), *r[1:]] if isinstance(r, list) and r else r for r in q[k]]
             if isinstance(q.get("blinks"), list): q["blinks"] = [inner(n) for n in q["blinks"]]
+        if isinstance(s.get("clip"), dict):                    # the real film on a drawn screen: "start", "until" and "jump-2.mp4@60" are pictures of the shot
+            cue = lambda t: re.sub(r"@(\d+)(?=\+|$)", lambda r: f"@{inner(int(r[1]))}", t) if isinstance(t, str) else t
+            s["clip"] = {k: inner(v) if k in ("start", "until") else [cue(t) for t in v] if k == "clip" and isinstance(v, list) else cue(v) if k == "clip" else v for k, v in s["clip"].items()}
     for q in b.get("beats", ()): q["first"] = m(q["first"])
     for q in b.get("lines", ()): n = q["stop"] - q["first"]; q["first"] = m(q["first"]); q["stop"] = q["first"] + n
     for q in b.get("sounds", ()): q["at"] = many(q["at"])
     for q in b.get("states", {}).get("changes", ()): q["at"] = m(q["at"])
     for q in b.get("music", ()):
         q["from"], q["to"] = m(q["from"]), m(q["to"])
-        if "hits" in q: q["hits"] = [[m(h[0]), *h[1:]] if isinstance(h, list) else m(h) for h in q["hits"]]
+        if "hits" in q: q["hits"] = [[*many(h[:1]), *h[1:]] if isinstance(h, list) else many(h) for h in q["hits"]]       # "touch of jump-2" finds its picture by itself
     return b
 
 
@@ -293,7 +296,7 @@ def main(a):
     elif what == "gap": gap(b, *map(int, more))
     elif what == "drop": drop(b, int(more[0]))
     else: stretch(b, [p.split(":") for p in more])
-    counted = [f"set-up {k}: {q.get('who') or q.get('thing') or q.get('effect')}" for k, u in b["setups"].items() for kind in KINDS for q in u.get(kind, ()) if any(q.get(w) for w in WHEN) or any(q.get(w) for w in ROWS if w != "held")]
+    counted = [f"set-up {k}: {q.get('who') or q.get('thing') or q.get('effect')}" for k, u in b["setups"].items() for kind in KINDS for q in u.get(kind, ()) if any(q.get(w) for w in WHEN) or any(q.get(w) for w in ROWS if w not in ("held", "at")) or isinstance(q.get("at"), list) and any(isinstance(r, list) for r in q["at"])]
     if counted and what in ("gap", "drop", "stretch"): told.append("numbers in the set-ups were not moved, look at them: " + ", ".join(counted[:6]))
     write(b, out or path); print("\n".join(f"  LOOK   {t}" for t in told)) if told else None
     print(f"{out or path}: {len(b['shots'])} shots, {(b['shots'][-1]['stop'] - b['shots'][0]['first']) / b.get('fps', 24):.1f} s. Now: board.py check {out or path}"); return 0

@@ -425,6 +425,7 @@ def acts_of_a_place(home):
     im = [picture(s, f) for f in range(0, 40, 2)]
     wide = [8 * int(((q[125, :, 0] > 150) & (q[125, :, 2] < 90)).sum()) for q in im]
     ok("a door of the place opens on the pictures that the shot names", max(wide[:6]) < 40 and 350 < wide[7] < 460 and min(wide[10:]) > 960 and wide == sorted(wide), wide)
+    ok("and is something new for the check", {10, 20} <= set(checks.events(s)), checks.events(s))
     blue = [bool(q[25, 312, 2] > 150) for q in im]
     ok("what always lives there needs no word in the shot, and does not go in a beat", {True, False} == set(blue) and not any((shot().picture(0, .25).toarray()[125, :, 0] > 150) & (shot().picture(0, .25).toarray()[125, :, 2] < 90)), blue)
     still = [bool(picture(shot(still=True), f)[25, 312, 2] > 150) for f in range(0, 40, 4)]
