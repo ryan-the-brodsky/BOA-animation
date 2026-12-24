@@ -600,9 +600,9 @@ def places(q, look=None):
 class Wearer:
     """Takes the place of stage/dressed.py: ask(t) -> (name, draw). draw() gives the bones and the box of the drawing."""
 
-    def __init__(self, who, look, body, pose, skin, cam, side="left"):
-        self.who, self.look, self.body, self.pose, self.cam, self.middle = who, look, body, pose, cam, (cam["W"] // 2, cam["H"] // 2)
-        q = Somebody(who, look)                                # what is wrong is said before the work begins
+    def __init__(self, who, look, body, pose, skin, cam, side="left", bones=False):
+        self.who, self.look, self.body, self.pose, self.cam, self.middle, self.bones = who, look, body, pose, cam, (cam["W"] // 2, cam["H"] // 2), bones
+        self.mind = q = Somebody(who, look)                    # what is wrong is said before the work begins
         rest = pack(who, look, {n: np.eye(3) for n in body.J}, body.J, dict(at=[0, -60, 1], right=[1, 0, 0], up=[0, 0, 1], fwd=[0, 1, 0], f=6000.), body)
         rig = unpack(rest, q)                                  # the body at rest, seen from far away: how high are chin and crown?
         n, one = q.neck(rig), 6000. / float(rig.far(rig.P["head"])[0])
@@ -614,12 +614,25 @@ class Wearer:
         """The name of a kept drawing: its bones, seen from this camera, and the cast file. The code that paints is not in it, or one better brush stroke would throw away the work of
         everybody who is making a take. What is printed hangs on all the code: sources(). The box is the one of the day the drawing was made; Painted measures it anew."""
         q = pack(self.who, self.look, *self.pose(t), self.cam, self.body)
+        if self.bones:                                         # chart.py take: no name, for nothing is painted and nothing kept
+            return None, lambda: dict(rig=q, box=reckoned(unpack(q, self.mind), self.mind))
         return hashlib.sha1(json.dumps(["pose", self.look, q], sort_keys=True).encode()).hexdigest()[:24], lambda: self.draw(q)
 
     def draw(self, q):
         x, y = self.middle                                     # painted where moved() will lay it: then the strip and the clip find it painted already
         b = extent(record({"rig": {**q, "at": [x, y]}}, self.look))
         return dict(rig=q, box=[round(v, 1) for v in (b.left() - 4 - x, b.top() - 4 - y, b.right() + 4 - x, b.bottom() + 4 - y)])
+
+
+def reckoned(rig, somebody):
+    """The box round a person without painting: round every joint there is room for limb and cloth, round the head for hair and a hat. Always larger than the drawing. The film measures the drawing itself."""
+    n, k = somebody.neck(rig), rig.f / float(rig.far(rig.P["spine01"])[0])
+    v = [(*n["at"], 85. * abs(n["k"]))]                        # a head is 100 high
+    for bone, p in rig.P.items():
+        r = k * (.11 if bone.startswith(("finger", "metacarpal", "wrist", "foot", "toes")) else .15 if bone.startswith(("lowerarm", "lowerleg")) else .17)
+        v += [(*rig.see(q), r) for q in (p, rig.tip(bone))]
+    x, y, r = np.array(v, float).T
+    return [round(float(q), 1) for q in ((x - r).min(), (y - r).min(), (x + r).max(), (y + r).max())]
 
 
 def moved(d, x, y):

@@ -9,6 +9,7 @@
     chart.py test FILE ...              the line test: a rough strip and a clip in true speed, in seconds. Correct the movement HERE
     chart.py large FILE [PICTURE ...]   a drawing as on a desk: the person, the head, both hands. Look at it before you say that it is good: takes/NAME-large.jpg
     chart.py make FILE ...              the real drawings: dressed and in ink, for the film machine. takes/NAME.json.gz, .jpg (all drawings) and .mp4 (true speed)
+    chart.py take FILE ...              the same take without strip and clip. Whoever is drawn by your own code ("by") is not painted for it: seconds for a whole movement. The strip is for looking, the film needs only the bones
 
 test and make need poses in the chart and FILM/cast/WHO.json. The fields are explained in systems/4-movement.md."""
 if __name__ == "__main__":                                     # the Python that has the packages
@@ -554,7 +555,8 @@ def walked(c, home):
     return out
 
 
-def make(file, quick=False):
+def make(file, quick=False, bones=False):
+    """quick: the line test. bones: no strip and no clip, and nobody is painted whom the film paints by itself."""
     import numpy as np
     c, file = load(file), Path(file).resolve()
     home, name = file.parent.parent, file.stem
@@ -688,7 +690,7 @@ def make(file, quick=False):
         for n, w in inked:
             side = "right" if "right" in str((v["light"] or {}).get("sun", "")) else "left"
             try:
-                wear[n] = by.Wearer(w, looks[w], got[n][union[0]].b, *_clock(people[n], got[n], every, np), cam, side=side) if w in own else \
+                wear[n] = by.Wearer(w, looks[w], got[n][union[0]].b, *_clock(people[n], got[n], every, np), cam, side=side, bones=bones) if w in own else \
                     dressed.Wearer(looks[w], got[n][union[0]].b, *_clock(people[n], got[n], every, np), cam, side=side)
             except (dressed.Missing, by.Wrong) as e:
                 raise Wrong(f"cast/{w}.json: {e}")
@@ -729,9 +731,13 @@ def make(file, quick=False):
     whole(folder / f"{name}.json.gz", out)
     B.keep(G.BODIES.values())
     out = rubber.on(out, home)                                 # longer, pressed together, smeared: as the film will show it
-    picture(out, folder / f"{name}.jpg")
-    if len(union) > 1:
-        clip(out, folder / f"{name}.mp4")
+    if bones:                                                  # strip and clip of the take before would show another movement
+        for x in (".jpg", ".mp4"):
+            (folder / f"{name}{x}").unlink(missing_ok=True)
+    else:
+        picture(out, folder / f"{name}.jpg")
+        if len(union) > 1:
+            clip(out, folder / f"{name}.mp4")
     gone = {w: (np.subtract(out["points"][w][str(union[-1])]["hips"], out["points"][w][str(union[0])]["hips"]) * size[n] / scale23 * .23)[0] for n, w in zip(names, who)}
     far = "".join(f". {w} goes {abs(x):.1f} m to the {'right' if x > 0 else 'left'}: {abs(x) * 1000:.0f} points in a place with HEAD 230" for w, x in gone.items() if abs(x) > .4)
     bad = never + [b for n, q in zip(names, all_) for b in check(q, {**out["points"][q["who"]], "air": about, **_alive([got[n][t] for t in sorted({r["at"] for r in q["drawings"]} | set(tail))], sorted({r["at"] for r in q["drawings"]} | set(tail)), tail, size[n], here, np, eye)})]
@@ -739,7 +745,7 @@ def make(file, quick=False):
         if w in own and not str((q.get("without") or {}).get("head", "")).strip():
             from toon import one_piece
             bad += [f"{w}: {b}" if len(all_) > 1 else b for b in one_piece.arms(out["people"][w])]
-    print(f"{'LOOK' if bad else 'OK'} {name}: {len(union) + len(tail)} drawings" + (f", the last {len(tail)} while arms, hair and cloth come to rest" if tail else "") + (" (ROUGH, run make before the film)" if out["rough"] else "") + far + f". Look at {folder / name}.jpg" + (" and .mp4" if len(union) > 1 else ""))
+    print(f"{'LOOK' if bad else 'OK'} {name}: {len(union) + len(tail)} drawings" + (f", the last {len(tail)} while arms, hair and cloth come to rest" if tail else "") + (" (ROUGH, run make before the film)" if out["rough"] else "") + far + (f". {folder / name}.json.gz is ready for the film. No strip: chart.py test" if bones else f". Look at {folder / name}.jpg" + (" and .mp4" if len(union) > 1 else "")))
     for b in bad:
         print("  -", b)
     for w, at in out["lands"].items():
@@ -773,6 +779,9 @@ def _drawn(dressed, wear, every, folder, name, turn):
     for t in every:
         for n, w in wear.items():
             key, draw = w.ask(t)
+            if key is None:                                    # only the bones: worked out sooner than looked up
+                out[n, t] = draw()
+                continue
             d = store.get(key)
             if d is None and store.mine(key):
                 at = time.time()
@@ -796,7 +805,7 @@ def _drawn(dressed, wear, every, folder, name, turn):
         out[n, t] = d
     over.set()
     store.tidy()
-    if not new:
+    if not new and key:
         print(f"  all {todo} drawings were there already")
     tell(new > 0)
     if new > 2:                                                # what a drawing costs on this computer: board.py counts with it
@@ -1486,8 +1495,8 @@ def main(a):
         file.write_text(text(c), encoding="utf-8")
         print(f"{file}\nNow fill in " + ("the pose" if is_pose(c) else "because and leaves. The drawings are finished" if {"curves", "walk", "run"} & set(c) else "because, leaves, every \"pose\" that is {} and every \"name\"") + ". Then: chart.py test FILE")
         return 0
-    if word not in ("sheet", "make", "test", "check", "large"):
-        raise Wrong(f"{word}? There are: new, kinds, check, sheet, test, make, large")
+    if word not in ("sheet", "make", "test", "take", "check", "large"):
+        raise Wrong(f"{word}? There are: new, kinds, check, sheet, test, make, take, large")
     if not rest:
         raise Wrong(f"chart.py {word} FILE")
     if word == "sheet":
@@ -1508,12 +1517,12 @@ def main(a):
         for line in traced.tell(take):
             print("  " + line)
         return 0
-    if word in ("make", "test"):
+    if word in ("make", "test", "take"):
         def one(f):
             if load(f).get("kind") == "bend":
                 import bend
                 return bend.make(f)
-            return make(f, word == "test")
+            return make(f, word == "test", word == "take")
         return max(one(f) for f in rest)
     worst = 0
     for f in rest:

@@ -23,6 +23,7 @@ What is known to be missing or wrong: `references/open-points.md`.
 | `bend.py` | Called by `chart.py` for the kind `bend`: a small movement out of a finished drawing, in a second (`references/chart-words.md`) |
 | `chart.py test FILE …` | The line test: a grey figure, strip and clip, in seconds |
 | `chart.py make FILE …` | The real drawings with clothes, hair, shade and ink. 3 to 4 seconds for each on a free computer. Finished ones are kept |
+| `chart.py take FILE …` | The take alone, without strip and clip. The strip is for looking, the film needs only the bones: whoever is drawn by your own code is not painted for it, 48 drawings in 4 seconds instead of 3 minutes |
 | `chart.py large FILE [PICTURE …]` | A drawing as on a desk: person, head, both hands. Before anybody says that it is good |
 | `movement.py FILM FIRST LAST head=PIXELS [chart= from= strip=]` | After the print: is this movement drawn, or only pushed? Does it lie where the chart says? It finds suspects, it does not judge |
 | `places/places.py shelf`, `new NAME LIKE FILM`, `plan`, `views`, `paint NAME VIEW FILM [HOUR]`, `words` | Rooms and streets from a floor plan in metres, painted for every camera. Page: `places/Places.md`. Its test: `selftest_places.py` |

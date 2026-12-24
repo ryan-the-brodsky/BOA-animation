@@ -20,7 +20,6 @@ Contents: [hands and arms](#hands-and-arms) · [charts](#charts) · [held things
 - `chart.py check` passes poses that `make` refuses: only `make` knows the joints.
 - A gesture that touches nothing comes 2 to 4 pictures late (`free` in `chart.py`).
 - `begins` takes over the end of a walk or of a path, not the end of a chart made of poses. It says so.
-- `make` always paints the strip and the clip as well. The film needs neither: a take is its bones, and the print paints every drawing itself. Wanted: `chart.py take NAME`.
 - `share` cannot steer the turn of a head alone.
 - A goal on the body of another person knows only the first pose of that person.
 - The strip shows no held things, and it paints two people in the order of the chart. The film paints them in the order of the set-up.

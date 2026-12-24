@@ -158,6 +158,7 @@ So nothing changes in the places: `HEAD` stays the head of a real grown-up, 23 c
 | | |
 |---|---|
 | `chart.py test`, `make` | the same drawing in both: there is no grey figure. A take keeps the bones and nothing painted, so a better brush shows at once in the whole film. **But it also keeps where head and hand are.** After a change of `neck`, `grip`, `STANDS` or `HEAD` in your file run `chart.py make` again for all charts, bends last. Else camera and held things go by the old ones |
+| `chart.py take` | the bones alone, without strip and clip, in seconds. For the film that is a whole take: it paints every drawing itself |
 | a bend | body and arms are painted once and carried along, the head nods with a drawing of its own |
 | if your code stops | one sentence gives the file and the line. Somebody at work on that file while you print is the usual reason |
 

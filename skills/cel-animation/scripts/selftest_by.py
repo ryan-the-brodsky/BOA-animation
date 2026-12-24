@@ -124,6 +124,12 @@ def charts(home):
     w = walk["people"]["tom"]
     x = [q["face"]["points"]["chin"][0] for q in w["drawings"]]
     ok("a walk of a metre: many drawings, each with other bones, to the right", len(x) > 9 and x[-1] - x[0] > .8 * p["head"] / .23 and len({str(q["rig"]["turns"]) for q in w["drawings"]}) > .8 * len(x), (len(x), x[0], x[-1]))
+    said = quietly(chart.main, ["take", str(home / "charts" / "tom-walks.json")])
+    b = json.loads(gzip.decompress((home / "takes" / "tom-walks.json.gz").read_bytes()))["people"]["tom"]
+    ok("chart.py take: the same bones as make, and nobody is painted", b["rows"] == w["rows"] and [q["rig"] for q in b["drawings"]] == [q["rig"] for q in w["drawings"]] and "drawings were there" not in said, said)
+    over = np.array([np.subtract(q["box"], p_["box"]) * [-1, -1, 1, 1] for q, p_ in zip(b["drawings"], w["drawings"])])
+    ok("its box comes from the joints and holds every drawing", over.min() >= 0 and over.max() < 1.6 * p["head"], (over.min(), over.max()))
+    ok("the strip of the take before is gone, and it says so", not (home / "takes" / "tom-walks.jpg").exists() and not (home / "takes" / "tom-walks.mp4").exists() and "No strip" in said, said)
     ok("large: the page with head and hands", chart.main(["large", str(home / "charts" / "tom-stands.json")]) == 0 and (home / "takes" / "tom-stands-large.jpg").exists())
     return d, p
 
