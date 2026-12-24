@@ -34,6 +34,8 @@ Contents: [hands and arms](#hands-and-arms) · [charts](#charts) · [held things
 - `arms_over` counts for the whole shot.
 - Whether an arm is painted over a table is decided by the height of the hand alone (`high()` and `arms()` in `night/film.py`). Somebody who comes up from behind a desk, hand above the edge and elbow still below it, gets the whole arm as a stump on the desk. What a hand holds always lies over the table, with the hand or the whole arm, and `arms_over` cannot switch that off. Until then: three rows for one movement, the middle one with `"arms_over": []`.
 - A held thing has the angle of the hand, never one of its own.
+- A thing is held at one point, and its own file says which (`c.grip`). For a sheet of paper that was its lower edge, so it stood on the fist instead of being in it. Wanted: `"grip": [x, y]` in its row. Until then: a `path` beside `hand`.
+- While a body turns, its far hand goes behind it, and what this hand holds stays in front for these pictures, held by nobody. The machine knows which hand is hidden. Until then: a row of its own for these pictures, with `path` and `behind`, without `hand`.
 - A held sheet falls behind the counter as soon as the hand sinks below the edge, and the arms stay in front of it. `night.py check` does not name the drawing.
 - A thing that turns at the very moment it is grabbed stays beside the hand (`stay` in `night/film.py`).
 - `behind` and `in_front_of` count for nothing while a hand holds the thing (`arrange()` in `night/film.py` asks the holder first), and nothing says so.
@@ -43,6 +45,8 @@ Contents: [hands and arms](#hands-and-arms) · [charts](#charts) · [held things
 ## Storyboards
 
 - `state` in the row of a shot replaces the whole state of the set-up, it does not add to it.
+- `board.py check` follows the state of people over the cuts and into the next scene, never the state of a thing or a place (`over_the_cuts()` in `board.py`). A wheel that had lost its hubcap had it back two scenes later. Wanted: such a state holds for the whole film, until a storyboard says otherwise.
+- A drawing that is shown as a mistake needs its name on the sheet, and no page says so. Cut out of its scene, a wrong handshake is a correct hand: two readers saw it large, and neither could say what was wrong. Wanted: a sentence in `systems/2-state.md`.
 - One cannot try a row without changing the storyboard. Wanted: `board.py try SHOT PICTURES`.
 - Two helpers cannot write into one storyboard at the same time: whoever saves last wins.
 - `board.py film` measures the whole film in one process, nearly 1 GB for 57 shots. One process for each scene would do.
@@ -69,10 +73,12 @@ Contents: [hands and arms](#hands-and-arms) · [charts](#charts) · [held things
 
 ## Checks that are still missing
 
-Each of them was made by hand for one film. They need no painting, only the bones of the finished takes, and a second or two for all of them.
+Each of them was made by hand, or by eye, for one film. Most need no painting, only the bones of the finished takes, and a second or two for all of them.
 
 - A held thing covers the face. For arms and hands there is `toon/handcheck.py`.
 - `swarm.py new` paints its pictures anew. Wanted: the same pages out of a printed film, as `board.py marks FILM movie=FILM.mp4` has them.
 - The hand has another shape than the thing it holds needs.
 - A thing jumps when it goes from a hand to a path of its own.
 - A flinch comes before or after the blow that causes it.
+- An arm ends in the air beside its shoulder. `toon/one_piece.py` asks whether a person is one piece, not whether each arm begins at the trunk. One goal for an elbow, a third of a metre too far forward, had turned the arm over for two pictures.
+- Two painted views of one place do not agree. In the wide one a sign hung on the right, in the near one on the left, because two people had painted them. The lettering of all views could be compared by its side.
