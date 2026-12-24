@@ -1,0 +1,19 @@
+{"id": "cut", "title": "Before and after a cut", "station": "shot", "per": "cut", "class": "h", "back": "shot", "needs": ["takes", "table"], "many": 12,
+ "finds": "what a cut cannot explain: another posture, other clothes, a thing that is suddenly in or out of a hand, left and right swapped",
+ "about": "Each file shows two pictures of a drawn film: 1 is the last picture before a cut, 2 the first picture after it. No time passes between them, only the camera stands elsewhere: nearer, wider, or on another side. Look at picture 1, then at picture 2, person by person.",
+ "ask": [
+  {"id": "posture", "ask": "Somebody who is in both pictures: how does this person sit or stand?", "answers": [
+   ["nobody is in both pictures, or picture 2 is plainly another place or another time", 0],
+   ["the same in both, or picture 2 goes on with the same movement (somebody who is just getting up)", 0],
+   ["sits, kneels or lies in one picture and stands in the other", 2, "the same person sits (or kneels, or lies) before the cut and stands after it, or the other way round, and nobody has seen the way"],
+   ["the legs or the seat cannot be seen in one of them, so one cannot say", 0]]},
+  {"id": "things", "ask": "The same person in both pictures: compare hair, clothes and their colours, and what is in the hands or hangs from them.", "answers": [
+   ["nobody is in both pictures, or picture 2 is plainly another place or another time", 0],
+   ["nothing is different, as far as both pictures show it", 0],
+   ["a piece of clothing or its colour, or the hair, is different", 2, "the same person wears something else, or another colour, after the cut"],
+   ["one picture has a thing in or at a hand, and in the other one this hand is to be seen without it", 2, "a thing in somebody's hand is there on one side of the cut and gone on the other"]]},
+  {"id": "sides", "ask": "Two people who are both in both pictures: who is on the left, who on the right?", "answers": [
+   ["there are no two people who are in both pictures", 0],
+   ["the same one is on the left in both", 0],
+   ["the one who was on the left is on the right now", 2, "two people have changed sides with the cut: who stood on the left stands on the right"]]}],
+ "measured": {"found": "11 of 12", "wolf": "1 of 60", "model": "sonnet medium", "on": "2026-12-23"}}

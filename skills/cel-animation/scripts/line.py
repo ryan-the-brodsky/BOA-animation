@@ -163,6 +163,7 @@ def questions(M, G, shots, W):
         cards.judge(M.home, quiet=True)
     found = cards.judge(M.home, quiet=True)
     prints = {n: {p.key: p for p in M.pieces(G[n]["per"])} for n in mine}
+    book = read(cards.folder(M.home) / "book.json") or {}
     for n in mine:
         R = defaultdict(lambda: {"weight": 0, "say": "", "picture": "", "numbers": {}, "cards": 0, "open": 0})
         for k, r in found.get(n, {}).items():
@@ -175,6 +176,10 @@ def questions(M, G, shots, W):
             q["open"] += r["ok"] is None
             if r["weight"] >= max(1, q["weight"]):
                 q.update(weight=r["weight"], picture=r["picture"], say=r["say"] if r["weight"] > q["weight"] else f"{q['say']}; {r['say']}"[:600])
+        asked = {c["piece"] for c in book.get(n, {}).values()}
+        for p in M.pieces(G[n]["per"], ready) if n in book else ():      # its program found nothing in this piece that one could ask about: that is an answer, not an open question
+            if p.key not in asked and there(M, G[n], p):
+                R[p.key].update(print=p.print, shots=p.shots, back=G[n]["back"], by="nothing to ask")
         write(M.out / "gates" / f"{n}.json", {**{k: v for k, v in results(M, n).items() if k in prints[n]}, **R}, indent=0)
 
 
