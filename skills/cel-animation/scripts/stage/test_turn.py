@@ -1,6 +1,6 @@
 """Does the queue of turn.py keep its order?    python test_turn.py
 On two copies of it and a line of their own with one place, so nobody waits for this test: who came first goes first, STAGE_FIRST=1 goes before all but the one who has waited very long, STAGE_LAST=1 after all,
-never two at once, each one says how many are before it, a crash gives the place back, and a long job lets others in between. wait_turn.py --nap: the program sleeps with everything it has
+never two at once, each one says how many are before it, a crash gives the place back, a long job lets others in between, and the number of places may change while programs wait. wait_turn.py --nap: the program sleeps with everything it has
 started while somebody else wants its place, goes on afterwards, and does not sleep for ever if wait_turn.py is killed meanwhile. About fifteen seconds."""
 import importlib.util, os, shutil, signal, subprocess, sys, tempfile, time
 from pathlib import Path
@@ -134,6 +134,16 @@ def main():
             check("stage.py names only tells words: at once, also when every place is taken", q and q.returncode == 0 and "resting poses" in q.stdout, "it stood in the line" if q is None else q.stderr[-300:])
         (d / "go").touch(); end(a)
         check("what cannot be started is said before the waiting, not after it", all(q.returncode and "CANNOT RUN" in q.stderr and "waiting" not in q.stdout + q.stderr for q in r) and "chmod" in r[0].stderr, [q.stderr.strip()[-50:] for q in r])
+
+        # ---- the number of places is changed while programs wait
+        for f in ("log", "go", "go2"): (d / f).unlink(missing_ok=True)
+        a = start("holder", go="go"); until(lambda: log() == ["in holder"], "holder"); b = start("waits", go="go2", copy="two"); until(lambda: tickets() == 1, "the ticket of waits")
+        (line / ".turns").write_text("2"); t = time.time() + 20
+        while time.time() < t and "in waits" not in log(): time.sleep(.05)
+        check("a place that is opened while programs wait goes to the first of them", log() == ["in holder", "in waits"], log())
+        c = start("third"); until(lambda: tickets() == 1, "the ticket of third"); (line / ".turns").write_text("1"); time.sleep(.5); (d / "go2").touch(); end(b); time.sleep(1.5); (d / "go").touch(); end(a); end(c)
+        check("a place that is closed while programs wait is not given away again", log()[-3:] == ["out holder", "in third", "out third"], log())
+        (line / ".turn1").unlink(missing_ok=True)
         check("nothing is left in the line", sorted(p.name for p in line.iterdir()) == [".turn", ".turns"], sorted(p.name for p in line.iterdir()))
     print("ALL GOOD" if not BAD else "WRONG: " + "; ".join(BAD))
     return bool(BAD)

@@ -35,9 +35,8 @@ def take(what='the stage', again=False):
     except ImportError: return False                                  # Windows: no queue
     p = place()
     if not p: return False
-    seats = [open(p if not i else p.with_name(f'.turn{i}'), 'a') for i in range(many(p))]
-    late = bool(os.environ.get(LATER)); at = AT if again and late else time.time() - 1200 * bool(os.environ.get(EXPRESS)) + 10800 * late      # its three hours count from the first ticket
-    if again and not late and len(T := waiting(p)) >= len(seats): at = min(at, when(T[len(seats) - 1]) + 1e-6)
+    seats = []; late = bool(os.environ.get(LATER)); at = AT if again and late else time.time() - 1200 * bool(os.environ.get(EXPRESS)) + 10800 * late      # its three hours count from the first ticket
+    if again and not late and len(T := waiting(p)) >= (k := many(p)): at = min(at, when(T[k - 1]) + 1e-6)
     AT = at; said = None; last = 0; mine = p.with_name('.turn-%017.6f-%d' % (at, os.getpid()))
     try: mine.write_text('half finished' * again)                     # a ticket: who came first goes first
     except OSError: pass
@@ -45,7 +44,9 @@ def take(what='the stage', again=False):
         while True:
             f = None; n = sum(t.name < mine.name for t in waiting(p))
             if not n:
-                for s in seats:
+                k = many(p)                                           # read at every look: the number may be changed while programs wait, and the first in line keeps all others from a place that it does not know
+                seats += [open(p if not i else p.with_name(f'.turn{i}'), 'a') for i in range(len(seats), k)]
+                for s in seats[:k]:
                     try: fcntl.flock(s, fcntl.LOCK_EX | fcntl.LOCK_NB); f = s; break
                     except OSError: pass
             if f: break
