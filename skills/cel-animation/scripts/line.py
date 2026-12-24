@@ -116,13 +116,13 @@ def one(home, name, shots):
     M = Material(home)
     g = table()[1][name]
     P, R = M.pieces(g["per"], shots), results(M, name)
-    todo = [p for p in P if R.get(p.key, {}).get("print") != p.print and there(M, g, p)]
+    todo = [p for p in P if (R.get(p.key, {}).get("print") != p.print or R[p.key].get("open")) and there(M, g, p)]      # an open one waits for something that may have come
     if todo:
         got = importlib.import_module(g.get("run", name).removesuffix(".py").split("/")[-1]).look(M, todo)
         for p in todo:
             q = got.get(p.key) or {}
             R[p.key] = {"weight": int(q.get("weight", 0)), "say": q.get("say", ""), "numbers": q.get("numbers", {}), "picture": str(q.get("picture") or ""), "back": q.get("back", g["back"]), "print": p.print,
-                        "shots": p.shots, "by": "program"}
+                        "shots": q.get("shots", p.shots), "by": "program", **{x: q[x] for x in ("units", "open") if x in q}}
     keep = {p.key for p in M.pieces(g["per"])}
     write(M.out / "gates" / f"{name}.json", {k: r for k, r in R.items() if k in keep}, indent=0)
     return len(todo)
@@ -200,13 +200,13 @@ def standing(M, S, G):
                 open_.append((n, p.key, "not made yet"))
             elif r is None or r.get("print") != p.print or r.get("open"):
                 c = "o"
-                open_.append((n, p.key, "new or changed" if not r or not r.get("open") else "one checker doubts it"))
+                open_.append((n, p.key, "new or changed" if not r or r.get("print") != p.print else r["open"] if isinstance(r["open"], str) else "one checker doubts it"))
             else:
                 c = "+?xx"[r["weight"]]
                 if r["weight"]:
                     faults.append((r["weight"], n, p.key, r))
             for s in p.shots:
-                if g["per"] != "film" and rank.index(c) > rank.index(rows[s][g["station"]]):
+                if g["per"] not in ("film", "mix") and rank.index(c) > rank.index(rows[s][g["station"]]):
                     rows[s][g["station"]] = c
     if lost := set(waive) - used:
         print(f"   line.json lets through what does not exist: {', '.join(sorted(lost)[:6])}")
@@ -346,8 +346,8 @@ def gate(home, W):
     for n, k, why in left[:12]:
         print(f"open  {n} {k}: {why}")
     bad = sum(q[0] > 1 for q in mine)
-    print(f"{'OK, passed' if not bad and not left and not broken else 'LOOK'}: {len(keys)} pieces at {len(G)} program gates, {bad} faults, {len(mine) - bad} to look at, {len(left)} open. The narrow questions come with line.py round")
-    return int(bool(bad or left or broken))
+    print(f"{'OK, passed' if not bad and not broken and not [q for q in left if q[2] == 'new or changed' or q[2].startswith('not made')] else 'LOOK'}: {len(keys)} pieces at {len(G)} program gates, {bad} faults, {len(mine) - bad} to look at, {len(left)} open. The narrow questions come with line.py round")
+    return int(bool(bad or broken or [q for q in left if q[2] == "new or changed" or q[2].startswith("not made")]))      # what waits for a person or a listener does not hold up the drawer
 
 
 def done(home):
