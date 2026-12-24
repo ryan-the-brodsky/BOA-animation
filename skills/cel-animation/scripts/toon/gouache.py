@@ -22,7 +22,7 @@ the painting, also inside at(): the brush stays the same brush.
 
     flat(c, shape, colour, to=, way=, dry=, out=)   a coat of paint with clouds and brush marks. to: drifts into a second colour in visible bands along `way`.
                                                     dry: so many points before the edge the brush runs dry (out: only on this side, an angle)
-    stroke(c, points, width, colour, dry=)          one pull of the brush with its hairs. strokes() many of them inside a shape
+    stroke(c, points, width, colour, dry=)          one pull of the brush with its hairs. strokes() many of them inside a shape. A list of points gets a curve, an array of more than 7 is taken as it is
     drybrush(c, shape, colour, angle, amount=)      hairs of paint dragged over what is there: wood, light that rakes over a wall, wear at edges
     scumble(c, shape, colour, amount=)              thin broken paint: haze, dirt, a soft way from one tone into another
     light(c, shape, colour, a=)                     the shape of the light. One edge clean, one broken (out=). What lies under it stays visible
@@ -70,7 +70,8 @@ def painted(f=None, *, knows=(), size=(3840, 2160), k=1.):
     """Makes a layer that is painted once and kept on the disk. knows: the states of the place it depends on, as names or with their usual value: {"night": 0, "lights": 6}.
     k: painted so many times as large, for a camera that goes very near."""
     def wrap(f):
-        made = {}
+        made, home = {}, _home(f)
+        f.texts = _sources(home) if home.is_file() else None   # now, while the place is loaded
 
         @functools.wraps(f)
         def layer(c, state=None):
@@ -91,15 +92,32 @@ def painted(f=None, *, knows=(), size=(3840, 2160), k=1.):
     return wrap(f) if f else wrap
 
 
-def _file(f, own, size, k):
-    """Where the painted board lies. The name changes with everything it depends on."""
-    home = Path(getattr(f, "__wrapped__", f).__code__.co_filename).resolve()      # not sys.modules: the film machine runs a place without entering it there
+def _home(f):
+    """The file of the place. Not out of sys.modules: the film machine runs a place without entering it there."""
+    return Path(getattr(f, "__wrapped__", f).__code__.co_filename).resolve()
+
+
+@functools.lru_cache(None)
+def _loaded(file):
+    """The text of a helper as this program has loaded it. What is changed later counts for the next program."""
+    return file.read_text(encoding="utf-8")
+
+
+def _sources(home):
+    """The file of the place, and every helper it imports, and what those import. Read when the place is loaded: whoever changes a place while a program paints would else get the old picture under the new name."""
     texts, todo = {}, [home, Path(pen.__file__)]
-    while todo:                                                # the file of the place, and every helper it imports, and what those import
+    while todo:
         t = todo.pop()
         if t not in texts:
-            texts[t] = t.read_text(encoding="utf-8")
+            texts[t] = home.read_text(encoding="utf-8") if t == home else _loaded(t)
             todo += [p for p in _helpers(texts[t], home) if p.stem not in ("gouache", "pen", "timing", "sheet")]
+    return texts
+
+
+def _file(f, own, size, k):
+    """Where the painted board lies. The name changes with everything it depends on."""
+    home = _home(f)
+    texts = getattr(f, "texts", None) or _sources(home)
     words = set(re.findall(r"\w+", " ".join(texts.values())))   # of the colours of the look only those that are named there: a new one for somebody else repaints nothing
     h = hashlib.sha1(repr((VERSION, sorted(own.items()), size, round(k, 3), style.S.stamp(words))).encode())
     for t in sorted(texts.values()):                           # not by their paths: the folder of the film may be moved
@@ -132,6 +150,7 @@ def _board(f, own, size, k):
     return _image(a), x / k, y / k, k
 
 
+@functools.lru_cache(256)
 def _helpers(text, home):
     """The files of this folder and of the film that a file imports. Read from its import lines, so that every program comes to the same answer."""
     names = re.findall(r"^\s*from\s+(?:toon)?\.(\w+)\s+import", text, re.M) + re.findall(r"^\s*(?:from\s+(\w+)\s+import|import\s+(\w+))", text, re.M)
@@ -157,7 +176,9 @@ def board(draw, w=3840, h=2160, k=None):
 
 
 def _image(a):
-    return sk.Image.fromarray(np.ascontiguousarray(a), colorType=RGBA).withDefaultMipmaps()
+    a = a.astype("u2")                                         # colour times alpha: else Skia mixes the black of the empty pixels into every dry edge as soon as it lays the board down smaller
+    a[..., :3] = (a[..., :3] * a[..., 3:] + 127) // 255
+    return sk.Image.fromarray(np.ascontiguousarray(a.astype("u1")), colorType=RGBA, alphaType=sk.AlphaType.kPremul_AlphaType).withDefaultMipmaps()
 
 
 # ------------------------------------------------------------------ colour

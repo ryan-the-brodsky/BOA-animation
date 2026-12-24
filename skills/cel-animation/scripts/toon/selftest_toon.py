@@ -241,6 +241,9 @@ def gouache():
         G.hole(c, G.box(60, 60, 80, 120))
     b = G.board(reworked, 640, 640, 1)
     check("rework() knits two shapes together, hole() cuts one out", (b[90:150, 80:120, 3] == 0).all() and b[300, 40, 3] == 255 and len(np.unique((b[120:520, 300:340, 0] > 130).sum(1))) > 5)
+    b = G.board(lambda c: G.flat(c, G.box(60, 60, 500, 500), "f0dcb4", seed=2, dry=90, clouds=0, brush=0, rim=0), 640, 640, 1)
+    a = picture(lambda c: (c.scale(.37, .37), c.drawImage(G._image(b), 0, 0, G.SOFT)), 240, 240, back="f0dcb4")
+    check("a board laid down smaller has no dark edge", (b[..., 3] < 250).any() and np.abs(a - [0xf0, 0xdc, 0xb4]).max() < 14, f"farthest from the colour of the paint: {np.abs(a - [0xf0, 0xdc, 0xb4]).max()}")
     with tempfile.TemporaryDirectory() as d:
         home, look = Path(d).resolve(), dict(vars(style.S))
         (home / "places").mkdir()
@@ -263,6 +266,12 @@ def gouache():
             mine = paint()[0]
             f.write_text(PLACE.replace("seed=4", "seed=5"))
             check("a new colour repaints only who uses it, and a change of the file is seen", other == [] and mine == ["wall", "lamp"] and paint()[0] == ["wall", "lamp"], f"{other} {mine}")
+            f.write_text(PLACE.replace("seed=4", "seed=6"))
+            drawing._modules.pop(f, None)
+            m = drawing.open_code(f, home)                     # it is loaded, then somebody changes it, and only then it is painted
+            f.write_text(PLACE.replace("seed=4", "seed=7"))
+            picture(lambda c: [getattr(m, n)(c, {}) for n, _ in m.LAYERS], 400, 300)
+            check("a place that is changed while a program paints it gets no old picture under the new name", (m.TIMES, paint()[0]) == (["wall", "lamp"], ["wall", "lamp"]), f"{m.TIMES}")
         finally:
             vars(style.S).clear()
             vars(style.S).update(look)
