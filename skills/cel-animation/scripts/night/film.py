@@ -910,11 +910,38 @@ class Fx(Item):
             self.effect = Effect(row, shot.place.head / away, seed, shot.wind)
         except ValueError as e:
             raise Wrong(f"shot {shot.name}, {e}") from None
+        self.goes_with, self.last = row["at"] if isinstance(row.get("at"), str) else None, None
+
+    def _spot(self, f):
+        """Where it is when it goes with a hand ("at": "ann right") or with a thing ("at": "match": at the end farthest from the hand that holds it). "off": [x, y] beside that, in points of the painting."""
+        s, cam, at = self.shot, self.shot.camera, self.goes_with
+        who, _, side = at.rpartition(" ")
+        t = next((t for t in s.things if at in (t.name, t.row["thing"]) and t.seen(f)), None)
+        p = next((p for p in s.persons if p.who == who and side in ("left", "right") and p.there(f)), None)
+        if t:
+            b, m = t.drawing(f).box, t.matrix(*t.place(f))
+            far = max(((b.left(), b.centerY()), (b.right(), b.centerY()), (b.centerX(), b.top()), (b.centerX(), b.bottom())), key=lambda q: math.dist(q, t.foot))
+            q = m.mapXY(*map(float, far))
+            q = q.x(), q.y()
+        elif p:
+            q = p.at_frame("grip", f, side)[0]
+        elif self.last:
+            return self.last
+        else:
+            raise Wrong(f"shot {s.name}, {self.effect.name}: \"at\": {at!r} is neither a hand (\"ann right\") nor a thing that is seen on picture {f}. Things here: {', '.join(t.name for t in s.things) or 'none'}")
+        dx, dy = self.effect.row.get("off", (0, 0))
+        self.last = (q[0] - cam.w / 2) / cam.k + cam.x + dx, (q[1] - cam.h / 2) / cam.k + cam.y + dy
+        return self.last
 
     def key(self, f):
-        return self.effect.drawing(0 if self.frozen else f)
+        d = self.effect.drawing(0 if self.frozen else f)
+        return (d, *(round(v, 1) for v in self._spot(f))) if self.goes_with and d is not None and d is not False else d
 
     def paint(self, c, f):
+        if self.goes_with:
+            if self.effect.drawing(f) in (None, False):
+                return
+            self.effect.row["at"] = self._spot(f)
         c.save()
         c.concat(self.shot.camera.paint())
         self.effect.draw(c, 0 if self.frozen else f)

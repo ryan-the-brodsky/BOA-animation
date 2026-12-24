@@ -262,6 +262,23 @@ if sys.argv[1:] != ["quick"]:
     r = {"acts": [night._acts(s, f) for f in range(s.n)]}
     ok("and if it is said of the wrong person", bool(night.kept(s, {**told, "alive": [[18, "Ben sits down"]]}, r)) and not night.kept(s, {**told, "alive": [[18, "Ann gets up"]]}, r))
 
+print("An effect in a hand")
+film = new("flame")
+change(film / "film.json", lambda t: t["shots"][1].update(effects=[{"effect": "flame", "at": "ben left", "size": .3, "from": 0, "frames": 120}]))
+s = machine.Film(film).shot("102")
+s.arrange(.25)
+fx, ben = next(q for q in s.items if type(q).__name__ == "Fx" and q.goes_with), next(q for q in s.persons if q.who == "ben")
+grip = lambda f: ben.at_frame("grip", f, "left")[0]
+way = lambda A, B: sum((x - y) ** 2 for x, y in zip(A, B)) ** .5
+ok("a flame in a hand goes the way of the hand", way(fx._spot(4), fx._spot(60)) > 20 and abs(way(fx._spot(4), fx._spot(60)) * s.camera.k - way(grip(4), grip(60))) < 1, (fx._spot(4), fx._spot(60), grip(4), grip(60)))
+change(film / "film.json", lambda t: t["shots"][1]["effects"][0].update(at="nobody left"))
+try:
+    machine.Film(film).shot("102").arrange(.25)
+    said = ""
+except machine.Wrong as e:
+    said = str(e)
+ok("a hand that is not there is named", "neither a hand" in said, said)
+
 print("Print and join")
 film = new("print")
 call = lambda *a: subprocess.run([sys.executable, "-B", str(HERE / "night/night.py"), a[0], str(film), *a[1:]], capture_output=True, text=True)

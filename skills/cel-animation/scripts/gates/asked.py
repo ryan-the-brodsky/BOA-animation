@@ -8,18 +8,26 @@ from night import checks
 
 FAULT = {"stops", "missing", "jumps", "join", "gone", "posture", "hovers", "head", "chin", "ends", "empty", "edge", "covered", "horizon", "same", "body", "still", "rough", "approved"}      # the others are questions
 BACK = {**dict.fromkeys("join body hand mouth unfinished late still".split(), "motion"), **dict.fromkeys("stops missing rough approved ends".split(), "drawing"), **dict.fromkeys("edge grows horizon".split(), "place")}      # everything else is the camera or the staging: plan
-ORDER = "plan pose drawing motion place shot".split()
+ORDER = "plan pose drawing motion place shot sound".split()
 SIZE = .85, 1.18               # a head may differ so much from the form, as in board.py
 BUSY = .6, 2.5                 # GUESS: a listener whose body moves for more than this share of a line of at least so many seconds
 
 
+def _whose(q):
+    """The station that can repair a finding (weight, kind, picture, words)."""
+    return "sound" if "how it sounds" in q[3] else BACK.get(q[1], "plan")
+
+
 def _result(M, gate, key, found, pictures):
-    """found: [(weight, kind, picture, words)], the worst first"""
+    """found: [(weight, kind, picture, words)], the worst first. An order goes to one person: only what the same station can repair is said now, the rest comes up when that is done."""
+    top = max(q[0] for q in found)
+    mine = min((_whose(q) for q in found if q[0] == top), key=ORDER.index)
+    found = [q for q in found if _whose(q) == mine]
     found = sorted(found, key=lambda q: (-q[0], checks.WEIGHT.index(q[1]) if q[1] in checks.WEIGHT else 99))
     worst = [q for q in found if q[0] == found[0][0]]
     P = pictures(found[:4])
     return {"weight": found[0][0], "say": ". ".join(f"Picture {f}: {t}" for _, _, f, t in found[:4]) + (f". And {len(found) - 4} more: night.py check" if len(found) > 4 else ""), "numbers": {"kinds": sorted({q[1] for q in found})},
-            "picture": str(card(M.out / "looks" / f"{gate}-{key}.jpg", [p for p, _ in P], across=2, letters=[t for _, t in P])), "back": min((BACK.get(q[1], "plan") for q in worst), key=ORDER.index)}
+            "picture": str(card(M.out / "looks" / f"{gate}-{key}.jpg", [p for p, _ in P], across=2, letters=[t for _, t in P])), "back": mine}
 
 
 def _cuts(M):
@@ -46,7 +54,7 @@ def shots(M, P):
     for s in F.shots:
         if s.name not in want:
             continue
-        found = [(2 if q.kind in FAULT else 1, q.kind, q.frame, q.text) for q in checks.one_shot(F, s) + [q for q in pace if q.shot == s.name] if q.kind not in _meant(s) and not (q.kind == "missing" and ("no drawing of the" in q.text or "is not drawn yet" in q.text))]      # places, things and takes have gates of their own
+        found = [(2 if q.kind in FAULT else 1, q.kind, q.frame, q.text) for q in checks.one_shot(F, s) + [q for q in pace if q.shot == s.name] if q.kind not in _meant(s) and not (q.kind == "missing" and ("no drawing of the" in q.text or "is not drawn yet" in q.text or "is not recorded" in q.text))]      # places, things and takes have gates of their own
         found += [(w, k, f, t) for w, k, f, t in _promised(M, F, s, boards) if k not in _meant(s)]
         s.forget()
         if found:
