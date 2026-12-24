@@ -30,10 +30,10 @@ def turns(y):
     return out
 
 
-def spans(x, fps=FPS):
-    """[(first picture, last, flashes, share of the picture, light or red)]: every place where it is too much. x: small pictures, blue green red, 0 to 255; in pieces, so that a long film fits into the memory"""
+def spans(x, fps=FPS, start=0):
+    """[(first picture, last, flashes, share of the picture, light or red)]: every place where it is too much. x: small pictures, blue green red, 0 to 255; in pieces, so that a long film fits into the memory. start: the pictures before it are only the past"""
     out, span, n = [], round(fps), len(x)
-    for at in range(0, n, 1500):
+    for at in range(start, n, 1500):
         a = max(0, at - 2 * span); z = x[a:at + 1500].reshape(min(n, at + 1500) - a, -1, 3)[..., ::-1].astype(np.float32) / 255
         z = np.where(z <= .04045, z / 12.92, ((z + .055) / 1.055) ** 2.4)
         for name, y in (("light", z @ np.array([.2126, .7152, .0722], np.float32)), ("red", np.clip(z[..., 0] - z[..., 1:].max(-1), 0, 1))):

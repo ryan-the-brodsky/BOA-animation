@@ -115,20 +115,34 @@ def sheet(P, files, out):
         rows += [np.zeros_like(rows[0])] * (len(rows) % 2); cv2.imwrite(out, np.vstack([np.hstack(rows[i:i + 2]) for i in range(0, len(rows), 2)]), [1, 88])
 
 
+class Eye:
+    """Both faults, fed with every picture in order (480 x 270, grey)."""
+
+    def __init__(self):
+        self.light, self.paper, self.last = Light(), Paper(), None
+
+    def feed(self, i, x):
+        if self.last is not None:
+            j, y = self.last
+            if np.abs(x[::2, ::2].astype(np.int16) - y[::2, ::2]).max() < 3: return          # the same drawing once more
+            d = x.astype(np.float32) - y; self.light.step(i, d); self.paper.step(j, i, y, x, d)
+        self.last = (i, x)
+
+    def places(self):
+        """[places], each with name, first, last, n, level, most, box in 1920 x 1080"""
+        P = [dict(q, name='light') for q in self.light.places()] + [dict(q, name='paper') for q in self.paper.places()]
+        for q in P:
+            ys, xs = np.nonzero(q['map'] >= max(1, q['map'].max() / 2)); q['box'] = [int(k) * CELL * 4 for k in (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)]
+        return P
+
+
 def look(files):
-    """-> (pictures read, [places]), each with name, first, last, n, level, most, box in 1920 x 1080"""
-    light, paper, last, n = Light(), Paper(), None, 0
+    """-> (pictures read, [places])"""
+    eye, n = Eye(), 0
     for i, x in pictures(files):
         n += 1
-        if last is not None:
-            j, y = last
-            if np.abs(x[::2, ::2].astype(np.int16) - y[::2, ::2]).max() < 3: continue          # the same drawing once more
-            d = x.astype(np.float32) - y; light.step(i, d); paper.step(j, i, y, x, d)
-        last = (i, x)
-    P = [dict(q, name='light') for q in light.places()] + [dict(q, name='paper') for q in paper.places()]
-    for q in P:
-        ys, xs = np.nonzero(q['map'] >= max(1, q['map'].max() / 2)); q['box'] = [int(k) * CELL * 4 for k in (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)]
-    return n, P
+        eye.feed(i, x)
+    return n, eye.places()
 
 
 def main(words):
