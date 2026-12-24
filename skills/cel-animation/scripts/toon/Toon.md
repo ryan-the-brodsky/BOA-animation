@@ -100,7 +100,7 @@ def head(c, turn, nod, s, seed, hat="on"):
 | `shadow(c, spots, size, colour)` | what lies under the feet. Without it: a flat patch |
 | `STANDS`, `HEAD`, `FINGERS` | numbers: how tall (see below), how much of the body the drawn head is (.245), how many fingers without the thumb, for the swarm |
 
-**Clothes of your own:** a file in the folder of the film, for example `clothes.py`. Its first line is `from toon.figure import *`; then copy `plain`, `Tube` and `Shirt` into it, change them, and let `parts` call your `plain`. Each garment is a `Part`: `coat` is paint, `line` the brush, `seen` a line that is cut where a nearer form hides it, `fold` a fold. The top of `figure.py` says what each tool does. A helper must not be called like a file in `assets/kit` (`figure.py`, `hands.py`, `people.py` ...), nor lie in `people/`.
+**Clothes of your own:** a file in the folder of the film, for example `clothes.py`. Its first line is `from toon.figure import *`; then copy `plain`, `Tube` and `Shirt` into it, change them, and let `parts` call your `plain`. Each garment is a `Part`: `coat` is paint, `line` the brush, `seen` a line that is cut where a nearer form hides it, `fold` a fold. The top of `figure.py` says what each tool does. A thick collar lies over the shoulder, so cut its outline out of the sleeve; but ask `crosses(limb, collar)` first, or its ribs lie across an arm that is raised before the neck. A helper must not be called like a file in `assets/kit` (`figure.py`, `hands.py`, `people.py` ...), nor lie in `people/`.
 
 **Nothing may boil.** Every small irregularity comes from `seed` or `rig.seed`, one number for each person, never from the time or `random()`. Otherwise all lines tremble.
 

@@ -390,6 +390,57 @@ def _figure():
     check("neck() says where the head belongs and how it leans", abs(up["stand"]["tilt"]) < 12 and up["sits leaning"]["tilt"] - up["stand"]["tilt"] > 8 and abs(up["stand"]["k"] / r.k - 1) < .15, ", ".join(f"{n}: {v['tilt']:.0f} degrees" for n, v in up.items()))
 
 
+def collar():
+    """figure.crosses(): no rib of a thick collar lies on a sleeve that is raised before the neck, and a hanging arm looks as before."""
+    import copy
+
+    from toon import figure as F
+    from toon.sheet import place
+    R, clouds = rig.load(), style.S.wash
+    style.S.wash = 0
+
+    def raised(x, up):
+        """Somebody who stands and holds one elbow towards us before the neck, so many units higher than its root."""
+        r = copy.deepcopy(R["stand"])
+        s = 1 if x == "L" else -1
+        to = {n: r.P["neck01"] + r.unit * (np.array(xy) @ r.C[:2] + 70. * r.C[2]) for n, xy in ((f"lowerarm01.{x}", (6. * s, -up)), (f"wrist.{x}", (-75. * s, -up - 20.)))}
+        go = to[f"wrist.{x}"] - r.P[f"wrist.{x}"]
+        r.P.update({n: p + go for n, p in r.P.items() if n.startswith("finger") and n.endswith("." + x)}, **to)
+        return r
+
+    def red(r, ask):
+        """The person with a red collar, painted without a head. ask(limb, collar): may the sleeve stay whole? -> the picture, the shapes of both upper arms, what crosses() says"""
+        f = F.Figure(r, 0)
+        ring = np.vstack([f.ring(-3., 20.), f.ring(10., 17.)[::-1]])
+        arms = {x: F.Limb(f, f.P[f"upperarm01.{x}"], f.P[f"lowerarm01.{x}"]) for x in "LR"}
+
+        def draw(c):
+            place(c, r, 320, 320)
+            for n, d in F.plain(r):
+                c.save()
+                if n[:3] == "arm" and not ask(arms[n[3]], ring):
+                    c.clipPath(F.poly(ring), sk.ClipOp.kDifference, True)
+                n == "head" or d(c)
+                c.restore()
+                if n == "body":
+                    c.drawPath(F.poly(ring), sk.Paint(Color=0xffff0000))
+        return picture(draw), {x: F.hull(F.disc(a.a, 10, a.ka), F.disc(a.b, 10, a.kb)) for x, a in arms.items()}, {x: F.crosses(a, ring) for x, a in arms.items()}
+
+    def on_sleeve(r, x, ask):
+        """How many points of the collar shine through the upper arm."""
+        a, sleeves, says = red(r, ask)
+        inside = picture(lambda c: (place(c, r, 320, 320), c.drawPath(F.poly(sleeves[x]), sk.Paint(Color=0xff00ff00))))[..., 1] > 250
+        return int(((a[..., 0] > 240) & (a[..., 1] < 20) & inside).sum()), says
+    cut_always, rule = (lambda a, q: False), F.crosses
+    for x, up in (("L", 0.), ("R", 0.), ("R", 12.)):
+        (fault, _), (none, says) = on_sleeve(raised(x, up), x, cut_always), on_sleeve(raised(x, up), x, rule)
+        check(f"an arm raised before the neck ({x}, elbow {up:.0f} up): no rib of the collar on the sleeve", fault > 30 and none == 0 and says == {x: True, "LR".replace(x, ""): False}, f"{fault} points without the question, {none} with it")
+    down = [n for n in ("stand", "arms down", "walk 36", "points") if n in R]
+    same = {n: np.array_equal(red(R[n], cut_always)[0], red(R[n], rule)[0]) for n in down}
+    check("where the arms hang, nothing changes by a single point", len(down) > 2 and all(same.values()), same)
+    style.S.wash = clouds
+
+
 def piece():
     """one_piece.py: a whole person is called whole, and every planted fault is found."""
     import copy
@@ -570,7 +621,7 @@ def page():
     same_everywhere("the person of Toon.md", lambda c: (place(c, r, 320, 320), [d(c) for _, d in own["parts"](r, 3)]), w=320, h=320)
 
 
-PARTS = {"pen": pen, "queue": queue, "rig": _rig, "sheet": sheet, "poses": poses, "letters": letters, "gouache": gouache, "cloth": cloth, "brush": _things, "figure": _figure, "piece": piece, "order": order, "handcheck": handcheck, "page": page}
+PARTS = {"pen": pen, "queue": queue, "rig": _rig, "sheet": sheet, "poses": poses, "letters": letters, "gouache": gouache, "cloth": cloth, "brush": _things, "figure": _figure, "collar": collar, "piece": piece, "order": order, "handcheck": handcheck, "page": page}
 
 
 def main(names):

@@ -11,6 +11,7 @@
     a = figure.Limb(f, f.P["upperarm01.L"], f.P["lowerarm01.L"])      a piece of arm or leg. a.pt(.5, 12, 1): half way along, 12 units beside it. a.arc(.9, 12): the ring of a cuff there
     figure.bow(a, b, ...)                            the outline round an elbow or a knee: a corner on the outer side, one line that turns on the inner side
     figure.run(p, q, r, hard=(1,))                   one pulled line through a few decided points
+    figure.crosses(limb, collar)                     does this upper arm pass before the collar, or does its shoulder grow out from under it?
     class Sleeve(figure.Part): ...                   one layer of the drawing. self.coat: paint. self.line: a line of the brush. self.seen: a line that is cut where a nearer form hides it.
                                                      self.fold, self.dab, self.dry: a fold, a light, a nearly dry brush
 
@@ -507,6 +508,20 @@ def bridge(a, b, r):
     (d1, x1), (d2, x2) = dark_edge(a.n), dark_edge(b.n)
     m, n = a.n * d1, b.n * d2
     return a.b + unit(m + n) * (x1 + x2) / 2 * r * a.kb if float(m @ n) > .2 else None
+
+
+def crosses(limb, collar, ra=17., rb=16.):
+    """Does this upper arm pass before the collar, or does its shoulder grow out from under it? A thick collar lies over the shoulder, so its outline is cut out of a sleeve that is painted after the body.
+    But not out of an arm that is raised before the neck, or the ribs of the collar lie across the sleeve:
+        if not figure.crosses(limb, collar): c.clipPath(figure.poly(collar), sk.ClipOp.kDifference, True)
+    Yes, when the arm comes towards us, most of what it covers of the collar lies under the half next to the elbow, and the elbow is no lower than the edge of the collar. That a shoulder is nearer to us
+    than the collar does not count: there the collar stays whole. collar: its outline in the picture. ra, rb: half the width of the sleeve at shoulder and elbow."""
+    f, collar = limb.f, np.asarray(collar, float)
+    if float(f.way(limb.B - limb.A)[2]) < 34 * f.r.unit or limb.b[1] - collar[:, 1].max() > 12 * f.k:
+        return False
+    sleeve = [hull(disc(p, r, k), disc(limb.b, rb, limb.kb)) for p, r, k in ((limb.a, ra, limb.ka), (lerp(limb.a, limb.b, .5), (ra + rb) / 2, limb.k(.5)))]
+    whole, half = (sum(abs(area(q)) for q in outlines(sk.Op(poly(collar), poly(p), sk.PathOp.kIntersect_PathOp) or sk.Path())) for p in sleeve)
+    return whole > 0 and half > .5 * whole
 
 
 class Part:
