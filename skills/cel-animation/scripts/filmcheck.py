@@ -20,6 +20,7 @@
   filmcheck.py same    FILE PART [PART ...]
   filmcheck.py changed OLD NEW [SHOTS.csv] OUT.csv OUT.jpg [top=24 from=N to=N offset=0]
   filmcheck.py blind   SOURCE OUTDIR FRAMES [w= box=x,y,w,h key=FILE.csv shuffle=yes]
+  filmcheck.py first   SOURCE OUTDIR [words=FILM.srt|WORDS.csv about="scene 3 of 7" ask=MINE.txt shots=LIST.csv every=N from=N to=N w=470 cols=4 rows=5 key=FILE.md]
 
 SOURCE  a movie file, or a folder of numbered pictures (0001.png ...). Folders count as 24 pictures a second; say fps=25 if not.
 FRAMES  numbers and ranges, e.g.  120 130-160 200-400/10   (a-b/step, last one included)  or  all
@@ -1660,6 +1661,18 @@ def holds(args):
 
 
 # ------------------------------------------------------------------ the voices
+def read_lines(path):
+    """[(first, stop, text)] from a csv with the columns first,stop and, if you like, text."""
+    with open(path, newline="", encoding="utf-8-sig") as h:
+        rows = list(csv.DictReader(h))
+    if not rows or not {"first", "stop"} <= {(k or "").strip().lower() for k in rows[0]}:
+        stop(f"'{path}' needs the columns first,stop and, if you like, text.")
+    try:
+        return [(int(q["first"]), int(q["stop"]), (q.get("text") or "").strip()) for q in ({(k or "").strip().lower(): v for k, v in w.items()} for w in rows)]
+    except (TypeError, ValueError):
+        stop(f"in '{path}' first and stop have to be whole numbers.")
+
+
 def accents(args):
     """On which frames is a voice loudest? A body that answers a word has to be there on that frame."""
     pos, opt = options(args, ("fps", "from", "to"))
@@ -1682,14 +1695,7 @@ def accents(args):
     if len(pos) == 3 and not known:
         stop(f"there is no file '{pos[1]}'.")
     if known:
-        with open(pos[1], newline="", encoding="utf-8-sig") as h:
-            rows = list(csv.DictReader(h))
-        if not rows or not {"first", "stop"} <= {(k or "").strip().lower() for k in rows[0]}:
-            stop(f"'{pos[1]}' needs the columns first,stop and, if you like, text.")
-        try:
-            L = [(int(q["first"]), int(q["stop"]), (q.get("text") or "").strip()) for q in ({(k or "").strip().lower(): v for k, v in w.items()} for w in rows)]
-        except (TypeError, ValueError):
-            stop(f"in '{pos[1]}' first and stop have to be whole numbers.")
+        L = read_lines(pos[1])
     else:                                                                                   # stretches of speech between pauses of a third of a second
         loud = s > max(np.percentile(s, 95) - 26, -58)
         L, gap = [], round(fps / 3)
@@ -1951,19 +1957,33 @@ def changed(args):
 NEUTRAL = re.compile(r"(set|pictures|images|batch|group|folder)?[-_ ]?(\d{1,3}|[a-z])?")
 
 
+def key_beside(out, opt, ending):
+    """A folder that tells the reader nothing, and the place of the key outside it."""
+    if not NEUTRAL.fullmatch(out.name.lower()):
+        stop(f"the folder name '{out.name}' could tell the reader something. Call it set-1, set-2 and so on.")
+    if out.exists() and any(out.iterdir()):
+        stop(f"the folder '{out.name}' is not empty. Take a new one, so that old pictures do not mix in.")
+    key = Path(opt["key"]).resolve() if "key" in opt else out.parent / f"KEEP-AWAY-{out.name}{ending}"
+    if out == key.parent or out in key.parents:
+        stop("the key must not be inside the folder that the reader gets.")
+    return key
+
+
+def names_film(src, out):
+    """What to say if the path to the folder gives the film away."""
+    plain = "film films movie movies video videos frames pictures images final master render renders output export deliverables release parts folder scene scenes shot shots clip the and with from".split()
+    words = {x for x in re.findall(r"[a-z]{4,}", (src.path.stem + " " + src.path.resolve().parent.name).lower()) if x not in plain}
+    leak = [p.name for p in out.parents if any(x in p.name.lower() for x in words)]
+    return [f"the path to the folder names the film ('{leak[0]}'). Copy the folder to a place with a neutral path before you hand it over"] if leak else []
+
+
 def blind(args):
     pos, opt = options(args, ("w", "box", "key", "shuffle", "fps"))
     if len(pos) < 3:
         stop("blind needs: SOURCE OUTDIR FRAMES")
     src, out, box = Source(pos[0], opt.get("fps")), Path(pos[1]).resolve(), get_box(opt)
     src.check_box(box)
-    if not NEUTRAL.fullmatch(out.name.lower()):
-        stop(f"the folder name '{out.name}' could tell the reader something. Call it set-1, set-2 and so on.")
-    if out.exists() and any(out.iterdir()):
-        stop(f"the folder '{out.name}' is not empty. Take a new one, so that old pictures do not mix in.")
-    key = Path(opt["key"]).resolve() if "key" in opt else out.parent / f"KEEP-AWAY-{out.name}.csv"
-    if out == key.parent or out in key.parents:
-        stop("the key must not be inside the folder that the reader gets.")
+    key = key_beside(out, opt, ".csv")
     F = frames_of(pos[2:], src)
     if len(F) > 200:
         stop(f"that would be {len(F)} pictures. At most 200.")
@@ -1982,16 +2002,156 @@ def blind(args):
         for i, f in enumerate(F):
             write(out / f"{i + 1}.jpg", got[f])
             c.writerow([f"{i + 1}.jpg", f, clock(src, f), src.path.name])
-    plain = "film films movie movies video videos frames pictures images final master render renders output export deliverables release parts folder scene scenes shot shots clip the and with from".split()
-    words = {x for x in re.findall(r"[a-z]{4,}", (src.path.stem + " " + src.path.resolve().parent.name).lower()) if x not in plain}
-    leak = [p.name for p in out.parents if any(x in p.name.lower() for x in words)]
-    rows = [f"the key is {key}. The reader must not see it."]
-    if leak:
-        rows.append(f"the path to the folder names the film ('{leak[0]}'). Copy the folder to a place with a neutral path before you hand it over")
+    leak = names_film(src, out)
+    rows = [f"the key is {key}. The reader must not see it.", *leak]
     if gone:
         rows.append(f"these frames do not exist: {brief(gone)}")
     return tell(leak or gone, f"{len(F)} pictures, 1.jpg to {len(F)}.jpg, in {out}." , rows,
                 "whether a picture gives itself away: a title, a caption or a sign inside it. Open every picture once. The reader also sees the path of the folder; if it names the film or the question, copy the folder elsewhere. Ask the reader open questions, for example: whose hands are these?", src)
+
+
+# ------------------------------------------------------------------ somebody who has never seen the film
+ASK = """# You are seeing this film for the first time
+
+You know nothing about it.{about} Read nothing but this page and the picture pages below: no notes, no script, no code, no other file, also none that lies in the same folder.
+
+The film in still pictures, {rate}, each with a plain number and its time{words}. Look at them in order and large:
+
+{pages}
+
+Do not go back to change an answer.
+
+Then write into {answer} (if that file is there already, do not open it: take answer-b.md, then answer-c.md). First line: how many picture pages there are, how many of them you have looked at, and what you had heard or read about this film before.
+
+{questions}
+
+Be exact. A polite answer is of no use. Do not suggest repairs. Your last message: what happens, where you were lost, where you were bored and what looked wrong, in short.
+"""
+STORY = "What happens, in six sentences, as you would tell a friend."
+ALWAYS = ["Every moment where you were lost or had to guess, with the number of the picture.",
+          "The best moment, and why. Whatever went by too fast.",
+          "Stretches where you would have looked at your phone, with numbers.",
+          "Anything that looks like a mistake in the drawing, with the number of the picture. If you think it is meant, say so. Look at hands, arms, necks, and at who stands in front of whom. And: what is whole again that was broken, or back again that was gone?"]
+KEY = """# Key to {name}. For the maker, never for the reader
+
+**Fill in the first three lists before you read an answer.** Afterwards you will believe that you meant what the reader saw.
+
+Must have arrived, the most important first (three or four points, no more):
+
+1.
+
+Would be bad (a wrong story that somebody could read out of these pictures):
+
+-
+
+May be missed (small things for the second time):
+
+-
+
+Cannot arrive: a movement, a noise, the tone of a voice. The reader has still pictures.
+
+| pictures | frames | time | {what} |
+|---|---|---|---|
+{rows}
+
+When the answer is there: a point of the first list that has not arrived is a fault of the film, not of the reader. Change the picture, never the question. Then ask somebody new: this reader is no longer a stranger.
+"""
+
+
+def heard(path, src):
+    """[(first, stop, word)] in pictures. From an .srt or .vtt file, from a csv (first,stop,text), else from the captions inside the movie. The words of a whole line are spread over it by their length."""
+    if path and Path(path).suffix.lower() == ".csv":
+        if not Path(path).is_file():
+            stop(f"there is no file '{path}'.")
+        L = read_lines(path)
+    elif path or src.kind == "movie":
+        import screening
+        L = [(a * float(src.fps), b * float(src.fps), re.sub(r"<[^>]*>", "", t)) for a, b, t in screening.get_captions(src, path)]
+    else:
+        L = []
+    out = []
+    for a, b, text in L:
+        ws, at = text.split(), a
+        for w in ws:
+            e = at + (b - a) * (len(w) + 1) / sum(len(x) + 1 for x in ws)
+            out.append((at, e, w))
+            at = e
+    return out
+
+
+def captioned(im, number, time, words, tall=30):
+    """The picture, and below it its number, its time and the words that are heard."""
+    h, w = im.shape[:2]
+    out = np.full((h + tall, w, 3), DARK, np.uint8)
+    out[:h] = im
+    try:
+        import skia as sk                                      # letters of every language
+    except ImportError:
+        for x, t, c in ((4, f"{number}  {time}", (170, 160, 165)), (112, words, (225, 245, 255))):
+            cv2.putText(out, t.encode("ascii", "replace").decode()[:max(1, (w - x) // 10)], (x, h + 21), 0, .5, c, 1, cv2.LINE_AA)
+        return out
+    strip = sk.Surface(w, tall)
+    c = strip.getCanvas()
+    c.clear(0xff141014)
+    face = sk.Typeface("Helvetica", sk.FontStyle.Bold())
+    odd = next((x for x in words if not x.isspace() and not face.unicharToGlyph(ord(x))), "")
+    face = odd and sk.FontMgr().matchFamilyStyleCharacter("", sk.FontStyle.Bold(), [], ord(odd)) or face
+    font, ink = sk.Font(face, 17), sk.Paint(Color=0xfffff6e0, AntiAlias=True)
+    font.setSize(min(17., 17. * (w - 104) / max(1., font.measureText(words))))
+    c.drawString(f"{number}   {time}", 4, 20, sk.Font(sk.Typeface("Helvetica"), 14), sk.Paint(Color=0xffa9a3b5, AntiAlias=True))
+    c.drawString(words, 98, 21, font, ink)
+    out[h:] = strip.toarray(colorType=sk.kBGRA_8888_ColorType)[:, :, :3]
+    return out
+
+
+def first(args):
+    """The film as pages for somebody who has never seen it, a page of questions, and a key that its maker fills in before."""
+    pos, opt = options(args, ("words", "about", "ask", "shots", "every", "from", "to", "w", "cols", "rows", "key", "fps"))
+    if len(pos) != 2:
+        stop("first needs: SOURCE OUTDIR")
+    src, out = Source(pos[0], opt.get("fps")), Path(pos[1]).resolve()
+    key = key_beside(out, opt, ".md")
+    every, cols, rows = number(opt, "every", max(1, round(float(src.fps) / 2)), int), number(opt, "cols", 4, int), number(opt, "rows", 5, int)
+    if min(every, cols, rows) < 1:
+        stop("every=, cols= and rows= have to be 1 or more.")
+    a, b = number(opt, "from", src.numbers[0], int), number(opt, "to", src.numbers[-1], int)
+    F = [f for f in src.numbers if a <= f <= b][::every]
+    if not F:
+        stop(f"there is no picture from {a} to {b}. The film has {src.numbers[0]} to {src.numbers[-1]}.")
+    if len(F) > 900:
+        stop(f"that would be {len(F)} pictures, more than anybody reads with care. Take one part of the film at a time with from= and to=, or fewer pictures with every={every * 2}.")
+    mine = []
+    if "ask" in opt:
+        if not Path(opt["ask"]).is_file():
+            stop(f"there is no file '{opt['ask']}' with your own questions.")
+        mine = [re.sub(r"^\s*(?:[-*]|\d+[.)])\s*", "", q).strip() for q in Path(opt["ask"]).read_text(encoding="utf-8-sig").splitlines() if q.strip()]
+        if len(mine) > 4:
+            stop(f"{len(mine)} questions of your own. At most four: every question tells the reader something about the film.")
+    shots_ = read_shots(opt["shots"], src) if "shots" in opt else []
+    said, w = heard(opt.get("words"), src), number(opt, "w", 470, int)
+    got = src.grab(F, w)
+    F = [f for f in F if f in got]
+    for d in (out, key.parent):
+        d.mkdir(parents=True, exist_ok=True)
+    told = lambda i, f: " ".join(x for p, q, x in said if (p >= f or not i and q > f) and p < f + every)      # every word once, under the picture on which it begins
+    cells = [captioned(got[f], i + 1, clock(src, f), told(i, f)) for i, f in enumerate(F)]
+    n = cols * rows
+    many = -(-len(cells) // n)
+    P = [out / f"page-{i + 1:0{len(str(many))}d}.jpg" for i in range(many)]
+    for i, p in enumerate(P):
+        write(p, tiles(cells[i * n:i * n + n], cols))
+    about = opt.get("about", "").strip().rstrip(".")
+    rate = float(src.fps) / every
+    Q = [STORY, *mine, *ALWAYS]
+    (out / "ask.md").write_text(ASK.format(about=f" It is {about}." if about else "", rate="two for each second" if abs(rate - 2) < .1 else f"one every {1 / rate:.2g} seconds" if rate < 1 else f"{rate:.2g} for each second",
+                                           words=" and the words that begin in that moment" if said else ". What is said in it is not written there", pages="\n".join(f"- {p}" for p in P), answer=out / "answer.md",
+                                           questions="\n".join(f"{i + 1}. {q}" for i, q in enumerate(Q))), encoding="utf-8")
+    parts = [(name, [i for i, f in enumerate(F) if p <= f < q]) for p, q, name in shots_] or [(p.name, list(range(i * n, min(len(F), i * n + n)))) for i, p in enumerate(P)]
+    key.write_text(KEY.format(name=out.name, what="shot" if shots_ else "page", rows="\n".join(f"| {i[0] + 1} to {i[-1] + 1} | {F[i[0]]} to {F[i[-1]]} | {clock(src, F[i[0]])} | {name} |" for name, i in parts if i)), encoding="utf-8")
+    leak = names_film(src, out)
+    return tell(leak, f"{len(F)} pictures on {files(P)}, {'with the words' if said else 'without any words'}, and the questions in {out / 'ask.md'}.",
+                [f"fill in {key} now, before anybody answers. The reader must not see it", f'give the reader only this sentence: "Read {out / "ask.md"} and do exactly what it says."', *leak],
+                "whether your reader is a stranger. An agent that is started inside the project has often read its notes before the first picture: start it somewhere else, or ask another maker. And nobody has seen the film move.", src)
 
 
 # ------------------------------------------------------------------ the first look at a film: everything at once
@@ -2128,7 +2288,7 @@ def everything(args):
     return 1
 
 
-COMMANDS = dict(all=everything, sheet=sheet, drawings=drawings, pair=pair, shots=shots, joins=joins, pops=pops, steps=steps, slides=slides, stiff=stiff, life=life, flicker=flicker, holds=holds, accents=accents, movie=movie, same=same, changed=changed, blind=blind)
+COMMANDS = dict(all=everything, sheet=sheet, drawings=drawings, pair=pair, shots=shots, joins=joins, pops=pops, steps=steps, slides=slides, stiff=stiff, life=life, flicker=flicker, holds=holds, accents=accents, movie=movie, same=same, changed=changed, blind=blind, first=first)
 
 
 def main(argv):

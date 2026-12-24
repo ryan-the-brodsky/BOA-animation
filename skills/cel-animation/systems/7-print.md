@@ -30,7 +30,7 @@ Nearly every fault of our films was found in a picture, none in a program. So fo
 
 Whoever made it no longer sees it. "Better than before" passes nothing.
 
-- **The stranger** gets the pictures and no explanation, and tells what happens. What the stranger gets wrong is your list of work.
+- **The stranger** gets the pictures and no explanation, and tells what happens (`filmcheck.py first`). What the stranger gets wrong is your list of work.
 - **Two critics** of different make: one gets nine small pictures, one gets one large picture at a time. Two of the same model overlook the same things. One reader finds a little more than half.
 - Ask narrow questions with a form (whose hand? what is ahead?). "Is it good?" gets "yes".
 - `reading.py` makes pages and pictures. `critics.py` knows several makers and a budget. Nobody else around? Read it again yourself an hour later from the pictures alone, and say so in the report.

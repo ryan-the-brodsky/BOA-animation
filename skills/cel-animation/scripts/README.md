@@ -52,6 +52,7 @@ These read only finished pictures and sound, so it does not matter which program
 | `filmcheck.py joins SOURCE SHOTS.csv OUT.jpg` | Last and first picture round every cut |
 | `filmcheck.py movie FILE [frames= size= loud= peak= …]` | Is the finished file whole, and what it should be? |
 | `filmcheck.py blind SOURCE OUTDIR FRAMES` | Pictures for a reader who must know nothing, and a key that is kept away from them |
+| `filmcheck.py first SOURCE OUTDIR [words=FILE about=TEXT ask=MINE.txt]` | A rough scene for somebody who has never seen it: pages with two pictures a second and the words under them, a page of questions, and a key that you fill in before (`references/checking.md`, "The first viewer") |
 | `filmcheck.py flicker SOURCE [SHOTS.csv]` | Dangerous flashes, light that goes up and down, lines that tremble |
 | `filmcheck.py holds SOURCE [SHOTS.csv] [min=2]` | Long stretches in which nothing moves |
 | `flashtest.py FILM [FILM ...]` | Flashes that can harm people with photosensitive epilepsy: more than three a second over a quarter of the picture. For every film with blows, lightning or alarms |
@@ -84,6 +85,8 @@ These read only finished pictures and sound, so it does not matter which program
 `filmcheck.py` without words lists every option. A one-minute film takes 15 to 25 seconds for each command, a 20-minute film two to four minutes.
 
 ## The order for a new version
+
+Before the fine drawings: `first`, scene by scene, from the rough print. What a first viewer does not understand is cheapest to change now.
 
 1. `shots`, then `joins`. Open the sheet and look at every pair.
 2. `pops`. Open the sheet. For each row say "meant" or "fault", with the frame number. Then `steps`, the same way: first the rows that say `is gone`, `is suddenly there` or `is the same drawing mirrored`, then the strongest others.
