@@ -177,18 +177,39 @@ def listener(home):
     return c, ""
 
 
+SIGNALS = ("whistle", "knocking", "hum", "hiss")               # none of them stands in a transcript
+TRIES = 3                                                      # so often a sound is sent again to somebody who did not hear it
+
+
+def signal(name):
+    """Which signal goes in front of this sound, and what it sounds like. Whoever names it has heard the file."""
+    import numpy as np
+    k, t = sum(map(ord, name)) % 4, np.arange(int(1.3 * 48000)) / 48000
+    r = np.random.default_rng(1).standard_normal(len(t))
+    y = (np.sin(2 * np.pi * np.cumsum(900 + 700 * t) / 48000), sum(np.where((t > a) & (t < a + .12), r * np.exp(-(t - a) * 60), 0) for a in (.05, .35, .65, .95)), np.sin(2 * np.pi * 110 * t) + .5 * np.sin(2 * np.pi * 220 * t), r * .6)[k]
+    return SIGNALS[k], y / abs(y).max() * .35
+
+
 def as_clip(sound, folder, least=9.):
-    """A sound as a video with a test picture, repeated until it is long enough. Measured with one maker's model: of a .wav and of every clip under about four seconds it got a transcript and heard nothing; the same eight sentences,
-    said again and again for nine seconds, it heard: a man or a woman, 8 of 8."""
-    out, n = Path(folder) / f"{Path(sound).stem}.mp4", fc.length(sound) if hasattr(fc, "length") else float(subprocess.run([fc.FP, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(sound)], capture_output=True, text=True).stdout or 1)
-    turns = max(1, int(-(-least // (n + 1))))
-    subprocess.run([fc.FF, "-nostdin", "-v", "error", "-y", "-i", str(sound), "-f", "lavfi", "-i", "testsrc2=s=640x360:r=12", "-filter_complex", f"[0:a]aformat=sample_rates=48000:channel_layouts=stereo,apad=pad_dur=1,aloop=loop={turns - 1}:size={int((n + 1) * 48000)}[a]",
-                    "-map", "1:v", "-map", "[a]", "-t", f"{turns * (n + 1):.2f}", "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", str(out)], check=True)
+    """A sound as a video with a test picture: first a signal, then the sound, repeated until it is long enough. Measured with one maker's model: of a .wav and of clips under about four seconds it got a transcript and heard nothing, of others only
+    sometimes; that is why the signal is there. The same eight sentences, said again and again, it heard: a man or a woman, 8 of 8."""
+    import wave
+
+    import numpy as np
+    out, w = Path(folder) / f"{Path(sound).stem}.mp4", Path(folder) / f"{Path(sound).stem}.wav"
+    raw = subprocess.run([fc.FF, "-nostdin", "-v", "error", "-i", str(sound), "-f", "f32le", "-ac", "2", "-ar", "48000", "-"], capture_output=True, check=True).stdout
+    y, pause = np.frombuffer(raw, "<f4").reshape(-1, 2), np.zeros((48000, 2), "f4")
+    turns = max(1, int(-(-least * 48000 // (len(y) + 48000))))
+    y = np.concatenate([np.repeat(signal(out.stem)[1].astype("f4")[:, None], 2, 1), pause[:24000], *[x for _ in range(turns) for x in (y, pause)]])
+    with wave.open(str(w), "wb") as h:
+        h.setnchannels(2), h.setsampwidth(2), h.setframerate(48000), h.writeframes((np.clip(y, -1, 1) * 32767).astype("<i2").tobytes())
+    subprocess.run([fc.FF, "-nostdin", "-v", "error", "-y", "-i", str(w), "-f", "lavfi", "-i", "testsrc2=s=640x360:r=12", "-map", "1:v", "-map", "0:a", "-shortest", "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", str(out)], check=True)
+    w.unlink()
     return out
 
 
 def listen(home, d, left):
-    """Sends pages of questions with their sounds, one after the other, and writes the answers where cards.py looks for them."""
+    """Sends pages of questions with their sounds, one after the other, and writes the answers where cards.py looks for them. An answer counts only if it names the signal in front of the sound."""
     c, why = listener(home)
     if c is None:
         print(f"   nothing was sent: {why}")
@@ -198,22 +219,36 @@ def listen(home, d, left):
     for name, cards in left:
         w = d / "ears" / name
         w.mkdir(parents=True, exist_ok=True)
-        page, files = (d / "ears" / f"{name}.md").read_text(encoding="utf-8"), []
+        page, clips, got = (d / "ears" / f"{name}.md").read_text(encoding="utf-8"), {}, {}
         for q in cards:
-            files.append(as_clip(q["file"], w))
-            page = page.replace(str(q["file"]), files[-1].name).replace(Path(q["file"]).name, files[-1].name)
-        (w / "sent.txt").write_text("The files lie in the folder you are in. Each one is a video with a test picture: only its SOUND matters. A short sound is repeated several times, with a second of silence between. Open each file by itself with your read_file tool and VideoOptions ContentLayers audio, and listen. Decide by the sound. Open nothing else, change no file.\n\n" + page, encoding="utf-8")
-        text, why = cr.call(c, w / "sent.txt", files, w, w / "raw.txt", 60 * c.get("minutes", 10))
-        m = re.search(r"\{.*\}", text, re.S)
-        try:
-            a = json.loads(m[0]) if m else None
-        except ValueError:
-            a = None
-        if isinstance(a, dict) and set(a) & {q["id"] for q in cards}:
-            (d / "answers" / f"{name}.json").write_text(json.dumps(a), encoding="utf-8")
-        else:
+            clips[q["id"]] = as_clip(q["file"], w)
+            page = page.replace(str(q["file"]), clips[q["id"]].name).replace(Path(q["file"]).name, clips[q["id"]].name)
+        head, *lines = re.split(r"\n(?=- )", page.partition("## Files")[2])
+        for turn in range(TRIES):
+            open_ = [q["id"] for q in cards if q["id"] not in got]
+            if not open_:
+                break
+            (w / "sent.txt").write_text(f"The files lie in the folder you are in. Each one is a video with a test picture: only its SOUND matters. It begins with a signal: {', '.join(SIGNALS[:-1])} or {SIGNALS[-1]}. Then comes the sound itself, a short one several times "
+                                        "with a second of silence between. Open each file by itself with your read_file tool and VideoOptions ContentLayers audio, and listen. Begin what you hear with the one word for the signal: it proves that you heard the file, for no transcript contains it. "
+                                        "You did not hear the signal? Then open the file once more; still nothing: write \"nothing\" in its place. The signal does not belong to what is asked. Open nothing else, change no file.\n\n"
+                                        + page.partition("## Files")[0] + "## Files" + head + "".join("\n" + x for x in lines if x[2:].partition(":")[0] in open_) + "\n", encoding="utf-8")
+            text, why = cr.call(c, w / "sent.txt", [clips[k] for k in open_], w, w / "raw.txt", 60 * c.get("minutes", 10))
+            m = re.search(r"\{.*\}", text, re.S)
+            try:
+                a = json.loads(m[0]) if m else {}
+            except ValueError:
+                a = {}
+            for k in open_:
+                v = a.get(k) if isinstance(a, dict) else None
+                if isinstance(v, list) and len(v) > 1 and str(v[0]).lower().lstrip(' "a').startswith(signal(clips[k].stem)[0][:4]):
+                    got[k] = [re.sub(r"^\W*\w+\W*", "", str(v[0])) or str(v[0]), *v[1:]]
+            if cr.REFUSED.search(f"{why} {text[-3000:]}"):
+                break
+        if got:
+            (d / "answers" / f"{name}.json").write_text(json.dumps(got), encoding="utf-8")
+        if len(got) < len(cards):
             bad += 1
-            print(f"   {name}: NO ANSWER. {why or ' '.join(text.split())[-160:]}")
+            print(f"   {name}: {len(cards) - len(got)} of {len(cards)} sounds were not heard" + (f". {why}" if why else ""))
     return int(bool(bad))
 
 

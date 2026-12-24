@@ -162,8 +162,19 @@ for f in (home / "out").glob("*.mp4"):
     f.unlink()
 m = film()
 about = json.loads((home / "about.json").read_text())
-sent = []
-outside.cr.call = lambda c, page, files, folder, out, seconds: (sent.append((c["name"], page.read_text(), [f.name for f in files])), "")[1:] and (json.dumps({i: ["a voice", *("A" * 1)] for i in __import__("re").findall(r"^- (\S+): ", page.read_text(), __import__("re").M)}), "")
+sent, deaf = [], [0]
+
+
+def listener_(c, page, files, folder, out, seconds):
+    """Plays the listener: hears the signal in front of every sound, but in its first `deaf` answers it got only a transcript."""
+    import re
+    sent.append((c["name"], page.read_text(), [Path(f).name for f in files]))
+    hears = deaf[0] <= 0
+    deaf[0] -= 1
+    return json.dumps({i: [(outside.signal(f[:-4])[0] if hears else "nothing") + ": a voice", "A"] for i, f in re.findall(r"^- (\S+): (\S+\.mp4)", page.read_text(), re.M)}), ""
+
+
+outside.cr.call = listener_
 cards.make(home, ["only=speaks"])
 code = cards.run(home, [])
 ok("nothing is sent without a yes, and a page for a person is written", code == 1 and not sent and (home / "out/line/ask/listen.html").exists() and "ears" not in about)
@@ -182,7 +193,9 @@ C = {c["key"]: c for c in stands_where.cards(m, m.pieces("line"), work)}
 y = ears.load(C["103-ann-1"]["file"])
 ok("where somebody stands: the street at night is outdoors, and one hears it round the line", all(c["choices"]["where"][0].startswith("outdoors") for c in C.values()) and -60 < sound.lufs(ears.energy(y[:RATE // 2], RATE // 2)) < -28, C)
 ok("no name in the name of a file", not any(w in Path(c["file"]).name for c in C.values() for w in ("ann", "ben", "stand")))
-(work / "a.json").write_text(json.dumps({n: {i: ["", "A"] for i in q} for n, q in P.items()}))
+by, form = {c["id"]: c for c in json.loads((home / "out/line/ask/book.json").read_text())["speaks"].values()}, cards.forms()["speaks"]
+true = lambda i: next(chr(65 + n) for n, a in enumerate(cards.answers_of(form, by[i], form["ask"][0])) if a[1] == 0)      # a person who is right for every second sound, and hears a child in the others
+(work / "a.json").write_text(json.dumps({n: {i: ["", true(i) if k % 2 else next(chr(65 + m) for m, a in enumerate(cards.answers_of(form, by[i], form["ask"][0])) if a[0].startswith("a boy"))] for k, i in enumerate(q)} for n, q in P.items()}))
 cards.listened(home, work / "a.json")
 R = cards.judge(home, quiet=True)["speaks"]
 ok("the answers of a person are taken and judged", len(R) == 8 and any(r["ok"] for r in R.values()) and any(r["ok"] is None or r["weight"] for r in R.values()), R)
@@ -196,6 +209,7 @@ shutil.copy(home / "sounds" / "ann-0.wav", home / "sounds" / "takes" / "ann-0.b.
 cards.make(home, ["only=clearer"])
 cards.run(home, [])
 ok("with a yes it goes to the one who is named, with its sounds", bool(sent) and all(q[0] == "gemini" for q in sent) and all(str(f).endswith(".mp4") for q in sent for f in q[2]), sent)       # as clips: of a .wav a model may read only a transcript
+ok("the signal is told to the listener, and it is taken out of what he heard", "whistle, knocking, hum or hiss" in sent[-1][1] and all(v["sees"] == "a voice" for c in json.loads((home / "out/line/ask/book.json").read_text())["clearer"].values() for v in c["seen"]), sent[-1][1][:600])
 B = json.loads((home / "out/line/ask/book.json").read_text())["clearer"]
 for c in B.values():                                           # one who always takes the first
     A = [a[0] for a in cards.answers_of(cards.forms()["clearer"], c, cards.forms()["clearer"]["ask"][0])]

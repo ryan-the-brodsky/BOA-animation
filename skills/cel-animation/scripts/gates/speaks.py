@@ -6,18 +6,17 @@ WHO = ["a boy or a girl, about ten", "a young woman", "a grown woman", "an old w
 
 
 def right(one):
-    """The number in WHO, and what else counts as right: nobody hears whether somebody is 38 or 42."""
+    """The numbers in WHO that are right. Nobody hears whether somebody is 38 or 42: at the borders both sides count."""
     age, k = one["age"], 1 if one.get("sex") == "f" else 4
     if age < 13:
-        return 0, set()
-    n = k + (0 if age < 28 else 1 if age < 62 else 2)
-    return n, {k + (age >= 20)} | ({k + 1} if age < 40 else set()) | ({k + 2} if age >= 52 else set())
+        return {0}
+    return ({k} if age < 42 else set()) | ({k + 1} if age >= 24 else set()) | ({k + 2} if age >= 52 else set())
 
 
 def card(key, shot, file, one, seconds=1.):
-    n, near = right(one)
-    others = [w for i, w in enumerate(WHO) if i != n and i not in near]      # a neighbour that could be right as well is no wrong answer: it is left away
-    return {"key": key, "shot": shot, "file": file, "seconds": seconds, "choices": {"who": [WHO[n], *others]}, "right": {"who": 0}, "tell": {"who": f"The person is {WHO[n]}: take another voice"}}
+    n = right(one)
+    true = " or ".join(WHO[i] for i in sorted(n))
+    return {"key": key, "shot": shot, "file": file, "seconds": seconds, "choices": {"who": [true, *(w for i, w in enumerate(WHO) if i not in n)]}, "right": {"who": 0}, "tell": {"who": f"The person is {true}: take another voice"}}
 
 
 def cards(m, P, d):

@@ -130,15 +130,16 @@ def page(d, name, form, mine):
     (d / ("ears" if ear else "tasks") / f"{name}.md").write_text("\n".join(T) + "\n", encoding="utf-8")
 
 
-COURT = [("it is so, and somebody who simply watches the film stumbles over it", 2), ("it is so, but it is meant, or usual in films: a joke, a mirror, twins, a picture that wipes or closes, another place or another time, something that the words explain", 0),
-         ("it is not so: one sees something else", 0), ("nobody can tell from this picture", 1)]
+COURT = [("it is so", 2), ("it was meant that way, but only somebody who has read the lines below knows it: in the picture itself one does not see it", 2),
+         ("it is so, and everybody sees at once in the picture why: a mirror, twins, a picture that wipes or closes, another place or another hour after a cut, an explosion", 0), ("it is not so: what is claimed is not there", 0), ("nobody can tell from this picture", 1)]
 CLAIMS = 8                                                     # on one page
 
 
 def claims_page(d, name, mine, M):
     """The last look before somebody gets an order: a stronger reader hears the claim AND what the film wants there. The narrow questions know nothing of the film, so they stumble over every mirror and every clone."""
     T = ["# Is it really so?", "", "Checkers who saw nothing but one picture claim that something is wrong in a drawn film. Each knew one question and nothing of the story. Some claims are right, many are not. You decide, one by one: open the picture, "
-         "look for exactly what is claimed, then read what the film says about that place. A wrong claim costs an artist an hour; a right one that you turn down stays in the film for ever.", "", *RULES]
+         "look for exactly what is claimed, and decide by what is drawn. Below each claim stands what the film wants there. The audience never reads that. Use it for one thing only: to see whether the checker mistook something that is plain in the picture. "
+         "It is no excuse: \"those rings are his power\" does not help if the rings do not look like power, and \"she is at the door now\" does not help if nobody saw her go.", "", *RULES]
     if M and (own := M.about.get("special")):
         T += ["## What is special in this film, and meant", *(f"- {x}" for x in own), ""]
     T += ["## The question, the same for every picture", "1. Is the claim right?", *(f"   {chr(65 + i)} {a}" for i, (a, _) in enumerate(COURT)), "", 'For every picture: ["what you see there that decides it, at most 12 words", "1"], with the letter of your answer in the place of the number.',
@@ -387,7 +388,7 @@ def judge(home, quiet=False):
                     q = c["court"] = {"of": sha(c["hash"], say), "say": say, "page": "", "said": "", "why": ""}
                 if q["page"] and (d / "answers" / f"{q['page']}.json").exists():
                     a = (read(d / "answers" / f"{q['page']}.json") or {}).get(c["id"])
-                    if isinstance(a, list) and len(a) > 1 and str(a[1]).strip()[:1].upper() in "ABCD"[:len(COURT)]:
+                    if isinstance(a, list) and len(a) > 1 and str(a[1]).strip()[:1].upper() in "ABCDE"[:len(COURT)]:
                         q.update(why=str(a[0])[:160], said=str(a[1]).strip()[:1].upper())
                     else:
                         left += 1

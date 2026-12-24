@@ -19,5 +19,12 @@
    "wrong": 2,
    "cannot": 0
   }
- ]
+ ],
+ "measured": {
+  "found": "4 of 4",
+  "wolf": "0 of 8",
+  "model": "gemini-4-hydrogen-high",
+  "on": "2026-12-24",
+  "note": "one listener, computer voices"
+ }
 }

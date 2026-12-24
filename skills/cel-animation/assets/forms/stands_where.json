@@ -16,7 +16,7 @@
    "id": "where",
    "ask": "Where does this person stand, as far as you can hear?",
    "choices": true,
-   "wrong": 2
+   "wrong": 1
   },
   {
    "id": "canned",

@@ -11,7 +11,7 @@ cel line FILM                where everything stands
 cel line done FILM           may it be handed over? And the report of what was checked, by whom
 ```
 
-1. `cel line round FILM`. The programs look first; they cost nothing. A shot that a program stops is shown to no checker. The others are cut into cards, and small checkers answer one narrow question each. What only one checker names goes to another one, among healthy cards, before anybody has to repair it.
+1. `cel line round FILM`. The programs look first; they cost nothing. A shot that a program stops is shown to no checker. The others are cut into cards, and small checkers answer one narrow question each. What one checker names goes to a second one, among healthy cards. What both name goes to a **judge**, a stronger reader who tests every claim before anybody gets an order: small checkers stumble over mirrors, wipes, clones and changes of place. Is something odd in your film and meant ("the two clones look exactly alike")? One sentence each in `about.json`, `"special"`: the judge reads them.
 2. It writes **orders**: one page for one helper, for the first station at which a piece is stopped, with the pictures of the fault, what the film wants there, what to read, and the gate to pass.
 3. Give every order to a helper of its own with nothing but *"Read PAGE and do exactly what it says."* In Claude Code: the agents `drawer`, `planner`, `sound-maker` of this plugin, several at once. Elsewhere: any model with a shell; which one, says `cel mode FILM`. Alone: do the pages yourself, one after the other.
 4. Whoever hands in: `cel line back FILM NAME "what they said"`. Their shots are measured, and what comes next for them is written at once. Nobody waits for the others, and what is out with somebody is not handed out twice. Hands in and says that a gate is wrong? Look, they are often right.
@@ -28,6 +28,7 @@ Go on until `cel line done` says OK. An empty film works too: the first orders a
 | **Drawer** | one chart, person, movement or place | judge the own drawing; change a limit |
 | **Sound maker** | one scene's sound | claim that somebody has listened |
 | **Checkers** | one page of cards with letters | know what was intended, or who made it |
+| **Judge** | one page of claims with yes and no | excuse a picture because the script explains it: the audience has no script |
 
 Do not wait for a whole station to finish: a shot that has passed goes on. Six to eight helpers at once, one page each; a computer with eight processors draws for three or four of them.
 
@@ -56,12 +57,14 @@ Never answer a remark with a longer list for the drawer to remember.
 
 **A program:** a file `NAME.py` in `scripts/gates` with `look(material, pieces)`, and one line in `assets/stations`. The limit comes from a measurement of good films, and a comment says from which.
 
-**A question:** `NAME.json` in `assets/forms` and `NAME.py` in `scripts/gates` with `cards(material, pieces, folder)`. One thing on a card, large. The best question is a choice between several answers of which only the program knows the right one: "Which of these six is he doing?" instead of "Is the pose clear?" Then plant faults, `planted(folder)`, and ask `cel cards exam NAME`: a question that finds fewer than eight of ten or cries wolf more than once in ten is not taken in.
+**A question:** `NAME.json` in `assets/forms` and `NAME.py` in `scripts/gates` with `cards(material, pieces, folder)`. One thing on a card, large. The best question is a choice between several answers of which only the program knows the right one: "Which of these six is he doing?" instead of "Is the pose clear?" Then plant faults, `planted(folder)`, and ask `cel cards exam NAME`: a question that finds fewer than eight of ten or cries wolf more than once in ten is not taken in, and one that was never examined can only make a remark. Then let it run over a real film with real complaints. Three of our questions had perfect exams and named mostly mirrors and clones there: planted faults are easier than true ones.
 
 ## What it costs
 
 Before every question it says how many tokens; the limit stands in `about.json`, `"checkers"`. `free` runs the programs alone. In a sketch only programs look. In `high-res` three checkers see every card.
 
 ## What it does not do
+
+It does not find everything. Blind, on an old version of a film that nobody had opened while the gates were built, it named 7 of the client's 15 complaints by itself, and 22 of 42 on the one it was built with. It missed a face that changes slowly, a collar that does not fuse with the neck, shoulders that sway. In a film drawn with this skill most of that cannot arise, because chart and storyboard refuse it. So look yourself, once, from beginning to end, before you hand over.
 
 It does not know whether the story is worth telling, whether a joke is funny, or whether the client likes it. Show early, and ask only that.
