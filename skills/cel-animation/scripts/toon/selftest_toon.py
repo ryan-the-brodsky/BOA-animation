@@ -194,6 +194,80 @@ def letters():
     check("title_width() is as wide as the title, up to its outline", abs(60 - x[0]) < 15 and abs(x[-1] - 60 - wide) < 15, f"painted from {x[0] - 60} to {x[-1] - 60}, said {wide:.0f}")
 
 
+# ------------------------------------------------------------------ paint
+PLACE = '''from toon.gouache import *
+SIZE = (400, 300)
+LAYERS = [("wall", 1.6), ("lamp", 1.)]
+TIMES = []
+
+
+@painted(size=SIZE)
+def wall(c, state):
+    TIMES.append("wall")
+    flat(c, box(20, 20, 360, 260), "cloth", seed=3)
+
+
+@painted(size=SIZE, knows={"night": 0})
+def lamp(c, state):
+    TIMES.append("lamp")
+    flat(c, ell(200, 150, 60), "ffdc8c" if state["night"] else "93a4a8", seed=4)
+'''
+
+
+def gouache():
+    from night import drawing
+    from toon import gouache as G
+    quiet = dict(edge=0, clouds=0, brush=0, rim=0, tooth=0)
+
+    def coats(c):
+        G.flat(c, "40,60! 300,48! 312,250! 52,262! z", "clay", to="roof", way=90, seed=2)
+        G.flat(c, "340,60! 600,70! 590,250! 350,240! z", "wool", seed=3, dry=60, out=0)
+        G.drybrush(c, G.box(40, 300, 260, 140), "lamp", 0, .45, 1)
+        G.scumble(c, G.box(340, 300, 260, 140), "roof", .5, 3)
+        G.stroke(c, "40,560 300,500 600,570", 40, "accent", .4, 5)
+        G.line(c, "40,610 600,600", 5, seed=4)
+    a = same_everywhere("coats, dry paint, strokes", coats, far=1.2)
+    seen = np.abs(a - 200).max(-1) > 6
+    check("a coat keeps to its shape", seen[72:240, 64:290].all() and not (seen[:36].any() or seen[274:290].any() or seen[:, :26].any()), f"{seen[72:240, 64:290].mean():.1%} of it painted, {seen[:36].sum() + seen[274:290].sum() + seen[:, :26].sum()} points beside it")
+    same_everywhere("sky, cloud, bush, grass, palm", lambda c: (G.sky(c, ["5f7f92", "e59a7c", "ffd68a"], 0, 640, -30, 670, w=90, seed=4), G.cloud(c, 380, 160, 420, 70, seed=5), G.foliage(c, "40,600 30,470 120,380 300,470 290,600 z", seed=2), G.blades(c, 440, 620, 600, 90, seed=3), G.palm(c, 380, 620, 330, 26, 190, 3, 50)), far=2.5)
+    same_everywhere("planks, bricks, a surface in perspective", lambda c: (G.boards(c, G.quad(40, 40, 300, 52, 292, 330, 50, 340), "wood", 6, 2), G.flat(c, G.box(340, 40, 260, 290), "clay", seed=9), G.bricks(c, G.box(340, 40, 260, 290), "check", 44, 4, 5), G.flat(c, G.plane(G.quad(40, 380, 600, 420, 600, 560, 40, 610), 28, 9)("3,2! 9,2! 9,9! 3,9! z"), "roof")), far=1.2)
+    a = picture(lambda c: (G.flat(c, G.box(-20, -20, 700, 700), "808080", **quiet), G.shade(c, G.box(60, 60, 200, 500), a=.8), G.light(c, G.box(360, 60, 200, 500), a=.8)))
+    check("shade() darkens and light() lightens what lies under it", a[300, 160].sum() + 60 < a[300, 310].sum() < a[300, 460].sum() - 60, f"{a[300, 160].sum() // 3}, {a[300, 310].sum() // 3}, {a[300, 460].sum() // 3}")
+
+    def reworked(c):
+        G.flat(c, G.box(0, 0, 320, 640), "clay", seed=1)
+        G.flat(c, G.box(320, 0, 320, 640), "wall2", seed=2)
+        G.rework(c, G.box(200, 100, 240, 440), 20, 34, seed=3)
+        G.hole(c, G.box(60, 60, 80, 120))
+    b = G.board(reworked, 640, 640, 1)
+    check("rework() knits two shapes together, hole() cuts one out", (b[90:150, 80:120, 3] == 0).all() and b[300, 40, 3] == 255 and len(np.unique((b[120:520, 300:340, 0] > 130).sum(1))) > 5)
+    with tempfile.TemporaryDirectory() as d:
+        home, look = Path(d).resolve(), dict(vars(style.S))
+        (home / "places").mkdir()
+        f = home / "places" / "shop.py"
+
+        def paint(**state):
+            """As in a new program: how often it was painted, and the picture."""
+            drawing._modules.pop(f, None)
+            m = drawing.open_code(f, home)
+            a = picture(lambda c: [getattr(m, n)(c, state) for _ in (0, 1) for n, _ in m.LAYERS], 400, 300)
+            return m.TIMES, a
+        try:
+            f.write_text(PLACE)
+            style.S.paint = {**style.S.paint, "cloth": "b4573f"}
+            (one, a), (two, b), (night, n), (again, _) = paint(), paint(), paint(night=1), paint(night=1, door=1)
+            check("a layer is painted once and kept, once more for a state that it knows", (one, two, night, again) == (["wall", "lamp"], [], ["lamp"], []) and not (a - b).any() and (a - n).any(), f"{one} {two} {night} {again}")
+            style.S.paint = {**style.S.paint, "scarf": "112233"}
+            other = paint()[0]
+            style.S.paint = {**style.S.paint, "cloth": "5d8683"}
+            mine = paint()[0]
+            f.write_text(PLACE.replace("seed=4", "seed=5"))
+            check("a new colour repaints only who uses it, and a change of the file is seen", other == [] and mine == ["wall", "lamp"] and paint()[0] == ["wall", "lamp"], f"{other} {mine}")
+        finally:
+            vars(style.S).clear()
+            vars(style.S).update(look)
+
+
 # ------------------------------------------------------------------ things
 def _things():
     import re
@@ -218,7 +292,7 @@ def _things():
     check("the example at the top runs, and the film machine knows where it is held and how large it is", np.allclose(n.places["grip"], (0, -70)) and abs(box.left() + 60) < 2 and abs(box.bottom() - 4) < 8, f"{box.width():.0f} x {box.height():.0f}")
 
 
-PARTS = {"pen": pen, "queue": queue, "rig": _rig, "sheet": sheet, "poses": poses, "letters": letters, "brush": _things}
+PARTS = {"pen": pen, "queue": queue, "rig": _rig, "sheet": sheet, "poses": poses, "letters": letters, "gouache": gouache, "brush": _things}
 
 
 def main(names):

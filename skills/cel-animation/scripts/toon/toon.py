@@ -3,6 +3,7 @@
 
     python3 scripts/toon/toon.py sheet OUT.png bench            the poses to try a drawing on, with their names. A bench file of your own: sheet OUT.png my-bench.json.gz
     python3 scripts/toon/toon.py sheet OUT.png letters          every letter of the brush, a sign, a title, a note
+    python3 scripts/toon/toon.py sheet OUT.png gouache          every tool for painted places once
     python3 scripts/toon/toon.py sheet OUT.png brush            every stroke for things, and a crate made of them
 
 In your own program:   from toon import pen, rig      from toon.sheet import sheet, place"""
@@ -70,6 +71,11 @@ def letters(out):
     sheet(out, [('hand="sign"', book("sign")), ('hand="note"', book("note")), ("title(), fit(), write()", signs), ("block(), write()", words)], W, H, 2)
 
 
+def gouache(out):
+    from toon.gouache import demo
+    demo(out)
+
+
 CRATE = "-150,-215! -20,-222 146,-214! 152,-90 154,2! 10,6 -154,0! -156,-120 z"
 
 
@@ -105,7 +111,7 @@ def brush(out):
     sheet(out, [(n, cell(d)) for n, d in cells], 460, 380, 4)
 
 
-SHEETS = dict(bench=bench, letters=letters, brush=brush)
+SHEETS = dict(bench=bench, letters=letters, gouache=gouache, brush=brush)
 
 
 def look():
