@@ -426,6 +426,48 @@ def visible(ops, parts, matrix, room, k, box=None):
     return Plate(f.makeImageSnapshot(), s[0] / k, s[1] / k, k) if seen else None
 
 
+def skin_of(ops, part, colour):
+    """The skin of one arm, a hand or a hand with a bare arm: (its shape, how wide its line is). Nothing if this arm has no skin of that colour, for example in a glove."""
+    want, out, wide = int(colour, 16), None, 0.
+    for o in ops:
+        if getattr(o, "part", None) != part or o.kind != "fill":
+            continue
+        if o.paint.getStyle() != sk.Paint.kFill_Style:
+            wide = max(wide, o.paint.getStrokeWidth())
+        elif o.paint.getColor() & 0xffffff == want:
+            p = o.path
+            for q in o.clips:
+                p = sk.Op(p, q.path, sk.PathOp.kIntersect_PathOp if q.how == sk.ClipOp.kIntersect else sk.PathOp.kDifference_PathOp) or p
+            out = p if out is None else sk.Op(out, p, sk.PathOp.kUnion_PathOp) or out
+    return (out, wide) if out is not None and not out.isEmpty() else None
+
+
+def cut_to(p, shape, wide, matrix):
+    """Of a plate only what lies inside a shape of the drawing, with the line round it. wide: how wide that line is."""
+    f = surface(p.image.width(), p.image.height())
+    c = f.getCanvas()
+    c.drawImage(p.image, 0, 0)
+    c.saveLayer(None, sk.Paint(BlendMode=sk.BlendMode.kDstIn))
+    c.scale(p.k, p.k)
+    c.translate(-p.x, -p.y)
+    c.concat(matrix)
+    c.drawPath(shape, sk.Paint(AntiAlias=True))
+    c.drawPath(shape, sk.Paint(AntiAlias=True, Style=sk.Paint.kStroke_Style, StrokeWidth=1.15 * wide, StrokeJoin=sk.Paint.kRound_Join))
+    c.restore()
+    return Plate(f.makeImageSnapshot(), p.x, p.y, p.k)
+
+
+def together(plates):
+    """Several plates with the same number of pixels for a point as one."""
+    k = plates[0].k
+    x0, y0 = (min(getattr(p, a) for p in plates) for a in "xy")
+    w, h = (max(round((getattr(p, a) - o) * k) + getattr(p.image, b)() for p in plates) for a, o, b in (("x", x0, "width"), ("y", y0, "height")))
+    f = surface(w, h)
+    for p in plates:
+        f.getCanvas().drawImage(p.image, round((p.x - x0) * k), round((p.y - y0) * k))
+    return Plate(f.makeImageSnapshot(), x0, y0, k)
+
+
 def over_the_hand(ops, arms, matrix, room, k):
     """What the body paints over a hand: all that comes after the last piece of these arms and is no arm of them. A thing in that hand lies behind it as well."""
     last = max((i for i, o in enumerate(ops) if getattr(o, "part", None) in arms), default=None)

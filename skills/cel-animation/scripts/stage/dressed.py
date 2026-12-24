@@ -151,8 +151,30 @@ def hands(sheet, skin):
             q, m = sheet.p[int(by[many.argmax()])], top == by[many.argmax()]
             d = p.far[ys[m], xs[m]] - q.far[Y[m] - q.box[1], X[m] - q.box[0]]
             back = float(np.median(d[np.isfinite(d)])) if np.isfinite(d).any() else 0.
-        out[side] = [round(float((top == i).mean()), 2), q.name if q is not None else "", round(back, 3), round(sheet.deep[x] - sheet.deep["wrist." + x], 3), x in sheet.ours]
+        out[side] = [round(float((top == i).mean()), 2), q.name if q is not None else "", round(back, 3), round(sheet.deep[x] - sheet.deep["wrist." + x], 3), x in sheet.ours, forearm(sheet, x)]
     return out
+
+
+def forearm(sheet, x, parts=10):
+    """How much of the length of a forearm one sees, 0 to 1; what only the own hand or the own sleeve covers counts as seen. A hand at the edge of the body whose forearm lies behind the back is a hand from nowhere, also where it touches the body."""
+    mine = [i for i, p in enumerate(sheet.p) if p.name.replace(" inside", "") in [n + x for n in ("arm", "sleeve", "armc", "strap", "dial", "thing")]]
+    (elbow, wrist), have, seen = sheet.forearm[x], np.zeros(parts), np.zeros(parts)
+    way = wrist - elbow
+    for i in mine:
+        p = sheet.p[i]
+        if p.name not in sheet.lower:
+            continue
+        t = ((p.V[p.T].mean(1) - elbow) @ way) / (way @ way)
+        ys, xs = np.nonzero(p.mask & (p.tid >= 0) & (sheet.lower[p.name] & (t > 0) & (t < 1))[p.tid.clip(0)])
+        X, Y = xs + p.box[0], ys + p.box[1]
+        on = (X >= 0) & (Y >= 0) & (X < sheet.W) & (Y < sheet.H)
+        ys, xs, X, Y = ys[on], xs[on], X[on], Y[on]
+        k = (t[p.tid[ys, xs]] * parts).astype(int).clip(0, parts - 1)
+        free = np.isin(sheet.top[Y, X], mine) | (sheet.again[p.name][ys, xs] if p.name in sheet.again else False)
+        have += np.bincount(k, minlength=parts)
+        seen += np.bincount(k[free], minlength=parts)
+    many = have > max(12, .15 * have.max())
+    return round(float((seen[many] > .3 * have[many]).mean()), 2) if many.any() else 1.
 
 
 def apart(sheet, least=.004):

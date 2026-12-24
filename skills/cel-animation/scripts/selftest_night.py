@@ -602,8 +602,11 @@ def things_in_hands(home):
     def asked(**row):
         q = film.Film(home, table([ben], [{"thing": "sheet", "hand": "ben", "which": up, **row}], n)).shots[0].arrange(checks.SMALL)
         return checks.arms_over(q, q.things[0], last)
+    ok("a sheet before the chest, and only the hand that holds it lies over it: no question", 0 < asked() < checks.ARMS, asked())
+    skin_of, film.skin_of = film.skin_of, lambda *a: None      # from here on this hand is in a glove: the arm goes over the sheet as a whole
     ok("found: a sheet before the chest, and the arm that holds it lies over it [arms]", asked() > checks.ARMS, asked())
     ok("whoever has written \"covers\" is not asked, and nobody is asked about a cup", asked(covers=False) == asked(covers=True) == asked(thing="cup") == 0., (asked(covers=False), asked(covers=True), asked(thing="cup")))
+    film.skin_of = skin_of
     # ---- one thing on both sides of a cut has one size
     two = lambda **second: film.Film(home, {"title": "shop", "shots": [{"shot": name, "place": "shop", "frames": 60, "camera": [1920, 1080, wide], "people": [ben], "things": [{"thing": "cup", "hand": "ben", "which": up, **more}]} for name, wide, more in (("1", 3840, {}), ("2", 2400, second))]})
     grown = lambda **second: [q for q in checks.check(two(**second))[0] if q.kind == "scale" and "shot 1" in q.text]
@@ -724,6 +727,35 @@ def chin_over_sleeve():
     ok("a breath and a word move the cup in the hand, and are nothing that somebody does. Another state of the cup is", acts[0] == acts[1] != night._acts(s, 1), acts)
 
 
+def hand_over_the_thing():
+    """Only the hand goes over what it holds. The upper sleeve behind it cut a wedge out of a matchbox."""
+    import skia as sk
+    from night import drawing
+    rect = lambda *v: (lambda p: (p.addRect(sk.Rect.MakeLTRB(*v)), p)[1])(sk.Path())
+    op = lambda part, colour, *v: drawing.Op("fill", part, 0, (), sk.Paint(Color=int(f"ff{colour}", 16)), rect(*v))
+    ops = [op("body", "dca937", 0, 0, 200, 200), op("armL", "aa7829", 100, 0, 200, 200), op("armL", "e8c4a4", 60, 60, 120, 120), op("head", "e8c4a4", 0, 0, 200, 20)]      # trunk, sleeve, hand, and a head of the same colour
+    m, room = sk.Matrix(), sk.Rect.MakeWH(200, 200)
+    whole = drawing.visible(ops, {"armL"}, m, room, 1.)
+    hand = drawing.cut_to(whole, *drawing.skin_of(ops, "armL", "e8c4a4"), m)
+    see = lambda p, x, y: int(p.image.toarray()[int(y - p.y), int(x - p.x), 3])
+    ok("the hand goes over the thing, the sleeve behind it does not", (see(whole, 160, 90), see(hand, 90, 90), see(hand, 160, 90)) == (255, 255, 0), (see(whole, 160, 90), see(hand, 90, 90), see(hand, 160, 90)))
+    ok("an arm without skin of that colour, in a glove, goes over it as a whole", drawing.skin_of(ops, "armL", "123456") is None)
+    two = drawing.together([hand, drawing.Plate(whole.image, 300, 40, 1.)])
+    ok("two hands, one plate", (two.x, two.y, two.image.width(), two.image.height()) == (0, 0, 500, 240) and see(two, 90, 90) == see(two, 450, 130) == 255 and see(two, 250, 90) == 0, (two.x, two.y, two.image.width(), two.image.height()))
+    # ---- the same in a film: who holds something, whose drawing it is, and what the words in the storyboard change
+    from types import SimpleNamespace as Some
+    d, who = Some(ops=ops, bare=ops), film.Taken.__new__(film.Taken)
+    who.acted = lambda d, reading, face: d.ops
+
+    def over(covers=False, rig=False, **row):
+        """Is the hand painted once more over what the left hand holds, and is the sleeve?"""
+        who.row, who.counter, who.holds = row, None, [(0, 9, ("left",), covers)]
+        who.told = {"drawings": [{"rig": {}} if rig else {}], "look": {"skin": "e8c4a4"}}
+        p = who.over(d, None, {}, {"_a": who.arms(0), "_h": who.arms(0, hands=True)}, m, room, 1.)
+        return see(p, 90, 90) == 255, see(p, 160, 90) == 255
+    ok("somebody holds a thing: the hand alone goes over it", over() == (True, False), over())
+    ok("somebody whom a file of the film draws keeps the whole arm, whatever words that file has", over(rig=True) == (True, True), over(rig=True))
+    ok("\"arms_over\" is the whole arm, and \"covers\" gets the whole arm to choose from", over(arms_over=["left"]) == over(covers=True) == (True, True), (over(arms_over=["left"]), over(covers=True)))
 def finished_drawings(home):
     """What only the real drawings can tell: is a head whole, do two takes of one person fit together, does a body move at all, does the camera go as fast as the one it follows?"""
     home = home / "shop"
@@ -879,6 +911,7 @@ def main():
         behind_a_face(home)
         own_program()
         nobody_waits_to_look()
+        hand_over_the_thing()
         life(home)
         things_in_hands(home)
         chin_over_sleeve()

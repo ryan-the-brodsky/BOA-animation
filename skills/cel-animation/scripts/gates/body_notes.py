@@ -3,4 +3,4 @@ import bodies_of
 
 
 def look(m, P):
-    return bodies_of.notes(m, P, {"sunk", "covered", "apart", "pierced", "short", "scoop", "joint", "hang"}, "The body in")
+    return bodies_of.notes(m, P, {"sunk", "covered", "apart", "lone", "pierced", "short", "scoop", "joint", "hang"}, "The body in")

@@ -18,7 +18,7 @@ import numpy as np
 import skia as sk
 
 from . import acting, airs, alive, by, life, press, rubber, sound, takes
-from .drawing import KIT, Canvas, Plate, Wrong, extent, files_of, find, open_code, open_picture, over_the_hand, plate, play, recorded, sheet_for, surface, visible
+from .drawing import KIT, Canvas, Plate, Wrong, cut_to, extent, files_of, find, open_code, open_picture, over_the_hand, plate, play, recorded, sheet_for, skin_of, surface, together, visible
 from .effects import FIELDS as EFFECT_FIELDS
 from .effects import USUAL, Effect, paint, painted
 from .face import Face
@@ -483,7 +483,7 @@ class Taken(Person):
         self.spot_of(shot.film, row)
         self.start = int(row.get("from", 0))
         self.moved, self.lived, self.points, self.touches = {}, {}, {}, None      # for a body that lives: its last drawings, where everything is on each picture (of a painted one, of one in ink), and what the hands touch
-        self.counter, self.holds, self.tucked = None, [], {}   # the table this person stands behind; (from, until, sides) of what the hands hold; its arms without what a held thing covers
+        self.counter, self.holds, self.tucked = None, [], {}   # the table this person stands behind; (from, until, sides, is there "covers") of what the hands hold; its arms without what a held thing covers
         super().__init__(shot, {**row, "at": head_at(shot, row)} if "head" not in row else row, order, number)
 
     def spot_of(self, film, row):
@@ -514,7 +514,7 @@ class Taken(Person):
             rows = np.array(self.told["rows"], float)
             made = self.told["contacts"] if "contacts" in self.told else rubber.contacts(self.shot.film.home, self.row["take"], self.actor)
             self.touches = {w: rubber.touching(made, rows, w) for w in ("left", "right")}
-        holds = {w for a, z, sides in self.holds if a <= l < z for w in sides}
+        holds = {w for a, z, sides, _ in self.holds if a <= l < z for w in sides}
         lie = alive.lay(self.told["drawings"][i])
         return "".join(w[0].upper() for w in ("left", "right") if w in holds or w[0].upper() in lie or self.touches[w][i] or self.counter and self.high(l, w))
 
@@ -557,16 +557,20 @@ class Taken(Person):
 
     def now(self, f):
         face, own = super().now(f)
-        return face, {**own, "_d": self.number(f), "_a": self.arms(f), **({"_calm": 1} if rubber.later(self.told, f - self.start) else {})}
+        only = self.arms(f, hands=True)
+        return face, {**own, "_d": self.number(f), "_a": self.arms(f), **({"_h": only} if only else {}), **({"_calm": 1} if rubber.later(self.told, f - self.start) else {})}
 
-    def arms(self, f):
-        """Whose arm is painted once more over what lies in front of the body: those named in "arms_over", those that hold something, and every hand that is over the table and not behind it."""
+    def arms(self, f, hands=False):
+        """Whose arm is painted once more over what lies in front of the body: those named in "arms_over", those that hold something, and every hand that is over the table and not behind it.
+        hands: only those that are there because they hold something. Of them the hand alone goes over the thing: the upper sleeve lies behind it, and it cut a wedge out of a matchbox.
+        A thing with "covers": true gets the whole arm, and tuck() decides which pieces of it come round the edge."""
         told = self.row.get("arms_over")
         out = set(told or ())
-        for a, z, sides in self.holds:
-            out |= set(sides) if a <= f < z else set()
         if told is None and self.counter:
             out |= {w for w in ("left", "right") if self.high(f, w)}
+        holds = [q for q in self.holds if q[0] <= f < q[1]]
+        hold = {w for q in holds for w in q[2]}
+        out = hold - out - {w for q in holds if q[3] for w in q[2]} if hands else out | hold
         return "".join(w[0].upper() for w in ("left", "right") if w in out)
 
     def high(self, f, which):
@@ -595,9 +599,19 @@ class Taken(Person):
 
     def over(self, d, reading, face, own, m, room, big):
         """The arms as one sees them, and only what one sees of them: an arm behind the chest stays behind the chest, and a sleeve behind the chin stays behind the chin of this moment.
-        Cut by the head at rest, the sleeve was a step in the beard, in 64 of 106 faces of one shot."""
-        arms = {f"arm{e}" for e in own.get("_a", "")}
-        return visible(self.acted(d, reading, face), arms, m, room, big, extent(d.bare)) if arms else None
+        Cut by the head at rest, the sleeve was a step in the beard, in 64 of 106 faces of one shot.
+        Of an arm that is there only because it holds something, the hand alone. Somebody whom a file of the film draws has no skin that this file knows: there it is the whole arm, as it is for a hand in a glove."""
+        arms, only = own.get("_a", ""), own.get("_h", "")
+        if not arms:
+            return None
+        ops, box, skin = self.acted(d, reading, face), extent(d.bare), None if by.is_by(self.told) else (self.told.get("look") or {}).get("skin")
+        whole = {f"arm{e}" for e in arms if not (skin and e in only)}
+        plates = [visible(ops, whole, m, room, big, box)] if whole else []
+        for e in only if skin else "":
+            p, hand = visible(ops, {f"arm{e}"}, m, room, big, box), skin_of(d.ops, f"arm{e}", skin)
+            plates.append(cut_to(p, *hand, m) if p and hand else p)
+        plates = [p for p in plates if p]
+        return together(plates) if len(plates) > 1 else plates[0] if plates else None
 
     def tuck(self, f, p):
         """The arms that are painted over a held thing. If its row says "covers": true, without the pieces that belong behind it: the upper arm, and an arm that would begin in the middle of the thing. Forearm and hand come round its edge to the front.
@@ -627,7 +641,7 @@ class Taken(Person):
                 if len(arms) == 2 and arms["left"] is both:    # each arm by itself: one hand often touches the other sleeve
                     face, own = self.now(f)
                     (d, reading), (room, big) = self.drawing(own), self.shot.camera.room(self.away)
-                    one = {e: self.over(d, reading, face, {"_a": e[0].upper()}, self.matrix(d), room, self.shot.out * min(big, 2.5)) for e in arms}
+                    one = {e: self.over(d, reading, face, {"_a": e[0].upper(), "_h": e[0].upper() if e[0].upper() in own.get("_h", "") else ""}, self.matrix(d), room, self.shot.out * min(big, 2.5)) for e in arms}
                     arms = {e: q.image.toarray() if q else np.zeros_like(both) for e, q in one.items()}
                 for e, a in arms.items():
                     line = [self.at_frame(*q) for q in ((f"{e} shoulder", f), (f"{e} elbow", f), (f"{e} wrist", f), ("grip", f, e))]
@@ -928,7 +942,7 @@ class Thing(Item):
             self.foot = np.array(g if g is not None else (d.box.centerX(), d.box.centerY()))
             self.at = (hand[0] - cam.w / 2) / cam.k + cam.x, (hand[1] - cam.h / 2) / cam.k + cam.y
             if isinstance(self.holder, Taken):
-                self.holder.holds.append((row.get("from", 0), row.get("until", 10 ** 9), ("left", "right") if row.get("which") == "both" else (row.get("which", "right"),)))
+                self.holder.holds.append((row.get("from", 0), row.get("until", 10 ** 9), ("left", "right") if row.get("which") == "both" else (row.get("which", "right"),), bool(row.get("covers"))))
         elif self.ledge and self.before and "x" not in row and not self.path:      # it stands where the hand let it go
             x, y = self.before.base(row.get("from", 0))
             (x0, x1), (y0, y1) = self.ledge[1], self.ledge[2]

@@ -213,6 +213,15 @@ Look at each one. On a 21-minute film it named 22 of 3,401 arms. Four shots were
 
 A pass here says nothing about beauty, thumbs or meaning.
 
+The programs of this skill look for an arm from nowhere too, each for another cause:
+
+| Program | Asks |
+|---|---|
+| `chart.py`, "comes from nowhere" (`lone`) | One sees the hand, but does the body hide its forearm? Every pose of the stage, before anything is printed. People whom your own code draws have no such number |
+| `chart.py`, "falls apart" (`apart`), and `toon/one_piece.py` for people whom your own code draws | Is a hand or a foot painted beside the body, with nothing between? |
+| `night/night.py check`, `arms` | Somebody holds a wide thing before the chest: does the whole arm lie over it, as if it grew out of its middle? |
+| `swarm.py film` | All the rest, by eye and for everybody: where an arm comes into the picture, where it goes out, what happens at a sheet that covers the shoulder |
+
 ## Blind readers
 
 Use `assets/templates/hand-reader.md`. What makes it work:

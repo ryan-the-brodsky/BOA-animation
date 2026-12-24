@@ -56,7 +56,7 @@ SHELF = [
     ("belly", "holds the belly in pain", r"belly|stomach|\bpain", None, HANDS((1, ("belly",)))),
     ("lies", "lies on the ground or on a bed", r"\blies (on|there|in)|\blying|asleep|sleeps", ("lies",), None),
     ("low", "crouches or kneels close to the ground", r"crouch|kneel|squat|on (his|her|one) knees?", ("low", "sits"), None),
-    ("walks", "walks", r"\bwalk(s|ing)?\b|\bstrides|\bpaces\b|comes in|goes (out|away|off)", ("stands",), None),
+    ("walks", "walks", r"\bwalk(s|ing)?\b|\bstrides|\bpaces\b|comes in|goes (away|(out|off) (of|to|into|through|the door))", ("stands",), None),
     ("thinks", "thinks, a hand at the chin", r"\bthink|chin (in|on)|hand (at|to|on) (the|his|her) chin|\bponder", None, HANDS((1, ("face",)))),
     ("head", "scratches the head or holds it", r"scratch|holds (his|her|the) head", None, HANDS((1, ("up", "ear", "face")))),
     ("watch", "looks at a watch on the wrist", r"\bwatch\b(?! (him|her|them|the|how))|what time", None, HANDS((1, ("air", "belly", "face", "hip")))),
