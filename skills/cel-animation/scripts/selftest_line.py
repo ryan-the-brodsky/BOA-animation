@@ -124,6 +124,13 @@ M = material.Material(film)
 r = line.results(M, "zcolour")[one]
 ok("one against two is something to look at, not a fault", r["weight"] == 1, r)
 
+asked.clear(); touch("ben-waits"); red.clear(); red.update(who); claims.clear()
+line.round_(film, ["by=kind"])
+K = {f.stem: f.read_text() for f in (film / "out/line/orders").glob("*.md")}
+ok("by=kind: one page for all faults of one kind, with every shot of it", len(K) == 1 and "drawing-zcolour" in K and all(f"zcolour {k}]" in K["drawing-zcolour"] for k in who) and "all faults of one kind, zcolour" in K["drawing-zcolour"] and "Repair one completely" in K["drawing-zcolour"], K)
+for f in (film / "out/line/orders").iterdir():
+    f.unlink()                                                 # nobody is at work
+
 asked.clear(); touch("ben-waits"); red.clear(); red.add(one); claims.clear(); judge[0] = "C"
 line.round_(film, [])
 r = line.results(material.Material(film), "zcolour")[one]

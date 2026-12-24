@@ -3,7 +3,7 @@
 
   line.py FILM                         where everything stands: one row for each shot, one letter for each station, and what is open
   line.py round FILM [SHOT ...] [WORDS]    one whole round: the programs measure what is new or changed, small checkers answer one narrow question each, what one of them doubts is asked again, then the orders
-  line.py orders FILM                  one page of work for one helper each, for the first station at which a piece is stopped. Give each to a helper of its own with nothing but "Read PAGE and do exactly what it says."
+  line.py orders FILM [by=kind]        one page of work for one helper each, for the first station at which a piece is stopped. Give each to a helper of its own with nothing but "Read PAGE and do exactly what it says."
   line.py back FILM NAME "WORDS"       a helper has handed in the order NAME: measures their shots, keeps their words, writes what comes next at once
   line.py gate FILM SHOT ... [station=NAME] [until=NAME] [only=GATE]    the programs alone, for these shots: for the drawer, before handing in. Costs nothing
   line.py done FILM                    may it be handed over? Refuses while a gate is open or a fault stands, and writes what was checked and by whom: FILM/out/line/report.md
@@ -41,7 +41,7 @@ from material import Material, Piece, Wrong, read, sha, write
 
 TABLES, MODES = HERE.parent / "assets" / "stations", ("sketch", "normal", "high-res")
 EARS = "waits for ears"                                        # how a gate begins its "open" when only somebody who can hear, or a program that writes down speech, can close it
-UNIT = {"film": "the whole film", "person": "person", "scene": "scene", "shot": "shot", "take": "take", "place": "place"}
+UNIT = {"film": "the whole film", "person": "person", "scene": "scene", "shot": "shot", "take": "take", "place": "place", "kind": "all faults of one kind,"}
 
 
 # -------------------------------------------------------------------- the table
@@ -64,7 +64,7 @@ def table():
 
 
 def words(W):
-    out, rest = {"only": [], "station": None, "until": None, "free": False}, []
+    out, rest = {"only": [], "station": None, "until": None, "free": False, "by": ""}, []
     for w in W:
         if w.startswith("only="):
             out["only"] += w[5:].split(",")
@@ -74,6 +74,8 @@ def words(W):
             out["until"] = w[6:]
         elif w == "free":
             out["free"] = True
+        elif w == "by=kind":
+            out["by"] = "kind"
         else:
             rest.append(w)
     return out, [w for w in rest if "=" in w or w in swarm.ROUNDS], [w for w in rest if "=" not in w and w not in swarm.ROUNDS]
@@ -376,6 +378,7 @@ def show(M, S, G, most=14):
 
 
 # -------------------------------------------------------------------- the work
+KIND = 8                                                       # faults of one kind on one page
 GRACE = 15                                                     # minutes after its time in which an order still counts as out: then it is written anew for somebody else
 
 
@@ -385,8 +388,8 @@ def out_now(M):
     return {n: o for n, o in (read(d / "given.json") or {}).items() if not o.get("back") and (d / f"{n}.md").exists() and time.time() - o["since"] < (o["minutes"] + GRACE) * 60}
 
 
-def orders(M, S, G):
-    """One page for each piece of work. A piece goes back to the first station that has to do with its faults: what is drawn again there passes all later gates anew by itself.
+def orders(M, S, G, by=""):
+    """One page for each piece of work. by="kind": for a film that is finished, one page for all faults of one kind instead of one for every shot: sixty faults are eight jobs, because the second mouth goes four times as fast as the first. A piece goes back to the first station that has to do with its faults: what is drawn again there passes all later gates anew by itself.
     What somebody is working on stays with them until they hand in (line.py back)."""
     _, faults, _ = standing(M, S, G)
     d = M.out / "orders"
@@ -416,6 +419,12 @@ def orders(M, S, G):
             mine = [s for s in r["shots"] if s in mine][:1]
         for u in dict.fromkeys(units(M, unit, s, r, k) for s in (mine if unit != "film" else mine[:1] or [None])):
             work[i, unit, u].append((w, n, k, r))
+    if by == "kind":
+        kinds = defaultdict(dict)
+        for (i, _, _), F in work.items():
+            for q in F:
+                kinds[i, q[1]][q[1], q[2]] = q
+        work = {(i, "kind", g + (f"-{k // KIND + 1}" if len(F) > KIND else "")): list(F.values())[k:k + KIND] for (i, g), F in kinds.items() for k in range(0, len(F), KIND)}
     held = {s for o in busy.values() if next(q for q in S if q["id"] == o["station"]).get("unit") == "shot" for s in o["shots"]}
     helpers = mode.of(M.home)[1]["helpers"] if M.made else {}
     made = []
@@ -504,7 +513,7 @@ def told(M, st, mine):
 
 def order(M, S, G, st, unit, u, F, helpers):
     shots = [s for s in M.shots() if any(s["shot"] in r["shots"] for *_, r in F)] or M.shots()
-    mine = [s for s in shots if unit == "film" or unit == "scene" and s["scene"] == u or unit == "take" and u in [*(t for _, t in s["every"]), f"shot {s['shot']}"] or unit == "person" and u in s["people"] or unit == "place" and (s["room"] == u or u == "things") or s["shot"] == u]
+    mine = [s for s in shots if unit == "film" or unit == "scene" and s["scene"] == u or unit == "take" and u in [*(t for _, t in s["every"]), f"shot {s['shot']}"] or unit == "person" and u in s["people"] or unit == "place" and (s["room"] == u or u == "things") or unit == "kind" or s["shot"] == u]
     if not mine and not any(r.get("units") for *_, r in F):
         mine = shots
     takes = list(dict.fromkeys(q["wanted"] if "wanted" in q else q.get("take") for s in mine for q in s["row"].get("people", ()) if q.get("take") or q.get("wanted"))) if unit in ("shot", "take") else []
@@ -522,10 +531,14 @@ def order(M, S, G, st, unit, u, F, helpers):
         T.append("The rooms are painted by others at the same time: touch nothing in places." if u == "things" else "Touch nothing in things: what people hold, set down or walk past is drawn by somebody else at the same time. Paint what belongs to the room.")
     if len(sides) > 1:
         T.append(f"One room with {len(sides)} painted sides: {', '.join(sides)}. Build it once and look at it from each side: the same walls, windows, things and light in all of them.")
-    for s in mine[:12]:
+    if unit == "kind":
+        T += ["One kind of fault in several shots. Repair one completely, look at it, then the others the same way: the second goes faster. Somebody else may work on another fault in the same shot: change only what belongs to yours, and print your shots once more at the end."]
+    for s in mine[:12 if unit != "kind" else 99]:
         i = M.shots().index(s)
         before, after = M.shots()[i - 1] if i else None, M.shots()[i + 1] if i + 1 < len(M.shots()) else None
         T.append(f"- Shot {s['shot']}, {s['n'] / M.fps:.1f} s, scene \"{s['scene']}\"" + (f" ({s['sentence']})" if s["sentence"] else "") + "".join(f". {x}" for x in dict.fromkeys((s["what"].rstrip("."), s["because"].rstrip("."), f"Seen: {', '.join(s['people'])}" if s["people"] else "")) if x))
+        if unit == "kind":
+            continue
         T += [f"  {q['who']} says on picture {q['at']}: \"{q['says']}\"" for q in s["says"]]
         T += [f"  Picture {a[0]}: {a[1]}" for a in s["alive"] if isinstance(a, (list, tuple)) and len(a) > 1]
         for who, q in s["begins"].items():
@@ -562,7 +575,7 @@ def round_(home, W):
         checkers(M, G, shots, rest)
         questions(M, G, shots, rest)
     rows, faults, open_ = show(M, S, G)
-    made = orders(M, S, G)
+    made = orders(M, S, G, w["by"])
     f, new = M.out / "rounds.csv", not (M.out / "rounds.csv").exists()
     with open(f, "a", encoding="utf-8", newline="") as h:
         c = csv.writer(h)
@@ -680,7 +693,7 @@ def main(W):
     S, G = table()
     if W[0] == "orders" and len(W) == 2:
         M = Material(W[1])
-        return int(bool(orders(M, S, wanted(M, G, words([])[0]))))
+        return int(bool(orders(M, S, wanted(M, G, words([])[0]), words(W[2:])[0]["by"])))
     if len(W) == 1:
         M = Material(W[0])
         _, faults, open_ = show(M, S, wanted(M, G, words([])[0]))

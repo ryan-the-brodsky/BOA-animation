@@ -17,6 +17,8 @@ cel line done FILM           may it be handed over? And the report of what was c
 4. Whoever hands in: `cel line back FILM NAME "what they said"`. Their shots are measured, and what comes next for them is written at once. Nobody waits for the others, and what is out with somebody is not handed out twice. Hands in and says that a gate is wrong? Look, they are often right.
 5. When nobody is out any more, the next round. What was drawn anew opens its gates by itself, everything else keeps its result and is not paid for twice.
 
+**A finished film that is repaired:** `cel line orders FILM by=kind`. One page for all faults of one kind (all mouths, all jumps, all "how did they get there") instead of one for every shot. Measured on a film of 202 shots: 62 faults became eight jobs of 15 to 45 minutes. Look at the pictures of proof yourself before you hand them out.
+
 Go on until `cel line done` says OK. An empty film works too: the first orders are then the storyboards, then the grey movements, the drawings, the places, the sound.
 
 ## Who does what
