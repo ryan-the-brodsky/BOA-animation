@@ -11,7 +11,8 @@ SINCE = time.time()                                                   # from her
 LONG = 180                                                            # so many seconds nobody asks a program to let others go first
 HALF = 2                                                              # so many half-finished jobs may wait at a time: they keep their memory, 160 to 430 MB each
 MINE = 'STAGE_TURN'                                                   # tells programs started from here that the turn is already taken
-EXPRESS = 'STAGE_FIRST'                                               # STAGE_FIRST=1 before a command: it goes to the head of the queue. Only for the one piece everybody waits for
+EXPRESS = 'STAGE_FIRST'                                               # STAGE_FIRST=1 before a command: it counts as one that has waited 20 minutes already. Whoever has waited longer still goes before it: once nothing but express tickets moved, and 22 others stood for 40 minutes
+LATER = 'STAGE_LAST'                                                  # STAGE_LAST=1 before a command that nobody waits for, a self-test for example: it lets everybody go first who comes in the next three hours
 LINE = 'STAGE_LINE'                                                   # STAGE_LINE=FOLDER: a line of its own, for tests
 
 
@@ -34,7 +35,7 @@ def take(what='the stage', again=False):
     p = place()
     if not p: return False
     seats = [open(p if not i else p.with_name(f'.turn{i}'), 'a') for i in range(many(p))]
-    at = time.time() - 1e6 * bool(os.environ.get(EXPRESS))
+    at = time.time() - 1200 * bool(os.environ.get(EXPRESS)) + 10800 * bool(os.environ.get(LATER))
     if again and len(T := waiting(p)) >= len(seats): at = min(at, when(T[len(seats) - 1]) + 1e-6)
     said = None; last = 0; mine = p.with_name('.turn-%017.6f-%d' % (at, os.getpid()))
     try: mine.write_text('half finished' * again)                     # a ticket: who came first goes first

@@ -5,7 +5,8 @@
     wait_turn.py --job=03 python scripts/chart.py make FILM/charts/a.json      says after the program how many of your 45 minutes are used, and what should be finished by now
 
 It waits until a place is free, runs the program, gives the place back (also after a crash) and hands on the exit code. Start it in the background, for waiting may take minutes. It says how many are before it.
-STAGE_FIRST=1 in front of the command goes to the head of the queue. That is for the one or two pieces that hold everybody up, never for all.
+STAGE_FIRST=1 in front of the command goes before all who have waited less than 20 minutes. That is for the one or two pieces that hold everybody up, never for all.
+STAGE_LAST=1 lets the others go first for three hours. That is for whatever nobody waits for: self-tests, measurements, a prettier version of something that is good enough.
 A script with ten programs in it holds one place for all ten: put this in front of each of them instead. A long program of your own calls turn.next_please() (scripts/stage/turn.py) between two pieces of its work.
 How many places: the number in scripts/stage/.turns, else 3. Half the number of processor cores is right; the file may be changed at any time. All copies of this skill on a computer stand in one line.
 Why: one night 25 programs of several helpers drew at once on 8 cores. The memory was swapped to the disk, and every one of them took four times as long.

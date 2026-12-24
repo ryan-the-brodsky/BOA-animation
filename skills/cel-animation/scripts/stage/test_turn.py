@@ -1,5 +1,5 @@
 """Does the queue of turn.py keep its order?    python test_turn.py
-On two copies of it and a line of their own with one place, so nobody waits for this test: who came first goes first, STAGE_FIRST=1 goes before them all,
+On two copies of it and a line of their own with one place, so nobody waits for this test: who came first goes first, STAGE_FIRST=1 goes before all but the one who has waited very long, STAGE_LAST=1 after all,
 never two at once, each one says how many are before it, a crash gives the place back, and a long job lets others in between. About ten seconds."""
 import os, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
@@ -10,6 +10,8 @@ BAD, ALL = [], []
 WORK = """import os, sys, time; from pathlib import Path
 here, copy, name, go, more = Path(sys.argv[1]), *sys.argv[2:]
 sys.path.insert(0, str(here / copy / "stage")); import turn
+now = time.time
+if name == "old": time.time = lambda: now() - 1500       # has waited 25 minutes
 def say(what): f = open(here / "log", "a"); f.write(what + " " + name + "\\n"); f.close()
 def work():
     say("in")
@@ -46,7 +48,7 @@ def main():
         d = Path(d); line = d / "line"; line.mkdir(); (line / ".turns").write_text("1")
         for copy in ("one", "two"):                            # an installed skill and a working copy of it
             (d / copy / "stage").mkdir(parents=True); shutil.copy(HERE / "turn.py", d / copy / "stage"); shutil.copy(HERE.parent / "wait_turn.py", d / copy)
-        env = {**{k: v for k, v in os.environ.items() if k not in ("STAGE_TURN", "STAGE_FIRST")}, "STAGE_LINE": str(line)}
+        env = {**{k: v for k, v in os.environ.items() if k not in ("STAGE_TURN", "STAGE_FIRST", "STAGE_LAST")}, "STAGE_LINE": str(line)}
         tickets = lambda: len(list(line.glob(".turn-*")))
         log = lambda: (d / "log").read_text().splitlines() if (d / "log").exists() else []
 
@@ -60,7 +62,7 @@ def main():
             a, P = start(first, how.pop("more", ""), "go", **how), {}
             until(lambda: log() == ["in " + first], first)
             for n in others:
-                k = tickets(); P[n] = start(n, copy="two", **({"STAGE_FIRST": "1"} if n == "express" else {})); until(lambda: tickets() == k + 1, "the ticket of " + n)
+                k = tickets(); P[n] = start(n, copy="two", **{"express": {"STAGE_FIRST": "1"}, "whenever": {"STAGE_LAST": "1"}}.get(n, {})); until(lambda: tickets() == k + 1, "the ticket of " + n)
             if first == "crash":
                 gone = subprocess.Popen([sys.executable, "-c", ""]); gone.wait(); (line / f".turn-{0:017.6f}-{gone.pid}").touch()
             if first == "holds": end(start("inside", STAGE_TURN="1"))
@@ -70,9 +72,9 @@ def main():
             L == [f"{w} {x[3:]}" for x in L[::2] for w in ("in", "out")] or check("never two at once", False, L)
             return " ".join(x[3:] for x in log() if x[:3] == "in "), said, a
 
-        order, said, _ = scene("holds", "second", "third", "express")
-        check("who was started by the one at work does not wait. Then the others: who came first goes first, STAGE_FIRST=1 before them", order == "holds inside express second third", order)
-        check("each one says how many are before it", [said[n][:1] for n in ("second", "third", "express")] == [["next in line, waiting for the test"], ["1 before me, waiting for the test"], ["next in line, waiting for the test"]], said)
+        order, said, _ = scene("holds", "whenever", "second", "third", "old", "express")
+        check("who was started by the one at work does not wait. Then who has waited 25 minutes, STAGE_FIRST=1, the others as they came, STAGE_LAST=1", order == "holds inside old express second third whenever", order)
+        check("each one says how many are before it", [said[n][:1] for n in ("second", "third", "express")] == [["next in line, waiting for the test"], ["1 before me, waiting for the test"], ["1 before me, waiting for the test"]], said)
         order, _, a = scene("crash", "after", more="crash")
         check("a crash gives the place back, and nobody waits for a ticket whose program is gone", order == "crash after" and a.returncode == 3, order)
         order, *_ = scene("long", "a", "b", "c", more="again")
