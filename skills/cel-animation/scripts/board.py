@@ -120,6 +120,23 @@ def feet(home, setup, shot):
     return out
 
 
+def crowns(home, setup, shot):
+    """Whose head does the upper edge cut, if this person stands upright? Known before anything is drawn, from "height" in the cast file. (who, height, missing part of the head, points the camera has to go up)"""
+    cam = seen_by(setup, shot)
+    if not isinstance(cam, list): return []
+    out, top, metre = [], cam[1] - cam[2] * 9 / 32, None
+    for p in rows_of(setup, shot, 'people', 'who'):
+        f = Path(home) / 'cast' / f"{p['who']}.json"; tall = (load(f).get('body') or {}).get('height') if 'stands' in p and f.is_file() else None
+        if not tall: continue
+        if metre is None:
+            sys.path[:0] = [str(Path(__file__).resolve().parent)]
+            try: from night import film as machine; metre = machine.Place(home, painting(setup)).head / .23
+            except Exception: metre = 1000.                    # no such place yet: the usual scale
+        away = float(p.get('away', 1)); crown = p['stands'][1] - tall * metre / away; head = .23 * metre * large(home, p['who'])[0] / away
+        if .12 < (top - crown) / head < .95 and head < .3 * cam[2] * 9 / 16 and abs(p['stands'][0] - cam[0]) < cam[2] / 2: out.append((p['who'], tall, (top - crown) / head, top - crown + .06 * cam[2] * 9 / 16))
+    return list({q[0]: q for q in out}.values())
+
+
 def behind_a_counter(home, setup, shot, who):
     """A counter or a table before somebody hides the legs: then the lower edge of the picture cuts no feet."""
     row = {q['who']: q for q in [*setup.get('people', []), *shot.get('people', [])] if 'stands' in q}[who]
@@ -234,6 +251,8 @@ def check(path):
             stood.add((who, s['setup'])); others = 'the others' if more > 2 else 'the other'; times = f'{tall:.1f} times as tall' if tall < 5 else 'far too tall'
             look(n, f'{who} stands {up:.1f} m higher than {others} or is {times}: is there something under these feet? If yes, say so in "states": "posture": "stands on the stairs". If not, change "stands" or "away"' if up > 0 else
                  f'{who} stands {-up:.1f} m lower than {others} or is only {tall:.1f} times as tall: does the floor go down there? If yes, say so in "states": "posture": "stands on the lower step". If not, change "stands" or "away"')
+        for who, tall, part, up in crowns(Path(path).resolve().parent.parent, new, s):
+            if 'stands' in str(ledger(b)[1](at + 2).get(who, {}).get('posture', 'stands')): look(n, f'the upper edge cuts {100 * part:.0f} % of the head of {who}, who stands upright and is {tall:g} m tall. Camera {up:.0f} points higher (y smaller), or wider. If {who} bends or ducks here, say so in "states"')
         # 5 length; 6 inside a sentence
         if t < 2 and why not in ('BLOW', 'LOOK', 'ACTION'): fault(n, f'{t:.1f} s is under 2 s')
         for l in lines:

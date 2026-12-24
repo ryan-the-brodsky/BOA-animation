@@ -57,6 +57,18 @@ def floor(clean, home):
     ok("a hand that comes in from below: nobody asks where its owner stands", not said(True, ("ann", 1905, 1), ("ben", 4300, 1)) and len(said(True, ("ann", 1905, 1), ("ben", 3000, 1))) == 1, (said(True, ("ann", 1905, 1), ("ben", 4300, 1)), said(True, ("ann", 1905, 1), ("ben", 3000, 1))))
 
 
+def upright(folder):
+    """A head that the upper edge cuts, known from the height in the cast file before anybody is drawn."""
+    home = Path(folder) / "film"; (home / "cast").mkdir(parents=True); (home / "boards").mkdir()
+    (home / "cast" / "ben.json").write_text(json.dumps({"body": {"who": "man", "height": 1.8}}), encoding="utf-8")
+    b = json.loads((FILM / "boards" / "1-stop.json").read_text(encoding="utf-8")); u = b["setups"]["A"]; x, y = next(q["stands"] for q in u["people"] if q["who"] == "ben")
+    crown = y - 1800; u["camera"] = [x, crown + 115 + 3600 * 9 / 32, 3600]; said = words(b, home / "boards"); ok("found: the upper edge cuts half a head", "upper edge cuts 50 % of the head of ben" in said, said)
+    up = float(said.split("Camera ")[1].split(" points")[0]) if "Camera " in said else 0
+    u["camera"][1] -= up; ok("the camera that the program proposes shows the whole head", up and "upper edge" not in words(b, home / "boards"))
+    u["camera"][1] += up; b["states"]["start"]["ben"]["posture"] = "sits"; ok("whoever sits is not measured like somebody who stands", "upper edge" not in words(b, home / "boards"))
+    b["states"]["start"]["ben"]["posture"] = "stands"; (home / "cast" / "ben.json").write_text(json.dumps({"body": {"who": "man"}}), encoding="utf-8"); ok("without a height in the cast file it says nothing", "upper edge" not in words(b, home / "boards"))
+
+
 def boards(folder):
     clean = json.loads((FILM / "boards" / "1-stop.json").read_text(encoding="utf-8"))
     ok("the board of the example has no fault", "FAULT" not in words(clean, folder) and "REFUSED" not in words(clean, folder), words(clean, folder))
@@ -630,6 +642,7 @@ def broken_stays_broken(folder):
 
 with tempfile.TemporaryDirectory() as t:
     boards(t)
+    upright(t)
     broken_stays_broken(t)
     charts()
     in_a_row()
