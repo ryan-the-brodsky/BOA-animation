@@ -20,6 +20,15 @@ After a repair call `film` again with the shots you have changed: `cel swarm fil
 
 **Look where somebody holds a thing that covers their shoulder.** The arm is painted over the sheet of paper, its beginning lies behind it, and each drawing is judged by itself. In a film of ours both arms ended in the open, in the middle of the sheet, in one drawing of four pictures, and it lay between two that the checkers had been shown. So `film` also takes every second drawing in which a thing covers the shoulder or the elbow, each one that stands three pictures or longer, and the drawings on both sides of the moment when a hand takes a thing or lets it go. A fresh checker then named all 8 places and none of 15 good ones, for 24,000 tokens.
 
+**Who else looks for an arm from nowhere.** Four programs do, each for another cause:
+
+| Program | Asks |
+|---|---|
+| `chart.py`, "comes from nowhere" (`lone`) | One sees the hand, but does the body hide its forearm? In every pose of the stage, before anything is printed. People whom your own code draws have no such number |
+| `chart.py`, "falls apart" (`apart`), and `toon/one_piece.py` for people whom your own code draws | Is a hand or a foot painted beside the body, with nothing between? |
+| `night/night.py check`, `arms` | Somebody holds a wide thing before the chest: does the whole arm lie over it, as if it grew out of its middle? |
+| `swarm.py film` | All the rest, by eye and for everybody: where an arm comes into the picture, where it goes out, what happens at a sheet that covers the shoulder |
+
 **Large gloves hide half a forearm.** If the hands of somebody have another number of fingers than four, "half a forearm" counts only when the joints say so too. Of seven names in that shot four were such arms.
 
 **What to do with the list.** `FAULT`: open the chart or the pose and draw the whole person anew from a true pose. Do not move single pieces: an arm that is wrong underneath stays wrong under a clean line. `look`: enlarge it and decide. `one weak sign`: nothing, unless you see it too.

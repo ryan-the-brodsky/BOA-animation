@@ -599,14 +599,15 @@ def things_in_hands(home):
     chest, held_at = [(spots[0][0] + spots[1][0]) / 2, .35 * (spots[0][1] + spots[1][1]) + .3 * spots[2][1]], where(ben, last, up)
     (home / "things" / "sheet.py").write_text(CUP.replace("HEADS = .4", "HEADS = 1.6").replace("box(0, 0, 80, 100)", "box(0, 0, 360, 160)").replace("c.grip(40, 50)", f"c.grip({180 + (held_at[0] - chest[0]) / 2.3:.1f}, {80 + (held_at[1] - chest[1]) / 2.3:.1f})"))
 
-    def asked(**row):
-        q = film.Film(home, table([ben], [{"thing": "sheet", "hand": "ben", "which": up, **row}], n)).shots[0].arrange(checks.SMALL)
+    def asked(who=ben, **row):
+        q = film.Film(home, table([who], [{"thing": "sheet", "hand": "ben", "which": up, **row}], n)).shots[0].arrange(checks.SMALL)
         return checks.arms_over(q, q.things[0], last)
-    ok("a sheet before the chest, and only the hand that holds it lies over it: no question", 0 < asked() < checks.ARMS, asked())
-    skin_of, film.skin_of = film.skin_of, lambda *a: None      # from here on this hand is in a glove: the arm goes over the sheet as a whole
-    ok("found: a sheet before the chest, and the arm that holds it lies over it [arms]", asked() > checks.ARMS, asked())
+    ok("found: a sheet before the chest, and the arm that holds it lies over it [arms]", asked() > checks.ARMS, asked())      # he stands behind a counter: his whole arm is painted over it, and so over the sheet
     ok("whoever has written \"covers\" is not asked, and nobody is asked about a cup", asked(covers=False) == asked(covers=True) == asked(thing="cup") == 0., (asked(covers=False), asked(covers=True), asked(thing="cup")))
-    film.skin_of = skin_of
+    free = {**ben, "away": 1.6}                                # the counter is not his table: only his hand goes over the sheet
+    alone, skin_of, film.skin_of = asked(free), film.skin_of, lambda *a: None
+    glove, film.skin_of = asked(free), skin_of
+    ok("away from a counter the hand alone lies over the sheet: no question. In a glove the whole arm does, and there is one", 0 < alone < checks.ARMS < glove, (alone, glove))
     # ---- one thing on both sides of a cut has one size
     two = lambda **second: film.Film(home, {"title": "shop", "shots": [{"shot": name, "place": "shop", "frames": 60, "camera": [1920, 1080, wide], "people": [ben], "things": [{"thing": "cup", "hand": "ben", "which": up, **more}]} for name, wide, more in (("1", 3840, {}), ("2", 2400, second))]})
     grown = lambda **second: [q for q in checks.check(two(**second))[0] if q.kind == "scale" and "shot 1" in q.text]
