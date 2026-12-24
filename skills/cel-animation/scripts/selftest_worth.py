@@ -60,7 +60,7 @@ PRICE = {"claims": 800, "zcolour": 1000, "zshape": 500, "zmany": 500}
 def checker(d, s):
     for f in sorted((d / "tasks").glob("*.md")):
         a, out = d / "answers" / f"{f.stem}.json", {}
-        if a.exists():
+        if cards.read(a) is not None:                          # as swarm.run does
             continue
         for q in re.finditer(r"^- (\S+): \S+/(z\w+)-(\d+)\.png$", f.read_text(encoding="utf-8"), re.M):
             asked.append((q[2], q[3], f.stem))
@@ -197,6 +197,18 @@ asked.clear()
 quiet(cards.make, h2, ["only=zcolour"]), quiet(cards.run, h2), quiet(cards.judge, h2)
 ok("its picture is cut again and goes to the judge, and no checker is asked twice", card(few[0])["court"]["said"] == "A" and len(card(few[0])["seen"]) == 2 and {p.split("-")[0] for _, _, p in asked} == {"claims"}, (card(few[0]), asked))
 ok("nobody cuts the pictures that nobody needs any more", not Path(card(few[3])["file"]).exists())
+
+print("Pages that nobody needs")
+h4 = film("broken", "small")
+quiet(cards.make, h4, ["only=zcolour"])
+T = lambda: sorted((h4 / "out/line/ask/tasks").glob("*.md"))
+(h4 / "out/line/ask/answers" / f"{T()[0].stem}.json").write_text('{"half an ans')
+quiet(cards.judge, h4), quiet(cards.make, h4, ["only=zcolour"]), quiet(cards.run, h4)
+ok("an answer that cannot be read: its page is asked again, and not a second page with the same cards beside it", len(asked) == 12 and len(T()) == 1, (len(asked), T()))
+h4 = film("stale", "small")
+quiet(cards.make, h4, ["only=zcolour"]), change(h4, *few)      # nobody has answered, and everything is drawn anew
+quiet(cards.make, h4, ["only=zcolour"]), quiet(cards.run, h4)
+ok("a page whose pieces have all changed since is not paid for", len(asked) == 12 and len(T()) == 1, (len(asked), T()))
 
 print("A piece with several cards")
 (work / "forms" / "zmany.json").write_text(json.dumps({"id": "zmany", "finds": "a square that is not green", **ASK}))
