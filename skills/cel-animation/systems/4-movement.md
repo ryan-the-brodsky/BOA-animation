@@ -10,9 +10,9 @@ What separates us from a studio is not the number of drawings in a second. It is
 2. **`chart.py new KIND ann-NAME ann FILM`** writes the usual drawings, spacing and order of parts. `chart.py kinds` lists them all; `pose` is one held drawing.
 3. **Fill in** the cause, what is left behind, a sentence and a pose for each key.
 4. **`chart.py check`, then `chart.py test`**: a rough strip and a clip, in seconds; when several programs draw, `wait_turn.py` in front. Look at every drawing. **Correct the movement HERE**, where a round costs seconds.
-5. Two readers get the strip without your chart: "Which part is ahead here? Which is behind? Where is the weight?"
-6. **`chart.py make`**: the same poses, dressed, in ink, 3 to 10 seconds for a drawing; it says how long it will take. **Every finished drawing is kept** (`takes/kept`): a stopped make goes on, one changed pose draws only what changed. Then `chart.py large`: heads and hands.
+5. **`chart.py make`**: the same poses, dressed, in ink, 3 to 10 seconds for a drawing; it says how long it will take. **Every finished drawing is kept** (`takes/kept`): a stopped make goes on, one changed pose draws only what changed. Then `chart.py large`: heads and hands.
    Whatever hangs free (arms that hold nothing, head, trunk, hair, skirt) swings on after the stop by itself.
+6. **`line.py gate FILM SHOT station=motion`**: jumps, one speed, everything together, trembling, swivelling shoulders, sliding feet, weight beside the feet.
 7. In the storyboard: `{"who": "ann", "take": "ann-NAME", "from": 12, "stands": [x, y], "then": [[96, "ann-nods"]]}`. `from`: the picture of the shot on which the take begins; until then its first drawing waits. `then`: what follows in the same shot. After the print: `night.py moves FILM`.
 
 ## The chart

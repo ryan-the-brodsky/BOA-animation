@@ -94,7 +94,7 @@ def wanted(M, G, w):
 def there(M, g, p):
     """Is everything there that this gate has to look at?"""
     for k in g.get("needs", ()):
-        if k == "takes" and not all(M.take_file(t).exists() for s in p.shots for t in M.shot(s)["takes"].values()) or k == "table" and M.made and not (M.home / "film.json").exists() \
+        if k == "takes" and not all(M.take_file(t).exists() for s in p.shots for _, t in M.shot(s)["all_takes"]) or k == "table" and M.made and not (M.home / "film.json").exists() \
                 or k == "print" and not printed(M):
             return False
     return True
@@ -270,9 +270,9 @@ def units(M, unit, s, r, key):
     if unit == "scene":
         return M.shot(s)["scene"]
     if unit == "take":
-        T = M.shot(s)["takes"]
-        named = [t for w, t in T.items() if key == t or key.split("-")[1:2] == [w]]
-        return (named or list(T.values()) or [f"shot {s}"])[0]
+        T = M.shot(s)["all_takes"]
+        named = [t for _, t in T if key == t] or [t for w, t in T if key.split("-")[1:2] == [w]]
+        return (named or [t for _, t in T] or [f"shot {s}"])[0]
     if unit == "place":
         return M.shot(s)["place"] or s
     return s if unit == "shot" else "film"
@@ -280,7 +280,7 @@ def units(M, unit, s, r, key):
 
 def order(M, S, G, st, unit, u, F, helpers):
     shots = [s for s in M.shots() if any(s["shot"] in r["shots"] for *_, r in F)] or M.shots()
-    mine = [s for s in shots if unit == "film" or unit == "scene" and s["scene"] == u or unit == "take" and u in [*s["takes"].values(), f"shot {s['shot']}"] or unit == "place" and s["place"] == u or s["shot"] == u] or shots
+    mine = [s for s in shots if unit == "film" or unit == "scene" and s["scene"] == u or unit == "take" and u in [*(t for _, t in s["all_takes"]), f"shot {s['shot']}"] or unit == "place" and s["place"] == u or s["shot"] == u] or shots
     names, cel = " ".join(s["shot"] for s in mine), f"{M.home / 'cel'}" if (M.home / "cel").exists() else f"python3 {HERE}/PROGRAM.py"
     fill = lambda t: t.replace("{film}", str(M.home)).replace("{cel}", cel).replace("{unit}", str(u)).replace("{shots}", names).replace("{skill}", str(HERE.parent))
     T = [f"# {st['title']}: {UNIT.get(unit, unit)} {u}" if unit != "film" else f"# {st['title']}: the whole film", "", f"You are the {st['who']}. Film: {M.home}. {st['does']}", "", "## What has to be put right"]

@@ -28,6 +28,7 @@
 | `selftest_alive.py` | People who talk and listen (`"lives"`, `night/alive.py`): measures the example shot of two people, and plants cut-out figures. About a minute |
 | `selftest_hands.py [OUT.jpg]` | Draws the hand at rest from eight sides for three bodies and counts tips that run into a spike and fingers that stand alone. After every change of the hands |
 | `selftest_boards.py [draw]` | Plants faults in storyboards and charts, and proves that they are found. With `draw` it also draws a movement |
+| `selftest_motion.py` | Plants jumps, machine-like ways, swivelling shoulders, sliding feet and too much movement at once into takes, and proves that the gates of the station motion find them. Half a minute |
 
 ## The checks: they look at any film
 
