@@ -694,20 +694,25 @@ def events(s):
     return sorted(int(x) for x in f if 0 <= x < s.n) + [s.n]
 
 
-def pace(film, large):
-    """Too fast and too dead. Neither is cured by one more cut. large: {shot: {who: height of the head}}"""
+def pace_of(s, large):
+    """Too dead, in one shot. large: {who: height of the head}"""
+    out, fps, film = [], s.film.fps, s.film
+    e = events(s)
+    gap, at = max((b - a, a) for a, b in zip(e, e[1:]))
+    for line, start in film.lines_in(s):                       # who speaks for long moves with head, shoulders and hand, and then rests
+        a, z = max(0, start), min(s.n, start + max(b for _, b in line["parts"]))
+        if z - a > 3.5 * fps and large.get(line["who"], 0) > .12 * film.h and not any(a <= x < z for x in moves_of(s, line["who"])):
+            out.append(Finding(s.name, a, "mouth", f"{line['who']} speaks for {(z - a) / fps:.1f} seconds and only the mouth moves. Give the most important word a movement of head, shoulders or hand"))
+    if gap > heat.of(s.row.get("heat"))["gap"] * fps:
+        out.append(Finding(s.name, at, "still", f"nothing new for {gap / fps:.1f} seconds. Let something happen IN the picture: a look, a hand, a step, somebody who listens. This is no reason to cut"))
+    if s.n < 2 * fps:
+        out.append(Finding(s.name, 0, "quick", f"{s.n / fps:.1f} seconds. Shorter than 2 only for a look, a movement that goes over the cut, or a blow"))
+    return out
+
+
+def pace(film):
+    """Scenes that are cut too fast."""
     out, fps = [], film.fps
-    for s in film.shots:
-        e = events(s)
-        gap, at = max((b - a, a) for a, b in zip(e, e[1:]))
-        for line, start in film.lines_in(s):                   # who speaks for long moves with head, shoulders and hand, and then rests
-            a, z = max(0, start), min(s.n, start + max(b for _, b in line["parts"]))
-            if z - a > 3.5 * fps and large[s.name].get(line["who"], 0) > .12 * film.h and not any(a <= x < z for x in moves_of(s, line["who"])):
-                out.append(Finding(s.name, a, "mouth", f"{line['who']} speaks for {(z - a) / fps:.1f} seconds and only the mouth moves. Give the most important word a movement of head, shoulders or hand"))
-        if gap > heat.of(s.row.get("heat"))["gap"] * fps:
-            out.append(Finding(s.name, at, "still", f"nothing new for {gap / fps:.1f} seconds. Let something happen IN the picture: a look, a hand, a step, somebody who listens. This is no reason to cut"))
-        if s.n < 2 * fps:
-            out.append(Finding(s.name, 0, "quick", f"{s.n / fps:.1f} seconds. Shorter than 2 only for a look, a movement that goes over the cut, or a blow"))
     scene = []
     for s in film.shots + [None]:                              # shots in one place, one after the other
         if s and (not scene or scene[-1].row["place"] == s.row["place"]):
@@ -720,24 +725,50 @@ def pace(film, large):
     return out
 
 
-def check(film, only=None):
-    """All warnings, and those that the table calls meant."""
-    found, seen, before, known, places = [], [], None, {}, {}
-    for s in film.shots:
-        s.layout(SMALL)                                        # who is where: that is enough for a shot that nobody asked about
-        if only is None or s.name in only:
-            found += one_shot(film, s)
-        before, known, new = between(film, before, s, known, places)
-        remember(places, before, known)
-        seen.append(before)
-        found += new if only is None or s.name in only else []
-        s.forget()
-    found += [q for q in pace(film, {q.name: q.sizes for q in seen}) if only is None or q.shot in only]
+def needed(film, only=None):
+    """The shots that have to be laid out for an answer about these: they themselves, and all that their scene has shown before them. What was left in a place is compared with the next look at it."""
+    scene = lambda s: s.name[:-2] if s.name.isdigit() else ""
+    out, todo = set(), [i for i, s in enumerate(film.shots) if not only or s.name in only]
+    while todo:
+        i = todo.pop()
+        if i not in out:
+            out.add(i)
+            s, last = film.shots[i], film.shots[i - 1] if i else None
+            if last and (scene(last) == scene(s) or last.row["place"] == s.row["place"]):
+                todo.append(i - 1)
+    return [film.shots[i] for i in sorted(out)]
+
+
+def follow(film, s, state, asked=True):
+    """One shot after the other: the questions about it, and what the next ones have to know (who was where, and how every place was left)."""
+    before, known, places = state or (None, {}, {})
+    if before is not None and (not s.number or film.shots[s.number - 1].name != before.name):      # another scene, about which nobody asked, lies in between
+        before, known = None, {}
+    s.layout(SMALL)                                            # who is where: that is enough for a shot that nobody asked about
+    out = one_shot(film, s) if asked else []
+    now, known, new = between(film, before, s, known, places)
+    remember(places, now, known)
+    return out + new + pace_of(s, now.sizes) if asked else [], (now, known, places)
+
+
+def sort(film, found, only=None):
+    """All warnings in the order of the film, and those that the table calls meant."""
+    found = found + [q for q in pace(film) if not only or q.shot in only]
     order = {s.name: i for i, s in enumerate(film.shots)}
-    found.sort(key=lambda q: (order[q.shot], q.frame))
     meant = {s.name: s.row.get("meant", {}) for s in film.shots}
     for n, m in meant.items():
         bad = [k for k in m if k not in KINDS]
-        if bad:
+        if bad and (not only or n in only):
             found.append(Finding(n, 0, "late", f"\"meant\" knows no {', '.join(bad)}. It knows: {', '.join(KINDS)}"))
+    found.sort(key=lambda q: (order[q.shot], q.frame))
     return [q for q in found if q.kind not in meant[q.shot]], [q for q in found if q.kind in meant[q.shot]]
+
+
+def check(film, only=None):
+    """All warnings, and those that the table calls meant. In this program, so it keeps every place that it has painted: for a whole film press.through is the way (night.py check)."""
+    found, state = [], None
+    for s in needed(film, only):
+        new, state = follow(film, s, state, not only or s.name in only)
+        found += new
+        s.forget()
+    return sort(film, found, only)

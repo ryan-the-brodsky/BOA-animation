@@ -47,9 +47,7 @@ Contents: [hands and arms](#hands-and-arms) · [charts](#charts) · [held things
 
 ## The film machine
 
-- `night.py print` prints one shot after the other in one program. A film of 57 shots was printed by a program beside it: one process for each shot, several at a time, each shot claimed by one of them, and a pause when disk or memory run short.
-- A print keeps every painted place: 1.5 GB after two shots. Until then: print a few shots at a time, `night.py print FILM 03 04`.
-- The video encoder takes as many threads as it finds and keeps pictures for each of them, 450 MB. Three are enough.
+- `night.py sheet` and `alive` still hold a whole film in one program. The check did that too and passed 1 GB at the sixth large shot; it goes through `press.through` now (`night/press.py`), and these two can as well.
 - Whoever is drawn by your own code gets a head at rest, and it is thrown away for the one with the right face. Only for people with `lives` it is left out.
 - `night.py alive` does not see the clip on a drawn screen: a shot in which only the clip moves counts as a still one.
 - The music gives way to a whole line, not to each word (`gains()` in `night/sound.py`). `night/aftermix.py words` puts that right in the finished mix; the mix itself could do it.

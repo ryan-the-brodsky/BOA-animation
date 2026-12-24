@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 import skia as sk
 
-from . import acting, airs, alive, by, life, rubber, sound, takes
+from . import acting, airs, alive, by, life, press, rubber, sound, takes
 from .drawing import KIT, Canvas, Plate, Wrong, extent, files_of, find, open_code, open_picture, over_the_hand, plate, play, recorded, sheet_for, surface, visible
 from .effects import FIELDS as EFFECT_FIELDS
 from .effects import USUAL, Effect, paint, painted
@@ -32,7 +32,8 @@ LINE = {"who", "says", "at", "file", "loud", "pan", "near"}
 SOUND = {"sound", "how", "at", "for", "loud", "pan", "hit"}
 MUSIC = {"music", "how", "at", "for", "hits", "leave", "loud", "pan"}
 BED = {"sound", "how", "from", "to", "loud", "pan", "fade"}
-SILENT = {"sound", "soundkit", "soundtest", "waves", "rooms", "noises", "music", "cartoon", "orchestra", "megaphone", "players", "hearing", "aftermix", "checks", "gate", "night"}      # files of this folder that draw nothing: a new note in the music prints no shot anew. What a line does to a mouth is in the stamp by its loudness
+SILENT = {"sound", "soundkit", "soundtest", "waves", "rooms", "noises", "music", "cartoon", "orchestra", "megaphone", "players", "hearing", "aftermix", "checks", "gate", "night", "press"}      # files of this folder that draw nothing: a new note in the music prints no shot anew. What a line does to a mouth is in the stamp by its loudness
+UNSEEN = {"says", "sounds", "music", "note", "meant", "gone", "heat"}      # fields of a shot that change nothing in its pictures. A line counts as it is heard (parts)
 LONG = 3.5                      # a held thing so many times longer than wide turns with the hand
 LIGHT = dict(warm="ffffff", cold="ffffff", angle=20., strength=.5, shadow="33243a", veil=None, low=None)      # low: a light near the ground behind the people, {"at": [x, y] on the ground of the painting}. Then they throw a long shadow
 
@@ -1570,14 +1571,18 @@ class _Still(Item):
 _places = {}
 
 
-def _colours(files, row):
-    """The look of this film (look.json), as far as these files name its colours. "wall" stands for "wall2" as well: a name may be put together by the code."""
+def _colours(home, files, row):
+    """The look of this film (look.json), as far as these files name its colours. "wall" stands for "wall2" as well: a name may be put together by the code.
+    As it is written, not as it is at the moment: the pen changes it while it draws, and the code of a film may too. That code is one of the files."""
     if str(KIT) not in sys.path:
         sys.path.append(str(KIT))
     import style
+    own, look = Path(home) / "look.json", style.Look()
+    look.use(os.environ.get("KIT_LOOK") or (str(own) if own.exists() else style.LOOK))
+    look.name = ""                                             # it is the name of the folder
     text = [json.dumps(row), *(f.read_text(encoding="utf-8") for f in files if f.suffix in (".py", ".json") and f not in (KIT / "style.py", KIT / "selftest.py") and f.exists())]
     words = set(re.findall(r"\w+", " ".join(text)))
-    return style.S.stamp({k for k in style.S.paint if k in words or any(k[:i] in words for i in range(3, len(k)))})
+    return look.stamp({k for k in look.paint if k in words or any(k[:i] in words for i in range(3, len(k)))})
 
 
 @lru_cache(1)
@@ -1685,74 +1690,189 @@ class Film:
             files |= {Path(m.__file__), *(c["file"] for q in m.cues(shot.row["clip"]["clip"], home=self.home) for c in q["clips"])}
         return files
 
-    def stamp(self, shot, wide):
-        """Changes when anything changes that this shot is made of: its row, its drawings, the machine, a line that runs into it."""
-        h = hashlib.sha256(f"{wide} {self.w} {self.h} {self.fps}{f' paper {self.paper}' if self.paper else ''}{f' small boards {q}' if (q := os.environ.get('DRAFT')) else ''}".encode())
-        h.update(json.dumps([shot.row, self.marks.get(shot.row["place"]), shot.start % 2], sort_keys=True).encode())
-        files = {f for f in Path(__file__).parent.glob("*.py") if f.stem not in SILENT} | self.files(shot)
-        for f in sorted(f for f in files if f.exists()):
-            h.update(f.name.encode() + f.read_bytes())
+    def sources(self, shot):
+        """The files of the machine that draw, and all files of this shot."""
+        return sorted({f for f in Path(__file__).parent.glob("*.py") if f.stem not in SILENT} | {f for f in self.files(shot) if f.exists()})
+
+    def called(self, file):
+        """A file as somebody who works on the film would call it: things/cup.py. The folder of the film may be moved or get another name."""
+        return file.name if file.parent == self.home else f"{file.parent.name}/{file.name}"
+
+    def parts(self, shot, wide):
+        """What the pictures of this shot are made of, each part with a short number: its row, its drawings, the machine, a line that runs into it. Sounds and notes are not in it, so a new noise prints nothing."""
+        out = {"the size of the picture": press.short([wide, self.w, self.h, self.fps, self.paper]), **({"small boards": q} if (q := os.environ.get("DRAFT")) else {})}
+        out.update({f"its row: {k}": press.short(v) for k, v in shot.row.items() if k not in UNSEEN})
+        out["its marks"], out["an even or odd start"] = press.short(self.marks.get(shot.row["place"])), shot.start % 2
+        files, same = self.sources(shot), {}
+        for f in files:
+            same.setdefault(self.called(f), []).append(press.digest(f))      # the film may have a file of the same name as the machine
+        out.update({k: q[0] if len(q) == 1 else press.short(sorted(q)) for k, q in same.items()})
         if KIT / "pen.py" in files:
-            h.update(_colours(files, shot.row).encode())
+            out["the colours of the film"] = press.short(_colours(self.home, files, shot.row))
         for q, a in self.lines_in(shot):
-            h.update(f"{q['who']} {q['says']} {a} {q['words']}".encode() + np.round(q["loud_at"], 3).tobytes())
-        return h.hexdigest()[:20]
+            k = f"a line of {q['who']}"
+            out[k] = press.short([out.get(k), q["says"], a, str(q["words"]), np.round(q["loud_at"], 3).tolist()])
+        return out
+
+    def stamp(self, shot, wide, parts=None):
+        """Changes when anything changes that this shot is made of."""
+        return hashlib.sha256(json.dumps(parts or self.parts(shot, wide), sort_keys=True).encode()).hexdigest()[:20]
+
+    def size(self, wide):
+        """How large the pictures are in this width."""
+        w, h = round(wide), round(self.h * wide / self.w)
+        if w % 2 or h % 2:
+            raise Wrong(f"{w} x {h}: a film needs even numbers. Choose another width")
+        return w, h
 
     def strip(self, shot, wide):
         return self.out / "strips" / f"{shot.name}_{wide}.mp4"
 
-    def print_shot(self, shot, wide, again=False):
-        """One shot as a strip without sound. Back: was it printed, or was the old strip still right?"""
+    def why(self, shot, wide, parts=None):
+        """Why this shot has to be printed, in a few words. None: its strip is right."""
         file = self.strip(shot, wide)
         note = file.with_suffix(".txt")
-        stamp = self.stamp(shot, wide)
-        if not again and file.exists() and note.exists() and note.read_text() == stamp:
+        if not file.exists():
+            return press.NEVER
+        if not note.exists():
+            return "its print was not finished"
+        parts = parts or self.parts(shot, wide)
+        try:
+            then = json.loads(file.with_suffix(".json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            then = {}
+        if note.read_text() != self.stamp(shot, wide, parts):
+            was = then.get("parts")
+            return _few([k for k in {**parts, **was} if parts.get(k) != was.get(k)]) or "its note does not fit" if was else "something has changed, and an older version of the machine did not write down what"
+        if other := [k for k, v in then.get("opened", {}).items() if press.digest(self.home / k) != v]:
+            return _few(other)
+        if then.get("file") != _mark(file):                    # not the file that was counted after the print: is it whole?
+            got = press.packed(file)
+            return "it cannot be read" if got is None else f"it has {got['n']} of {shot.n} pictures" if got["n"] != shot.n else None
+
+    def lacks(self, shot):
+        """What is still a stand-in or a line test in this shot, in words. Nothing is painted for that."""
+        lost = lambda kind, name: not find(self.home, kind, name) and not (self.home / kind / f"{name}.json").exists()
+        out = [f"the place {shot.row['place']} is not painted"] if lost("places", shot.row["place"]) else []
+        for q in shot.people_rows:
+            if "wanted" in q:
+                out.append(f"{q['wanted'] or 'the pose of ' + q['who']} is not drawn")
+            elif "take" in q:
+                out += [f"{q['take']} is a line test"] if takes.take(self.home, q["take"]).get("rough") else []
+            elif lost("people", q.get("drawing", q["who"])):
+                out.append(f"there is no drawing of {q.get('drawing', q['who'])}")
+        out += [f"there is no drawing of the thing {q['thing']}" for q in shot.row.get("things", ()) if lost("things", q["thing"])]
+        return list(dict.fromkeys(out))
+
+    def picture(self, shot, f, out):
+        """One picture of a shot, with the clip on its screen if it has one: the strip gets it only when it is printed, and until then one would see an empty television."""
+        if "clip" not in shot.row:
+            return shot.picture(f, out)
+        try:
+            rgb = screens(self.home).into(self, shot, wide=round(self.w * out), single=f, **shot.row["clip"])
+        except SystemExit as e:                                # somebody still makes it. What is missing never stops a sheet
+            if shot.name not in _no_clip:
+                _no_clip.add(shot.name)
+                print(f"LOOK shot {shot.name}: {e}. You see the painted screen", file=sys.stderr)
+            return shot.picture(f, out)
+        return sk.Image.fromarray(np.dstack([rgb, np.full(rgb.shape[:2], 255, "u1")]), colorType=sk.ColorType.kRGBA_8888_ColorType)
+
+    def print_shot(self, shot, wide, again=False):
+        """One shot as a strip without sound. Back: was it printed, or was the old strip still right?"""
+        file, parts = self.strip(shot, wide), self.parts(shot, wide)
+        if not again and self.why(shot, wide, parts) is None:
             return False
         _lean()
         file.parent.mkdir(parents=True, exist_ok=True)
-        out, half = wide / self.w, file.with_name(file.stem + ".part.mp4")
-        w, h = round(self.w * out), round(self.h * out)
-        if w % 2 or h % 2:
-            raise Wrong(f"{w} x {h}: a film needs even numbers. Choose another width")
-        shot.arrange(out)
-        with subprocess.Popen(encoder(w, h, self.fps, half), stdin=subprocess.PIPE, stderr=subprocess.PIPE) as p:
-            last, data = None, b""
-            try:
-                for f in range(shot.n):
-                    k = shot.key(f)
-                    if k != last:                              # a held drawing is not painted again
-                        data, last = shot.picture(f, out).tobytes(), k
-                    p.stdin.write(data)
-                p.stdin.close()
-            except BrokenPipeError:
-                pass
-            said = p.stderr.read().decode()
-            if p.wait():
-                raise RuntimeError(f"ffmpeg failed on shot {shot.name}: {said[-400:]}")
-        half.replace(file)
-        if "clip" in shot.row:                                 # before the note: a shot whose clip failed does not count as printed
-            screens(self.home).into(self, shot, wide=wide, **shot.row["clip"])
-        note.write_text(stamp)
+        out, half, note = wide / self.w, file.with_name(file.stem + ".part.mp4"), file.with_suffix(".txt")
+        w, h = self.size(wide)
+        with press.listening() as opened:
+            shot.arrange(out)
+            with subprocess.Popen(encoder(w, h, self.fps, half), stdin=subprocess.PIPE, stderr=subprocess.PIPE) as p:
+                last, data = None, b""
+                try:
+                    for f in range(shot.n):
+                        k = shot.key(f)
+                        if k != last:                          # a held drawing is not painted again
+                            data, last = shot.picture(f, out).tobytes(), k
+                        p.stdin.write(data)
+                    p.stdin.close()
+                except BrokenPipeError:
+                    pass
+                said = p.stderr.read().decode()
+                if p.wait():
+                    raise RuntimeError(f"ffmpeg failed on shot {shot.name}: {said[-400:]}")
+            got = press.packed(half)
+            if got is None or got["n"] != shot.n or got["size"] != (w, h):
+                raise RuntimeError(f"the strip of shot {shot.name} is not whole: {got and got['n']} of {shot.n} pictures")
+            note.unlink(missing_ok=True)                       # from here on until the end the shot counts as not finished
+            half.replace(file)
+            if "clip" in shot.row:                             # before the note: a shot whose clip failed does not count as printed
+                screens(self.home).into(self, shot, wide=wide, **shot.row["clip"])
+        told = dict(parts=parts, opened=self._more(opened, parts), file=_mark(file))
+        file.with_suffix(".json").write_text(json.dumps(told, indent=1), encoding="utf-8")
+        note.write_text(self.stamp(shot, wide, parts))
         shot.forget()
         return True
 
-    def join(self, wide, first=None, last=None):
-        """The strips one after the other, with the sound of the whole film. The pictures are copied, not packed a second time."""
+    def _more(self, opened, parts):
+        """Of the files that were opened while a shot was painted those of the film which nobody has named: a photograph that a thing lays down."""
+        out = {}
+        for f in sorted(opened):
+            f = Path(f).absolute()
+            if f.is_relative_to(self.home) and f.is_file():
+                k = f.relative_to(self.home)
+                if len(k.parts) > 1 and k.parts[0] not in ("out", "boards", "sounds", ".venv") and self.called(f) not in parts:
+                    out[k.as_posix()] = press.digest(f)
+        return out
+
+    def join(self, wide, first=None, last=None, own=None, final=False, looked=None):
+        """The strips one after the other, with the sound of the whole film or with the sound file own. The pictures are copied, not packed a second time.
+        The film of before stays where it is until the new one is finished and counted. final: no old strip and no stand-in may be in it. looked: {shot: {"why":, "lacks":}}, if somebody has just looked (press.through)."""
         shots = self.shots[self.shots.index(self.shot(first)) if first else 0:(self.shots.index(self.shot(last)) if last else len(self.shots) - 1) + 1]
+        name = f"{self.title.lower().replace(' ', '-')}_{wide}" + (f"_{shots[0].name}-{shots[-1].name}" if first or last else "")
         lost = [s.name for s in shots if not self.strip(s, wide).exists()]
         if lost:
             raise Wrong(f"these shots are not printed in {wide}: {', '.join(lost)}. Run print first")
-        name = f"{self.title.lower().replace(' ', '-')}_{wide}" + (f"_{shots[0].name}-{shots[-1].name}" if first or last else "")
-        lst, wav, film = self.out / f"{name}.list", self.out / f"{name}.wav", self.out / f"{name}.mp4"
+        bad, ways, n = {}, {}, sum(s.n for s in shots)
+        for s in shots:
+            got = press.packed(self.strip(s, wide))
+            if got is None or got["n"] != s.n:
+                bad[s.name] = "cannot be read" if got is None else f"has {got['n']} pictures and not {s.n}"
+            else:
+                ways.setdefault(json.dumps(got["how"], sort_keys=True), []).append(s.name)
+        for names in sorted(ways.values(), key=len)[:-1]:
+            bad.update({k: "is packed in another way than the others" for k in names})
+        if bad:
+            raise Wrong(f"{_few([f'the strip of {k} {v}' for k, v in bad.items()])}. First: night.py print {self.home} {' '.join(bad)} --wide {wide} --again")
+        looked = looked or {s.name: dict(why=self.why(s, wide), lacks=self.lacks(s)) for s in shots}
+        notes = [f"shot {s.name} is an old strip: {q}" for s in shots if (q := looked[s.name]["why"])] + not_final((s.name, looked[s.name]["lacks"]) for s in shots)
+        if final and notes:
+            raise Wrong(f"this is not the final film. {_few(notes, 8)}")
+        length = n / self.fps
+        if own:
+            fits(own, n, self.fps)
+        need = 1.05 * sum(self.strip(s, wide).stat().st_size for s in shots) + length * 250e3
+        if press.free_disk(self.out) < need:
+            raise Wrong(f"the film needs {need / 1e6:.0f} MB, and so much is not free on this disk")
+        film, half, lst, wav = self.out / f"{name}.mp4", *(self.out / f"{name}.part{os.getpid()}{q}" for q in (".mp4", ".list", ".wav"))
         quoted = lambda p: "'" + p.as_posix().replace("'", "'\\''") + "'"
-        lst.write_text("".join(f"file {quoted(self.strip(s, wide))}\n" for s in shots), encoding="utf-8")
-        sound.write(wav, sound.mix(self, shots[0].start, shots[-1].end))
-        r = subprocess.run([sound.tool("ffmpeg"), "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(lst), "-i", str(wav), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", str(film)], capture_output=True, text=True)
-        lst.unlink()
-        wav.unlink()
-        if r.returncode:
-            raise RuntimeError(f"ffmpeg could not join the strips: {r.stderr[-400:]}")
+        try:
+            lst.write_text("".join(f"file {quoted(self.strip(s, wide))}\n" for s in shots), encoding="utf-8")
+            if not own:
+                sound.write(wav, sound.mix(self, shots[0].start, shots[-1].end))
+            r = subprocess.run([sound.tool("ffmpeg"), "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(lst), "-i", str(own or wav), "-map", "0:v", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", str(half)], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+            if r.returncode:
+                raise RuntimeError(f"ffmpeg could not join the strips: {r.stderr[-400:]}")
+            got, there = press.packed(half), press.starts(half, self.fps)
+            if got is None or got["n"] != n or not {s.start - shots[0].start for s in shots} <= there:
+                raise RuntimeError(f"the joined film is wrong: {got and got['n']} pictures and not {n}, or a shot does not begin where the storyboard says. {film.name} is still the one of before")
+            half.replace(film)
+        finally:
+            for q in (half, lst, wav):
+                q.unlink(missing_ok=True)
         self.words(film.with_suffix(".srt"), shots)
+        self.joined = dict(n=n, seconds=length, apart=(got["sound"] or 0) - length, notes=notes)
         return film
 
     def words(self, file, shots):
@@ -1763,9 +1883,43 @@ class Film:
             file.write_text("\n".join(f"{i}\n{t(a)} --> {t(a + max(n, 20))}\n{says}\n" for i, (a, n, says) in enumerate(rows, 1)), encoding="utf-8")
 
 
+_no_clip = set()                                              # shots of which it was said already that their clip is not there
+
+
+def _mark(file):
+    return [file.stat().st_size, file.stat().st_mtime_ns]
+
+
+def _few(words, most=4):
+    return ", ".join(words[:most]) + (f" and {len(words) - most} more" if len(words) > most else "")
+
+
+def not_final(lacks):
+    """What keeps shots out of the last version of a film, in words. lacks: [(shot, [what it lacks]), ...]"""
+    return [f"shot {k}: {', '.join(q)}" for k, q in lacks if q]
+
+
+def fits(own, n, fps):
+    """A sound that somebody brings has to be as long as the pictures, or everything in it is late."""
+    lasts, length = press.lasts(own), n / fps
+    if lasts is None:
+        raise Wrong(f"{own} cannot be read as sound")
+    if abs(lasts - length) > 1 / fps:
+        raise Wrong(f"{own} lasts {lasts:.2f} s and the pictures last {length:.2f}: it is {abs(lasts - length):.2f} s too {'long' if lasts > length else 'short'}")
+
+
+def usual_width(F):
+    """The width of the frame, or less if the mode of the film says so (about.json, "mode": "sketch")."""
+    import mode
+    try:
+        return mode.wide(F.home, F.w)
+    except mode.Wrong as e:
+        raise Wrong(e) from None
+
+
 def encoder(w, h, fps, file):
-    """Every strip gets the same settings, or they cannot be joined without packing them again. No B-frames, whole numbers for the time stamps."""
+    """Every strip gets the same settings, or they cannot be joined without packing them again. No B-frames, whole numbers for the time stamps. Three threads: with all of them it held 450 MB."""
     pix = "bgra" if sk.kN32_ColorType == sk.kBGRA_8888_ColorType else "rgba"
     colour = "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709"
     return [sound.tool("ffmpeg"), "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", pix, "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", "-vf", colour,
-            "-c:v", "libx264", "-preset", "fast", "-crf", "15", "-bf", "0", "-video_track_timescale", str(int(fps * 1000)), str(file)]
+            "-c:v", "libx264", "-preset", "fast", "-crf", "15", "-bf", "0", "-threads", "3", "-video_track_timescale", str(int(fps * 1000)), str(file)]

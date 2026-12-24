@@ -7,7 +7,7 @@
 1. `night.py sheet FILM`: the film as one picture for each shot. Read it like a comic.
 2. `night.py check FILM`: at most five unusual questions first, the rest one line for each kind, and one sheet with all of them (`out/questions.jpg`). None may stay without an answer. Repair it, or write the reason into `meant` in the storyboard.
 3. **The swarm.** `swarm.py film FILM`, then `run`, then `judge`: every arm, hand and neck of every person is looked at by small checkers who did not draw them. It says first what that costs; level and limit stand in `about.json`. A `FAULT` is drawn anew from a true pose, never mended. Again after every redraw: only what has changed is asked. `references/joint-swarm.md`.
-4. `night.py print FILM` (1920 x 1080; `cel mode FILM sketch` prints 960 wide): only shots that have changed are made anew. In two parts at once if the computer has room. The whole film is not printed or joined while film.json is older than a storyboard, a strip is out of date or a gate of the studio line stands on FAULT; `--anyway "why"` goes on, and the reason stands in the report.
+4. `night.py print FILM` (1920 x 1080; `cel mode FILM sketch` prints 960 wide): only shots that have changed are made anew, and it says why each one is old (`--why` says only that). Two at once if the computer has room: `--hands 2`. The whole film is not printed or joined while film.json is older than a storyboard, a strip is out of date or a gate of the studio line stands on FAULT; `--anyway "why"` goes on, and the reason stands in the report. The version you hand over: `--final`, then no old strip and no grey stand-in gets in. Your own mix: `--sound FILE.wav`.
 5. Look at the **printed file**, not at the preview: `filmcheck.py all OUT/film.mp4` runs every test once, measures every movement, makes the sheets and the form. Flashes that harm people with epilepsy, light that pumps and the numbers of a studio are in it. **Where** it lies says `line.py round FILM free station=scene`: the shots that stand still, the cuts to nearly the same picture, a picture that belongs to another shot, each with its picture. It audits any film: a folder with `about.json`, `{"movie": "film.mp4"}`.
 6. Two readers of different make, with different pictures (below).
 7. Repair at the source (board, chart, cast, place), never on top of the picture. Print again. Compare the two versions: `filmcheck.py changed`.
@@ -43,7 +43,7 @@ Ten finished seconds in the first hour. Then the sheets of the people, for the c
 
 ## The computer
 
-A printed picture of 1080p takes 3 to 5 MB. Print short pieces, turn them into film, delete the pictures. With helpers, everything that draws or prints waits in one queue: `scripts/wait_turn.py PROGRAM ...`. Without it 25 programs once shared 8 cores, and each took four times as long. A film of five minutes needs about 2 GB of free room and less than 1 GB of memory. Never touch the jobs of others.
+A printed picture of 1080p takes 3 to 5 MB. Print short pieces, turn them into film, delete the pictures. With helpers, everything that draws or prints waits in one queue: `scripts/wait_turn.py PROGRAM ...`. Without it 25 programs once shared 8 cores, and each took four times as long. A film of five minutes needs about 2 GB of free room and less than 1 GB of memory. The print waits by itself while there is too little, and goes on when there is room (`scripts/night/Night.md`, "A long print"). Never touch the jobs of others.
 
 ## The report
 

@@ -500,19 +500,23 @@ def _imported(home, f):
     return out
 
 
+@lru_cache(4096)
+def _needs(home, f, changed):
+    """The files that this one needs at first hand. Looked up once for each saved version of it: for a long film the disk was asked 400 000 times."""
+    if f.suffix == ".py":
+        words = f.read_text(encoding="utf-8").replace(",", " ").split()
+        return [p for p in Path(home).glob("*.py") if p.stem in words] + _imported(home, f)
+    return [p for p in f.parent.glob(f.stem.split(".")[0] + ".*") if p.suffix in (".png", ".webp", ".json")]
+
+
 def files_of(home, file):
     """The file, and every file of the film that it needs. A drawing has changed when one of these has changed."""
-    out, todo = [], [Path(file)]
+    out, todo = set(), [Path(file)]
     while todo:
         f = todo.pop()
-        if f in out:
-            continue
-        out.append(f)
-        if f.suffix == ".py":
-            words = f.read_text(encoding="utf-8").replace(",", " ").split()
-            todo += [p for p in Path(home).glob("*.py") if p.stem in words] + _imported(home, f)
-        else:
-            todo += [p for p in f.parent.glob(f.stem.split(".")[0] + ".*") if p.suffix in (".png", ".webp", ".json")]
+        if f not in out:
+            out.add(f)
+            todo += _needs(home, f, f.stat().st_mtime_ns)
     return sorted(out)
 
 

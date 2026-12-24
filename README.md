@@ -115,7 +115,7 @@ Three modes set this and more with one word: `sketch` for a grey draft with voic
 
 Everything is in `skills/cel-animation`: `SKILL.md` is the front page for the agent, `systems/` the seven pages it works by, `references/` what it reads when needed, `scripts/` the programs, `assets/` examples and forms. [scripts/README.md](skills/cel-animation/scripts/README.md) explains every command. `evals/` holds five tests of the whole skill.
 
-After a change, run `selftest.py`, `selftest_boards.py`, `selftest_night.py` and `selftest_modes.py` in `scripts/`. Every push reaches people with their next update. A new kind of fault should become a test in one of the seven systems, not another entry in a list.
+After a change, run `selftest.py`, `selftest_boards.py`, `selftest_night.py`, `selftest_press.py` and `selftest_modes.py` in `scripts/`. Every push reaches people with their next update. A new kind of fault should become a test in one of the seven systems, not another entry in a list.
 
 ## Whose work is in it
 

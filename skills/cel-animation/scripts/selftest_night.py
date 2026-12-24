@@ -4,7 +4,9 @@
   selftest_night.py [--keep FOLDER]     about a minute. Needs numpy, skia-python and ffmpeg. It works on a copy. --keep leaves the small film and its sheet there"""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()
+import contextlib
 import copy
+import io
 import json
 import math
 import re
@@ -237,16 +239,15 @@ def printed(home, table, F):
     t["shots"][6]["people"][0]["changes"][0][1]["smile"] = .4
     G = film.Film(home, t)
     ok("a changed row prints its own shot only", [s.name for s in G.shots if G.stamp(s, 480) != F.strip(s, 480).with_suffix(".txt").read_text()] == ["07"])
-    import style                                               # the look of the film, as the machine has loaded it
     place = home / "places" / "bakery.py"
     place.write_text(place.read_text(encoding="utf-8") + "\n# the awning is mustard\n", encoding="utf-8")
     stamps = lambda: [F.stamp(s, 480) for s in F.shots]
-    before = stamps()
-    style.S.paint["a colour nobody names"] = "123456"
+    before, look = stamps(), home / "look.json"
+    look.write_text('{"paint": {"a colour nobody names": "123456"}}', encoding="utf-8")
     same = stamps() == before
-    style.S.paint["mustard"] = "654321"
+    look.write_text('{"paint": {"mustard": "654321"}}', encoding="utf-8")
     new = [a != b for a, b in zip(stamps(), before)]
-    del style.S.paint["a colour nobody names"], style.S.paint["mustard"]
+    look.unlink()
     ok("another colour in look.json: what names it is printed anew, nothing else", same and new == [s.row["place"] == "bakery" for s in F.shots] and any(new), (same, new))
     return f
 
@@ -367,7 +368,7 @@ def weather():
 
 # -------------------------------------------------------------------- a program of somebody's own prints
 def own_program():
-    import contextlib, io, os
+    import os
     had, said = os.environ.pop("MallocLargeCache", None), []
     for switch in (None, "0"):
         if switch: os.environ["MallocLargeCache"] = switch
@@ -637,8 +638,8 @@ def things_in_hands(home):
             ok(f"told: {what}", word in str(e), e)
 
 
-def only_print_waits():
-    """The only place on the computer is taken: a print waits for its turn, every other command answers at once."""
+def nobody_waits_to_look():
+    """The only place on the computer is taken: every command of night.py answers at once, and a print looks at its film before it waits for a place."""
     import os
     with tempfile.TemporaryDirectory() as line:
         (Path(line) / ".turns").write_text("1")
@@ -646,17 +647,17 @@ def only_print_waits():
         start = lambda *a, **how: subprocess.Popen([sys.executable, "-B", *map(str, a)], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, **how)
         holds = start("-c", f"import sys; sys.path.insert(0, {str(HERE / 'stage')!r}); import turn; turn.take(); print('has it', flush=True); sys.stdin.read()", stdin=subprocess.PIPE)
         holds.stdout.readline()
-        prints, asks = start(HERE / "night" / "night.py", "print", line), start(HERE / "night" / "night.py", "--help")
-        try:
-            at_once = "night.py yes" in asks.communicate(timeout=60)[0]
-        except subprocess.TimeoutExpired:
-            at_once = False
-        waits = prints.poll() is None
-        holds.communicate("")                                  # now the place is free
-        said = prints.communicate(timeout=60)[0]
-        asks.kill()
-    ok("somebody prints: any other command of night.py answers at once", at_once)
-    ok("and a second print waits until the place is free, then it goes on by itself", waits and "waiting for a place for printing" in said and "there is no film.json" in said, said[-200:])
+        said = []
+        for a in (("--help",), ("print", line)):
+            q = start(HERE / "night" / "night.py", *a)
+            try:
+                said.append(q.communicate(timeout=60)[0])
+            except subprocess.TimeoutExpired:
+                q.kill()
+                said.append("it waits")
+        holds.communicate("")
+    ok("somebody prints: any other command of night.py answers at once", "night.py yes" in said[0], said[0][-200:])
+    ok("and a second print looks at its film first, before it waits for a place", "there is no film.json" in said[1], said[1][-200:])
 
 
 def finished_drawings(home):
@@ -813,7 +814,7 @@ def main():
         acts_of_a_place(home)
         behind_a_face(home)
         own_program()
-        only_print_waits()
+        nobody_waits_to_look()
         life(home)
         things_in_hands(home)
         finished_drawings(home)

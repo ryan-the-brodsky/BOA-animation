@@ -15,7 +15,7 @@ This is what makes a whole film possible in one night. In ours a repair of four 
 - Pictures that a shot reads from the disk count too: name, size and date of each one that the strip shows. We had left them out. A scene was drawn again, its code was the same, and the print would have kept the old pictures without a word.
 - A strip that lies next to a scene change shows the shot on the other side as well, so the code of both shots counts.
 - Every strip gets a fresh process. A program that has printed for ten minutes carries caches along, and after some ten strips ours no longer recognised its own paints. It failed loudly, which was luck.
-- `assets/kit/press.py` does all this for films made with the kit. For another engine, copy the idea: about 300 lines.
+- `night.py print` does this for the film machine, with a whole shot as a strip (`scripts/night/press.py`), and `assets/kit/press.py` for films made with the kit. For another engine, copy the idea: about 300 lines.
 
 ## Before the first strip
 

@@ -15,18 +15,23 @@ FILM is a folder with film.json and the folders people, places, things, sounds. 
              night.py gate  FILM NAME [hands=up]   the same and the measured faults, also in another state. Then look, and answer:
              night.py yes   FILM NAME              or:  night.py no FILM NAME "the thumb is on the wrong side"
                                                    a yes against a measured fault needs the reason: night.py yes FILM NAME "why it is right"
-  printing   night.py print FILM [03 ...]          every shot that has changed, then the film. With numbers: only these shots
+  printing   night.py print FILM [03 ...]          every shot that is old, and why it is, then the film. With numbers: only these shots
              night.py join  FILM                   the strips and the sound once more, for example after a new recording
 
   --wide 960     width of the picture. Usual: 1920 for frame and print (960 for print if the mode of the film is sketch), 960 for clip
-  --out FILE     where a sheet or a frame goes. Usual: FILM/out. With clip: the folder for the clip
+  --out FILE     where a sheet or a frame goes. Usual: FILM/out. With clip, print and join: the folder for the strips and the film
   --again        print also what has not changed
+  --why          print nothing, only say what is old
+  --hands 2      print so many shots at once. With less than --room 1.5 and --memory .7 (GB that are free) no new shot begins, and after --patience 30 (minutes) it ends
+  --sound FILE   print, clip and join: your own mix in place of the sound of the storyboards
+  --final        print, clip and join: no old strip and no stand-in may be in the film
   --anyway "why"  print or join the whole film although film.json is older than a storyboard, a strip is out of date or a gate of the line stands on FAULT. The reason goes into the report
 
 The first word of an answer: OK (ends with 0), LOOK (somebody has to look, ends with 1), CANNOT RUN (ends with 2)."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import os, sys; sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); import right_python; sys.path.pop(0); right_python.go()
 import argparse
+import json
 import sys
 import time
 import traceback
@@ -39,10 +44,10 @@ sys.path[0] = str(Path(__file__).resolve().parents[1])         # so the parts ar
 try:
     import skia as sk
 
-    from night import checks, film, gate, hearing, sound
+    from night import checks, film, gate, hearing, press, sound
     from night.drawing import font, surface
     from night.effects import paint
-    import heat, mode
+    import heat
 except ImportError as e:
     raise SystemExit(print(f"CANNOT RUN: {e}. Needed: pip install numpy skia-python, and ffmpeg.") or 2)
 
@@ -79,36 +84,18 @@ def clock(f, fps):
     return f"{int(f / fps // 60)}:{f / fps % 60:04.1f}"
 
 
-_lost = set()                                                  # shots of which it was said already that their clip is not there
-
-
-def picture(F, s, f, out):
-    """One picture of a shot, with the clip on its screen if it has one: the strip gets it only when it is printed, and until then one would see an empty television."""
-    if not s.row.get("clip"):
-        return s.picture(f, out)
-    import numpy as np
-    try:
-        rgb = film.screens(F.home).into(F, s, wide=round(F.w * out), single=f, **s.row["clip"])
-    except SystemExit as e:                                    # somebody still makes it. What is missing never stops a sheet
-        if s.name not in _lost:
-            _lost.add(s.name)
-            print(f"LOOK shot {s.name}: {e}. You see the painted screen", file=sys.stderr)
-        return s.picture(f, out)
-    return sk.Image.fromarray(np.dstack([rgb, np.full(rgb.shape[:2], 255, "u1")]), colorType=sk.ColorType.kRGBA_8888_ColorType)
-
-
 def sheet(F, a):
     small = max(.25, 480 / F.w)
     if a.shot:
         s = F.shot(a.shot[0])
         frames = sorted({round(i * (s.n - 1) / 7) for i in range(8)})
-        cells = [(picture(F, s, f, small), f"{s.name}  picture {f}") for f in frames]
+        cells = [(F.picture(s, f, small), f"{s.name}  picture {f}") for f in frames]
     else:
         cells = []
         for s in F.shots:
             turn.next_please()
             says = "  ".join(f"{q['who']}: {q['says']}" for q in s.lines)
-            cells.append((picture(F, s, s.n // 2, small), f"{s.name}  {clock(s.start, F.fps)}  {s.n / F.fps:.1f} s  {says or s.row.get('note', '')}"))
+            cells.append((F.picture(s, s.n // 2, small), f"{s.name}  {clock(s.start, F.fps)}  {s.n / F.fps:.1f} s  {says or s.row.get('note', '')}"))
             s.forget()
     file = save(board(cells, 480, 4), a.out or F.out / ("sheet.jpg" if not a.shot else f"sheet_{a.shot[0]}.jpg"))
     print(f"OK {len(cells)} pictures: {file}")
@@ -118,66 +105,120 @@ def frame(F, a):
     s = F.shot(a.shot)
     if not 0 <= a.frame < s.n:
         raise film.Wrong(f"shot {s.name} has pictures 0 to {s.n - 1}")
-    print(f"OK {save(picture(F, s, a.frame, (a.wide or F.w) / F.w), a.out or F.out / f'{s.name}_{a.frame:03d}.png')}")
+    print(f"OK {save(F.picture(s, a.frame, (a.wide or F.w) / F.w), a.out or F.out / f'{s.name}_{a.frame:03d}.png')}")
 
 
-def usual_width(F):
-    """The width of the frame, or less if the mode of the film says so (about.json, "mode": "sketch")."""
-    try:
-        return mode.wide(F.home, F.w)
-    except mode.Wrong as e:
-        raise film.Wrong(e) from None
+def the_film(a, out=None):
+    """The film, for a command that has let others work before. They have said already whether a storyboard is newer than the table."""
+    if str(Path(a.film).resolve()) in press._told:
+        film._late.add(str(Path(a.film).resolve()))
+    F = film.Film(a.film)
+    F.out = Path(out).resolve() if out else F.out
+    return F
 
 
-def printing(F, a, shots, wide, join):
-    t, done = time.time(), 0
-    for i, s in enumerate(shots):
-        turn.next_please()
-        fresh = F.print_shot(s, wide, a.again)
-        done += fresh
-        print(f"   {s.name}  {s.n} pictures  {'printed' if fresh else 'has not changed'}  {time.time() - t:.0f} s", flush=True)
-    turn.next_please()
-    if join:
-        first, last = (shots[0].name, shots[-1].name) if len(shots) < len(F.shots) else (None, None)
-        print(f"OK {done} of {len(shots)} shots printed: {F.join(wide, first, last)}\n   {sound.heard()}")
-        for name, f, text in sound.last.said:
-            print(f"LOOK {name} at {f} [sound] {text}")
-    else:
-        print(f"OK {done} of {len(shots)} shots printed. The film: night.py join {a.film}")
+def printing(a, names=(), wide=None):
+    """Prints what is old. -> 0, or the number for the end of this program."""
+    got = press.print_shots(a.film, names, wide or a.wide, a.out, a.again, a.hands, a.room, a.memory, a.patience, a.why, a.final)
+    n, old = len(got["rows"]), got["left"]
+    if a.why:
+        for name, q in got["rows"]:
+            if name in old:
+                print(f"   {name}  {q['n']} pictures: {q['why'] or 'asked for'}")
+        print(f"LOOK {len(old)} of {n} shots would be printed in {got['wide']}" if old else f"OK {n} shots, and every strip is right")
+        return bool(old), got
+    if got["stopped"]:
+        print(f"CANNOT RUN any further: {got['stopped']}. {len(got['printed'])} shots printed, {len(old)} left. The same command goes on where it stopped")
+        return 2, got
+    if got["held"] > 0:
+        print(f"   the largest of these programs held {got['held'] / 1e6:.0f} MB")
+    if got["failed"]:
+        print(f"LOOK {len(got['printed'])} shots printed, and not: {', '.join(got['failed'])}. The reasons stand above")
+        return 1, got
+    return 0, got
+
+
+def joining(a, F, wide, looked, first=None, last=None):
+    """The strips become the film. looked: what each shot is like, as press.py has seen it. -> its file, and what there is to say about it"""
+    file = F.join(wide, first, last, a.sound and Path(a.sound).resolve(), a.final, dict(looked))
+    q, own = F.joined, f"sound: {a.sound}, as it is" if a.sound else sound.heard()
+    notes = q["notes"][:8] + [f"and so on, {len(q['notes'])} in all"] * (len(q["notes"]) > 8)      # a film that is still grey has one for every shot
+    lines = [f"{q['seconds']:.1f} s, {q['n']} pictures as in the storyboards, and the sound ends {abs(q['apart']):.2f} s {'after' if q['apart'] > 0 else 'before'} them", own]
+    return file, "".join(f"\n   {v}" for v in lines) + "".join(f"\nLOOK {v}" for v in notes) + "".join(f"\nLOOK {n} at {f} [sound] {text}" for n, f, text in (() if a.sound else sound.last.said))
 
 
 def clip(F, a):
+    press._told.add(str(F.home))
+    i, j = sorted(F.shots.index(F.shot(n)) for n in (a.shot, a.last or a.shot))
+    names = [s.name for s in F.shots[i:j + 1]]
     if a.out:                                                  # strips and film go there, and nothing is written into the film folder
         F.out = Path(a.out).resolve()
-    i, j = (F.shots.index(F.shot(n)) for n in (a.shot, a.last or a.shot))
-    printing(F, a, F.shots[min(i, j):max(i, j) + 1], a.wide or 960, True)
+    end, got = printing(a, names, a.wide or 960)
+    if end or a.why:
+        return end
+    whole = len(names) == len(F.shots)
+    file, said = joining(a, F, got["wide"], [(k, {**q, "why": None}) for k, q in got["rows"]], None if whole else names[0], None if whole else names[-1])
+    print(f"OK {len(got['printed'])} of {len(names)} shots printed: {file}{said}")
 
 
-def allowed(F, a):
-    """Before the whole film is printed or joined: is the table made from the storyboards as they are, has the line no fault, is every strip of now? "anyway" goes on and is written into the report of the line."""
+def print_(a):
+    names, done = [n for n in a.shot + a.shots if n != "all"], []
+    if not names and not a.why:
+        allowed(a)
+    if a.sound and not names:                                  # now, and not after hours of printing
+        table = json.loads((Path(a.film) / "film.json").read_text(encoding="utf-8"))
+        film.fits(a.sound, sum(int(q["frames"]) for q in table["shots"]), table.get("fps", 24))
+    for _ in range(press.TIMES):                               # a long print: what was saved in the meantime is old again when it ends
+        end, got = printing(a, names)
+        done += got["printed"]
+        if end or a.why:
+            return end
+        a.again = False
+        if names or not got["printed"]:
+            break
+    n = len(got["rows"])
+    if names:
+        print(f"OK {len(done)} of {n} shots printed. The film: night.py join {a.film}")
+        return 0
+    F = the_film(a, a.out)
+    file, said = joining(a, F, got["wide"], press.through(a.film, "look", (), got["wide"], a.out)[1] if got["printed"] else got["rows"])
+    print(f"OK {len(set(done))} of {n} shots printed: {file}{said}")
+    if done:
+        found = questions(a, done)[1]
+        print(f"   the checks have {len(found)} questions about what is new: night.py check {a.film} {' '.join(dict.fromkeys(done))}" if found else "   the checks have no question about what is new")
+    print(f"   the sound, measured: night.py hear {a.film}")
+    return 0
+
+
+def join(a):
+    wide, looked = press.through(a.film, "look", (), a.wide, a.out)
+    allowed(a, [k for k, q in looked if q["why"] and q["why"] != press.NEVER])
+    file, said = joining(a, the_film(a, a.out), wide, looked)
+    print(f"OK {file}{said}")
+
+
+def allowed(a, old=()):
+    """Before the whole film is printed or joined: is the table made from the storyboards as they are, has the line no fault, is every strip of now (old: those that are not)? "anyway" goes on and is written into the report of the line."""
     import board
-    why = []
+    home, why = Path(a.film).resolve(), []
     try:
-        why += [f"film.json is older than the storyboard {k} ({v}): board.py film {a.film}" for k, v in list(board.outdated(F.home).items())[:3]]
+        why += [f"film.json is older than the storyboard {k} ({v}): board.py film {a.film}" for k, v in list(board.outdated(home).items())[:3]]
     except board.Wrong as e:
         why.append(f"a storyboard cannot be read: {e}")
-    d = F.home / "out" / "line"
+    d = home / "out" / "line"
     if not (d / "rounds.csv").exists() and not (d / "gates").exists():
         print(f"   the studio line was never run on this film: line.py round {a.film}")
     else:
         import line
-        M = line.Material(F.home)
+        M = line.Material(home)
         S, G = line.table()
         G = line.wanted(M, G, line.words([])[0])
         line.refresh(M, G)
         stands = [f"{n} {k}" for w, n, k, _ in line.standing(M, S, G)[1] if w > 1]
         if stands:
             why.append(f"{len(stands)} gate{'s stand' if len(stands) > 1 else ' stands'} on FAULT ({', '.join(stands[:4])}{' ...' if len(stands) > 4 else ''}): line.py {a.film}")
-    if a.command == "join":
-        wide = a.wide or usual_width(F)
-        old = [s.name for s in F.shots if (q := F.strip(s, wide)).exists() and (not (note := q.with_suffix(".txt")).exists() or note.read_text() != F.stamp(s, wide))]
-        if old:
-            why.append(f"the strips of {', '.join(old[:8])}{' ...' if len(old) > 8 else ''} are out of date: night.py print {a.film}")
+    if old:
+        why.append(f"the strips of {', '.join(old[:8])}{' ...' if len(old) > 8 else ''} are out of date: night.py print {a.film}")
     if not why:
         return
     if not a.anyway:
@@ -190,25 +231,23 @@ def allowed(F, a):
     print(f"LOOK {a.command} goes on, because {a.anyway}. {'; '.join(why)}")
 
 
-def print_(F, a):
-    if not a.shot:
-        allowed(F, a)
-    printing(F, a, [F.shot(n) for n in a.shot] or F.shots, a.wide or usual_width(F), not a.shot)
-    if not a.shot:
-        found, _ = checks.check(F)
-        print(f"   the checks have {len(found)} questions: night.py check {a.film}" if found else "   the checks have no question")
-        print(f"   the sound, measured: night.py hear {a.film}")
+def questions(a, names):
+    """-> the film, what the checks ask, what is meant so, and a small picture for each kind of question in each shot. Never the whole film in one program."""
+    rows = press.through(a.film, "check", names)[1]
+    F = the_film(a)
+    found, meant = checks.sort(F, [checks.Finding(*q) for _, (v, _) in rows for q in v], set(names))
+    return F, found, meant, {(name, kind): v for name, (_, seen) in rows for kind, v in seen.items()}
 
 
-def check(F, a):
-    found, meant = checks.check(F, set(a.shot) or None)
+def check(a):
+    F, found, meant, seen = questions(a, a.shot)
     top, rest = checks.sorted_out(found)
     for q in top:
         print(f"LOOK {q}")
     for kind, v in rest.items():
         print(f"LOOK {len(v)} times [{kind}] {checks.KINDS[kind]}: " + ", ".join(f"{q.shot} at {q.frame}" for q in v[:12]) + (" ..." if len(v) > 12 else "") + f". The first: {v[0].text}")
-    if found:
-        cells = [(picture(F, F.shot(q.shot), min(q.frame, F.shot(q.shot).n - 1), max(.25, 480 / F.w)), f"{q.shot} at {q.frame}  [{q.kind}] {q.text}") for q in (top + [v[0] for v in rest.values()])[:16]]
+    cells = [(sk.Image.MakeFromEncoded(sk.Data.MakeWithCopy(seen[q.shot, q.kind])), f"{q.shot} at {q.frame}  [{q.kind}] {q.text}") for q in (top + [v[0] for v in rest.values()])[:16] if (q.shot, q.kind) in seen]
+    if cells:
         print(f"All of them in one look: {save(board(cells, 480, 4), a.out or F.out / 'questions.jpg')}")
     for q in meant:
         print(f"   meant so, {F.shot(q.shot).row['meant'][q.kind]}: {q}")
@@ -455,13 +494,22 @@ def main():
             q.add_argument("state", nargs="*")
         if name in ("no", "yes"):
             q.add_argument("why", nargs="?" if name == "yes" else None, default="")
+        if name in ("print", "clip"):
+            q.add_argument("--hands", type=int, default=1)
+            q.add_argument("--why", action="store_true")
+            for flag, usual in (("--room", press.ROOM), ("--memory", press.MEMORY), ("--patience", press.PATIENCE)):
+                q.add_argument(flag, type=float, default=usual)
+        if name in ("print", "clip", "join"):
+            q.add_argument("--sound")
+            q.add_argument("--final", action="store_true")
+        if name == "print":
+            q.add_argument("--shots", nargs="+", default=[])
         for flag, how in (("--wide", dict(type=int)), ("--out", {}), ("--again", dict(action="store_true")), ("--anyway", {})):
             q.add_argument(flag, **how)
     a = p.parse_args()
-    if a.command == "print":                                   # helpers who print at the same time stop the computer: one after the other, without anybody having to think of it
-        import wait_turn
-        wait_turn.here("a place for printing")
     try:
+        if a.command in ("print", "join", "check"):            # they do not hold the film while others paint
+            return dict(print=print_, join=join, check=check)[a.command](a) or 0
         F = film.Film(a.film) if a.command not in ("faces", "gate", "yes", "no") else _Folder(a.film)
         if a.command in ("yes", "no"):
             bad = gate.faults(gate.Trial(F.home, a.name)) if a.command == "yes" else []
@@ -470,11 +518,8 @@ def main():
                 return 1
             gate.answer(F.home, a.name, a.command == "yes", getattr(a, "why", ""))
             print(f"OK {a.name}: {a.command}")
-        elif a.command == "join":
-            allowed(F, a)
-            print(f"OK {F.join(a.wide or usual_width(F))}")
         else:
-            return dict(sheet=sheet, frame=frame, clip=clip, print=print_, check=check, alive=alive, hear=lambda F, a: hearing.hear(F), moves=moves, faces=faces, gate=lambda F, a: faces(F, a, True))[a.command](F, a) or 0
+            return dict(sheet=sheet, frame=frame, clip=clip, alive=alive, hear=lambda F, a: hearing.hear(F), moves=moves, faces=faces, gate=lambda F, a: faces(F, a, True))[a.command](F, a) or 0
     except ValueError as e:                                    # said in plain words by the machine
         print(f"CANNOT RUN: {e}")
         return 2
