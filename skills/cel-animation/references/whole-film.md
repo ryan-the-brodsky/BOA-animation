@@ -17,7 +17,7 @@ Contents: [before you start](#before-you-start) · [phases](#phases) · [the tim
 
 Do not start a phase before the gate of the last one, except where it says "at the same time".
 
-**1. Script and voices.** The recorded voices set the time. Without recordings, use a rough reading (a system voice will do) with real pauses, and say that it is a placeholder. Every line gets its first and last frame in one table.
+**1. Script and voices.** The recorded voices set the time. Without recordings, use a rough reading (a system voice will do) with real pauses, and say that it is a placeholder. Every line gets its first and last frame in one table. When the recordings come later, `scripts/boardtime.py` moves a finished storyboard to them.
 *Gate:* the film can be heard from start to end in the right length.
 
 **2. Shot list.** `assets/templates/shots.csv`: name, scene, place, hour, who, length, what changes, what the viewer looks at, sound. Mark the five moments that carry the film. They get the most time and the best drawings.
