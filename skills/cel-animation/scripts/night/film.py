@@ -7,7 +7,11 @@ Layers slide against each other when the camera travels. At the first frame of e
 import hashlib
 import json
 import math
+import os
+import re
 import subprocess
+import sys
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -27,6 +31,7 @@ LINE = {"who", "says", "at", "file", "loud", "pan"}
 SOUND = {"sound", "how", "at", "for", "loud", "pan"}
 MUSIC = {"music", "how", "at", "for", "hits", "leave", "loud", "pan"}
 BED = {"sound", "how", "from", "to", "loud", "pan", "fade"}
+SILENT = {"sound", "soundkit", "soundtest", "waves", "rooms", "noises", "music", "cartoon", "orchestra", "megaphone", "players", "checks", "gate", "night"}      # files of this folder that draw nothing: a new note in the music prints no shot anew. What a line does to a mouth is in the stamp by its loudness
 LIGHT = dict(warm="ffffff", cold="ffffff", angle=20., strength=.5, shadow="33243a", veil=None)
 
 
@@ -1206,6 +1211,16 @@ class _Still(Item):
 _places = {}
 
 
+def _colours(files, row):
+    """The look of this film (look.json), as far as these files name its colours. "wall" stands for "wall2" as well: a name may be put together by the code."""
+    if str(KIT) not in sys.path:
+        sys.path.append(str(KIT))
+    import style
+    text = [json.dumps(row), *(f.read_text(encoding="utf-8") for f in files if f.suffix in (".py", ".json") and f not in (KIT / "style.py", KIT / "selftest.py") and f.exists())]
+    words = set(re.findall(r"\w+", " ".join(text)))
+    return style.S.stamp({k for k in style.S.paint if k in words or any(k[:i] in words for i in range(3, len(k)))})
+
+
 class Film:
     """film.json and the folders beside it: people, places, things, sounds. Everything that is made lands in out."""
 
@@ -1281,9 +1296,11 @@ class Film:
         """Changes when anything changes that this shot is made of: its row, its drawings, the machine, a line that runs into it."""
         h = hashlib.sha256(f"{wide} {self.w} {self.h} {self.fps}".encode())
         h.update(json.dumps([shot.row, self.marks.get(shot.row["place"]), shot.start % 2], sort_keys=True).encode())
-        files = set(Path(__file__).parent.glob("*.py")) | self.files(shot)
+        files = {f for f in Path(__file__).parent.glob("*.py") if f.stem not in SILENT} | self.files(shot)
         for f in sorted(f for f in files if f.exists()):
             h.update(f.name.encode() + f.read_bytes())
+        if KIT / "pen.py" in files:
+            h.update(_colours(files, shot.row).encode())
         for q, a in self.lines_in(shot):
             h.update(f"{q['who']} {q['says']} {a}".encode() + np.round(q["loud_at"], 3).tobytes())
         return h.hexdigest()[:20]

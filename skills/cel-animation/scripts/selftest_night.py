@@ -229,6 +229,17 @@ def printed(home, table, F):
     t["shots"][6]["people"][0]["changes"][0][1]["smile"] = .4
     G = film.Film(home, t)
     ok("a changed row prints its own shot only", [s.name for s in G.shots if G.stamp(s, 480) != F.strip(s, 480).with_suffix(".txt").read_text()] == ["07"])
+    import style                                               # the look of the film, as the machine has loaded it
+    place = home / "places" / "bakery.py"
+    place.write_text(place.read_text(encoding="utf-8") + "\n# the awning is mustard\n", encoding="utf-8")
+    stamps = lambda: [F.stamp(s, 480) for s in F.shots]
+    before = stamps()
+    style.S.paint["a colour nobody names"] = "123456"
+    same = stamps() == before
+    style.S.paint["mustard"] = "654321"
+    new = [a != b for a, b in zip(stamps(), before)]
+    del style.S.paint["a colour nobody names"], style.S.paint["mustard"]
+    ok("another colour in look.json: what names it is printed anew, nothing else", same and new == [s.row["place"] == "bakery" for s in F.shots] and any(new), (same, new))
     return f
 
 
