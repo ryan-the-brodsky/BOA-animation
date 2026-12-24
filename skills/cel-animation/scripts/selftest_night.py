@@ -370,6 +370,27 @@ def own_program():
     ok("who prints on a Mac without the memory switch is told so, once", said[1] == "" and said[0].count("MallocLargeCache=0") == (sys.platform == "darwin"), said)
 
 
+# -------------------------------------------------------------------- the picture closes in a circle
+def closing_circle():
+    from night.effects import Effect
+    row = {"effect": "iris", "at": [600, 250], "size": 1.2, "from": 10, "frames": 36, "deep": math.hypot(600, 350)}
+
+    def black(e, f):
+        """Which part of a picture of 1000 x 600 is black, and how far the hole reaches from its middle to the right and down."""
+        s = drawing.surface(1000, 600)
+        e.draw(s.getCanvas(), f)
+        a = s.makeImageSnapshot().toarray()[..., 3] > 128
+        return a.mean(), int(np.argmax(a[250, 600:])) if a[250, 600:].any() else 400, int(np.argmax(a[250:, 600])) if a[250:, 600].any() else 350
+    e = Effect(row, 100, "test")
+    ok("iris: nothing before it begins, and its first picture still shows everything", e.drawing(9) is None and black(e, 10)[0] < .001, black(e, 10))
+    ok("iris: then it stands round the last thing, as large as it was told", all(abs(black(e, f)[1] - 120) < 4 and abs(black(e, f)[2] - 120) < 4 for f in (27, 32, 37)), [black(e, f) for f in (27, 32, 37)])
+    ok("iris: after its frames it is shut, and it stays shut to the end of the shot", all(black(e, f)[0] == 1 for f in (45, 46, 80, 300)), [black(e, f)[0] for f in (44, 45, 46, 80, 300)])
+    far = [black(e, f)[1] for f in range(10, 46)]
+    ok("iris: it runs on ones and slows down before it stands: no picture twice while it closes, no jump at the end of the way", len({e.drawing(f) for f in range(10, 46)}) == 36 and all(a - b < 40 for a, b in zip(far[8:], far[9:])), far)
+    o = Effect({**row, "like": "opens"}, 100, "test")
+    ok("iris that opens: black before it begins, then it lets everything free and is gone", black(o, 0)[0] == 1 and black(o, 10)[0] == 1 and black(o, 45)[0] < .001 and o.drawing(46) is None, [black(o, f)[0] for f in (0, 10, 45)])
+
+
 # -------------------------------------------------------------------- hands, things and a counter
 SHOP = """from pen import *
 SIZE, HEAD, EYE = (3840, 2160), 230, 600
@@ -643,6 +664,7 @@ def main():
         recordings(home)
         words(home)
         weather()
+        closing_circle()
         own_program()
         life(home)
         things_in_hands(home)

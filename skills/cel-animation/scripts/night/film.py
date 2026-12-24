@@ -1120,6 +1120,11 @@ class Fx(Item):
             camera = (told.get("made") or {}).get("camera", {}).get("at", (0, 0, 1.5))
             if row.get("effect") == "gust":                    # it needs the camera of the painting, and what stands on the ground
                 row = {"eye": shot.place.eye, "high": camera[2], "slant": (told.get("wind") or {}).get("way", 1), **row, "deep": shot.place.deep}
+            if row.get("effect") == "iris" and "at" in row:    # it has to know how far away the farthest corner of the picture is
+                back = sk.Matrix()
+                shot.camera.paint().invert(back)
+                b, (x, y) = back.mapRect(sk.Rect.MakeWH(shot.film.w, shot.film.h)), row["at"]
+                row = {**row, "deep": max(math.hypot(u - x, v - y) for u in (b.left(), b.right()) for v in (b.top(), b.bottom()))}
             self.effect = Effect(row, shot.place.head / away, seed, shot.wind)
         except ValueError as e:
             raise Wrong(f"shot {shot.name}, {e}") from None
