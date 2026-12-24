@@ -1246,6 +1246,13 @@ def _colours(files, row):
     return style.S.stamp({k for k in style.S.paint if k in words or any(k[:i] in words for i in range(3, len(k)))})
 
 
+@lru_cache(1)
+def _lean():
+    """On a Mac a program keeps every large picture it has let go, unless this switch is set before it starts: 2.1 GB instead of .35 in the print of a film. The programs of the kit do it by themselves (right_python.py)."""
+    if sys.platform == "darwin" and not os.environ.get("MallocLargeCache"):
+        print("NOTE: this program will keep some GB of pictures it no longer needs. Start it with MallocLargeCache=0 in front", file=sys.stderr)
+
+
 class Film:
     """film.json and the folders beside it: people, places, things, sounds. Everything that is made lands in out."""
 
@@ -1341,6 +1348,7 @@ class Film:
         stamp = self.stamp(shot, wide)
         if not again and file.exists() and note.exists() and note.read_text() == stamp:
             return False
+        _lean()
         file.parent.mkdir(parents=True, exist_ok=True)
         out, half = wide / self.w, file.with_name(file.stem + ".part.mp4")
         w, h = round(self.w * out), round(self.h * out)

@@ -357,6 +357,19 @@ def weather():
     ok("bits fall from the hand to the ground and stay there", (lies[0] is None or lies[0][1] < 450) and lies[1][1] > 450 and lies[2][0] > 1400, lies)
 
 
+# -------------------------------------------------------------------- a program of somebody's own prints
+def own_program():
+    import io, os
+    had, said = os.environ.pop("MallocLargeCache", None), []
+    for switch in (None, "0"):
+        if switch: os.environ["MallocLargeCache"] = switch
+        film._lean.cache_clear()
+        with contextlib.redirect_stderr(io.StringIO()) as q: film._lean(); film._lean()
+        said.append(q.getvalue())
+    os.environ.pop("MallocLargeCache", None); os.environ.update({"MallocLargeCache": had} if had else {}); film._lean.cache_clear()
+    ok("who prints on a Mac without the memory switch is told so, once", said[1] == "" and said[0].count("MallocLargeCache=0") == (sys.platform == "darwin"), said)
+
+
 # -------------------------------------------------------------------- hands, things and a counter
 SHOP = """from pen import *
 SIZE, HEAD, EYE = (3840, 2160), 230, 600
@@ -580,6 +593,7 @@ def main():
         recordings(home)
         words(home)
         weather()
+        own_program()
         life(home)
         things_in_hands(home)
         finished_drawings(home)
