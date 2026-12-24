@@ -116,7 +116,21 @@ def hands(out):
     H.demo(out)
 
 
-SHEETS = dict(bench=bench, letters=letters, gouache=gouache, brush=brush, hands=hands)
+def figure(out, file=None):
+    """The plain person of figure.py in every pose. Half a minute."""
+    from toon import figure as F, rig
+    from toon.sheet import place, sheet
+
+    def one(r):
+        def draw(c):
+            place(c, r, 430, 560)
+            for _, d in F.plain(r):
+                d(c)
+        return draw
+    sheet(out, [(n, one(r)) for n, r in rig.load(file=file).items()], 430, 560, 5)
+
+
+SHEETS = dict(bench=bench, letters=letters, gouache=gouache, brush=brush, hands=hands, figure=figure)
 
 
 def look():

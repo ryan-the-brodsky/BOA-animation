@@ -292,7 +292,42 @@ def _things():
     check("the example at the top runs, and the film machine knows where it is held and how large it is", np.allclose(n.places["grip"], (0, -70)) and abs(box.left() + 60) < 2 and abs(box.bottom() - 4) < 8, f"{box.width():.0f} x {box.height():.0f}")
 
 
-PARTS = {"pen": pen, "queue": queue, "rig": _rig, "sheet": sheet, "poses": poses, "letters": letters, "gouache": gouache, "brush": _things}
+# ------------------------------------------------------------------ figures
+def _figure():
+    from toon import figure as F
+    from toon.sheet import place
+    R = rig.load()
+    r = R["stand"]
+    f, calm = F.Figure(r), ["wrist.L", "wrist.R", "foot.L", "foot.R"]
+    check("the pushed pose leaves hands and feet where the stage put them", all(np.allclose(f.P[n], r.P[n]) for n in calm) and not np.allclose(f.P["lowerarm01.L"], r.P["lowerarm01.L"]))
+    a = F.Limb(f, f.P["upperarm01.L"], f.P["lowerarm01.L"])
+    p, q = a.pt(.5, 12, 1), a.pt(.5, 12, -1)
+    check("a place beside a limb", np.allclose((p + q) / 2, (a.a + a.b) / 2) and abs(np.hypot(*(p - q)) - 24 * a.k(.5)) < .01 and abs((p - q) @ a.way) < .01)
+    line, box = F.run((0, 0), (200, 0)), np.array([(80, -20), (120, -20), (120, 20), (80, 20.)])
+    ends = [[round(float(x)) for x in (s[0, 0], s[-1, 0])] for s, *_ in F.cut(line, under=[box]) + F.cut(line, into=[box], reach=15)]
+    check("a line stops where something nearer lies before it, and runs on a little into what it has grown together with", len(ends) == 4 and np.abs(np.array(ends) - [(0, 80), (120, 200), (0, 95), (105, 200)]).max() <= 3, ends)
+    names = {n: [m for m, _ in F.plain(q)] for n, q in R.items()}
+    check("every pose has all its parts", all(sorted(v) == ["armL", "armR", "body", "head", "legL", "legR"] for v in names.values()))
+    order = {n: v.index("armR") - v.index("head") for n, v in names.items()}
+    far = [n for n, v in names.items() if min(v.index("armL"), v.index("armR")) < v.index("body")]
+    check("a hand at the face lies over the head, an arm that swings behind lies under the body", order["megaphone"] > 0 > order["arms down"] and "walk 36" in far and "arms down" not in far, f"behind: {', '.join(far)}")
+
+    def person(name, **how):
+        def draw(c):
+            place(c, R[name], 320, 320)
+            for _, d in F.plain(R[name], **how):
+                d(c)
+        return draw
+    a = same_everywhere("a plain person", person("stand"), w=320, h=320)
+    b = picture(person("stand", seed=1), 320, 320)
+    check("another seed is another hand with the same person", 0 < np.abs(a - b).mean() < 4, f"mean difference {np.abs(a - b).mean():.2f}")
+    stool = [dict(colour="wood", faces=[([60, 140, 200, 140, 200, 260, 60, 260], -.4), ([200, 140, 260, 100, 260, 220, 200, 260], -.8), ([60, 140, 200, 140, 260, 100, 120, 100], 1.)])]
+    same_everywhere("a stool of a chart", lambda c: F.furniture(c, stool), w=320, h=320)
+    up = {n: F.neck(R[n]) for n in ("stand", "sits leaning")}
+    check("neck() says where the head belongs and how it leans", abs(up["stand"]["tilt"]) < 12 and up["sits leaning"]["tilt"] - up["stand"]["tilt"] > 8 and abs(up["stand"]["k"] / r.k - 1) < .15, ", ".join(f"{n}: {v['tilt']:.0f} degrees" for n, v in up.items()))
+
+
+PARTS = {"pen": pen, "queue": queue, "rig": _rig, "sheet": sheet, "poses": poses, "letters": letters, "gouache": gouache, "brush": _things, "figure": _figure}
 
 
 def main(names):
