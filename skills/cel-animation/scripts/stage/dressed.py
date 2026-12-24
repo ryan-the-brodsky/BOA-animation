@@ -126,10 +126,10 @@ class Wearer:
                 if white is None or i < white or i > iris[-1]:
                     ops[i][0] = "face"
         lo_, hi_ = np.array(lo, float), np.array(lo) + np.array([paint.sheet.W, paint.sheet.H]) / k
-        return dict(paths=texts, ops=ops, shade=shade, box=[round(float(v), 1) for v in (*lo_, *hi_)], hands=hands(paint.sheet, self.skin), apart=apart(paint.sheet))
+        return dict(paths=texts, ops=ops, shade=shade, box=[round(float(v), 1) for v in (*lo_, *hi_)], hands=hands(paint.sheet, self.skin, paint), apart=apart(paint.sheet))
 
 
-def hands(sheet, skin):
+def hands(sheet, skin, paint=None):
     """What one sees of each hand: {"right": [share, the piece that covers most of the rest, metres from that piece back to the hand, metres the wrist is nearer to us than the spine, is it held on our side of the body]}.
     The bare body cannot tell: a pullover hangs several centimetres in front of the belly, and a hand that is free of the skin is still inside the wool."""
     out = {}
@@ -151,8 +151,54 @@ def hands(sheet, skin):
             q, m = sheet.p[int(by[many.argmax()])], top == by[many.argmax()]
             d = p.far[ys[m], xs[m]] - q.far[Y[m] - q.box[1], X[m] - q.box[0]]
             back = float(np.median(d[np.isfinite(d)])) if np.isfinite(d).any() else 0.
-        out[side] = [round(float((top == i).mean()), 2), q.name if q is not None else "", round(back, 3), round(sheet.deep[x] - sheet.deep["wrist." + x], 3), x in sheet.ours, forearm(sheet, x)]
+        out[side] = [round(float((top == i).mean()), 2), q.name if q is not None else "", round(back, 3), round(sheet.deep[x] - sheet.deep["wrist." + x], 3), x in sheet.ours, forearm(sheet, x), bitten(paint, skin, x) if paint is not None else 0.]
     return out
+
+
+def bitten(paint, skin, x):
+    """What is painted over a hand that should lie free, measured in the finished colours and not in the plan: the larger of (share of its skin in another colour, share of its outline without a line), 0 is right.
+    A strip of wool that reaches over a seam cut a thumb off, and every mask said that the hand is whole. A sound hand has a line all the way round."""
+    import cv2
+    sheet = paint.sheet
+    i = next(i for i, p in enumerate(sheet.p) if p.name == "arm" + x)
+    p, u = sheet.p[i], sheet.u
+    r = int(4 * u) + 3
+    x0, y0, x1, y1 = max(p.box[0], r), max(p.box[1], r), min(p.box[2], sheet.W - r), min(p.box[3], sheet.H - r)
+    if x1 - x0 < 8 or y1 - y0 < 8:
+        return 0.
+    A = np.s_[y0 - p.box[1]:y1 - p.box[1], x0 - p.box[0]:x1 - p.box[0]]
+    arm = (p.hand["mask"] if getattr(p, "hand", None) else p.mask)[A]      # the form that is drawn: narrow gaps between fingers are closed in it
+    n, lab, info, _ = cv2.connectedComponentsWithStats((~arm).astype("u1"), connectivity=4)
+    arm = arm | np.isin(lab, [j for j in range(1, n) if info[j, 4] < (.09 * wardrobe.tall(sheet)) ** 2])      # a small hole in a closed fist is not drawn
+    hand = arm & (cv2.dilate(((p.tid[A] >= 0) & skin.hand[skin.T[p.name]].reshape(len(p.T), -1).all(1)[p.tid[A].clip(0)]).astype("u1"), np.ones((5, 5), "u1")) > 0)
+    if hand.sum() < 80:
+        return 0.
+    seen = (sheet.top[y0:y1, x0:x1] == i) | (sheet.again[p.name][A] if p.name in sheet.again else False)
+    if (hand & seen).sum() < .5 * hand.sum():                  # behind the back, in a pocket: nothing should lie free here
+        return 0.
+    over = np.isin(sheet.top[y0:y1, x0:x1], [k for k, q in enumerate(sheet.p) if k != i and (q.name.startswith(("arm", "thing", "head", "cap", "strap", "dial")) or q.name.startswith(("sleeve", "armc")) and q.name.replace(" inside", "")[-1] != x)]) & ~seen
+    ys, xs = np.nonzero(hand)
+    a, b, w, h = xs.min() - r, ys.min() - r, xs.max() - xs.min() + 1 + 2 * r, ys.max() - ys.min() + 1 + 2 * r
+    s = sk.Surface.MakeRasterN32Premul(int(w), int(h))
+    c = s.getCanvas()
+    c.translate(-float(x0 + a), -float(y0 + b))
+    for q in paint.ops:
+        for v in paint.face.get(q[1], ()) if q[0] == "bent" else (q,):
+            wardrobe.one(c, v)
+    got = s.makeImageSnapshot().toarray(colorType=sk.ColorType.kRGBA_8888_ColorType)[..., :3].astype(int)
+    window = lambda m: np.pad(m, r)[b + r:b + r + h, a + r:a + r + w]
+    hand, arm, seen, over = window(hand), window(arm), window(seen), window(over)
+    dark = got.max(2) < 110
+    k = lambda n: np.ones((2 * int(n) + 1,) * 2, "u1")
+    free = cv2.erode((hand & seen).astype("u1"), k(2)) > 0
+    own = np.array([[int(v[j:j + 2], 16) for j in (0, 2, 4)] for v in sheet.c.skin if v])
+    skin_ = (~dark & (np.abs(got[:, :, None] - own).max(3).min(2) > 46))[free].mean() if free.sum() > 80 else 0.
+    edge = hand & (cv2.erode(arm.astype("u1"), k(1)) == 0) & ~(cv2.dilate((arm & ~hand).astype("u1"), k(.16 * wardrobe.tall(sheet))) > 0) & ~(cv2.dilate(over.astype("u1"), k(2 * u)) > 0) & (cv2.dilate((hand & seen).astype("u1"), k(2 * u)) > 0)      # not at the wrist, not under the cuff, and not where a thing or the other hand lies over it
+    wrist = sheet.view(sheet.forearm[x][1][None])[0, :2] - [x0 + a, y0 + b]
+    Y, X = np.mgrid[:h, :w]
+    edge &= np.hypot(X - wrist[0], Y - wrist[1]) > .24 * wardrobe.tall(sheet)      # inside the cuff nobody draws an outline
+    line = (~(cv2.dilate(dark.astype("u1"), k(1.6 * u)) > 0))[edge].mean() if edge.sum() > 40 else 0.
+    return round(float(max(skin_, line)), 3)
 
 
 def forearm(sheet, x, parts=10):

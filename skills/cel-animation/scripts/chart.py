@@ -561,7 +561,7 @@ def walked(c, home):
     return out
 
 
-NOTES = {"sunk": "hand is inside the body", "covered": "sinks into the clothes", "apart": "the person falls apart", "lone": "hand comes from nowhere", "pierced": "forearm goes through the body", "short": "forearm points at us", "scoop": "scoops before the belly", "still": "dead stop: in the 16", "after": "arrives and is dead", "largest": "one jump:", "trunk": "the trunk stands still",
+NOTES = {"sunk": "hand is inside the body", "covered": "sinks into the clothes", "apart": "the person falls apart", "lone": "hand comes from nowhere", "bitten": "is painted over by the clothes", "pierced": "forearm goes through the body", "short": "forearm points at us", "scoop": "scoops before the belly", "still": "dead stop: in the 16", "after": "arrives and is dead", "largest": "one jump:", "trunk": "the trunk stands still",
          "card": "a paper figure that is pushed", "hang": "nobody stands", "jump": " jumps ", "slip": " but moves ", "thrown": "thrown down", "joint": "Nobody can do that"}      # what is measured on the drawn body, by words of its message
 
 
@@ -1301,6 +1301,10 @@ def covered(rows, drawings, c):
            + " with nothing between it and the body. Look at it large; no chart can cure that, so say it to the conductor"] if lone else []
     if str((c.get("without") or {}).get("sunk", "")).strip():
         return out
+    for side in ("left", "right"):
+        bad = [(t, d["hands"][side][6]) for t, d in zip(rows, drawings) if len(d.get("hands", {}).get(side, ())) > 6 and d["hands"][side][6] > limits_()["bitten"]]
+        if bad:
+            out.append(f"the {side} hand is painted over by the clothes on {len(bad)} drawings ({', '.join(str(q[0]) for q in bad[:8])}{' ...' if len(bad) > 8 else ''}), {max(q[1] for q in bad) * 100:.0f} percent of it. That is a fault of the figure program, no chart can cure it: say it to the conductor, with this sentence")
     alone = str((c.get("without") or {}).get("lone", "")).strip()
     for side in () if alone else ("left", "right"):
         bad = [(t, d["hands"][side][5]) for t, d in zip(rows, drawings) if len(d.get("hands", {}).get(side, ())) > 5 and d["hands"][side][0] >= .5 and d["hands"][side][5] < limits_()["lone"]]

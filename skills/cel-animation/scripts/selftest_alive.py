@@ -165,8 +165,19 @@ def in_code(d):
         ok(f"a person in code {'with' if lives else 'without'} the word: {n:.1f} new drawings a second", n >= 8 if lives else n < 8, n)
 
 
+def holes():
+    """The opening of a cuff is a hole in the sleeve. On a body that breathes every path is written anew, and the mark of the hole was lost: wool grew over the wrist, only in the film, in no drawing."""
+    import skia as sk
+    sys.path.insert(0, str(HERE / "stage"))
+    import dressed
+    text = "EM0 0L100 0L100 100L0 100ZM30 30L70 30L70 70L30 70Z"
+    p = dressed.path(alive.fine(text, 9))
+    ok("a shape with a hole keeps its hole on a body that breathes", p.contains(10, 10) and not p.contains(50, 50), alive.fine(text, 30)[:60])
+
+
 def main(keep=None):
     numbers()
+    holes()
     with tempfile.TemporaryDirectory() as t:
         d = Path(t).resolve()
         home = d / "two"
