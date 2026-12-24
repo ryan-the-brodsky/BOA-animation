@@ -30,6 +30,8 @@ import traceback
 from pathlib import Path
 
 sys.dont_write_bytecode = True
+sys.path[0] = str(Path(__file__).resolve().parents[1] / "stage")
+import turn                                                    # the queue of this computer. Between two shots a long job lets others go first: turn.next_please()
 sys.path[0] = str(Path(__file__).resolve().parents[1])         # so the parts are night.film, night.face ... and never clash with files of the drawing kit
 try:
     import skia as sk
@@ -83,6 +85,7 @@ def sheet(F, a):
     else:
         cells = []
         for s in F.shots:
+            turn.next_please()
             says = "  ".join(f"{q['who']}: {q['says']}" for q in s.lines)
             cells.append((s.picture(s.n // 2, small), f"{s.name}  {clock(s.start, F.fps)}  {s.n / F.fps:.1f} s  {says or s.row.get('note', '')}"))
             s.forget()
@@ -108,9 +111,11 @@ def usual_width(F):
 def printing(F, a, shots, wide, join):
     t, done = time.time(), 0
     for i, s in enumerate(shots):
+        turn.next_please()
         fresh = F.print_shot(s, wide, a.again)
         done += fresh
         print(f"   {s.name}  {s.n} pictures  {'printed' if fresh else 'has not changed'}  {time.time() - t:.0f} s", flush=True)
+    turn.next_please()
     if join:
         first, last = (shots[0].name, shots[-1].name) if len(shots) < len(F.shots) else (None, None)
         print(f"OK {done} of {len(shots)} shots printed: {F.join(wide, first, last)}\n   {sound.heard()}")
