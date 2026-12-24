@@ -1,22 +1,29 @@
 """Does the queue of turn.py keep its order?    python test_turn.py
 On two copies of it and a line of their own with one place, so nobody waits for this test: who came first goes first, STAGE_FIRST=1 goes before all but the one who has waited very long, STAGE_LAST=1 after all,
 never two at once, each one says how many are before it, a crash gives the place back, a long job lets others in between, and the number of places may change while programs wait. wait_turn.py --nap: the program sleeps with everything it has
-started while somebody else wants its place, goes on afterwards, and does not sleep for ever if wait_turn.py is killed meanwhile. About fifteen seconds."""
-import importlib.util, os, shutil, signal, subprocess, sys, tempfile, time
+started while somebody else wants its place, goes on afterwards, and does not sleep for ever if wait_turn.py is killed meanwhile. About fifteen seconds. Nothing that it starts outlives it, also when somebody stops it in the middle."""
+import importlib.util, os, re, shutil, signal, subprocess, sys, tempfile, time
 from pathlib import Path
 try: import fcntl
 except ImportError: sys.exit("no queue on this system")
 HERE = Path(__file__).resolve().parent
-BAD, ALL = [], []
+BAD, ALL, HOME = [], [], []
+WANTED = """import os, time
+begun, folder, test = time.time(), os.environ["TEST_FOLDER"], int(os.environ["TEST_PID"])
+def wanted():
+    try: os.kill(test, 0)
+    except ProcessLookupError: return False
+    return os.path.exists(folder) and time.time() < begun + 600
+"""                                                            # nobody works on when the test or its folder is gone, or longer than ten minutes
 WORK = """import os, sys, time; from pathlib import Path
 here, copy, name, go, more = Path(sys.argv[1]), *sys.argv[2:]
-sys.path.insert(0, str(here / copy / "stage")); import turn
+sys.path[:0] = [str(here), str(here / copy / "stage")]; import turn; from wanted import wanted
 now = time.time
 if name == "old": time.time = lambda: now() - 1500       # has waited 25 minutes
 def say(what): f = open(here / "log", "a"); f.write(what + " " + name + "\\n"); f.close()
 def work():
     say("in")
-    while go and not (here / go).exists(): time.sleep(.05)
+    while go and wanted() and not (here / go).exists(): time.sleep(.05)
     time.sleep(.1); say("out")
 turn.take("the test"); work()
 if more == "crash": os._exit(3)
@@ -27,9 +34,10 @@ if more == "slow": turn.LONG = 0; place = turn.place; turn.place = lambda: (time
 
 
 BUSY = """import os, subprocess, sys, time; from pathlib import Path
-d = Path(sys.argv[1]); beat = "import sys, time\\nwith open(sys.argv[1], 'a') as f:\\n    while 1: f.write('.'); f.flush(); time.sleep(.02)"
-q = subprocess.Popen([sys.executable, "-c", beat, str(d / "beat")]); (d / "pids").write_text(f"{os.getpid()} {q.pid}")
-while not (d / "enough").exists(): time.sleep(.02)
+d = Path(sys.argv[1]); sys.path.insert(0, str(d)); from wanted import wanted
+beat = "import sys, time\\nsys.path.insert(0, sys.argv[2]); from wanted import wanted\\nwith open(sys.argv[1], 'a') as f:\\n    while wanted(): f.write('.'); f.flush(); time.sleep(.02)"
+q = subprocess.Popen([sys.executable, "-c", beat, str(d / "beat"), str(d)]); (d / "pids").write_text(f"{os.getpid()} {q.pid}")
+while wanted() and not (d / "enough").exists(): time.sleep(.02)
 q.kill(); sys.exit(5)
 """
 
@@ -53,12 +61,33 @@ def end(p):
     except subprocess.TimeoutExpired: p.kill(); return p.communicate()[0].splitlines() + ["STILL WAITING AFTER A MINUTE"]
 
 
+def running():
+    """The programs of this test that still run, also those whose parent is gone: each has the folder of the test in its command line."""
+    found, pid = set(), 0
+    for row in subprocess.run(["ps", "-axww", "-o", "pid=,args="], capture_output=True, text=True).stdout.splitlines():
+        m = re.match(r"\s*(\d+) ", row); pid = int(m[1]) if m else pid      # a program that is written in the command line has several lines
+        if any(d in row for d in HOME) and pid != os.getpid(): found.add(pid)
+    return sorted(found)
+
+
+def clear():
+    """Nobody stays behind: first a word, and one that sleeps is woken for it. Whoever does not listen is killed."""
+    for ways in ((signal.SIGTERM, signal.SIGCONT), (signal.SIGKILL,)):
+        for pid in running():
+            for how in ways:
+                try: os.kill(pid, how)
+                except ProcessLookupError: pass
+        t = time.time() + 5
+        while running() and time.time() < t: time.sleep(.1)
+    for p in ALL: p.wait()
+
+
 def main():
     with tempfile.TemporaryDirectory() as d:
-        d = Path(d); line = d / "line"; line.mkdir(); (line / ".turns").write_text("1")
+        HOME.append(d); d = Path(d); line = d / "line"; line.mkdir(); (line / ".turns").write_text("1"); (d / "wanted.py").write_text(WANTED)
         for copy in ("one", "two"):                            # an installed skill and a working copy of it
             (d / copy / "stage").mkdir(parents=True); shutil.copy(HERE / "turn.py", d / copy / "stage"); shutil.copy(HERE.parent / "wait_turn.py", d / copy)
-        env = {**{k: v for k, v in os.environ.items() if k not in ("STAGE_TURN", "STAGE_FIRST", "STAGE_LAST")}, "STAGE_LINE": str(line)}
+        env = {**{k: v for k, v in os.environ.items() if k not in ("STAGE_TURN", "STAGE_FIRST", "STAGE_LAST")}, "STAGE_LINE": str(line), "TEST_FOLDER": str(d), "TEST_PID": str(os.getpid())}
         tickets = lambda: len(list(line.glob(".turn-*")))
         log = lambda: (d / "log").read_text().splitlines() if (d / "log").exists() else []
 
@@ -147,11 +176,15 @@ def main():
         c = start("third"); until(lambda: tickets() == 1, "the ticket of third"); (line / ".turns").write_text("1"); time.sleep(.5); (d / "go2").touch(); end(b); time.sleep(1.5); (d / "go").touch(); end(a); end(c)
         check("a place that is closed while programs wait is not given away again", log()[-3:] == ["out holder", "in third", "out third"], log())
         (line / ".turn1").unlink(missing_ok=True)
+        t = time.time() + 60
+        while running() and time.time() < t: time.sleep(.1)
+        check("nobody of all these is still running", not running(), running())
         check("nothing is left in the line", sorted(p.name for p in line.iterdir()) == [".turn", ".turns"], sorted(p.name for p in line.iterdir()))
     print("ALL GOOD" if not BAD else "WRONG: " + "; ".join(BAD))
     return bool(BAD)
 
 
 if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, lambda *a: sys.exit("stopped"))      # so it tidies up then as well
     try: sys.exit(main())
-    finally: [p.kill() for p in ALL if p.poll() is None]
+    finally: clear()
