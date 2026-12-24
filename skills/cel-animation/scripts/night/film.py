@@ -20,7 +20,7 @@ import skia as sk
 from . import acting, airs, alive, by, life, rubber, sound, takes
 from .drawing import KIT, Canvas, Plate, Wrong, extent, files_of, find, open_code, open_picture, plate, play, recorded, sheet_for, surface, visible
 from .effects import FIELDS as EFFECT_FIELDS
-from .effects import USUAL, Effect, paint
+from .effects import USUAL, Effect, paint, painted
 from .face import Face
 
 FILM = {"title", "frame", "fps", "voices", "marks", "beds", "rooms", "loudness", "paper", "shots", "note", "boards"}
@@ -85,7 +85,8 @@ class Place:
         made, self.deep = (told.get("made") or {}).get("camera"), None      # how far away the things on the ground are, and one metre at one metre
         if made and told.get("deep"):
             self.deep = .5 * 240 ** (open_picture(self.file.parent / told["deep"]).toarray()[..., 0] / 255.), made["distance"] * made["points_for_a_metre"], told["size"][0]
-        self.blur, self.eye = float(told.get("blur", 1.)), told.get("eye")       # eye: the line of the horizon in this painting, or None
+        brush = painted() or any(hasattr(q, "paint") for q in self.draw.values())      # strokes of a brush, softened by a filter, look like a photograph. toon/gouache.py marks its layers with "paint"
+        self.blur, self.eye = float(told.get("blur", 0. if brush else 1.)), told.get("eye")       # eye: the line of the horizon in this painting, or None
         self.last_far = max([i for i, (_, a) in enumerate(self.layers) if a >= 1], default=-1)
         self._ops = {}
 
@@ -1301,7 +1302,7 @@ class Shot:
         return b.left() >= min(-1, first.left() - 1) and b.top() >= min(-1, first.top() - 1) and b.right() <= max(self.place.w + 1, first.right() + 1) and b.bottom() <= max(self.place.h + 1, first.bottom() + 1)
 
     def blur(self, away):
-        """The nearer the camera is to a face, the softer is what does not stand beside it."""
+        """The nearer the camera is to a face, the softer is what does not stand beside it. Not where a brush has painted, unless somebody asks for it."""
         told = self.row.get("blur", self.place.blur)
         return float(told) * 5.5 * min(1., max(0., (self.big - .20) / .35)) * min(1.2, abs(1 / away - 1) / .5)
 

@@ -450,6 +450,39 @@ def acts_of_a_place(home):
     ok("a lamp that is not quite steady: bright most of the time, dark now and then, the same on every print", sum(q > .85 for q in light) > 140 and min(light) < .6 and light == [acts.pulse(i, 3) for i in range(200)], round(min(light), 2))
 
 
+# -------------------------------------------------------------------- the background of a close-up
+STRIPES = """from pen import *
+from toon.gouache import painted
+SIZE, HEAD, EYE = (3840, 2160), 230, 600
+LAYERS = [("wall", 1.6)]
+def wall(c, state):
+    wash(c, box(-900, -900, 5700, 4000), "e8dcc0")
+    for x in range(-900, 4800, 8): wash(c, box(x, -900, 3, 4000), "a03020")
+"""
+
+
+def behind_a_face(home):
+    """Thin lines get soft behind a face. What is painted with a brush stays sharp."""
+    from night import effects
+    home = home / "near"
+    shutil.copytree(DEMO, home, ignore=shutil.ignore_patterns("out", "__pycache__"))
+    (home / "places" / "lines.py").write_text(STRIPES)
+    (home / "places" / "strokes.py").write_text(STRIPES.replace("def wall", "@painted\ndef wall"))
+
+    def seen(place, **more):
+        """How strong the stripes of the wall are in the corner of a close-up."""
+        film._places.clear(), effects._looks.clear()
+        F = film.Film(home, {"title": "near", "marks": {place: {"mira": [1920, 900]}}, "shots": [
+            {"shot": "1", "place": place, "frames": 24, "camera": {"on": "mira", "head": .6}, "people": [{"who": "mira"}], **more}]})
+        return round(float(picture(F.shots[0], 0, .5)[20:80, 20:160].std(1).mean()), 1)
+    soft, sharp = seen("lines"), seen("lines", blur=0)
+    ok("behind a face thin lines get soft", soft < .5 * sharp, (soft, sharp))
+    ok("a wall painted with a brush stays sharp there", seen("strokes") == seen("strokes", blur=0) > 2 * soft, (seen("strokes"), seen("strokes", blur=0)))
+    (home / "look.json").write_text('{"like": "cartoon"}')
+    ok("and every place of a film with the cartoon look, unless somebody wants it soft", (seen("lines"), seen("lines", blur=1)) == (sharp, soft), (seen("lines"), seen("lines", blur=1), sharp, soft))
+    film._places.clear(), effects._looks.clear()
+
+
 # -------------------------------------------------------------------- hands, things and a counter
 SHOP = """from pen import *
 SIZE, HEAD, EYE = (3840, 2160), 230, 600
@@ -755,6 +788,7 @@ def main():
         weather()
         closing_circle()
         acts_of_a_place(home)
+        behind_a_face(home)
         own_program()
         life(home)
         things_in_hands(home)

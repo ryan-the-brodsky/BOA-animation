@@ -77,7 +77,7 @@ This is a whole film:
 | `shot`, `place`, `frames` | needed. Names stay, also when a shot is put between two others |
 | `camera` | needed. [x, y, width] in the painting, or `{"on": "ann", "head": 0.42, "x": 0.5, "y": 0.42}`: her head is 42 per cent of the height of the picture and lies there. `"on": ["ann", "ben"]` takes the middle between both |
 | `to`, `ease` | where the camera ends, and between which two frames it travels. `"follow": "ann"` instead of `to`: the camera goes with Ann, as fast as she does. Near layers move more than far ones |
-| `depth`, `blur` | how much the layers slide (1), how soft the background gets in a close-up (1) |
+| `depth`, `blur` | how much the layers slide (1), how soft the background gets in a close-up (1; in gouache, and in every film with the cartoon look, 0). Softness helps where thin ink lines crowd a face, and it harms strokes of a brush: behind a drawn head they look like a photograph then |
 | `state` | states of the place, for example `{"flour": true}` |
 | `heat` | how warm the scene is: `"quiet"`, `"talk"`, `"tense"`, `"wild"` (`scripts/heat.py`). It says how long nothing may move. `board.py` writes it from the scene |
 | `wind`, `still` | painted places live by themselves (`scripts/places/Places.md`). `"wind": 0` to 1 says how strong the gusts get, `"still": true` stops everything but rain and snow. Both also work inside `state` |
@@ -233,7 +233,7 @@ def draw(c, state):
     c.drawRoundRect([-40, -90, 40, 0], 12, 12, sk.Paint(AntiAlias=True, Color=0xffe8e2d4))
 ```
 
-Also possible in a place: `SINGLES = {"lamp": ["wall", x0, y0, x1, y1]}` for single things that could grow out of a head, `EYE = 600` (the line of the horizon, then `check` compares it with the takes), `EFFECTS = [{"effect": "rain", "layer": "street", ...}]`, `BLUR`. **What moves inside a place** (a door, a lamp that flickers, a sign on a nail) is a function of the same file: `ACTS = {"door": door}` with `door(c, i, e)`, and a shot asks for it like for every effect: `{"effect": "door", "layer": "wall", "at": [[0, 0], [54, 0], [58, 1]]}`. An example, and what helps to draw it: the top of `night/acts.py`. The JSON for painted layers has the same names in small letters, and the pictures are called `kitchen.wall.png`, `kitchen.table.png`.
+Also possible in a place: `SINGLES = {"lamp": ["wall", x0, y0, x1, y1]}` for single things that could grow out of a head, `EYE = 600` (the line of the horizon, then `check` compares it with the takes), `EFFECTS = [{"effect": "rain", "layer": "street", ...}]`, `BLUR` (the `blur` of all its shots). **What moves inside a place** (a door, a lamp that flickers, a sign on a nail) is a function of the same file: `ACTS = {"door": door}` with `door(c, i, e)`, and a shot asks for it like for every effect: `{"effect": "door", "layer": "wall", "at": [[0, 0], [54, 0], [58, 1]]}`. An example, and what helps to draw it: the top of `night/acts.py`. The JSON for painted layers has the same names in small letters, and the pictures are called `kitchen.wall.png`, `kitchen.table.png`.
 
 ## The checks
 
