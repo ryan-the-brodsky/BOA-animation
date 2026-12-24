@@ -334,6 +334,36 @@ def outline(c, v, w=5., color="ink", seed=0, a=1.):
 
 
 # ------------------------------------------------------------------ the paint
+def _kept(make, *a):
+    """What make(*a) gives: a large sheet that is the same every time and takes seconds. The first program makes it and leaves it among the temporary files of this user, all others read it.
+    The files may be deleted at any time. STAGE_KEEP=no: nothing is kept, as with the bodies of the stage."""
+    import hashlib
+    import os
+    import platform
+    import tempfile
+    import cv2
+    recipe = lambda c: (c.co_code, c.co_names, [recipe(q) if hasattr(q, "co_code") else q for q in c.co_consts])
+    how = repr((recipe(make.__code__), a, np.__version__, cv2.__version__, platform.machine()))      # another recipe, another file
+    me, keep = os.getuid() if hasattr(os, "getuid") else 0, os.environ.get("STAGE_KEEP") != "no"
+    f = os.path.join(tempfile.gettempdir(), f"pen{make.__name__.removeprefix('_make')}-{me}-{hashlib.sha1(how.encode()).hexdigest()[:12]}.npy")
+    try:
+        if keep and os.stat(f).st_uid == me:
+            return np.load(f)
+    except (OSError, ValueError, EOFError):                    # not there yet, or half a file
+        pass
+    v = make(*a)
+    if keep:
+        part = f"{f}.{os.getpid()}"
+        try:
+            with open(part, "wb") as q:
+                np.save(q, v)
+            os.replace(part, f)                                # at once: nobody ever reads half of it
+        except OSError:                                        # no room, or not allowed: then every program makes its own
+            if os.path.exists(part):
+                os.remove(part)
+    return v
+
+
 def _make_tooth():
     """A sheet of cloudy watercolour that repeats without a seam."""
     import cv2
@@ -353,35 +383,7 @@ def _make_tooth():
 
 @lru_cache(1)
 def _tooth():
-    """That sheet. It is the same every time and takes two seconds to make, so the first program keeps it among the temporary files of this user, and all others read it.
-    The file may be deleted at any time. STAGE_KEEP=no: nothing is kept, as with the bodies of the stage."""
-    import hashlib
-    import os
-    import platform
-    import tempfile
-    import cv2
-    recipe = lambda c: (c.co_code, c.co_names, [recipe(q) if hasattr(q, "co_code") else q for q in c.co_consts])
-    how = repr((recipe(_make_tooth.__code__), np.__version__, cv2.__version__, platform.machine()))      # another recipe, another file
-    me = os.getuid() if hasattr(os, "getuid") else 0
-    f, keep = os.path.join(tempfile.gettempdir(), f"paint-sheet-{me}-{hashlib.sha1(how.encode()).hexdigest()[:12]}.npy"), os.environ.get("STAGE_KEEP") != "no"
-    try:
-        if keep and os.stat(f).st_uid == me:
-            a = np.load(f)
-            if a.shape == (2, 768, 768) and a.dtype == "f4":
-                return a[0], a[1]
-    except (OSError, ValueError, EOFError):                    # not there yet, or half a file
-        pass
-    a = _make_tooth()
-    if keep:
-        part = f"{f}.{os.getpid()}"
-        try:
-            with open(part, "wb") as q:
-                np.save(q, a)
-            os.replace(part, f)                                # at once: nobody ever reads half of it
-        except OSError:                                        # no room, or not allowed: then every program makes its own
-            if os.path.exists(part):
-                os.remove(part)
-    return a[0], a[1]
+    return tuple(_kept(_make_tooth))
 
 
 @lru_cache(600)
@@ -555,8 +557,7 @@ def plate(c, name, draw, w=W, h=H, k=1.):
         c.drawImage(PLATES[key], 0, 0, LINEAR)
 
 
-@lru_cache(4)
-def _sheet(w, h):
+def _make_sheet(w, h, W, H):
     """The tooth of the paper, the same for every frame."""
     import cv2
     r = np.random.default_rng(11)
@@ -565,6 +566,11 @@ def _sheet(w, h):
         g = cv2.GaussianBlur(r.normal(0, 1, (H, W)).astype("f4"), (0, 0), s)
         v += k * g / g.std()
     return v if (w, h) == (W, H) else cv2.resize(v, (w, h), interpolation=cv2.INTER_AREA)
+
+
+@lru_cache(4)
+def _sheet(w, h):
+    return _kept(_make_sheet, w, h, W, H)
 
 
 def develop(rgb):

@@ -438,21 +438,25 @@ def press_tests():
 
 
 def paint_tests():
-    """The paint texture is kept in a file for the next program: is it the one of the recipe, also when that file is broken?"""
-    out, want, before = [], pen._make_tooth(), tempfile.tempdir
+    """Paint and paper are kept in files for the next program: are they the ones of the recipe, also when a file is broken?"""
+    out, before = [], tempfile.tempdir
     with tempfile.TemporaryDirectory() as d:
         tempfile.tempdir = d
         try:
-            for what in ("made", "read", "after half a file"):
-                pen._tooth.cache_clear()
-                if what == "after half a file":
-                    f = next(Path(d).iterdir())
-                    f.write_bytes(f.read_bytes()[:9999])
-                if (np.stack(pen._tooth()) != want).any() or len(list(Path(d).iterdir())) != 1:
-                    out.append(f"paint: the texture, {what}, is not the one of the recipe")
+            for name, make, take in (("paint", pen._make_tooth, pen._tooth), ("paper", lambda: pen._make_sheet(960, 540, W, H), lambda: pen._sheet(960, 540))):
+                want = make()
+                for what in ("made", "read", "after half a file"):
+                    pen._tooth.cache_clear(), pen._sheet.cache_clear()
+                    if what == "after half a file":
+                        f.write_bytes(f.read_bytes()[:9999])
+                    same = (np.stack(take()) == want).all()
+                    f, *more = Path(d).iterdir()
+                    if not same or more:
+                        out.append(f"{name}: the sheet, {what}, is not the one of the recipe")
+                f.unlink()
         finally:
             tempfile.tempdir = before
-            pen._tooth.cache_clear()
+            pen._tooth.cache_clear(), pen._sheet.cache_clear()
     return out
 
 
