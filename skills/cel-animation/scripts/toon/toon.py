@@ -3,6 +3,7 @@
 
     python3 scripts/toon/toon.py sheet OUT.png bench            the poses to try a drawing on, with their names. A bench file of your own: sheet OUT.png my-bench.json.gz
     python3 scripts/toon/toon.py sheet OUT.png letters          every letter of the brush, a sign, a title, a note
+    python3 scripts/toon/toon.py sheet OUT.png brush            every stroke for things, and a crate made of them
 
 In your own program:   from toon import pen, rig      from toon.sheet import sheet, place"""
 if __name__ == "__main__":                                     # the Python that has the packages
@@ -69,7 +70,42 @@ def letters(out):
     sheet(out, [('hand="sign"', book("sign")), ('hand="note"', book("note")), ("title(), fit(), write()", signs), ("block(), write()", words)], W, H, 2)
 
 
-SHEETS = dict(bench=bench, letters=letters)
+CRATE = "-150,-215! -20,-222 146,-214! 152,-90 154,2! 10,6 -154,0! -156,-120 z"
+
+
+def crate(c):
+    """What one does with the strokes: paint, wood, one dark shape, light, the line last."""
+    from toon import brush as B
+    p = B.coat(c, CRATE, "wood", 1)
+    B.grain(c, p, "wood", 2, 6, knots=2)
+    B.dark(c, p, "wood", "70,-240! 180,-240! 180,20! 40,20! 58,-100 z")
+    B.lit(c, p, "wood", "-150,-215! 60,-218! 40,-204 -140,-198! z")
+    B.edge(c, CRATE, 7, 3)
+    for y in (-150, -72):
+        B.line(c, [(-148, y), (0, y + 5), (150, y - 2)], 4.5, y, B.tone("wood", -1.6))
+    B.write(c, "TEA", -10, -88, 50, "paper", align="center")
+    B.dry(c, "-130,-28 -60,-34 -20,-30", 16, "wall2", 7)
+
+
+def brush(out):
+    from toon import brush as B, pen
+    from toon.sheet import sheet
+    ball = "-90,0 0,-92 92,2 -4,90 z"
+    leaf = "-150,60! -90,-60 40,-90 150,-70! 110,40 -30,80 z"
+
+    def cell(draw):
+        def one(c):
+            c.translate(230, 190)
+            draw(c)
+        return one
+    cells = [("edge(c, v, 8)", lambda c: B.edge(c, ball, 8, 1)), ("edge(c, corners, 8)", lambda c: B.edge(c, "-110,-80! 100,-90! 116,70! -104,84! z", 8, 2)), ('coat(c, v, "accent")', lambda c: (B.coat(c, leaf, "accent", 3), B.edge(c, leaf, 7, 4))),
+             ("dark(...), lit(...)", lambda c: (B.coat(c, ball, "lamp", 5), B.dark(c, ball, "lamp", "20,-100! 100,-100! 100,100! -60,100! 30,50 60,-20 z"), B.lit(c, ball, "lamp", B.ell(-34, -40, 20, 14, -30)), B.edge(c, ball, 7, 6))),
+             ("dry(c, v, 40)", lambda c: B.dry(c, "-150,20 0,-30 150,10", 40, "paper", 7, 9)), ("grain(c, v, knots=2)", lambda c: (B.coat(c, B.box(-150, -70, 300, 140), "wood", 8), B.grain(c, B.box(-150, -70, 300, 140), "wood", 9, 6, knots=2))),
+             ("scribble(...)", lambda c: (B.coat(c, B.box(-150, -90, 300, 180), "paper", 10, 0), [B.scribble(c, -130, y, 120 - 50 * (y > 40), y, 9, 11 + y) for y in (-56, -20, 16, 52)])), ("all together: a crate", lambda c: (c.translate(0, 110), crate(c)))]
+    sheet(out, [(n, cell(d)) for n, d in cells], 460, 380, 4)
+
+
+SHEETS = dict(bench=bench, letters=letters, brush=brush)
 
 
 def look():

@@ -194,7 +194,31 @@ def letters():
     check("title_width() is as wide as the title, up to its outline", abs(60 - x[0]) < 15 and abs(x[-1] - 60 - wide) < 15, f"painted from {x[0] - 60} to {x[-1] - 60}, said {wide:.0f}")
 
 
-PARTS = {"pen": pen, "queue": queue, "rig": _rig, "sheet": sheet, "poses": poses, "letters": letters}
+# ------------------------------------------------------------------ things
+def _things():
+    import re
+
+    from night import drawing
+    from toon import brush as B
+    from toon.toon import crate
+    same_everywhere("a crate out of all strokes", lambda c: (c.translate(320, 400), crate(c)))
+    same_everywhere("handwriting that nobody can read", lambda c: B.scribble(c, 40, 100, 600, 130, 12, 3), least=.003)
+    a = picture(lambda c: B.edge(c, B.box(120, 120, 400, 400), 14, 1, gaps=0, loose=0)).sum(-1) < 300
+    thick = [np.median(q.sum(1 - k)[250:390]) for q, k in ((a[:, 90:160], 0), (a[:, 490:560], 0), (a[90:160], 1), (a[490:560], 1))]
+    check("a contour is thin towards the light (upper left) and thick away from it", max(thick[0], thick[2]) + 2 < min(thick[1], thick[3]), "left {:.0f}, right {:.0f}, above {:.0f}, below {:.0f}".format(*thick))
+    a = picture(lambda c: (p := B.coat(c, B.ell(320, 320, 150, 150), "clay", 2), B.dark(c, p, "clay", B.box(300, 0, 600, 640)), B.grain(c, p, "clay", 3), B.lit(c, p, "clay", B.box(0, 0, 640, 200))))
+    y, x = np.mgrid[:640, :640]
+    out = np.hypot(x - 320, y - 320) > 153
+    check("paint, shadow, light and grain stay on their thing", not (np.abs(a - 200).max(-1) > 6)[out].any() and a[280:360, 360:450].mean() + 8 < a[280:360, 190:280].mean())
+    code = re.search(r"    # things/crate\.py\n(.*?)\n\n", B.__doc__, re.S)[1].replace("\n    ", "\n").strip()
+    n, words = drawing.Canvas(), {}
+    exec(code, words)
+    words["draw"](n, {})
+    box = drawing.extent(n.ops)
+    check("the example at the top runs, and the film machine knows where it is held and how large it is", np.allclose(n.places["grip"], (0, -70)) and abs(box.left() + 60) < 2 and abs(box.bottom() - 4) < 8, f"{box.width():.0f} x {box.height():.0f}")
+
+
+PARTS = {"pen": pen, "queue": queue, "rig": _rig, "sheet": sheet, "poses": poses, "letters": letters, "brush": _things}
 
 
 def main(names):
