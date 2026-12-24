@@ -6,7 +6,7 @@ Contents: [a clip is sent to you](#if-somebody-sends-you-a-clip-is-this-all-righ
 
 ## If somebody sends you a clip: "is this all right?"
 
-1. `python scripts/filmcheck.py all FILE look`: runs every check once and fills the folder `look` with the pictures you need and a form, `look/look.md`. (For up to 5 minutes. A longer film goes scene by scene with the single commands: `movie`, `shots`, `joins`, `sheet`, `pops`, `steps`, `slides`, `stiff`, `life`, `flicker`, `holds`.)
+1. `python scripts/filmcheck.py all FILE look`: runs every check but `focus` once and fills the folder `look` with the pictures you need and a form, `look/look.md`. (For up to 5 minutes. A longer film goes scene by scene with the single commands: `movie`, `shots`, `joins`, `sheet`, `pops`, `steps`, `slides`, `stiff`, `life`, `flicker`, `holds`. `focus` you call by itself, on the finished print: it takes about a minute for each minute of film, and a small copy hides soft places or invents them.)
 2. **Fill in the form, line by line, before you write a word of the answer.** One line for every shot, every cut, every hand, every movement. This is the whole trick: in our tests the readers who only looked for "something wrong" walked past a cup that changed hands and a thumb on the wrong side, although both were on their sheets.
 3. For every doubt step through it, large: `… sheet FILE a.jpg w=640 cols=4 1200-1240/2`, and crop hands and eyes with `box=`.
 4. Write it down (form below). Only what you have seen large.
@@ -29,6 +29,7 @@ Do not stop when the programs are content. They find what changes too much or to
 | The gate of the engine | frames that do not draw, holes, jumps, shimmer in held drawings | everything that is drawn cleanly and wrong |
 | Reading all arms from the code | elbows outside the picture, third arms, stubs | thumbs, beauty, meaning |
 | Pops, flicker | one-drawing faults, strobing, unsafe flashes | slow slides, wrong but steady things |
+| Focus (`filmcheck.py focus`) | a background that turns soft for some pictures at every rest, because a near camera enlarges its finished picture | what is soft all the time, and everything that moves |
 | Steps | a cup that vanishes, a pose without a drawing in between | everything that changes while the camera moves; and it names fifty meant places for every fault |
 | Slides, life (`filmcheck.py slides`, `life`) | somebody pushed along like a chess piece; a listener who is one single drawing; one arm that moves on a grey body | everything while the camera moves, and whether somebody ought to move |
 | Stiff (`filmcheck.py stiff`) | somebody who glides, rises, sinks or comes towards us with head, chest and arms as one piece, although the mouth talks and the legs walk; also while the camera moves | a figure smaller than about 5 per cent of the picture, a slide of fewer than three drawings or a very slow one, a figure that slides while the camera follows it exactly |

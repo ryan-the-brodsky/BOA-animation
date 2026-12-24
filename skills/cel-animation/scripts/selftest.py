@@ -135,6 +135,17 @@ def about(f, flip=True):
 CUTS = [0, 40, 88, 130, 168]                                   # four shots
 
 
+def wall(f, soft=()):
+    """A wall full of fine lines, and somebody who waves before its right half. In the pictures `soft` the left half is out of focus, as when a finished picture of a layer is enlarged."""
+    a = ROOMS[1].copy()
+    for y in range(6, H, 9):
+        cv2.line(a, (0, y), (W, y + 5), (30, 24, 26), 1, cv2.LINE_AA)
+    if f in soft:
+        a[:, :300] = cv2.GaussianBlur(a, (0, 0), .8)[:, :300]
+    person(a, 470, arm=.9 * np.sin(f // 2 / 3))
+    return a
+
+
 def film(f, fault=None, still=False, numbered=True):
     """Frame f of the test film: a person walks, waves on twos, a disc crosses, the camera slides in shot 3."""
     k = max(i for i, c in enumerate(CUTS[:-1]) if c <= f)
@@ -226,6 +237,8 @@ def main(d):
                 twos=lambda: movie(d / "twos.mp4", (on_twos(f) for f in range(60))),
                 tremble=lambda: movie(d / "tremble.mp4", (film(40 + f % 48, "tremble") for f in range(72))),
                 calm=lambda: movie(d / "calm.mp4", (film(40 + f % 48, "calm lines") for f in range(72))),
+                blinks=lambda: movie(d / "blinks.mp4", (wall(f, (20, 21, 44, 45, 46, 47)) for f in range(72))),
+                pull=lambda: movie(d / "pull.mp4", (wall(f, range(30, 72)) for f in range(72))),
                 strobe=lambda: movie(d / "strobe.mp4", (film(f, "strobe") for f in F)),
                 flashes=lambda: movie(d / "flashes.mp4", (film(f, "flashes") for f in F)),
                 frozen=lambda: movie(d / "frozen.mp4", (film(f if f < 50 else 50 if f < 110 else f - 60, numbered=False) for f in range(n + 60))),
@@ -392,6 +405,22 @@ def main(d):
     check("flicker: finds light that goes up and down", c == 1 and "strobing" in s and "UNSAFE" not in s, s)
     c, s = ask("flicker", d / "flashes.mp4")
     check("flicker: finds more than three flashes a second", c == 1 and "UNSAFE" in s, s)
+
+    # soft for a moment
+    c, s = ask("focus", d / "blinks.mp4", d / "focus.csv", d / "focus.jpg")
+    r = list(csv.DictReader(open(d / "focus.csv")))
+    check("focus: finds the half of a wall that turns soft twice, its pictures and the place", c == 1 and [[q[k] for k in ("softer_or_sharper", "first", "last")] for q in r] == [["softer", "20", "21"], ["softer", "44", "47"]]
+          and int(r[0]["x"]) == 0 and 240 <= int(r[0]["width"]) <= 320 and int(r[0]["height"]) > 300 and (d / "focus.jpg").exists(), s)
+    c, s = ask("flicker", d / "blinks.mp4")
+    check("flicker: does not see it, which is why there is a command of its own", c == 0, s)
+    c, s = ask("focus", d / "blinks.mp4", d / "focus.csv", d / "focus.jpg", "box=340,0,300,360")
+    check("focus box=: content with the other half, and the old sheet is gone", c == 0 and "only inside the box" in s and not (d / "focus.jpg").exists(), s)
+    c, s = ask("focus", d / "blinks.mp4", d / "focus.csv", d / "focus.jpg", "from=30", "to=60")
+    check("focus from= to=: finds the one in this part, under its own numbers", c == 1 and "1 time: frames 44-47 " in s and "counted from the start of the part" in s, s)
+    c, s = ask("focus", d / "pull.mp4", d / "focus.csv", d / "focus.jpg")
+    check("focus: content with a wall that turns soft and stays soft, which may be meant", c == 0, s)
+    c, s = ask("focus", clean, d / "focus.csv", d / "focus.jpg")
+    check("focus: content with the clean film", c == 0, s)
 
     # stillness
     c, s = ask("holds", clean)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """filmcheck: look at a finished animated film. It reads pictures and sound only, so any drawing program will do.
 
-  filmcheck.py all     SOURCE OUTDIR            every check below once, the pictures you need, and a form to fill in (up to 5 minutes of film)
+  filmcheck.py all     SOURCE OUTDIR            every check below once, but not focus; the pictures you need, and a form to fill in (up to 5 minutes of film)
 
   filmcheck.py sheet   SOURCE OUT.jpg FRAMES [w=480 cols=4 rows=6 box=x,y,w,h every=N shots=LIST.csv]
   filmcheck.py drawings SOURCE [SHOTS.csv] OUT.jpg [from=N to=N least=1.0 w=400 cols=6 rows=6 only=CHANGED.csv]
@@ -14,6 +14,7 @@
   filmcheck.py stiff   SOURCE [SHOTS.csv] OUT.csv OUT.jpg [top=12 from=N to=N]
   filmcheck.py life    SOURCE [SHOTS.csv] OUT.jpg [w=480 cols=4 rows=5]
   filmcheck.py flicker SOURCE [SHOTS.csv] [top=8 out=OUT.csv]
+  filmcheck.py focus   SOURCE [SHOTS.csv] OUT.csv OUT.jpg [top=12 box=x,y,w,h from=N to=N]      by itself, on the print: a minute for each minute of film
   filmcheck.py holds   SOURCE [SHOTS.csv] [min=2.0]
   filmcheck.py accents SOUND [LINES.csv] [OUT.csv] [fps=24 from=N to=N]
   filmcheck.py movie   FILE [frames=N fps=24 size=1920x1080 loud=-14 peak=-1 captions=yes sound=no]
@@ -1658,6 +1659,130 @@ def flicker(args):
                 "whether a part is meant to be still. Rain, smoke, water, a talking mouth and hand-made line boil also tremble. It is no certified test for photosensitive viewers: red flashes and fine stripes are not measured.", src, more)
 
 
+# ------------------------------------------------------------------ a part that turns soft for a moment
+class Focus:
+    """Fed with every picture. Keeps two things of every field: how strong its finest lines are, and what one sees there with half-closed eyes."""
+
+    def __init__(s, t, box=None):
+        s.t, s.box, s.fine, s.rough = t, box, [], []
+
+    def feed(s, im):
+        if s.box:
+            x, y, w, h = s.box
+            im = im[y:y + h, x:x + w]
+        t, h, w = s.t, im.shape[0] // s.t, im.shape[1] // s.t
+        im = im[:h * t, :w * t]
+        e = cv2.Laplacian(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), cv2.CV_16S)
+        s.fine.append(np.log(cv2.resize(cv2.multiply(e, e, dtype=cv2.CV_32F), (w, h), interpolation=cv2.INTER_AREA) + 3) / 2)
+        s.rough.append(cv2.resize(im, (2 * w, 2 * h), interpolation=cv2.INTER_AREA))
+
+
+def blinks_of(E, R, most, need):
+    """One shot: where fields lose (or win) their fine lines from one picture to the next and have them back within `most` pictures, while the same thing stands there.
+    -> [(first, stop, how strong the lines are in between: 1 = as before, fields)]"""
+    if len(E) < 3:
+        return []
+    E, (h, w) = np.stack(E), E[0].shape
+    d = np.diff(E, axis=0)
+    moved = np.stack([cv2.absdiff(a, b).max(2).reshape(h, 2, w, 2).max((1, 3)) for a, b in zip(R, R[1:])])
+    way = np.where((np.abs(d) > .22) & (moved < 5), np.sign(d), 0)      # .22: less than 80 of 100 parts of the lines are left
+    out = []
+    for i in range(len(way)):
+        left, step = way[i] != 0, np.abs(d[i])
+        for j in range(i + 1, min(len(way), i + most + 1)):
+            if not left.any():
+                break
+            hit = left & (way[j] == -way[i]) & (np.abs(E[j + 1] - E[i]) < .35 * step)
+            left &= (np.abs(E[j + 1] - E[i + 1]) < .5 * step) & ~hit      # in between it stays as it is
+            for q in (-1, 1):
+                m = (hit & (way[i] == q)).astype(np.uint8)
+                if m.sum() < need:
+                    continue
+                n, lab = cv2.connectedComponents(cv2.dilate(m, np.ones((3, 3), np.uint8)))      # something that sways may lie between them
+                for p in range(1, n):
+                    f = (lab == p) & (m > 0)
+                    if f.sum() >= need:
+                        out.append((i + 1, j + 1, float(np.exp(np.median(d[i][f]))), f))
+    return out
+
+
+def focus(args):
+    pos, opt = options(args, ("shots", "top", "fps", "box", "from", "to"))
+    if len(pos) == 4:
+        opt["shots"] = pos.pop(1)
+    if len(pos) != 3:
+        stop("focus needs: SOURCE [SHOTS.csv] OUT.csv OUT.jpg")
+    src, out, jpg, box = Source(pos[0], opt.get("fps")), out_file(pos[1], ".csv"), out_file(pos[2], ".jpg", ".jpeg", ".png"), get_box(opt)
+    if out.exists() and not out.read_text(errors="replace").startswith("softer_or_sharper,"):
+        stop(f"'{out}' exists and is not a list of this command. It could be your shot list, so it is not overwritten. The order is: SOURCE SHOTS.csv OUT.csv OUT.jpg")
+    src.check_box(box)
+    w = min(src.w, 1920)                                       # large: a small copy has lost the finest lines already
+    k = src.w / w
+    small = [round(v / k) for v in box] if box else None
+    if box and min(small[2:]) < 32:
+        stop("that box is too small for this. It needs 32 points each way.")
+    S, T, N = Focus(max(8, min([w // 32] + ([min(small[2:]) // 4] if box else []))), small), [], []
+    for f, im in src.read(w, start=number(opt, "from", src.numbers[0], int), end=number(opt, "to", src.numbers[-1] + 1, int)):
+        S.feed(im)
+        T.append(thumb(im if box else S.rough[-1]))            # the small copy is there already
+        N.append(f)
+    if len(N) < 3:
+        stop("fewer than three pictures could be read.")
+    if "shots" in opt:
+        L = read_shots(opt["shots"], src)
+    else:                                                      # not shots_from(): that counts from the first picture of the film, and here only a part may have been read
+        e = [0, *(i for i, _ in find_cuts(T)), len(N)]
+        L = [(N[x], N[y - 1] + 1, str(i + 1)) for i, (x, y) in enumerate(zip(e, e[1:]))]
+        if len(N) < src.count:
+            src.notes.append("there is no shot list, so the shots are counted from the start of the part that was read")
+    need, most, G = max(3, round(.01 * S.fine[0].size)), max(2, round(float(src.fps) / 2)), []
+    for a, b, name in L:
+        i, j = bisect_left(N, a), bisect_left(N, b)
+        for p, q, v, m in sorted(blinks_of(S.fine[i:j], S.rough[i:j], most, need), key=lambda r: r[1] - r[0]):
+            g = next((g for g in G if g["shot"] == name and (g["fields"] & m).sum() > .3 * m.sum()), None)
+            if g is None:
+                G.append(g := dict(shot=name, fields=m.copy(), soft=v < 1, at=[]))
+            if g["soft"] == (v < 1):                           # soft and sharp in turn: the shorter of the two is the fault
+                g["fields"] |= m
+                g["at"].append((i + p, i + q, v, m))
+    for g in G:
+        (ys, xs), (x, y) = np.where(g["fields"]), box[:2] if box else (0, 0)
+        g["box"] = [round(x + xs.min() * S.t * k), round(y + ys.min() * S.t * k), round((xs.max() + 1 - xs.min()) * S.t * k), round((ys.max() + 1 - ys.min()) * S.t * k)]
+        g["at"].sort(key=lambda r: r[0])
+        g["worst"] = max(g["at"], key=lambda r: abs(np.log(r[2])))
+        g["word"] = "softer" if g["soft"] else "sharper"
+    G.sort(key=lambda g: -sum(abs(np.log(v)) * m.sum() for *_, v, m in g["at"]))
+    with open(out, "w", newline="") as fh:
+        c = csv.writer(fh)
+        c.writerow("softer_or_sharper,shot,first,last,lines_percent,x,y,width,height".split(","))
+        c.writerows([g["word"], g["shot"], N[p], N[q - 1], round(100 * v), *g["box"]] for g in G for p, q, v, _ in g["at"])
+    top = G[:number(opt, "top", 12, int)]
+    if top:
+        write(jpg, tiles([c for i, g in enumerate(top) for c in focus_row(src, f"#{i + 1}  ", g, N, S.t * k, box)], 3))
+    elif jpg.exists():
+        jpg.unlink()
+    spans = lambda g: ", ".join(str(N[p]) if q - p == 1 else f"{N[p]}-{N[q - 1]}" for p, q, *_ in g["at"][:10]) + (f" and {len(g['at']) - 10} more" if len(g["at"]) > 10 else "")
+    rows = [f"{i + 1}. shot {g['shot']}, {g['word']} for a moment, {len(g['at'])} time{'s' * (len(g['at']) > 1)}: frames {spans(g)} (first at {clock(src, N[g['at'][0][0]])}), box={','.join(map(str, g['box']))}, "
+            f"its fine lines have {100 * g['worst'][2]:.0f}% of their strength there" for i, g in enumerate(top)]
+    line = f"{len(G)} part{'s' * (len(G) > 1)} of the picture turn{'s' * (len(G) == 1)} soft or sharp for a moment and back, although nothing moves there. On {jpg}: before, during, after, twice as large as in the film." if G else \
+        f"no part of the picture turns soft or sharp for a moment ({len(N)} pictures read{', only inside the box' if box else ''})."
+    return tell(G, line, rows, "a part that is soft or sharp all the time, one that changes slowly or stays changed, and one in which something moves or the light changes at the same moment. Thin rays, rain and sparks that are there for one drawing look to it like a part that turns sharp. Parts smaller than about 1% of the picture are left out; box= looks closer. Give it the print: a small copy that was squeezed hard turns soft like this by itself.", src,
+                [f"All {len(G)} are in {out}."] if len(G) > len(rows) else [])
+
+
+def focus_row(src, no, g, N, t, box):
+    """Three pictures of the middle of one part, large. Made smaller, soft and sharp would look the same."""
+    p, q, _, m = g["worst"]
+    ys, xs = np.where(m)
+    n = int(np.argmin((xs - xs.mean()) ** 2 + (ys - ys.mean()) ** 2))
+    x, y = [(box[i] if box else 0) + (v[n] + .5) * t for i, v in enumerate((xs, ys))]
+    w, h = min(src.w, 240), min(src.h, 150)
+    near = [int(min(max(x - w / 2, 0), src.w - w)), int(min(max(y - h / 2, 0), src.h - h)), w, h]
+    f = [N[p - 1], N[p], N[q]]
+    got = src.grab(f, 480, near)
+    return [label(got[z].copy() if z in got else np.full((src.size(480, near)[1], 480, 3), 60, np.uint8), f"{no if i == 0 else ''}{z} {('before', g['word'], 'after')[i]}") for i, z in enumerate(f)]
+
+
 # ------------------------------------------------------------------ holds
 class Holds:
     def __init__(s):
@@ -2392,11 +2517,12 @@ def everything(args):
         hands="\n".join(f"| {n} | {a}-{b - 1} | | | | | |" for a, b, n in L), moves="\n".join(f"| {n} | {a}-{b - 1} | | | | |" for a, b, n in L), said="\n\n".join(f"### {q}\n\n```\n{x}\n```" for q, x in said), heard=", and there is no sound in it" if silent else " or listened to it"), encoding="utf-8")
     print(f"LOOK: the pictures and the form are in {out}. Open look.md and fill it in, table by table.")
     print(f"  {len(L)} shot{'s' * (len(L) > 1)}, {len(L) - 1} cut{'s' * (len(L) != 2)}, {len(list(out.glob('*.jpg')))} sheets. {found} of the {len(said)} checks found something.")
+    print("  Not among them, because it takes a minute for each minute of film and wants the finished print: filmcheck.py focus, a layer that turns soft for a moment.")
     print("This cannot tell: whether anything is wrong. It only makes sure that you look at every cut, every hand and every movement.")
     return 1
 
 
-COMMANDS = dict(all=everything, sheet=sheet, drawings=drawings, pair=pair, shots=shots, joins=joins, pops=pops, steps=steps, slides=slides, stiff=stiff, life=life, flicker=flicker, holds=holds, accents=accents, movie=movie, same=same, changed=changed, blind=blind, first=first)
+COMMANDS = dict(all=everything, sheet=sheet, drawings=drawings, pair=pair, shots=shots, joins=joins, pops=pops, steps=steps, slides=slides, stiff=stiff, life=life, flicker=flicker, focus=focus, holds=holds, accents=accents, movie=movie, same=same, changed=changed, blind=blind, first=first)
 
 
 def main(argv):

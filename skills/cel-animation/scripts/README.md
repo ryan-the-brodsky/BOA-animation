@@ -51,7 +51,7 @@ These read only finished pictures and sound, so it does not matter which program
 
 | Command | One line |
 |---|---|
-| `filmcheck.py all SOURCE OUTDIR` | For a clip you see for the first time, up to 5 minutes: every check once, the pictures, and a form to fill in: every cut, every hand, every movement |
+| `filmcheck.py all SOURCE OUTDIR` | For a clip you see for the first time, up to 5 minutes: every check but `focus` once, the pictures, and a form to fill in: every cut, every hand, every movement |
 | `filmcheck.py sheet SOURCE OUT.jpg FRAMES` | Pictures side by side, each with its exact frame number. Use this most |
 | `filmcheck.py drawings SOURCE [SHOTS.csv] OUT.jpg [from= to= least=1 only=]` | Every new drawing once, in order, with the time it stays. For reading a movement like a text. `only=changed.csv` shows nothing but what `changed` has found |
 | `filmcheck.py pops SOURCE [SHOTS.csv] OUT.csv OUT.jpg` | Things that are there for one or two drawings and then gone, the most surprising first |
@@ -66,6 +66,7 @@ These read only finished pictures and sound, so it does not matter which program
 | `filmcheck.py first SOURCE OUTDIR [words=FILE about=TEXT ask=MINE.txt]` | A rough scene for somebody who has never seen it: pages with two pictures a second and the words under them, a page of questions, and a key that you fill in before (`references/checking.md`, "The first viewer") |
 | `captions.py FILM OUT.srt [--shots A B] [--names]` | What is said in a film of the film machine, as captions that break where the sentence breathes. `OUT.vtt` for web pages, `OUT.csv` word by word for `filmcheck.py first`. Test: `selftest_captions.py`, one second |
 | `filmcheck.py flicker SOURCE [SHOTS.csv]` | Dangerous flashes, light that goes up and down, lines that tremble |
+| `filmcheck.py focus SOURCE [SHOTS.csv] OUT.csv OUT.jpg [box= from= to=]` | A part of the picture that turns soft, or sharp, for some pictures and comes back although nothing moves there: a layer that is shown from two different copies. On a sheet that is made smaller one does not see it. For the finished print. About a minute for each minute of film, so `all` leaves it out |
 | `filmcheck.py holds SOURCE [SHOTS.csv] [min=2]` | Long stretches in which nothing moves |
 | `flashtest.py FILM [FILM ...]` | Flashes that can harm people with photosensitive epilepsy: more than three a second over a quarter of the picture. For every film with blows, lightning or alarms |
 | `filmstats.py FILM --name X --out FOLDER [--sheet]` | Cuts, camera, drawings and steps of any film in 37 numbers, beside seven professional films. A range is no target, but somebody must know why a number lies outside it. Look at the sheet: flashes and whip pans are sometimes taken for cuts |
@@ -120,7 +121,7 @@ Before the fine drawings: `first`, scene by scene, from the rough print. What a 
 4. `drawings`, and read it with the form in `assets/templates/movement-reader.md`: one line for every shot, what moves, how it starts, how it ends.
    `slides` and `life` first: they show in one look who is pushed along, and who is a single drawing from the first frame to the last.
 5. `blind` for every picture with hands in it. Give the folder to somebody who has not seen the film or your notes.
-6. `flicker` and `holds`.
+6. `flicker` and `holds`. On the finished print `focus` too, which `all` leaves out.
 7. After joining: `same`, then `movie` with the numbers you wanted.
 8. From the second version on: `changed`, old against new. Did somebody work on every shot it names? Then give exactly these shots to a last reader: `drawings NEW last.jpg only=changed.csv`.
    And `steps` with `old=` and the list of the version before: it shows only the places that are new. That is where a repair breaks something.
@@ -135,6 +136,7 @@ Frames are `120`, `130-160` (last one included), `200-400/10` or `all`. More tha
 $ filmcheck.py all take-2.mp4 look
 LOOK: the pictures and the form are in look. Open look.md and fill it in, table by table.
   4 shots, 3 cuts, 16 sheets. 4 of the 8 checks found something.
+  Not among them, because it takes a minute for each minute of film and wants the finished print: filmcheck.py focus, a layer that turns soft for a moment.
 This cannot tell: whether anything is wrong. It only makes sure that you look at every cut, every hand and every movement.
 [ends with 1]
 ```
@@ -225,6 +227,14 @@ LOOK: 1 place where something flickers or trembles.
 To see the first trembling place: filmcheck.py sheet wall.mp4 look.jpg 24-35 box=427,107,187,160
 Busiest second: 0 big light changes; up to 6 (three flashes) counts as safe.
 This cannot tell: whether a part is meant to be still. Rain, smoke, water, a talking mouth and hand-made line boil also tremble. It is no certified test for photosensitive viewers: red flashes and fine stripes are not measured.
+[ends with 1]
+```
+
+```
+$ filmcheck.py focus hall.mp4 focus.csv focus.jpg
+LOOK: 1 part of the picture turns soft or sharp for a moment and back, although nothing moves there. On focus.jpg: before, during, after, twice as large as in the film.
+  1. shot 1, softer for a moment, 2 times: frames 20-21, 44-47 (first at 0:00.8), box=0,0,300,360, its fine lines have 39% of their strength there
+This cannot tell: a part that is soft or sharp all the time, one that changes slowly or stays changed, and one in which something moves or the light changes at the same moment. Thin rays, rain and sparks that are there for one drawing look to it like a part that turns sharp. Parts smaller than about 1% of the picture are left out; box= looks closer. Give it the print: a small copy that was squeezed hard turns soft like this by itself.
 [ends with 1]
 ```
 
@@ -363,6 +373,7 @@ This cannot tell: whether the page works on the viewer's phone. Open it there on
 | `changed` | that nothing was made worse where it says nothing. It misses a changed finger, and everything in the sound |
 | `blind` | that the pictures give nothing away. A title or a sign inside a picture stays there |
 | `flicker` | that the film is safe for viewers with epilepsy. It is no certified test. While the camera moves it does not look for trembling lines, and it says for how many seconds |
+| `focus` | that the picture is sharp. It is silent about what is soft from the first picture to the last, what turns soft and stays so, and a part in which something moves or the light changes at the same moment. In a small copy that was squeezed hard it finds places that are not in the print, and thin rays or sparks look to it like a part that turns sharp |
 | `holds` | that the movement is good, only that there is some |
 | `accents` | that the loudest word is the one that matters. Read the line. Music under the voices spoils it |
 | `aftermix.py` | how any of it sounds. It knows how far a word stands over the music, not whether one hears the music go down and come back |
@@ -376,6 +387,7 @@ This cannot tell: whether the page works on the viewer's phone. Open it there on
 **And a `LOOK` does not mean there is a fault.** Measured on a finished one-minute film without known faults: `pops` listed 7 places and `flicker` 5, all of them meant (a fast pencil, a shaking clock, a patting hand).
 In a 20-minute film full of talk, `pops` listed 220 places. We looked at the 24 strongest: nearly all were mouths, blinks, sparkles and camera flashes, and one was a fist that jerks up for a single frame. So read the sheet, not the whole list.
 In the same film `flicker` found a lightning scene with 12 big light changes in one second. That one is real, and unsafe for some viewers.
+`focus` named 17 soft moments in two shots of a cartoon, all real: a background that lost its fine lines for two to six pictures whenever it came to rest. A reader had passed both shots, and `pops` and `flicker` did not name the place. After the repair it named one moment in the whole film of 8,006 pictures: thin rays round a blow, meant.
 `steps` is the greediest of all: 1,567 places in 21 minutes. We looked at the 350 strongest, before and after next to each other, 20 pairs on a sheet. 348 were meant. Two were real, and nobody had seen them, although about 8,300 large pictures of that film had been read before: the last drawing of a walk was missing, and a hand went from a gesture to the hip without a drawing in between.
 When a new version of that film was ready we did not read its 1,630 places again. We compared its list with the one of the version before (`old=`): 39 places were new, and one of them was a fault that a repair had caused.
 14 places carried the words `is the same drawing mirrored`. In 4 of them a whole body flipped over while the head turned, and no reader had noticed. The other 10 were proper turns by way of the front, or chance.
