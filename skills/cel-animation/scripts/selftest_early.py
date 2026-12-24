@@ -223,6 +223,10 @@ if sys.argv[1:] != ["quick"]:
             if (d / "answers" / f"{f.stem}.json").exists():
                 continue
             out = {}
+            if f.stem.startswith("claims-"):                   # the stronger reader: what is claimed is so
+                K = json.loads((d / "court.json").read_text())
+                (d / "answers" / f"{f.stem}.json").write_text(json.dumps({q["id"]: ["the arm is wrong", "A"] for q in K.values() if q["page"] == f.stem}))
+                continue
             for b in json.loads((d / "asked.json").read_text()):
                 if f.stem in b["pages"]:
                     ask = swarm.FORM[b["kind"]]["ask"]
@@ -239,7 +243,7 @@ if sys.argv[1:] != ["quick"]:
     R = line.results(M, "swarm")
     J = json.loads((film / "out/swarm/joints.json").read_text())
     ok("the joints of a film of this skill have the neck", any("cloth" in a and "neck_l" in a for q in J.values() for a in q.values()) and all("neckline" in a for q in J.values() for a in q.values()), str(J)[:500])
-    ok("a wrong arm of Ben is a fault of Ben in both shots, with its picture", R["101-ben"]["weight"] == R["102-ben"]["weight"] == 2 and Path(R["102-ben"]["picture"]).exists() and "arm" in R["102-ben"]["say"], R)
+    ok("a wrong arm of Ben is a fault of Ben in both shots, with its picture", R["101-ben"]["weight"] == R["102-ben"]["weight"] == 2 and Path(R["102-ben"]["picture"]).exists() and "arm" in R["102-ben"]["say"] and "[the judge: the arm is wrong]" in R["102-ben"]["say"], R)
     ok("Ann is not blamed for it", R["101-ann"]["weight"] < 2, R["101-ann"])
     before = len(asked)
     quiet(line.checkers, material.Material(film), G, ["101", "102"], ["light", "tokens=900000"])
