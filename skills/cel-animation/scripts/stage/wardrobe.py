@@ -1650,7 +1650,7 @@ def draw(skin, st, view, W, H, unit_, face={}, pen=1.15, sun=drawn.SUN):
             jaw_ = [bend(ink.polygon(S.jaw[1]), J, sm), bend(ink.brush(S.jaw[0], w, w, 1.), J, sm)] if n == 'head' and getattr(S, 'jaw', ()) else None
             if n == 'head': jaw_ and (put('clip', a, jaw_[0], p.tone[1]), put('clip', a, jaw_[1], ink.INK)); features(S, p, skin, st, f, put, a, w, u, view, lambda *q: named(out['mouth'], q), J, way.get('beard')); S.part = 'face'
             if jaw_:      # the outline of the face ends at the jaw; at the throat there is no edge
-                rest = sk.Path(); rest.addRect(a.getBounds().makeOutset(60, 60)); none = sk.Op(jaw_[0], S.jaw[2], sk.PathOp.kIntersect_PathOp) if S.jaw[2] is not None else jaw_[0]; rest = sk.Op(rest, none, sk.PathOp.kDifference_PathOp); put('clipline', none, a, 2.6 * u, p.tone[1]); put('clipline', rest, a, w); out[n + ' edge'] = []; named(out[n + ' edge'], ('clipline', rest, heavy(a), w * 1.7))
+                rest = sk.Path(); box = path.getBounds(); rest.addRect(box.makeOutset(60 + box.width(), 60 + box.height())); none = sk.Op(jaw_[0], S.jaw[2], sk.PathOp.kIntersect_PathOp) if S.jaw[2] is not None else jaw_[0]; rest = sk.Op(rest, none, sk.PathOp.kDifference_PathOp); put('clipline', none, a, 2.6 * u, p.tone[1]); put('clipline', rest, a, w); out[n + ' edge'] = []; named(out[n + ' edge'], ('clipline', rest, heavy(a), w * 1.7))
             else: put('line', a, w); out[n + ' edge'] = []; named(out[n + ' edge'], ('line', heavy(a), w * 1.7))
         return out
     first = again(face) if bent else {}; paint = Paint(contour + ops, again if bent else None, first); paint.sheet = S

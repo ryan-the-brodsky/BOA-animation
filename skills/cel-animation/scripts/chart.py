@@ -9,6 +9,7 @@
     chart.py test FILE ...              the line test: a rough strip and a clip in true speed, in seconds. Correct the movement HERE
     chart.py large FILE [PICTURE ...]   a drawing as on a desk: the person, the head, both hands. Look at it before you say that it is good: takes/NAME-large.jpg
     chart.py make FILE ...              the real drawings: dressed and in ink, for the film machine. takes/NAME.json.gz, .jpg (all drawings) and .mp4 (true speed)
+                                        test, make and take first write into the chart what a fast stretch still needs (proof.py, settle)
     chart.py take FILE ...              the same take without strip and clip. Whoever is drawn by your own code ("by") is not painted for it: seconds for a whole movement. The strip is for looking, the film needs only the bones
 
 test and make need poses in the chart and FILM/cast/WHO.json. The fields are explained in systems/4-movement.md."""
@@ -613,6 +614,12 @@ def make(file, quick=False, bones=False, only=False, whole_way=None):
     """quick: the line test. bones: no strip and no clip, and nobody is painted whom the film paints by itself. only: measure the bodies and draw nothing.
     whole_way: a function that gets the bodies themselves, which know their pose on every picture and not only on the drawings (proof.py)."""
     import numpy as np
+    if not only and not whole_way:                             # studio quality is no extra: what a fast stretch still needs is put in before anything is drawn
+        import proof
+        try:
+            proof.settle(file)
+        except Wrong:                                          # the chart is not finished. The lines below say what is missing
+            pass
     c, file = load(file), Path(file).resolve()
     home, name = file.parent.parent, file.stem
     all_, ways = [c] + list(c.get("and", ())), walked(c, home)

@@ -48,23 +48,44 @@ def plans(home):
     proof.use(thin, "keys")
     few = json.loads(thin.read_text())["drawings"]
     ok("the plan of the key drawings alone has far fewer, and every key is still there", len(few) < was["thin"] / 3 and {r["at"] for r in c["drawings"] if r["is"] in chart.KEYS} <= {r["at"] for r in few}, few)
-    code, said = run("film", thin, f, home / "charts" / "ann-turns.json")
-    ok("the thin plan is named, with the place and with what would help; the two others are not", code == 1 and re.search(r"LOOK ben-trips-thin: .*jumps \d\.\d heads.*very jerky.*proof\.py use", said) and "OK ben-trips:" in said and "OK ann-turns:" in said, said)
+    code, said = run("film", thin, home / "charts" / "ann-turns.json")
+    ok("the thin plan is named, with the place and with what would help; the other one is not", code == 1 and re.search(r"LOOK ben-trips-thin: .*jumps \d\.\d heads.*very jerky.*proof\.py use", said) and "OK ann-turns:" in said, said)
     d = json.loads((home / "proofs" / "ben-trips-thin.json").read_text())
     ok("every plan has its numbers, and more drawings make smaller jumps", d["plans"]["plan"]["jump"] > 2 * d["plans"]["ones"]["jump"] > 0 and d["plans"]["ones"]["a_second"] > 20, d["plans"])
     files = [home / "proofs" / f"ben-trips-thin{x}" for x in (".mp4", "-alone.mp4", ".jpg")]
     ok("three files for each: all plans together, the plan alone, a still", all(x.exists() and x.stat().st_size > 5000 for x in files))
     proof.use(thin, "ones")
-    ok("with a drawing on every picture the same movement is smooth", proof.film(thin)["plans"]["plan"]["verdict"] == "smooth")
-    turns = home / "charts" / "ann-turns-again.json"
-    shutil.copy(home / "charts" / "ann-turns.json", turns)
-    first = [(r["at"], r.get("share")) for r in json.loads(turns.read_text())["drawings"]]
-    proof.use(turns, "keys")
-    code = proof.use(turns, "twos")
-    now = dict((r["at"], r.get("share")) for r in json.loads(turns.read_text())["drawings"])
-    ok("drawings that were taken out and come back lie where they lay, also after the bit too far", code == 0 and all(abs((now[a] or 0) - (s or 0)) < .25 for a, s in first), (first, now))
+    q = proof.bodies(thin)
+    ok("with a drawing on every picture the same movement is smooth", proof.numbers(q, proof.plans(q)["plan"])["verdict"] == "smooth")
+    for name, thinner, better in (("ann-turns", "keys", "studio"), ("ben-reads-watch", None, "ones")):
+        again = home / "charts" / f"{name}-again.json"
+        shutil.copy(home / "charts" / f"{name}.json", again)
+        thinner and proof.use(again, thinner)
+        way = lambda: next(iter(proof.ways(proof.bodies(again)).values()))
+        old, few = way(), len(json.loads(again.read_text())["drawings"])
+        code, new, many = proof.use(again, better), way(), len(json.loads(again.read_text())["drawings"])
+        gone = np.array([np.linalg.norm(new[t] - old[t], axis=1) for t in old if t in new])
+        ok(f"{name}: more drawings, and the same movement", code == 0 and many > 1.5 * few and gone[:, :3].max() < .06 and np.median(gone.max(1)) < .03, (code, few, many, gone[:, :3].max(), np.median(gone.max(1))))
+        again.unlink()
     proof.use(thin, "keys")
-    proof.film(thin)
+    print("Studio quality by itself")
+    twos = home / "charts" / "ben-trips-twos.json"
+    shutil.copy(f, twos)
+    c = json.loads(twos.read_text())
+    proof.write_plan(twos, c, set(range(0, 200, 2)), proof.bodies(twos))
+    q = proof.bodies(twos)
+    own = proof.plans(q)["plan"]
+    before, after = proof.numbers(q, own), proof.numbers(q, proof.studio(q, own))
+    ok("a fast fall on every second picture gets more drawings, and is smooth with them", before["verdict"] == "a little jerky" and after["verdict"] == "smooth" and 4 < after["drawings"] - before["drawings"] < 16, (before, after))
+    was = twos.read_text()
+    twos.write_text(was.replace('"because"', '"without": {"drawings": "an old film that jerks"},\n "because"', 1) if '"without"' not in was else was.replace('"without": {', '"without": {"drawings": "an old film that jerks", ', 1))
+    ok("not for whoever says why", proof.settle(twos) == 0)
+    twos.write_text(was)
+    r = subprocess.run([sys.executable, "-B", str(HERE / "chart.py"), "take", str(twos)], capture_output=True, text=True)
+    ok("nobody has to think of it: before a take is made they are written into the chart", "more where the body is fast" in r.stdout and len(json.loads(twos.read_text())["drawings"]) > len(json.loads(was)["drawings"]) + 4, r.stdout + r.stderr)
+    twos.unlink()
+    calm = {n: (home / "charts" / f"{n}.json").read_text() for n in ("ann-stands-up", "ann-turns", "ben-reads-watch")}
+    ok("a calm movement gets none, and a pause stays a pause", all(proof.settle(home / "charts" / f"{n}.json") == 0 and (home / "charts" / f"{n}.json").read_text() == t for n, t in calm.items()))
     slow = proof.bodies(home / "charts" / "ann-stands-up.json")
     says = {k: proof.numbers(slow, sorted(set(slow["T"][::k]) | {slow["T"][-1]}))["verdict"] for k in (8, 3, 2, 1)}
     ok("a slow movement: small jumps are not enough, three or eight drawings a second are seen one by one, twelve are not", says == {8: "very jerky", 3: "a little jerky", 2: "smooth", 1: "smooth"}, says)
@@ -91,7 +112,7 @@ def page(home):
     code, said = run("page", home)
     text = (home / "proofs" / "index.html").read_text()
     names = re.findall(r'data-name="([^"]+)"', text)
-    ok("the page has every movement, the worst first", code == 0 and names[0] == "ben-trips-thin" and set(names) >= {"ben-trips", "ann-turns"}, names)
+    ok("the page has every movement, the worst first", code == 0 and names[0] == "ben-trips-thin" and set(names) == {"ben-trips-thin", "ann-turns"}, names)
     ok("nothing on it comes from the internet", not re.search(r'(src|href)="https?:', text) and "{{" not in text)
     code, said = run("decided", home)
     ok("nobody has decided: a jerky plan does not pass by itself, a smooth one does", code == 1 and "ben-trips-thin: nobody has decided, and it is very jerky" in said and "ann-turns: nobody has decided, and the numbers are good" in said, said)
@@ -104,9 +125,9 @@ def page(home):
             c.request(method, path, body, h)
             r = c.getresponse()
             return r.status, r.read(), dict(r.getheaders())
-        ok("the desk shows the page and gives a part of a film", b"DESK = true" in get(f"/{key}/")[1] and get(f"/{key}/ben-trips.mp4", Range="bytes=0-99")[0] == 206)
-        no = [get("/"), get("/other/"), get(f"/{key}/../about.json"), get(f"/{key}/ben-trips.json"), get(f"/{key}/", Host="else.example"), get(f"/{key}/save", "POST", '{"name": "ben-trips", "choice": "ones"}', Origin="https://else.example"),
-              get(f"/{key}/save", "POST", '{"name": "nobody", "choice": "ones"}'), get(f"/{key}/save", "POST", '{"name": "ben-trips", "choice": "delete"}'), get(f"/{key}/save", "POST", "hello")]
+        ok("the desk shows the page and gives a part of a film", b"DESK = true" in get(f"/{key}/")[1] and get(f"/{key}/ann-turns.mp4", Range="bytes=0-99")[0] == 206)
+        no = [get("/"), get("/other/"), get(f"/{key}/../about.json"), get(f"/{key}/ann-turns.json"), get(f"/{key}/", Host="else.example"), get(f"/{key}/save", "POST", '{"name": "ann-turns", "choice": "ones"}', Origin="https://else.example"),
+              get(f"/{key}/save", "POST", '{"name": "nobody", "choice": "ones"}'), get(f"/{key}/save", "POST", '{"name": "ann-turns", "choice": "delete"}'), get(f"/{key}/save", "POST", "hello")]
         ok("it refuses whoever has no key, other pages, other files, other words", all(r[0] >= 400 for r in no), [r[0] for r in no])
         get(f"/{key}/save", "POST", json.dumps(dict(name="ben-trips-thin", choice="ones", note="like a slide show")))
         ok("an answer is saved at once and is there when the page is opened again", proof.decisions(home)["ben-trips-thin"]["choice"] == "ones" and b"like a slide show" in get(f"/{key}/")[1])
@@ -116,8 +137,10 @@ def page(home):
     finally:
         p.kill()
     f = home / "charts" / "ann-turns.json"
-    f.write_text(f.read_text().replace('"because": "', '"because": "suddenly '))
+    was = f.read_text()
+    f.write_text(was.replace('"because": "', '"because": "suddenly '))
     ok("a chart that was changed after its proof is asked again", "ann-turns: the chart has changed since" in run("decided", home)[1])
+    f.write_text(was)
 
 
 def viewer(home):

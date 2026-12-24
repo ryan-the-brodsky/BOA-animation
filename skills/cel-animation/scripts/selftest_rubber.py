@@ -34,7 +34,7 @@ feet = lambda x, heel=0: {f"{s} foot": {"to": ["own", x * k, 0.], "heel": heel} 
 pose = lambda when, what, called, **more: {"at": when, "is": what, "name": called, "pose": {"pose": "stand", **more}}
 between = lambda when, share, what="between", **more: {"at": when, "is": what, "share": share, **more}
 HOP = {"who": "tom", "kind": "jump", "because": "a test", "leaves": "Tom stands beside the stool", "leads": "hips", "follows": {"chest": 1, "head": 2, "arm": 1, "hand": 2, "foot": 0}, "seen": {"looks": 62, "high": 1.35},
-       "things": [{"name": "stool", "box": [.36, .3, .36], "at": [0, 0], "colour": "9a7b52"}], "air": [10, 21], "without": {k: "a test" for k in ("length", "still", "breakdown", "spacing", "tail")},
+       "things": [{"name": "stool", "box": [.36, .3, .36], "at": [0, 0], "colour": "9a7b52"}], "air": [10, 21], "without": {k: "a test" for k in ("length", "still", "breakdown", "spacing", "tail", "drawings")},
        "drawings": [pose(0, "start", "on the stool", **STOOL, head={"nod": 16}, **arms(4, 14, 22)), between(2, .3), between(4, .75),
                     pose(6, "windup", "down into the knees, arms back", **STOOL, hips={"drop": .17, "tilt": 26, "shift": [0, 0.]}, spine={"bend": 26}, head={"nod": -4}, **arms(-52, 18, 12)), between(8, .5),
                     pose(10, "key", "stretched, on its toes", **STOOL, hips={"shift": [0, .1], "tilt": 0}, spine={"bend": -8}, head={"nod": -12}, **feet(.06, 42), **arms(130, 20, 10)), between(12, .4),

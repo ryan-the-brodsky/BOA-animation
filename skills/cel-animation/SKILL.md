@@ -57,7 +57,7 @@ FILM is your folder. All programs lie in `scripts/` of this skill; step 0 puts a
 
 After every change of a storyboard `board.py film FILM`. Never edit `film.json` by hand. `mode.py FILM sketch` keeps a film grey and cheap until the story is right.
 
-**How much is drawn.** Every movement from beginning to end: 12 new drawings a second for whoever moves, and after the fastest moment a new one at least every second picture for 16 pictures. Over the whole picture 16 to 20 a second, as in the studios: something is always alive somewhere. With 12 our client said "not fluid". Nothing moves for at most 15 % of the film. So plan, for 6 seconds of talk, one movement that counts and one to three small ones, and in every wide picture something with its own cause: wind, water, traffic, light.
+**How much is drawn.** Every movement from beginning to end: 12 new drawings a second for whoever moves, 24 where it is fast (the program adds them), and for 16 pictures after that at least 12. Over the whole picture 16 to 20 a second, as in the studios: something always lives. With 12 our client said "not fluid". Nothing moves for at most 15 % of the film. So plan, for 6 seconds of talk, one movement that counts and one to three small ones, and in every wide picture something with its own cause: wind, water, light.
 
 **A film of five minutes:** 6 to 10 scenes, 45 to 70 shots, 20 to 30 set-ups, 40 to 80 movements with a chart, half of them small. If time gets short, make a shorter film; never hurry a movement.
 

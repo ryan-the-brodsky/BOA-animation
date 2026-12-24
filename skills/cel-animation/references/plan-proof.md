@@ -5,8 +5,8 @@ Read when a person wants to see and decide before the drawings, when a movement 
 Three drawings for a fall look fine in a chart. On the screen they are a slide show. The proof shows it in ten seconds and costs no drawing: the grey body of the later drawings, with its joints, limits and clothes, moves **only on the drawings that are planned**, beside the same movement on fewer and on more.
 
 ```
-FILM/cel proof film charts/ann-turns.json ...    proofs/ann-turns.mp4: only the keys, your plan, every second picture, every picture. Twice at true speed, once slowly
-FILM/cel proof use charts/ann-turns.json twos    takes the better plan into the chart (keys, twos, ones). Key drawings always stay
+FILM/cel proof film charts/ann-turns.json ...    proofs/ann-turns.mp4: only the keys, your plan, the studio plan, every picture. Twice at true speed, once slowly
+FILM/cel proof use charts/ann-turns.json studio  takes a better plan into the chart (studio, ones, keys). Key drawings always stay
 ```
 
 `LOOK` names the place: "Between 7 and 16 the head jumps 5.2 heads". Two things are measured:
@@ -14,11 +14,19 @@ FILM/cel proof use charts/ann-turns.json twos    takes the better plan into the 
 - **The jump.** Head, chest or hips go further than one head from one drawing to the next (1.3 on every picture). That is speed, and only more drawings help.
 - **The standing.** In a slow movement the jumps are small, and still one sees each drawing stand for three pictures or more and then go on. If that happens in more than a third of the moving time, the plan is called jerky. A pause that is planned (`hold`) is no standing.
 
+## Studio quality is the default, and nobody saves drawings
+
+`chart.py test`, `make` and `take` write into the chart what a fast stretch still needs: a drawing on every picture where two of them would carry the trunk further than 0.85 heads or a hand or foot further than one, and then for the whole fast stretch, because one, one, two, one stutters. Calm movements stay on every second picture, as in the studios. Walks and runs have their own table. Whoever wants fewer says why: `"without": {"drawings": "..."}`.
+
+Measured on one fall of 20 pictures: 20 drawings were studio quality for our client, 14 "close", 10 "a rough cut". Where they stand counts more than how many: 14 spread evenly let the body jump 1.7 heads, the same 14 where it is fast 1.1, and 17 well placed are as smooth as all 20. **Fewer save next to nothing:** 20 more drawings in ink took 34 seconds and not one token, while one order to a helper takes 19 minutes (the middle of 39) and a whole shot 35 to 43 minutes and about 300,000 tokens. A session that has to be repeated costs more than all the drawings of a film.
+
+## Good is more than smooth
+
 Smooth is not yet good. A proof also shows whether weight, cause and rest are right, and then the chart needs other poses, not more drawings.
 
 ## With a person who decides
 
-`FILM/cel proof desk FILM` opens a page on this computer: every movement, the worst first, with "The plan is good", "Every second picture", "Every picture", "The movement itself is wrong" and a note. Start it in the background, give the person the address it prints, and go on with something else. Every answer is saved at once. When they press "I am done", the program ends and prints the answers as orders.
+`FILM/cel proof desk FILM` opens a page on this computer: every movement, the worst first, with "The plan is good", "The studio plan", "Every picture", "The movement itself is wrong" and a note. Start it in the background, give the person the address it prints, and go on with something else. Every answer is saved at once. When they press "I am done", the program ends and prints the answers as orders.
 
 They sit at another computer or a phone? `FILM/cel proof page FILM` writes the same page as a file. Publish the folder `FILM/proofs` where only they can see it; "Copy my answers" gives them a text to send back.
 

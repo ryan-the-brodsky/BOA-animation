@@ -12,11 +12,13 @@ One word in the film's `about.json` says how good the film must be now: `"mode":
 | Critics | off, programs only | medium | large |
 | May change | everything | what is not approved | drawings only |
 
+**The number of drawings is not in the table:** studio quality in every mode. Fewer save seconds and no tokens (`references/plan-proof.md`).
+
 Google's models were never measured: write your own choice into the table. The mode starts no helper; whoever directs does, with the model and effort it names. Print, swarm, critics and the line read it by themselves.
 
 ## What was measured
 
-One shot of six seconds: somebody hangs up a telephone. One client judged without knowing who drew what.
+One shot of six seconds, somebody hangs up a telephone, judged blind by one client.
 
 | Model, effort | Minutes | Tokens | Judged |
 |---|---|---|---|
@@ -27,12 +29,12 @@ One shot of six seconds: somebody hangs up a telephone. One client judged withou
 | Claude Fable 5.2, high | 35 | 284,000 | a little worse |
 | GPT 6.3 Astra, medium | 29 | 151,000 | a little worse |
 | GPT 6 Luna, medium | 2.4 | 27,000 | failed: 2.2 new drawings a second, nothing moved for 77 % of the time |
-| GPT 6.2 Sol, high | 21.5 | 329,000 | like the good ones (seen by us only, on a free computer) |
+| GPT 6.2 Sol, high | 21.5 | 329,000 | like the good ones (seen by us only) |
 | Claude Opus 5.6, xhigh | 43 | 383,000 | the worst arm (seen by us only) |
 
-**One shot and one judge are little.** Neither Opus nor more effort drew better here, so a second pass may bring less than you hope. The comparison decides, shot by shot.
+**One shot and one judge are little.** Neither Opus nor more effort drew better here, so a second pass may bring less than you hope.
 
-**Do the same with a hard shot of your film.** Each model gets the same brief and its own copy. Let the client choose blind, note minutes and tokens.
+**Do the same with a hard shot of your film.** Each model gets the same brief and its own copy; the client chooses blind.
 
 ## Another setting
 
@@ -56,7 +58,7 @@ Shots that share a drawing are decided together, because it is one file.
 
 ## What it cannot do
 
-- **It cannot repair the story.** Cuts, staging, timing, voices and sound are locked. `report` names what differs, it does not prevent it.
+- **It cannot repair the story.** Cuts, staging, timing, voices and sound are locked. `report` names what differs.
 - **No 4K.** The printer was never tested above 1920.
 - The hours are calculated from one shot; no whole film went through it.
 - `pair` misses changes smaller than about 30 pixels at 1920. It calls them equal, and the old drawing stays.

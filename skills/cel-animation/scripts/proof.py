@@ -5,7 +5,7 @@
     proof.py page FILM              all proofs on one page for a person who wants to decide: FILM/proofs/index.html. Answers are copied from the page as text
     proof.py desk FILM              the same page from this computer (only this one can open it), and every answer is saved at once in FILM/proofs/decisions.json. Ends with "I am done", or after an hour without anybody
     proof.py decided FILM           what was decided: which plans stay, which get other drawings, and the notes
-    proof.py use FILE PLAN          writes a plan of the proof into the chart: keys, twos or ones
+    proof.py use FILE PLAN          writes a plan of the proof into the chart: studio, ones or keys
     proof.py ask FILM [--send]      nobody is there to look: a model that can watch a film judges every plan (critics.json). Without --send it only says what would go to which company
 
 The body is the one of the later drawings, with its joints and limits. How to read a proof: systems/4-movement.md."""
@@ -23,6 +23,7 @@ TRUNK, LIMBS = ("head", "spine01", "root"), ("wrist.L", "wrist.R", "foot.L", "fo
 CALLED = {"head": "the head", "spine01": "the chest", "root": "the hips", "wrist.L": "the left hand", "wrist.R": "the right hand", "foot.L": "the left foot", "foot.R": "the right foot"}
 MOVES = .012                                                   # heads in one picture: less than this is standing still
 STILL, SEEN, PART = .02, .08, .3                               # heads that count as moving at all; heads one sees as a jump after a drawing has stood for three pictures; share of the moving time in which that may happen
+FAST = .85                                                     # heads that the trunk may go in two pictures; what is faster gets a drawing on every picture
 JERKY = 1.7                                                    # heads. chart-limits.csv has "jump", the largest step that still reads; from here on nobody can follow. 18 blind answers about one fall on six plans agreed with both
 SKIN, FLOOR, BACK, INK = (214, 204, 194), (206, 204, 198), (232, 230, 224), (74, 64, 58)
 TOPS = ((146, 163, 180), (184, 156, 138), (150, 172, 148), (176, 160, 184))
@@ -33,8 +34,6 @@ def bodies(file):
     """Everybody of a chart on every single picture, not only on the drawings."""
     import numpy as np
     q = chart.make(file, quick=True, whole_way=lambda x: x)
-    if not isinstance(q, dict):
-        return None
     last = (q["union"] + q["tail"])[-1]
     q["T"] = T = list(range(q["union"][0], last + 1))
     q["P"] = {n: {t: q["people"][n].at(t) if callable(getattr(q["people"][n], "at", None)) else q["people"][n] for t in T} for n in q["names"]}
@@ -42,20 +41,74 @@ def bodies(file):
     for n, c in zip(q["names"], q["charts"]):                  # a pause that is planned is a pause on every plan
         rows = c["drawings"]
         for r, z in zip(rows, rows[1:]):
-            for t in range(r["at"] + 1, min(r["at"] + int(r.get("hold", 0)), z["at"] - 1) + 1):
-                q["P"][n][t] = q["P"][n][r["at"]]
+            a, b, stay = r["at"], z["at"], min(r["at"] + int(r.get("hold", 0)), z["at"] - 1)
+            for t in range(a + 1, b) if stay > a else ():      # first it stays, then it goes the whole way in the pictures that are left
+                q["P"][n][t] = q["P"][n][a] if t <= stay else q["people"][n].at(a + (t - stay) * (b - a) / (b - stay))
     return q
+
+
+def ways(q):
+    """For everybody the places of head, chest, hips, hands and feet on every picture, in heads."""
+    import numpy as np
+    return {n: {t: np.array([q["P"][n][t].P[j] for j in TRUNK + LIMBS]) / q["tall"](q["P"][n][q["T"][0]]) for t in q["T"]} for n in q["names"]}
+
+
+def studio(q, own):
+    """The plan, and a drawing more wherever the body is fast: every second picture, and every picture where two of them would carry the trunk further than FAST or a hand further than one head.
+    The same number of drawings spread evenly is worse: 14 of 20 pictures, evenly, let the trunk jump 1.7 heads, and well placed 1.1."""
+    import numpy as np
+    X = ways(q)
+    smears, pause = {r["at"] for c in q["charts"] for r in c["drawings"] if r.get("smear")}, {}
+    for c in q["charts"]:
+        for r in c["drawings"]:
+            pause.setdefault(r["at"], []).append(int(r.get("hold", 0)))
+
+    def far(a, b):
+        d = np.max([np.linalg.norm(x[b] - x[a], axis=1) for x in X.values()], axis=0)
+        return max(d[:3].max() / FAST, d[3:].max())
+    out, still = set(own), set()
+    for a, b in zip(own, own[1:]):
+        if b in smears:                                        # it bridges its way on purpose
+            still.add(b)
+            continue
+        t = min(a + min(pause.get(a, [0])), b - 1)             # a pause that is planned stays a pause
+        if t > a:
+            still |= {b, t + 2}
+        while t < b:
+            t += 2 if t + 2 <= b and far(t, t + 2) <= 1 else 1
+            out.add(t)
+    while True:                                                # a whole fast stretch is on every picture. One, one, two, one, one stutters
+        at = sorted(out)
+        lone = [b - 1 for z, a, b, y in zip(at, at[1:], at[2:], at[3:]) if b - a == 2 and a - z == y - b == 1 and b not in still]
+        if not lone:
+            return at
+        out |= set(lone)
 
 
 def plans(q):
     """{name: pictures that get a drawing}. "plan" is what stands in the chart."""
     T, own = q["T"], sorted(set(q["union"]) | set(q["tail"]))
     keys = sorted({r["at"] for c in q["charts"] for r in c["drawings"] if r["is"] in chart.KEYS or r["is"] == "breakdown"} | {T[0]})
-    out = {"keys": keys, "plan": own, "twos": sorted(set(T[::2]) | set(keys)), "ones": T}
-    return {k: v for k, v in out.items() if k == "plan" or v != own and len(v) >= 2}
+    out = {"keys": keys, "plan": own, "studio": studio(q, own), "ones": T}
+    return {k: v for k, v in out.items() if k == "plan" or v not in [out[x] for x in out if x != k and (x == "plan" or x == "studio" and k == "ones")] and len(v) >= 2}
 
 
-NAMES = {"keys": "Only the key drawings", "plan": "Your plan", "twos": "Every second picture", "ones": "Every picture"}
+NAMES = {"keys": "Only the key drawings", "plan": "Your plan", "studio": "Studio: more where it is fast", "ones": "Every picture"}
+
+
+def settle(file):
+    """Before anything is drawn: the drawings that a fast stretch still needs are written into the chart. Nobody has to think of it, and nobody saves anything without them: a drawing costs two seconds of computing and no tokens.
+    Not for a chart that says "without": {"drawings": "the reason"}, and not for walks and runs, whose drawings come from the table of the gaits. -> how many were added"""
+    c = json.loads(Path(file).read_text(encoding="utf-8"))
+    if chart.is_pose(c) or c.get("kind") == "bend" or any(not d.get("drawings") for d in [c, *c.get("and", ())]) or str((c.get("without") or {}).get("drawings", "")).strip():
+        return 0
+    q = bodies(file)
+    own = sorted(set(q["union"]) | set(q["tail"]))
+    more = [t for t in studio(q, own) if t not in own and t < q["union"][-1]]
+    if more:
+        write_plan(file, c, set(own) | set(more), q)
+        print(f"  {len(more)} drawing{'s' * (len(more) > 1)} more where the body is fast, on {', '.join(map(str, more[:12]))}{' ...' * (len(more) > 12)}: written into {Path(file).name}")
+    return len(more)
 
 
 def numbers(q, drawn):
@@ -218,8 +271,6 @@ def film(file):
     import numpy as np
     file = Path(file).resolve()
     q = bodies(file)
-    if q is None:
-        return None
     out = file.parent.parent / "proofs"
     out.mkdir(exist_ok=True)
     P, T = plans(q), q["T"]
@@ -251,15 +302,15 @@ def film(file):
 
 def tell(name, said):
     own = said["plans"]["plan"]
-    good = next((k for k in ("twos", "ones") if said["plans"].get(k, {}).get("verdict") == "smooth"), None)
-    print(f"{'OK' if own['verdict'] in ('smooth', 'rests') else 'LOOK'} {name}: {own['says']}: {own['verdict']}" + ("" if own["verdict"] in ("smooth", "rests") or not good else f". Smooth with: {NAMES[good].lower()} (proof.py use charts/{name}.json {good})"))
+    good = next((k for k in ("studio", "ones") if said["plans"].get(k, {}).get("verdict") == "smooth"), None)
+    print(f"{'OK' if own['verdict'] in ('smooth', 'rests') else 'LOOK'} {name}: {own['says']}: {own['verdict']}" + ("" if own["verdict"] in ("smooth", "rests") or not good else f". Smooth with {said['plans'][good]['drawings']} drawings (proof.py use charts/{name}.json {good})"))
     for x in (said["impossible"] + said["chart_says"])[:4]:
         print("  -", x)
     return own["verdict"] in ("smooth", "rests")
 
 
 # -------------------------------------------------------------------- the page for a person who decides
-CHOICES = {"plan": "The plan is good", "twos": "Every second picture", "ones": "Every picture", "other": "The movement itself is wrong"}
+CHOICES = {"plan": "The plan is good", "studio": "The studio plan", "ones": "Every picture", "other": "The movement itself is wrong"}
 
 
 def proofs(home):
@@ -394,7 +445,7 @@ def decided(home):
         choice, own = q.get("choice"), d["plans"]["plan"]
         if d["old"]:
             line, todo = f"the chart has changed since. Again: proof.py film charts/{n}.json", todo + 1
-        elif choice in ("twos", "ones"):
+        elif choice in ("studio", "ones"):
             line, todo = f"{CHOICES[choice].lower()} -> proof.py use charts/{n}.json {choice}", todo + 1
         elif choice == "other":
             line, todo = "the movement itself is wrong -> new poses in the chart, then a new proof", todo + 1
@@ -409,28 +460,51 @@ def decided(home):
     return int(todo > 0)
 
 
+def share_of(q, who, t, a, b):
+    """How much of its way from the key at a to the key at b the body has done at t, by the measure of the charts (chart._times): on the planned way, without the arms that swing after it."""
+    import numpy as np
+    p = q["people"][q["names"][who]]
+    P = [p.m.at(float(k)).P for k in (a, np.interp(t, p.ts, [p.when[k] for k in p.ts]), b)]
+    x, y, z = (np.array([v[j] for j in ("head", "root", "wrist.L", "wrist.R", "lowerarm01.L", "lowerarm01.R", "lowerleg01.L", "lowerleg01.R", "foot.L", "foot.R")]) for v in P)
+    go, rest = np.linalg.norm(y - x, axis=1).sum(), np.linalg.norm(y - z, axis=1).sum()
+    return float(go / max(go + rest, 1e-9))
+
+
+def write_plan(file, c, want, q):
+    """Other drawings for a chart. Key drawings always stay. A drawing that comes between two others lies on the way that the body takes (q: its bodies), never before the one ahead of it or behind the next."""
+    hold = lambda r: r.get("pose") is not None or r["is"] in chart.KEYS or r["is"] == "breakdown" or r.get("name")
+    turning = lambda r: bool(r.get("pose")) or not 0 <= r.get("share", .5) <= 1      # here a stretch ends and the next one begins at 0: a pose, the way back before it, the bit too far
+    for who, d in enumerate([c, *c.get("and", ())]):
+        if not d.get("drawings"):
+            continue
+        rows = d["drawings"]
+        at, way = [r["at"] for r in rows], any("share" in r for r in rows)
+        new = [r for r in rows if r["at"] in want or hold(r)]
+        for t in (t for t in sorted(want) if t not in at and at[0] + int(rows[0].get("hold", 0)) < t < at[-1]):
+            i = next(i for i, x in enumerate(at) if x > t)
+            if t <= at[i - 1] + int(rows[i - 1].get("hold", 0)):
+                continue                                       # inside a pause
+            a, b = 0. if turning(rows[i - 1]) else rows[i - 1].get("share", 0.), 1. if turning(rows[i]) else rows[i].get("share", 1.)
+            r = {"at": t, "is": "between"}
+            if way:                                            # charts on curves, walks and runs have no shares: there the body knows its way by itself
+                z, y = next((k["at"] for k in reversed(rows[:i]) if turning(k)), at[0]), next((k["at"] for k in rows[i:] if turning(k)), at[-1])
+                low, high = min(a, b), max(a, b)
+                r["share"] = round(min(high - .01 * (high - low), max(low + .01 * (high - low), share_of(q, who, t, z, y))), 3)
+            new.append(r)
+        d["drawings"] = sorted(new, key=lambda r: r["at"])
+    Path(file).write_text(chart.text(c), encoding="utf-8")
+
+
 def use(file, plan):
-    """Writes the drawings of another plan into the chart. Key drawings always stay."""
-    file = Path(file)
-    c = json.loads(file.read_text(encoding="utf-8"))
+    """Writes the drawings of another plan of the proof into the chart."""
+    c = json.loads(Path(file).read_text(encoding="utf-8"))
     q = bodies(file)
-    if q is None:
-        return 1
     want = plans(q).get(plan)
     if want is None:
         raise chart.Wrong(f"{plan}? For this chart there are: {', '.join(k for k in plans(q) if k != 'plan')}")
-    turning = lambda r: bool(r.get("pose")) or not 0 <= r.get("share", .5) <= 1      # here a stretch ends and the next one begins at 0: a pose, the way back before it, the bit too far
-    for d in [c, *c.get("and", ())]:
-        rows, hold = d["drawings"], lambda r: r.get("pose") is not None or r["is"] in chart.KEYS or r["is"] == "breakdown" or r.get("name")
-        at, way = [r["at"] for r in rows], any("share" in r for r in rows)
-        new = [r for r in rows if r["at"] in want or hold(r)]
-        for t in (t for t in want if t not in at and at[0] < t < at[-1]):
-            i = next(i for i, x in enumerate(at) if x > t)
-            a, b = 0. if turning(rows[i - 1]) else rows[i - 1].get("share", 0.), 1. if turning(rows[i]) else rows[i].get("share", 1.)
-            new.append({"at": t, "is": "between", **({"share": round(a + (b - a) * (t - at[i - 1]) / (at[i] - at[i - 1]), 3)} if way else {})})
-        d["drawings"] = sorted(new, key=lambda r: r["at"])
-    file.write_text(chart.text(c), encoding="utf-8")
-    print(f"{file}: {len(at)} -> {len(c['drawings'])} drawings")
+    was = len(c["drawings"])
+    write_plan(file, c, set(want), q)
+    print(f"{file}: {was} -> {len(c['drawings'])} drawings")
     return chart.main(["check", str(file)])
 
 
@@ -513,7 +587,7 @@ def main(a):
         return int(not good)
     if word == "use":
         if len(rest) != 2:
-            raise chart.Wrong("proof.py use FILM/charts/NAME.json keys, twos or ones")
+            raise chart.Wrong("proof.py use FILM/charts/NAME.json studio, ones or keys")
         return use(*rest)
     if word in ("page", "desk", "decided", "ask"):
         home = Path(rest[0] if rest else ".")
