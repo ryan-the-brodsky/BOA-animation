@@ -291,7 +291,7 @@ def main():
             for who, person in q["people"].items():
                 if bones(person):
                     T = Take(person, q["length"])
-                    print(n, who, *(words(T, s, i) for i, r in enumerate(T.rows) if a.first <= r <= a.to for s in "RL"), sep="\n   ")
+                    print(f"{n} {who}", *(words(T, s, i) for i, r in enumerate(T.rows) if a.first <= r <= a.to for s in "RL"), sep="\n   ")
             continue
         for kind, who, s, first, last, long, text, h in sorted(check(a.film, n, q), key=lambda f: (f[3], f[0])):
             if last >= a.first and first <= a.to:
