@@ -12,6 +12,7 @@
 | **Life** | | | |
 | Time in which only something small moves: mouth, eyes, a finger | 2 to 25 % of a film, in talk 3 to 20 % | a body changes at least every 4 seconds | `board.py film`, `night.py check` |
 | Time in which nothing moves | 4 to 14 % of a film, in talk 9 to 55 % | by the heat of the scene, below | `board.py check`, `night.py alive`, `filmstats.py --heat` |
+| The same, who talks or listens | | 8; "quiet" free | `night.py alive` |
 | New drawings a second in the whole picture | 16 to 20 | by heat; ours with 12 was "not fluid" | `night.py alive`, `filmstats.py` |
 | Time in rests of 8 pictures or more | 4 to 21 % | 20 %; ours had 26 | `filmstats.py` |
 | **Movement** | | | |

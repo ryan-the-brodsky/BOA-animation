@@ -11,7 +11,7 @@ Work through your part from beginning to end, first on sheets, then closer where
 In this order:
 
 1. Hands and arms: whose, from where, thumb, in front or behind.
-2. Drawn wrong or left over: outlines that show through, holes, things that float, jump, vanish or change side, people who change place or clothes across a cut, light that changes for no reason in one room.
+2. Drawn wrong or left over: outlines that show through, holes, things that float, jump, vanish or change side, people who change place or clothes across a cut, what is whole again that was broken or back again that was gone, light that changes for no reason in one room.
 3. Acting: a pose that fights the line, a mouth that moves for somebody else, a tic, a dead stretch.
 4. Story: a turn that a first-time viewer misses, a shot that explains nothing, a scene change that shows off.
 5. Where the older version was simply better.

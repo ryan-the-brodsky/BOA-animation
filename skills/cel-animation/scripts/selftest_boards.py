@@ -564,8 +564,54 @@ def giving(folder):
     ok("the bag stays in the hand as he took it", max(step) < .45, step)
 
 
+def broken_stays_broken(folder):
+    """A window is smashed, a bag taken away, a bench pushed, a lip bleeds. Six shots, two scenes; every fault that a program can know is planted, the rest has to come as a question."""
+    home = Path(folder) / "marks"; shutil.copytree(FILM, home, ignore=shutil.ignore_patterns("*.mp4", "kept", "out")); (home / "boards" / "1-stop.json").unlink()
+    up = {"posture": "stands", "left hand": "empty", "right hand": "empty", "wears": "red jumper"}; shot = lambda i, setup, **more: {"first": 72 * i, "stop": 72 * i + 72, "setup": setup, "reason": "SEE", "because": "a sentence", **more}
+    clean = {"scene": "The ball", "sentence": "A ball breaks the window.", "kind": "talk", "people": 1, "beats": [{"first": 0, "name": "the ball"}],
+             "setups": {"A": {"place": "stop", "painting": "stop_wide", "master": True, "angle": 90, "heads": {"ann": .1}, "camera": [1920, 1078, 3780], "people": [{"who": "ann", "take": "ann-turns", "stands": [1207, 1905]}], "things": [{"thing": "bag", "at": [2000, 1800]}, {"thing": "crate", "at": [2600, 1900]}]},
+                        "B": {"place": "stop", "painting": "stop_ann", "angle": 60, "heads": {"ann": .3}, "camera": [1650, 1112, 2400]}, "C": {"place": "stop", "painting": "stop_ben", "angle": 130, "heads": {}, "camera": [1790, 818, 2900]}, "D": {"place": "hall", "angle": 90, "heads": {"ann": .2}, "camera": [1920, 1080, 3000]}},
+             "states": {"start": {"ann": up}, "changes": [], "marks": [{"what": "window", "is": "broken", "from": 2, "because": "the ball"}, {"what": "bag", "is": "gone", "from": 2, "because": "a thief"}, {"what": "crate", "is": "moved", "from": 2, "because": "he falls over it"}, {"what": "ann", "is": "bleeding", "how": "lip", "from": 3, "because": "a splinter"}]},
+             "shots": [shot(0, "A"), shot(1, "B"), shot(2, "A", state={"window": "broken"}, things=[{"thing": "bag", "out": True}, {"thing": "crate", "at": [2900, 1900]}]), shot(3, "C", state={"window": "broken"}), shot(4, "D", state={"window": "broken"})]}
+    marks = lambda b, name="1-ball.json": (lambda f: (f.write_text(json.dumps(b), encoding="utf-8"), board.marked(f, b))[1])(home / "boards" / name)
+    text = lambda L, level="FAULT": " | ".join(f"{i if i is None else i + 1}: {t}" for l, i, t in L if l == level); L = marks(clean)
+    ok("a scene that carries its marks has no fault", not text(L), text(L)); see = [t for l, i, t in L if l == "SEE" and i == 2]
+    ok("every later shot of the place says what must be seen, with the reason", len(see) == 1 and all(x in see[0] for x in ("window broken since shot 2: the ball", "bag gone", "crate has been moved", "ann bleeding (lip)")), L)
+    ok("a mark of the place does not hold elsewhere, that of a person does", [t for l, i, t in L if l == "SEE" and i == 4] == ["ann bleeding (lip) since shot 3: a splinter"], L)
+    ok("what no program can know is asked, with the shots", "ann is bleeding" in text(L, "LOOK") and "5 D" in text(L, "LOOK") and "board.py marks" in text(L, "LOOK"), text(L, "LOOK"))
+    S = lambda b, i: b["shots"][i]
+    for name, change, want in (("the painting from before the ball", lambda b: S(b, 2).pop("state"), "3: the painting stop_wide is the same as in shot 1, where window was still whole"), ("a bag that was stolen lies there again", lambda b: S(b, 2)["things"].pop(0), "3: bag is back in the picture"),
+                               ("the crate stands where it stood", lambda b: S(b, 2)["things"].pop(1), "3: crate stands where it stood before")):
+        b = copy.deepcopy(clean); change(b); q = text(marks(b)); ok(f"found: {name}", want in q and q.count(" | ") == 0, q)
+    b = copy.deepcopy(clean); b["states"]["marks"].append({"what": "crate", "is": "burnt", "from": 2, "because": "a lamp"}); q = text(marks(b)); ok("found: a thing is drawn as before", "3: crate is drawn as before, but it is burnt since shot 2" in q, q)
+    S(b, 2)["things"][1]["state"] = {"burnt": True}; ok("and a state of its row answers it", not text(marks(b)), text(marks(b)))
+    b = copy.deepcopy(clean); S(b, 2).pop("state"); S(b, 2)["things"].append({"thing": "window-broken", "at": [900, 900]}); ok("a broken window laid over the painting counts", not text(marks(b)), text(marks(b)))
+    b = copy.deepcopy(clean); S(b, 3).pop("state"); ok("another painting, nobody knows what is on it: a question", "window is broken? in 4 C" in text(marks(b), "LOOK") and not text(marks(b)), marks(b))
+    b = copy.deepcopy(clean); b["states"]["marks"].append({"what": "window", "is": "whole", "from": 4, "because": "a glazier"}); S(b, 3).pop("state"); ok("what is repaired need not be broken any more", not any("window" in t for l, i, t in marks(b) if l == "SEE" and i == 3), marks(b))
+    b = copy.deepcopy(clean); b["states"]["marks"] = []; b["states"]["start"]["window"] = {"is": "whole"}; b["states"]["changes"] = [{"at": 80, "who": "window", "what": "is", "from": "whole", "to": "broken", "because": "the ball"}]; S(b, 2).pop("state")
+    ok("a change of the ledger that ends in broken is a mark by itself", "3: the painting stop_wide" in text(marks(b)), text(marks(b)))
+    for name, m, want in (("a word that nobody knows", {"what": "window", "is": "kaput", "from": 2, "because": "x"}, "is one of"), ("a shot that is not there", {"what": "window", "is": "broken", "from": 9, "because": "x"}, "number of the shot"), ("no reason", {"what": "window", "is": "broken", "from": 2}, "a mark is")):
+        b = copy.deepcopy(clean); b["states"]["marks"] = [m]; ok(f"refused: {name}", want in text(marks(b)), text(marks(b)))
+    marks(clean); after = copy.deepcopy(clean); after["states"]["marks"] = []; after["shots"] = [shot(0, "A")]; q = marks(after, "2-later.json")
+    ok("found: the next scene in the same place has forgotten it", "bag is back in the picture, but it is gone since shot 2 of 1-ball" in text(q) and "window broken since shot 2 of 1-ball" in text(q, "SEE"), q)
+    t = io.StringIO()
+    with contextlib.redirect_stdout(t): board.check(home / "boards" / "1-ball.json")
+    ok("board.py check prints it", "must be seen in 3 A: " in t.getvalue() and "QUESTION" not in t.getvalue() and "LOOK   marks" in t.getvalue(), t.getvalue())
+    (home / "boards" / "2-later.json").unlink(); names = [f"1{i:02d}" for i in range(1, 6)]
+    place = {"A": "stop_wide", "B": "stop_ann", "C": "stop_ben", "D": "hall"}
+    (home / "film.json").write_text(json.dumps({"title": "x", "shots": [{"shot": n, "place": place[s["setup"]], "frames": 72, "camera": clean["setups"][s["setup"]]["camera"]} for n, s in zip(names, clean["shots"])]}), encoding="utf-8")
+    with contextlib.redirect_stdout(t): code = board.main(["marks", str(home)])
+    import cv2
+    i = cv2.imread(str(home / "out" / "marks" / "stop.jpg"))
+    ok("board.py marks: all shots of the place on one sheet, and the question", code == 0 and i is not None and i.shape[1] > 2300 and (home / "out" / "marks" / "hall.jpg").exists() and board.QUESTION in t.getvalue(), t.getvalue()[-300:])
+    asks = [FILM.parent / "templates" / n for n in ("first-viewer.md", "task-cuts.txt", "critic.md")]
+    ok("the first viewer and the critics are asked the same", all("whole again that was broken" in f.read_text(encoding="utf-8") for f in asks))
+    if len(sys.argv) > 2: shutil.copy(home / "out" / "marks" / "stop.jpg", sys.argv[2])
+
+
 with tempfile.TemporaryDirectory() as t:
     boards(t)
+    broken_stays_broken(t)
     charts()
     in_a_row()
     kept(t)

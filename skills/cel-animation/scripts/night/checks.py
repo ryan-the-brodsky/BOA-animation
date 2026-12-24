@@ -521,6 +521,8 @@ def only_faces(s):
     for p in s.persons:
         if not isinstance(p, Taken) or p.size * s.camera.k < .08 * s.film.h and p.size < .08 * s.film.h:
             continue
+        if p.life:                                             # a body that lives by itself
+            return None
         seen = True
         rows, old = p.told["rows"], 0
         for i in range(1, len(rows)):

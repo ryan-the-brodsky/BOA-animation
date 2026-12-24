@@ -56,7 +56,7 @@ Otherwise it is simply in the hand in the next shot. Eight pictures are enough: 
 
 ## A small movement out of a finished drawing
 
-A held pose that stands for more than four seconds dies. Often it needs no new movement, only a breath, a nod, a lean. `chart.py new bend NAME WHO FILM` writes the form, `make` takes a second, because nothing is drawn anew: every point of every line goes where a bending body carries it. The first drawing is the finished one itself, so a held pose begins to live without a step, and a movement goes on after it has come to rest.
+A held pose that stands for more than four seconds dies. Somebody who only talks or listens gets `"lives": true` in the storyboard (page 6) and needs no chart. For one movement that counts, a nod, a lean: `chart.py new bend NAME WHO FILM` writes the form, `make` takes a second, because nothing is drawn anew: every point of every line goes where a bending body carries it. The first drawing is the finished one itself, so a held pose begins to live without a step, and a movement goes on after it has come to rest.
 
 ```json
 {"who": "ben", "kind": "bend", "of": "ben-waits", "because": "she has said it", "leaves": "he leans to her", "hands": "go",

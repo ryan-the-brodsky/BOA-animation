@@ -59,8 +59,9 @@ FILM is your folder, for example `film`. All programs lie in `scripts/` of this 
 | What | How |
 |---|---|
 | eyes, mouth, brows, small turns of the head | the film machine, `changes` in the storyboard |
-| a held pose | chart of the kind `pose` |
-| breathing, a nod, leaning in, a shrug, out of a finished drawing | chart of the kind `bend`: one second of work (`references/chart-words.md`) |
+| a held pose | chart: `pose` |
+| who talks or listens | `"lives": true` (page 6) |
+| a nod, leaning in, a shrug, out of a finished drawing | chart: `bend` (`references/chart-words.md`) |
 | gesture, sit, stand, walk, run, reach, fall | chart of that kind, with a take |
 | a thing that is held, given, set down | one row with `held` (page 2) |
 | a thing that flies | `path` of a thing (`scripts/night/Night.md`) |

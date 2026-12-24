@@ -152,10 +152,47 @@ def check(F, a):
     return 1 if found else 0
 
 
+OWN = 8                                                        # new drawings a second of one person, at least. Our figures that were called cut-outs had 1 to 6, the same people alive 11 to 20
+
+
+def standing(s, small, seconds=2.):
+    """Who is seen for longer than two seconds and hardly has a drawing of their own: [(name, seconds, new drawings a second)]. Only the person is painted, so rain or a neighbour does not count."""
+    import numpy as np
+    out = []
+    for who in dict.fromkeys(p.who for p in s.persons):
+        mine = [p for p in s.persons if p.who == who]
+        if any("wanted" in p.row for p in mine):               # not drawn yet: a grey figure stands there
+            continue
+        items = [q for q in s.items if q in mine or isinstance(q, film.Front) and q.person in mine]
+        seen, new, old, last = 0, 0, None, None
+        for f in range(s.n):
+            here = [p for p in mine if p.there(f)]
+            if not here or not items:
+                continue
+            x, y, k = checks.head_of(s, here[0], f)
+            if checks.inside(x, y, k, s.film.w, s.film.h) < .5 or k < .08 * s.film.h:      # far away or outside: nobody asks
+                continue
+            seen += 1
+            key = tuple(q.key(f) for q in items)
+            if key == old:
+                continue
+            old = key
+            u, s.camera.u = s.camera.u, lambda _: 0.           # the camera is no life
+            try:
+                im = np.asarray(s.picture(f, small, items).toarray()).astype(np.int16)
+            finally:
+                s.camera.u = u
+            if last is None or int((np.abs(im - last).max(-1) > 40).sum()) >= 40 * min(1., (k / s.film.h / .25) ** 2):
+                new, last = new + (last is not None), im
+        if seen > seconds * s.film.fps and new / seen * s.film.fps < OWN:
+            out.append((who, seen / s.film.fps, new / seen * s.film.fps))
+    return out
+
+
 def alive(F, a):
     """New drawings a second and the time in which nothing moves, before the film is printed: small pictures, and what one cannot see does not count. The same words as in filmstats.py: nothing moves = nothing new in the last four pictures. The camera is no life."""
     import numpy as np
-    rows, small = [], 480 / F.w
+    rows, dead, small = [], [], 480 / F.w
     for s in [F.shot(n) for n in a.shot] or F.shots:
         s.arrange(small)
         new, old, last = [], None, None
@@ -178,6 +215,7 @@ def alive(F, a):
             if run > longest:
                 longest, at = run, f - run + 1
         rows.append((s, sum(new), sum(still), longest + 3 if longest else 0, max(0, at - 3)))
+        dead += [(s, *q) for q in standing(s, small)] if s.row.get("heat") != "quiet" else []
         s.forget()
     print("shot   seconds   new a second   nothing moves   longest stop")
     said = 0
@@ -186,13 +224,16 @@ def alive(F, a):
         bad = longest > warm["stop"] * F.fps or still > (warm["film"] + .25) * s.n
         said += bad
         print(f"{s.name:6} {s.n / F.fps:7.1f} {new / s.n * F.fps:14.1f} {100 * still / s.n:13.0f} %" + (f" {longest / F.fps:10.1f} s, from picture {at}" if longest else " " * 13) + ("   LOOK" if bad else ""))
+    for s, who, seconds, own in dead:
+        print(f"LOOK shot {s.name}: {who} is seen for {seconds:.1f} s and has {own:.1f} new drawings a second, less than {OWN}: a cut-out. \"lives\": true in the row of the person helps (night/alive.py), or \"heat\": \"quiet\" if the scene is meant so")
+    said += len(dead)
     n = sum(r[0].n for r in rows)
     low, high = (sum(heat.of(r[0].row.get("heat"))[k] * r[0].n for r in rows) / n * m for k, m in (("drawings", 1), ("film", 100)))      # every shot counts by its length and its heat
     a_, b_ = sum(r[1] for r in rows) / n * F.fps, 100 * sum(r[2] for r in rows) / n
     low_life = not a.shot and (a_ < low or b_ > high)
     print(f"{'LOOK' if said or low_life else 'OK'} all together {a_:.1f} new drawings a second and nothing moves for {b_:.0f} % of the time. Professional films: 16 to 20, and 4 to 14 %. By the heat of the scenes aim at {low:.0f} or more, and {high:.0f} % or less.")
     if said or low_life:
-        print("     What helps, in this order: a small movement with a cause (somebody shifts the weight, looks up, breathes out: chart.py new bend), something of the place that lives (wind, rain, light, somebody far away), a listener who answers with the body. Not faster cuts, and no fidgeting.")
+        print("     What helps, in this order: \"lives\": true for everybody who talks or listens, a small movement with a cause (somebody shifts the weight, looks up, breathes out: chart.py new bend), something of the place that lives (wind, rain, light, somebody far away), a listener who answers with the body. Not faster cuts, and no fidgeting.")
     return 1 if said or low_life else 0
 
 

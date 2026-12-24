@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 import skia as sk
 
-from . import acting, airs, life, sound, takes
+from . import acting, airs, alive, life, sound, takes
 from .drawing import KIT, Canvas, Plate, Wrong, extent, files_of, find, open_code, open_picture, plate, play, recorded, sheet_for, surface, visible
 from .effects import FIELDS as EFFECT_FIELDS
 from .effects import Effect, paint
@@ -21,7 +21,7 @@ from .face import Face
 
 FILM = {"title", "frame", "fps", "voices", "marks", "beds", "rooms", "loudness", "shots", "note"}
 SHOT = {"shot", "place", "frames", "camera", "to", "ease", "follow", "depth", "state", "people", "things", "effects", "light", "blur", "says", "sounds", "music", "note", "gone", "meant", "wind", "still", "heat"}
-PERSON = {"who", "take", "posture", "wanted", "only_things", "stands", "arms_over", "from", "drawing", "at", "head", "size", "away", "mirror", "in_front_of", "face", "changes", "state", "blinks", "light", "enters", "leaves"}
+PERSON = {"who", "take", "posture", "wanted", "only_things", "stands", "arms_over", "from", "drawing", "at", "head", "size", "away", "mirror", "in_front_of", "face", "changes", "state", "blinks", "light", "enters", "leaves", "lives"}
 THING = {"thing", "which", "turns", "name", "on", "x", "y", "at", "hand", "path", "ends", "begins", "size", "away", "mirror", "in_front_of", "behind", "state", "changes", "from", "until", "shadow", "held"}
 LINE = {"who", "says", "at", "file", "loud", "pan"}
 SOUND = {"sound", "how", "at", "for", "loud", "pan"}
@@ -291,21 +291,25 @@ class Person(Item):
             if self.at is None:
                 raise Wrong(f"shot {shot.name}, {self.who}: where? Say \"at\": [x, y] (the middle of the head, in the painting), or give {self.who} a place in \"marks\" of {place.name}")
             self.x, self.y = cam.spot(*self.at)
-        self.states, self.pictures, self.fronts = {}, {}, {}
+        self.states, self.pictures, self.fronts, self.life = {}, {}, {}, None
         self.first = self.drawing({**row.get("state", {}), **acting.split(row.get("face", {}))[1]})
         self.reading = self.first[1]
 
     # ---- the drawing in one of its own states
     def drawing(self, own):
-        k = json.dumps(own, sort_keys=True)
+        k = json.dumps({q: v for q, v in own.items() if q != "_l"}, sort_keys=True)
         if k not in self.states:
             home, name, mirror = self.shot.film.home, self.name, bool(self.row.get("mirror"))
             file = find(home, "people", name)
-            d = recorded(home, "people", name, own, mirror)
+            words = {q: v for q, v in own.items() if q != "_l"}
+            d = recorded(home, "people", name, words, mirror)
             if file and file.suffix == ".py":                  # now the size is known: once more, with lines for this size
-                d = recorded(home, "people", name, own, mirror, self.size / d.head * self.shot.out)
+                d = recorded(home, "people", name, words, mirror, self.size / d.head * self.shot.out)
             d.reading = d.reading or Face(d)
             self.states[k] = d, d.reading
+        if "_l" in own and self.life and self.states[k][0].file and self.states[k][0].file.suffix == ".py":      # the same drawing on a body that has moved a little
+            q = alive.bent_ops(self.states[k][0], self.life.bones(own["_l"], 0., -1 if self.row.get("mirror") else 1))
+            return q, Face(q)
         return self.states[k]
 
     def matrix(self, d):
@@ -319,7 +323,15 @@ class Person(Item):
         self.faces = faces
 
     def now(self, f):
-        return self.faces[min(f // 2, len(self.faces) - 1)]
+        if not self.life:
+            return self.faces[min(f // 2, len(self.faces) - 1)]
+        f = min(max(f, 0), self.shot.n - 1)
+        (face, own), t = self.faces[max(0, min((f - self.life.phase) // 2, len(self.faces) - 1))], self.life.at[f]
+        return self.life.face(face, t, self.turned(f)), {**own, "_l": t}
+
+    def turned(self, f):
+        """How far the drawn head looks to a side, in degrees, where that is known."""
+        return 0.
 
     def there(self, f):
         """Has this person come into the shot already, and not left it? "enters": 12, "leaves": 90."""
@@ -336,11 +348,13 @@ class Person(Item):
         k = self.key(f)
         if not k:
             return None
-        if k not in self.pictures:
+        if k not in self.pictures or k[1] not in self.fronts and self.pictures[k] is not None:
             if len(self.pictures) > 14:
                 self.pictures.pop(next(iter(self.pictures)))
             face, own = self.now(f)
             d, reading = self.drawing(own)
+            while self.life and len(self.fronts) > 14:         # every drawing of a living body is a new one: only the last ones are kept
+                self.fronts.pop(next(iter(self.fronts)))
             room, big = self.shot.camera.room(self.away)
             big = self.shot.out * min(big, 2.5)
             m = self.matrix(d)
@@ -423,6 +437,7 @@ class Taken(Person):
     def __init__(self, shot, row, order, number):
         self.spot_of(shot.film, row)
         self.start = int(row.get("from", 0))
+        self.moved = {}                                        # the last drawings of a body that lives
         self.counter, self.holds = None, []                    # the table this person stands behind; (from, until, sides) of what the hands hold
         super().__init__(shot, {**row, "at": head_at(shot, row)} if "head" not in row else row, order, number)
 
@@ -436,8 +451,21 @@ class Taken(Person):
     def number(self, f):
         return takes.number(self.told["rows"], f - self.start)
 
+    def turned(self, f):
+        return float(self.told["drawings"][self.number(f)]["face"].get("turn") or 0)
+
     def drawing(self, own):
         i = own.get("_d", 0)
+        if "_l" in own and self.life:
+            if (i, own["_l"]) not in self.moved:
+                while len(self.moved) > 5:
+                    self.moved.pop(next(iter(self.moved)))
+                told, hands = self.told["drawings"][i], self.life.hands
+                stays = "LR" if hands == "stay" else "" if hands == "go" else alive.lay(told) + "".join(w[0].upper() for w in ("left", "right") if self.counter and self.high(0, w))
+                d = self.life.drawing(self.shot.film.home, self.row["take"], self.told, i, own["_l"], bool(self.row.get("mirror")), self.size / self.told["head"] * self.shot.out, (), stays)
+                self.moved[i, own["_l"]] = (d, Face(d)) if d else None
+            if self.moved[i, own["_l"]]:
+                return self.moved[i, own["_l"]]
         if i not in self.states:
             d = takes.drawing(self.shot.film.home, self.row["take"], self.actor, i, bool(self.row.get("mirror")), self.size / self.told["head"] * self.shot.out)
             d.reading = d.reading or Face(d)
@@ -500,7 +528,7 @@ class Taken(Person):
 
     def at_frame(self, name, f, which="right"):
         """A place of the drawing that lies there on frame f."""
-        d = self.drawing({"_d": self.number(f)})[0]
+        d = self.drawing({"_d": self.number(f), **({"_l": self.life.at[min(max(f, 0), self.shot.n - 1)]} if self.life else {})})[0]
         m = self.matrix(d)
         v = [[d.side * d.told["grip"][which][0], d.told["grip"][which][1]]] if name == "grip" else [[d.side * d.told["joints"][name][0], d.told["joints"][name][1]]] if name in d.told["joints"] else d.places.get(name)
         if v is None:
@@ -1058,6 +1086,7 @@ class Shot:
             except ValueError as e:                            # a word that no face knows
                 raise Wrong(f"shot {self.name}, {p.who}: {e}") from None
             p.talk = talk
+        alive.apply(self)
 
     def arrange(self, out):
         """The list of what is painted, from back to front."""

@@ -22,6 +22,15 @@ These faults lie between two shots. Each picture is right, so nobody who looks a
 - **Every change** says from what to what, on which picture of the scene, and because of what. A cause is something the viewer sees or hears.
 - `meanwhile`: what happened between two scenes, if somebody begins differently from how the last scene ended.
 
+**What breaks stays broken.** A window is smashed, and four shots later it is whole again. Nobody names it, because every picture is good by itself. So everything that breaks, vanishes, is moved, gets wet, torn, dirty, burnt, or bleeds gets a mark, with the number of the shot from which on it holds:
+
+```json
+"marks": [{"what": "window", "is": "broken", "from": 5, "because": "the ball"},
+          {"what": "ann", "is": "bleeding", "how": "lip", "from": 7, "because": "she falls"}]
+```
+
+It holds in every later shot of this place, on a person everywhere, also in the next scenes, until a mark says `"is": "whole"`, with the reason. `board.py check` prints what each shot must show, and names one that shows the old drawing, the old painting, or a thing that is gone. What it cannot know it asks. Then **`board.py marks FILM`**: all shots of one place side by side, the marks under each. Look, and give them to a stranger with one question: "What is whole again that was broken, or back again that was gone?"
+
 ![Both sides of a cut, and what has changed since](pictures/2-both-sides-of-a-cut.jpg)
 
 **A thing that changes hands** is one row in `things`, in the storyboard: `{"thing": "bag", "held": [[0, {"on": "counter", "x": 1810}], ["meet", "rosa left"], [96, "tobias right"], [140, {"on": "counter"}]]}`. It follows the hands of the drawings, in front of the counter and behind the fingers, and stands where it was let go. `"meet"`: the picture on which hand and thing are nearest. A tray: `"rosa both"`. Fields: `scripts/night/Night.md`.
@@ -32,6 +41,7 @@ These faults lie between two shots. Each picture is right, so nobody who looks a
 |---|---|
 | Somebody stands higher or lower than the others, as if on another floor. Who really does gets it into `posture`: "stands on the stairs" | `board.py check` |
 | `from` is what the ledger says at that moment | `board.py check` |
+| What broke is still broken, what is gone does not come back | `board.py check`, `marks` |
 | One thing is not in two people's hands | `board.py check` |
 | Everybody in a picture has a state | `board.py check` |
 | Somebody is there who was not in the last picture of the whole place, or something changed while nobody saw it | `board.py check` |
@@ -55,7 +65,7 @@ The chart of a movement has the field `leaves` (page 4). It is the first thing t
 The programs know words and heights. They do not know whether the plaster is on the same cheek in every drawing. So, once for the finished film:
 
 1. Last and first picture of every cut side by side: `filmcheck.py joins`. Read them like a comic strip and ask: because of what? What is left behind? Where is everything now? Is it still the same thing?
-2. The head of one person cut out of every shot, in one row. What comes and goes is seen in half a minute.
+2. `board.py marks FILM`, above. The head of one person cut out of every shot, in one row. What comes and goes is seen in half a minute.
 3. A mirrored drawing changes the side of a wound, a parting, a watch.
 
 Longer, with examples: `references/archive/continuity.md`.

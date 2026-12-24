@@ -4,6 +4,7 @@
     board.py new NAME [FILM]          an empty form: FILM/boards/NAME.json
     board.py check FILE or FILM ...   cuts without a reason, near-equal pictures, too many set-ups, restless cameras, dead pictures. FAULT = change it, LOOK = a person decides
     board.py film FILM                boards/*.json in the order of their names, and about.json, become film.json. Then it measures the heads in the pictures against the form
+    board.py marks FILM [PLACE ...]   what broke stays broken: all shots of one place side by side, in the order of the film, with what has to be seen written under each. FILM/out/marks
     board.py plan FILE                the scene as a list to read aloud: who is seen, how long, why we cut
 
 Rules, reasons and fields: systems/1-cut.md. The ledger of states: systems/2-state.md. Exit 0 = nothing wrong, 1 = faults, 2 = cannot run."""
@@ -28,6 +29,10 @@ SHOT = {'first', 'stop', 'setup', 'reason', 'because', 'alive', 'camera', 'move'
 
 
 POSTURE = {'stands': (3., 9), 'sits': (1.4, 3.1), 'kneels': (1.4, 3.1), 'crouches': (.8, 3.), 'lies': (-1, 1.3)}   # hips over the ground, in heads
+
+
+MARKS = ('broken', 'gone', 'moved', 'wet', 'torn', 'bleeding', 'dirty', 'burnt', 'open', 'whole')      # what a thing, a part of the place or a person carries from one shot on. whole: it is repaired, and the marks before it end
+QUESTION = 'What is whole again that was broken, or back again that was gone?'
 
 
 class Wrong(Exception):
@@ -166,7 +171,7 @@ def seen_by(setup, shot):
 
 def check(path):
     """The rules of systems/1-cut.md. FAULT: change the board. LOOK: a person decides."""
-    b = load(path); shape(b, path); fps = b.get('fps', 24); S = b['setups']; shots = b['shots']; out = []
+    b = load(path); shape(b, path); fps = b.get('fps', 24); S = b['setups']; shots = b['shots']; out = []; seen_marks = []
     fault = lambda where, text: out.append(('FAULT', where, text))
     look = lambda where, text: out.append(('LOOK', where, text))
     lines = b.get('lines', []); main = [s for s in shots if not S[s['setup']].get('aside')]
@@ -237,6 +242,9 @@ def check(path):
                 if why != 'TURN' and not any(abs(x['first'] - c['first']) <= fps * 8 for x in b['beats']): look(n, 'push without a turn')
 
     for x in ledger(b)[0]: fault('states', x)
+    for level, i, text in marked(path, b):
+        if level == 'SEE': seen_marks.append(f"  must be seen in {i + 1} {shots[i]['setup']}: {text}")
+        else: (fault if level == 'FAULT' else look)(f"{i + 1} {shots[i]['setup']}" if i is not None else 'marks', text)
     # what somebody holds is where this person is
     drawn = {q.get('name', q['thing']) for s in shots for q in rows_of(S[s['setup']], s, 'things', 'thing')}; then = ledger(b)[1]
     for i, s in enumerate(shots):
@@ -301,6 +309,7 @@ def check(path):
         hit = [i for i, x in enumerate(out) if k.lower() in f'{x[1]} {x[2]}'.lower()]
         if not hit: out.append(('LOOK', 'meant', f'no message has the words "{k}" any more. Take the row away'))
         for i in hit: out[i] = ('MEANT', out[i][1], f'{out[i][2]} BECAUSE: {reason}')
+    for x in seen_marks: print(x)
     for x in out: print('  %-6s %-9s %s' % x)
     if not out: print('  nothing to object')
     return sum(x[0] == 'FAULT' for x in out)
@@ -345,6 +354,130 @@ def ledger(b, before=None):
     return bad, lambda f: [s for a, s in history if a <= f][-1]
 
 
+def own_marks(b):
+    """The marks of one storyboard: those in "states": "marks", and every change of the ledger whose end is such a word ("from": "whole", "to": "broken"). (shot from 0 on, mark), what is wrong."""
+    q, out, bad = b.get('states') or {}, [], []; shots = b.get('shots', ()); S = b.get('setups', {}); there = lambda i: S.get(shots[i].get('setup'), {}).get('place')
+    for m in q.get('marks', ()):
+        if not isinstance(m, dict) or not all(str(m.get(k, '')).strip() for k in ('what', 'is', 'from', 'because')): bad.append(f'a mark is {{"what": "window", "is": "broken", "from": 5, "because": "the hammer"}}, not {json.dumps(m)}'); continue
+        if m['is'] not in MARKS: bad.append(f"the mark of {m['what']}: \"is\" is one of {', '.join(MARKS)}, not {m['is']!r}. More words belong into \"how\""); continue
+        if not isinstance(m['from'], int) or not 1 <= m['from'] <= len(shots): bad.append(f"the mark of {m['what']}: \"from\" is the number of the shot in this scene from which on it holds, 1 to {len(shots)}, not {m['from']!r}"); continue
+        out.append((m['from'] - 1, {**m, 'place': m.get('place') or there(m['from'] - 1)}))
+    for c in q.get('changes', ()):
+        i = next((i for i, s in enumerate(shots) if s['first'] <= c.get('at', -1) < s['stop']), None)
+        if i is not None and c.get('to') in MARKS and c['to'] != 'open': out.append((i, {'what': c['who'], 'is': c['to'], 'from': i + 1, 'because': c.get('because', ''), 'place': there(i)}))
+    return sorted(out, key=lambda x: x[0]), bad
+
+
+def marks_at(path, b):
+    """For every shot of a scene: the marks that hold there, those of earlier scenes too. [[mark, ...], ...]. A mark holds on a person everywhere, on a thing in its place."""
+    path = Path(path); now, S = {}, b['setups']                # (place or None for a person, what) -> {word: mark}
+    persons = lambda x: {w for u in x.get('setups', {}).values() for w in u.get('heads', {})} | {q.get('who') for u in x.get('setups', {}).values() for q in u.get('people', ())}
+    def put(m, who, scene):
+        k = (None if m['what'] in who else m['place'], m['what'])
+        if m['is'] == 'whole': now.pop(k, None)
+        else: now.setdefault(k, {})[m['is']] = {**m, 'scene': scene}
+    every = set(persons(b)); files = sorted(path.parent.glob('*.json')) if path.parent.name == 'boards' else []
+    for f in files:
+        if f.name >= path.name: break
+        try: x = load(f); every |= persons(x); [put(m, every, f.stem) for _, m in own_marks(x)[0]]
+        except (Wrong, KeyError, TypeError, AttributeError): continue      # that scene is checked by itself
+    out, mine = [], own_marks(b)[0]
+    for i, s in enumerate(b['shots']):
+        for j, m in mine:
+            if j == i: put(m, every, '')
+        u = S[s['setup']]; here = set(u.get('heads', {})) | {q['who'] for q in rows_of(u, s, 'people', 'who')}
+        out.append([m for (place, what), words in now.items() for m in words.values() if (what in here if place is None else place == u['place'])])
+    return out
+
+
+def said_of(m):
+    return f"{m['what']} {'has been moved' if m['is'] == 'moved' else m['is']}" + (f" ({m['how']})" if m.get('how') else '')
+
+
+def marked(path, b):
+    """What must be seen in every later shot, and what the programs can know about it: [(SEE, FAULT or LOOK, shot, words)]. They know names of drawings, states and places; everything else is a question for the eye."""
+    out, S, shots = [('FAULT', None, x) for x in own_marks(b)[1]], b['setups'], b['shots']; asked = set()
+    begins = {}
+    for i, L in enumerate(marks_at(path, b)):
+        s, u = shots[i], S[shots[i]['setup']]
+        if not L: continue
+        out.append(('SEE', i, '; '.join(said_of(m) + (f" since shot {m['from']}" + (f" of {m['scene']}" if m['scene'] else '')) + f": {m['because']}" for m in L)))
+        for m in L:
+            what, word = m['what'], m['is']; key = (what, word); first = not m['scene'] and m['from'] - 1 == i
+            things = [q for q in rows_of(u, s, 'things', 'thing') if what in (q['thing'], q.get('name'))]; people = [q for q in rows_of(u, s, 'people', 'who') if q['who'] == what and not q.get('out')]
+            state = {**u.get('state', {}), **s.get('state', {})} if isinstance(u.get('state', {}), dict) and isinstance(s.get('state', {}), dict) else {}
+            tells = lambda v: word in json.dumps(v, ensure_ascii=False).lower() or str(m.get('how') or '-').lower() in json.dumps(v, ensure_ascii=False).lower()
+            begins.setdefault(key, i)
+            if first: continue                                 # here it happens
+            since = f"it is {word} since shot {m['from']}{' of ' + m['scene'] if m['scene'] else ''}"
+            if word == 'gone':
+                if things or people: out.append(('FAULT', i, f'{what} is back in the picture, but {since}. Take the row out ({{"{"who" if people else "thing"}": "{what}", "out": true}}), or bring it back with a mark "is": "whole" and a reason'))
+                elif not tells(state) and word not in painting(u): out.append(('ASK', i, f'{what} is gone'))
+            elif word == 'moved':
+                spot = lambda q: json.dumps([q.get(k) for k in ('on', 'x', 'y', 'at', 'stands', 'held', 'hand')])
+                old = [spot(q) for t in shots[:max(0, m['from'] - 1)] if not m['scene'] and S[t['setup']]['place'] == u['place'] for q in rows_of(S[t['setup']], t, 'things', 'thing') if what in (q['thing'], q.get('name'))]
+                if any(spot(q) in old for q in things): out.append(('FAULT', i, f'{what} stands where it stood before, but {since}'))
+                elif not things: out.append(('ASK', i, f'{what} is not at its old place'))
+            elif things or people:
+                rows = things or people
+                if any(tells(q) or tells(state) for q in rows): continue
+                if things: out.append(('FAULT', i, f'{what} is drawn as before, but {since}. Give the row a drawing or a state that says so: "state": {{"{word}": true}}'))
+                else: out.append(('ASK', i, f'{what} is {word}'))
+            else:                                              # a part of the painting
+                same = next((k + 1 for k, t in enumerate(shots[:0 if m['scene'] else m['from'] - 1]) if painting(S[t['setup']]) == painting(u) and {**S[t['setup']].get('state', {}), **t.get('state', {})} == state), None)
+                if tells(state) or word in painting(u).lower(): continue
+                if same: out.append(('FAULT', i, f'the painting {painting(u)} is the same as in shot {same}, where {what} was still whole, but {since}. Paint this side once more ("painting": "{painting(u)}_{word}"), or lay a thing over the place: {{"thing": "{what}-{word}", ...}}' if not laid_over(u, s, what, word) else ''))
+                elif not laid_over(u, s, what, word): out.append(('ASK', i, f'{what} is {word}'))
+    ask = {}
+    for level, i, text in out:
+        if level == 'ASK': ask.setdefault(text, []).append(f"{i + 1} {shots[i]['setup']}")
+    out = [x for x in out if x[0] != 'ASK' and x[2]]
+    if ask: out.append(('LOOK', None, 'the programs cannot see this, so look (board.py marks FILM lays the shots side by side): ' + '; '.join(f"{t}? in {', '.join(n)}" for t, n in ask.items())))
+    return out
+
+
+def laid_over(setup, shot, what, word):
+    """A thing of its own that shows the mark: "window-broken" over the painted window."""
+    return any(what.lower() in n and word in n + json.dumps(q.get('state', {})) for q in rows_of(setup, shot, 'things', 'thing') for n in [f"{q['thing']} {q.get('name', '')}".lower()])
+
+
+def marks(home, places=(), wide=600, across=4, down=5):
+    """All shots of one place on one sheet, with the marks under each. A reader sees in one look what no single picture shows."""
+    home = Path(home).resolve(); files = sorted((home / 'boards').glob('*.json')); by = {}
+    if not files: raise Wrong(f'there are no boards in {home / "boards"}')
+    if not (home / 'film.json').exists(): raise Wrong(f'there is no {home / "film.json"}. First: board.py film {home}')
+    for number, f in enumerate(files, 1):
+        b = load(f); shape(b, f)
+        for i, (s, L) in enumerate(zip(b['shots'], marks_at(f, b)), 1): by.setdefault(b['setups'][s['setup']]['place'], []).append((f'{number}{i:02d}', L, ', '.join(m['what'] for m in L if not m['scene'] and m['from'] == i)))
+    if bad := set(places) - set(by): raise Wrong(f"no shot is in the place {', '.join(sorted(bad))}. There are: {', '.join(by)}")
+    sys.path[:0] = [str(Path(__file__).resolve().parent)]
+    from night import film as machine
+    from night.drawing import font, sk, surface
+    try: F = machine.Film(home)
+    except machine.Wrong as e: raise Wrong(str(e))
+    here = {s.name: s for s in F.shots}; made = []; high = round(wide * F.h / F.w); room = 104; out = home / 'out' / 'marks'; out.mkdir(parents=True, exist_ok=True)
+    line = lambda c, text, x, y, size, colour: c.drawString(text, x, y, font(size), sk.Paint(AntiAlias=True, Color=colour))
+    chosen = list(places) or [p for p, L in by.items() if any(m for _, m, _ in L)]
+    if not chosen: print('OK no storyboard has a mark. Did nothing break, vanish or get wet in this film? If something did: "marks" in "states" (systems/2-state.md)'); return 0
+    for place in chosen:
+        L = [q for q in by[place] if q[0] in here]
+        if len(L) < len(by[place]): print(f'  LOOK   {place}: film.json does not know all its shots. Run board.py film again')
+        for page, a in enumerate(range(0, len(L), across * down), 1):
+            some = L[a:a + across * down]; lines = -(-len(some) // across); q = surface(across * (wide + 10) + 10, lines * (high + room) + 10); c = q.getCanvas(); c.clear(0xfffafaf7)
+            for k, (name, M, happens) in enumerate(some):
+                x, y = 10 + k % across * (wide + 10), 10 + k // across * (high + room); s = here[name]
+                i = s.picture(s.n - 1 if happens else s.n // 2, wide / F.w); s.forget(); c.drawImageRect(i, sk.Rect.MakeXYWH(x, y, wide, high), sk.SamplingOptions(sk.FilterMode.kLinear, sk.MipmapMode.kLinear))
+                line(c, name + (f'   here it happens: {happens}' if happens else ''), x, y + high + 22, 18, 0xff202020)
+                words, rows, letters = '; '.join(map(said_of, M)) or 'nothing yet', [''], font(17)
+                for w in words.split():
+                    if letters.measureText(f'{rows[-1]} {w}') > wide - 8: rows.append('')
+                    rows[-1] = f'{rows[-1]} {w}'.strip()
+                if len(rows) > 3: rows = rows[:3]; rows[-1] += ' ...'
+                for n, t in enumerate(rows): line(c, t, x, y + high + 44 + 20 * n, 17, 0xffb01818 if M else 0xff808080)
+            f = out / (f'{place}.jpg' if len(L) <= across * down else f'{place}-{page}.jpg'); q.makeImageSnapshot().save(str(f), sk.kJPEG, 92); made.append(f)
+    print(f"OK {len(made)} sheets: " + ' '.join(map(str, made)) + f'\nLook at them yourself, then give them to somebody who has not seen the film, with one question: "{QUESTION}"'); return 0
+
+
 def rows_of(setup, shot, what, name):
     """The rows of the set-up, with what this shot changes. A row with the same name is completed, a new one is added, {"who": "ann", "out": true} takes it away."""
     rows = [dict(r) for r in setup.get(what, ())]; mine = list(rows); called = lambda q: q.get('name', q[name])      # mine: rows of the set-up that no row of the shot has completed yet. A second row for the same thing (in a hand, then on the counter) is a row of its own
@@ -382,7 +515,7 @@ def film(home):
         print(f'LOOK: film.json is not written, the boards have {faults} faults'); return 1
     table = {**about, 'note': 'Made by board.py from boards/*.json. Change it there, not here.', 'shots': []}; planned = {}
     for number, f in enumerate(files, 1):
-        b = load(f); start = b['shots'][0]['first']; noises, tunes = heard(b, f)
+        b = load(f); start = b['shots'][0]['first']; noises, tunes = heard(b, f); holds = marks_at(f, b)
         for i, s in enumerate(b['shots'], 1):
             u = b['setups'][s['setup']]; at, n = s['first'], s['stop'] - s['first']; name = f'{number}{i:02d}'
             if 'camera' not in u: raise Wrong(f"{f.name}, set-up {s['setup']}: \"camera\" is missing: [x, y, width] in the painting, or {{\"on\": \"ann\", \"head\": .3}}")
@@ -390,6 +523,8 @@ def film(home):
             for k in ('light', 'blur', 'depth', 'state', 'effects', 'wind', 'still', 'meant', 'gone'):
                 v = {**u.get(k, {}), **s.get(k, {})} if isinstance(s.get(k, u.get(k)), dict) else s.get(k, u.get(k))
                 if v or k == 'wind' and v == 0: row[k] = v
+            left = [m['what'] for m in holds[i - 1] if m['is'] == 'gone']      # night.py check need not ask where it is
+            if left: row['gone'] = list(dict.fromkeys([*row.get('gone', ()), *left]))
             if n < 2 * b.get('fps', 24) and s['reason'] in ('LOOK', 'ACTION', 'BLOW'): row['meant'] = {'quick': s['reason'], **row.get('meant', {})}
             for k, id_ in ('people', 'who'), ('things', 'thing'):
                 v = rows_of(u, s, k, id_)
@@ -536,8 +671,9 @@ def turned_away(home):
 
 def plan(path):
     b = load(path); shape(b, path); fps = b.get('fps', 24); print(f"{b['scene']}: {b['sentence']}"); at = ledger(b)[1]; tell = lambda f: '; '.join(f"{w}: " + ', '.join(v if k in ('posture', 'where') else f'{k} {v}' for k, v in q.items()) for w, q in at(f).items())
+    holds = marks_at(path, b)
     for i, s in enumerate(b['shots'], 1):
-        u = b['setups'][s['setup']]; print(f"{i:>3}  {(s['stop'] - s['first']) / fps:4.1f} s  {s['setup']:<3} {u.get('what', '')}\n        {s['reason']}: {s['because']}" + ''.join(f"\n        {q['who']}: {q['text']}" for q in b.get('lines', ()) if s['first'] <= q['first'] < s['stop']) + f"\n        at the end: {tell(s['stop'] - 1)}")
+        u = b['setups'][s['setup']]; print(f"{i:>3}  {(s['stop'] - s['first']) / fps:4.1f} s  {s['setup']:<3} {u.get('what', '')}\n        {s['reason']}: {s['because']}" + ''.join(f"\n        {q['who']}: {q['text']}" for q in b.get('lines', ()) if s['first'] <= q['first'] < s['stop']) + f"\n        at the end: {tell(s['stop'] - 1)}" + (f"\n        must be seen: {'; '.join(map(said_of, holds[i - 1]))}" if holds[i - 1] else ''))
     return 0
 
 
@@ -550,7 +686,7 @@ def new(name, home):
  "setups": {
   "A": {"place": "", "what": "everybody and the room", "master": true, "angle": 90, "heads": {}, "camera": [1920, 1080, 3400], "people": [], "things": []}},
  "states": {"start": {"NAME": {"posture": "stands", "left hand": "empty", "right hand": "empty", "wears": ""}},
-            "changes": []},
+            "changes": [], "marks": []},
  "lines": [],
  "sounds": [],
  "music": [],
@@ -593,10 +729,11 @@ def cost(home):
 def main(a):
     if not a or a[0] in ('-h', '--help'): print(__doc__); return 0
     word, rest = a[0], a[1:]
-    if word not in ('new', 'check', 'film', 'plan') or not rest: raise Wrong('board.py new NAME [FILM], check FILE or FILM ..., film FILM, plan FILE')
+    if word not in ('new', 'check', 'film', 'plan', 'marks') or not rest: raise Wrong('board.py new NAME [FILM], check FILE or FILM ..., film FILM, plan FILE, marks FILM [PLACE ...]')
     if word == 'new': return new(rest[0], rest[1] if len(rest) > 1 else '.')
     if word == 'film': return film(rest[0])
     if word == 'plan': return plan(rest[0])
+    if word == 'marks': return marks(rest[0], rest[1:])
     files = [f for p in rest for f in (sorted((Path(p) / 'boards').glob('*.json')) if Path(p).is_dir() else [p])]
     if not files: raise Wrong(f'no boards/*.json in {rest[0]}. First board.py new NAME {rest[0]}')
     n = sum(check(p) for p in files)

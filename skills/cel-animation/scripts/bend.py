@@ -76,14 +76,17 @@ class Body:
         self.head = (self.crown + self.chin) / 2; self.T = float(d["head"]); self.long = float(np.linalg.norm(self.belt - self.head)) / self.T; self.down = (self.belt - self.head) / (self.T * self.long)
         if self.long < 1.6: raise ValueError("the trunk is seen too short in this drawing (from above, or it bends far forward)")
         turn = float(d["face"].get("turn") or 0); self.way = -1 if turn < 0 else 1; self.front = abs(turn) < 25
-        self.arms = {s[0].upper(): (np.array(j[f"{s} shoulder"], float), np.array(j[f"{s} elbow"], float), np.array(j[f"{s} wrist"], float)) for s in ("left", "right")}
+        self.arms = {s[0].upper(): (np.array(j[f"{s} shoulder"], float), np.array(j[f"{s} elbow"], float), np.array(j[f"{s} wrist"], float)) for s in ("left", "right") if f"{s} wrist" in j}
 
     def go(self, q, m, arm=None, stay=False):
         """q: points. m: what is bent. arm: "L" or "R" if these points belong to an arm: it never follows the head. "body": trunk and clothes; there the head moves only what is close to the neck."""
         np = self.np; q = np.asarray(q, float).reshape(-1, 2); T, H = self.T, self.head
         ease = lambda u: (lambda v: v * v * (3 - 2 * v))(np.clip(u, 0, 1)); turned = lambda p, a, o: (p - o) @ np.array([[math.cos(a), math.sin(a)], [-math.sin(a), math.cos(a)]]) + o
         t = (q - H) @ self.down / T; x = (q - H) @ np.array([self.down[1], -self.down[0]]) / T; size = 1 + m["lean"]
-        chest = lambda p: turned(self.belt + size * (p - self.belt), math.radians(m["tip"]) * self.way, self.belt) + np.array([m["side"], m["down"]]) * T
+        def chest(p):                                          # twist (degrees), only from night/alive.py: the front of the chest goes to one side, its edges hardly
+            out = turned(self.belt + size * (p - self.belt), math.radians(m["tip"]) * self.way, self.belt) + np.array([m["side"], m["down"]]) * T
+            if m.get("twist"): out[:, 0] += .42 * T * np.sqrt(np.clip(1 - ((p[:, 0] - H[0]) / (1.15 * T)) ** 2, 0, 1)) * math.sin(math.radians(m["twist"]))
+            return out
         c = chest(q); c[:, 0] += (q[:, 0] - H[0]) * m["breath"] * np.exp(-((t - 1.35) / .55) ** 2); c[:, 1] -= m["shrug"] * T * ease((np.abs(x) - .18) / .55) * (1 - ease((t - .9) / 1.5))
         trunk = 1 - ease((t - 1.25) / max(.4, self.long - 1.25)); side = (q - self.neck) @ np.array([self.down[1], -self.down[0]]) / T
         if arm in ("L", "R"):                                                # an arm hangs on its shoulder; its hand goes along, or stays where it lies
@@ -93,14 +96,17 @@ class Body:
                 l1, l2 = np.linalg.norm(e - s), np.linalg.norm(w - e); near = lambda p, a, b: np.clip(((p - a) @ (b - a)) / max(1e-6, (b - a) @ (b - a)), 0, 1)
                 u1, u2 = near(q, s, e), near(q, e, w); d1, d2 = (np.linalg.norm(q - (a + u[:, None] * (b - a)), axis=1) for a, b, u in ((s, e, u1), (e, w, u2)))
                 along = np.where(d1 < d2, u1 * l1, l1 + u2 * l2) / max(1e-6, l1 + l2); return q + way * (1 - ease(along))[:, None]
-            return q + way * (1 - ease((q - s) @ self.down / T / 3.2) * .35)[:, None]
+            return q + way * (1 - ease((q - s) @ self.down / T / 3.2) * m.get("hang", .35))[:, None]      # hang: how much of the way a hanging hand stays behind
         out = q + (c - q) * trunk[:, None]
-        h = chest(self.neck[None])[0] + size * (turned(q, math.radians(m["nod"] + m["tip"]) * self.way, self.neck) - self.neck)
+        h = chest(self.neck[None])[0] + size * (turned(q, math.radians(m["nod"] + m["tip"]) * self.way + math.radians(m.get("roll", 0)), self.neck) - self.neck)
         follows = 1 - ease((t - .47) / .39)
         if arm == "hair" and m.get("sway"):                    # the ends stay behind, and swing up a little on their way
             k = np.clip((t - .15) / 1.1, 0, 1.3) ** 1.6 * .55 * T; h = h + np.stack([-k * m["sway"], -.29 * k * abs(m["sway"])], 1); follows = np.where(t > .47, np.maximum(follows, .55), follows)
         if arm == "body": follows = (1 - ease((t - .40) / .28)) * (1 - ease((np.abs(side) - .30) / .3))       # a collar stays on the shoulders
-        return out + (h - out) * follows[:, None]
+        out = out + (h - out) * follows[:, None]
+        if m.get("swallow"):                                   # the larynx goes up under the chin and comes down again
+            o = .35 * self.chin + .65 * self.neck + self.down * .22 * T; out = out - np.outer(np.exp(-(np.linalg.norm(q - o, axis=1) / (.13 * T)) ** 2) * m["swallow"] * .035 * T, self.down)
+        return out
 
 
 NUMBER = re.compile(r"-?\d*\.?\d+(?:e-?\d+)?")
@@ -114,13 +120,22 @@ def path(text, move):
     return NUMBER.sub(lambda _: " " + f"{next(v):.1f}", text)
 
 
+def by_parts(d):
+    """Which path goes with which part of the body? One shadow may lie on the chest and on both sleeves: then each gets its own copy, or it would go with the arm and leave a strip of light on the chest. (paths, ops, {path: part})"""
+    paths, ops, part, at = [], [], {}, {}
+    def one(i, who):
+        if (i, who) not in at: at[i, who] = len(paths); part[len(paths)] = who; paths.append(d["paths"][i])
+        return at[i, who]
+    for o in d["ops"]:
+        who = o[0][-1] if str(o[0]).startswith("arm") else o[0] if o[0] in ("body", "hair") else None
+        ops.append([*o[:2], *(one(v, who) if isinstance(v, int) else v for v in o[2:4]), *o[4:]])
+    return paths, ops, part
+
+
 def drawing(d, m, stay, np):
-    b, out = Body(d, np), dict(d); arm = {}
-    for n in (3, 2):                                           # to which part of the body does a path belong? First what is drawn, then what only cuts
-        for o in d["ops"]:
-            if isinstance(o[n], int): arm.setdefault(o[n], o[0][-1] if str(o[0]).startswith("arm") else o[0] if o[0] in ("body", "hair") else None)
+    b, out = Body(d, np), dict(d); paths, out["ops"], arm = by_parts(d)
     go = lambda p, who=None: b.go(p, m, who, stay); one = lambda p, who=None: [round(float(v), 1) for v in go(p, who)[0]]
-    out["paths"] = [path(p, lambda n, w=arm.get(i): go(n, w)) for i, p in enumerate(d["paths"])]
+    out["paths"] = [path(p, lambda n, w=arm.get(i): go(n, w)) for i, p in enumerate(paths)]
     out["face"] = {**d["face"], "points": {k: one(p) for k, p in d["face"]["points"].items()}}
     limb = lambda k: k.split()[0][0].upper() if k.split()[-1] in ("elbow", "wrist") else None
     out["joints"] = {k: one(p, limb(k)) for k, p in d["joints"].items()}

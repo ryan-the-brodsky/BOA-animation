@@ -12,9 +12,11 @@ cel swarm run   FILM            starts them, prints what they used
 cel swarm judge FILM            FILM/out/swarm/faults.csv, and faults-1.jpg ... with everything that was named, large
 ```
 
-A film made with this skill knows its own joints, so nobody has to look for them. For any other film: `swarm.py new`, `points`, `run`, `make`, then the same (top of `scripts/swarm.py`).
+A film made with this skill knows its own joints, so nobody has to look for them. For any other film: `swarm.py new`, `points`, `run`, `make`, then the same (top of `scripts/swarm.py`). `new FOLDER FILM.mp4 between` chooses the pictures itself: in every shot where something comes in or goes out at the edge, and the middle of every movement.
 
 After a repair call `film` again with the shots you have changed: `cel swarm film FILM 103 104`. Only what looks different is asked again. One kind alone, for example all necks of a finished film: add `only=neck`.
+
+**Look where a limb comes in and where it goes out.** The poses that are held may all be right, and between two of them a hand still comes into the close-up without an arm. In a film of ours that was the worst fault of 186 people, and the checkers had answered "not in the picture", because they had only been shown the held poses. So `film` also takes, for every arm in every shot, the first and the last picture in which one sees it at the edge of the frame or before the body, and the middle of each of its movements. There it asks one question only: "Follow the arm from this hand to the shoulder. Where does it go?" Into a sleeve, out of the picture, behind something: good. It ends and nothing is there: `FAULT`. "Out of the picture" although the shoulder is in it: `FAULT` too. The hand has a red ring, and all that lies outside the picture is pink, so that a checker sees whether an arm leaves the picture or simply stops. Arms that come in or go out are asked before the poses; what the limit in tokens leaves out is named by kind. Alone: `only=follow`.
 
 **What to do with the list.** `FAULT`: open the chart or the pose and draw the whole person anew from a true pose. Do not move single pieces: an arm that is wrong underneath stays wrong under a clean line. `look`: enlarge it and decide. `one weak sign`: nothing, unless you see it too. About one name in ten is a good drawing. If you call a named arm good, enlarge it first and write down why. We once overruled five in a row out of habit, and the scene failed.
 
@@ -90,6 +92,7 @@ With another assistant: give each page in `FILM/out/swarm/tasks/` to one helper 
 
 ## What it does not see
 
+- The question where an arm goes was tested with planted faults and answers from a program. How often a real checker finds such an arm is not measured yet.
 - The movement between two drawings, and whether the gesture says anything (`movement-reader.md`, page 4).
 - People who come from another program and have no joints, and grey stand-ins: `film` names them.
 - A forearm that points at the camera is named every time, even if it is anatomically true, because nobody can read it. `chart.py test` says it before anything is drawn (`short` in `scripts/chart-limits.csv`): turn the person a little, or bring the hand across. People behind a table or a counter need this most.

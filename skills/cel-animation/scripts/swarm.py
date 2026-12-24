@@ -3,13 +3,16 @@
 Page: references/joint-swarm.md (when, what each level finds and costs). Nothing that costs anything starts before "run".
 
 A film made with this skill (it knows all joints by itself):
-  swarm.py film  FILM [SHOT ...] [WORDS]       cuts out every arm, hand and neck: held drawings, and every sixth drawing of a movement. Says what the checkers will cost
+  swarm.py film  FILM [SHOT ...] [WORDS]       cuts out every arm, hand and neck: held drawings, and every sixth drawing of a movement. For every arm also the first and the last picture in which it is
+                                               seen at the edge of the frame or before the body, and the middle of each of its movements: there one question only, "where does this arm go?" Says what it costs
   swarm.py run   FILM [WORDS]                  starts the checkers, prints the tokens they really used
   swarm.py judge FILM                          FILM/out/swarm/faults.csv and faults-1.jpg ...
 
 Any other film or picture, in a folder of its own:
   swarm.py new    FOLDER FILM.mp4 N [N ...]    takes the pictures N out of a film (or: new FOLDER A.png B.png). Then fill in people.csv, one line for EVERY person in EVERY picture:
                                                wears = a few words, x0 y0 x1 y1 = box from the hair to below the hands, seen = front or back
+  swarm.py new    FOLDER FILM.mp4 between [SHOTS.csv]     the same for a film whose joints nobody knows: in every shot the first and the last picture in which something moves at the edge of the
+                                               frame, and the middle of every movement. FOLDER/moments.csv says why each was taken
   swarm.py points FOLDER, then run FOLDER      a checker reads the places of the joints. Your own program knows them? Then write FOLDER/joints.json instead (below)
   swarm.py make   FOLDER [WORDS]               cuts out, writes the pages, says what they will cost. Then run and judge as above
 
@@ -18,7 +21,7 @@ WORDS   light     one round, one checker for each person and one for all necks: 
         full      a third round: before a film goes to the client, if tokens do not matter
         off       nobody. Then look at every arm yourself, enlarged, and say in the report that nobody else did
         tokens=300000   at most so many tokens at a time. What is most doubtful and stands longest comes first, the rest waits for the next call of film or make
-        only=neck       one kind alone: arm, hand or neck. People share a page then
+        only=neck       one kind alone: arm, hand, neck or follow (the pictures between two poses). People share a page then
         again           asks once more what was asked before; what any checker names counts
         effort=medium   model=sonnet   at_once=5
         neck_effort=low   neck_model=opus       the reader of the necks: a stronger one, on pages of its own
@@ -51,9 +54,10 @@ import mode
 
 HERE = Path(__file__).resolve().parent
 FORM = json.loads((HERE.parent / "assets" / "swarm-form.json").read_text(encoding="utf-8"))["pages"]
-SIDES, JOINTS, KINDS = ("right", "left"), ("shoulder", "elbow", "wrist", "tips"), ("arm", "hand", "neck")
-COLUMNS = ["picture", "person", "wears", "x0", "y0", "x1", "y1", "seen", "stands"]
-SIZE = {"arm": 700, "hand": 560, "neck": 640, "points": 800}              # the longest side of a picture for a checker
+SIDES, JOINTS, KINDS = ("right", "left"), ("shoulder", "elbow", "wrist", "tips"), ("arm", "hand", "neck", "follow")
+COLUMNS = ["picture", "person", "wears", "x0", "y0", "x1", "y1", "seen", "stands", "why", "follow"]      # why: comes in, goes out, moves; empty is a drawing that stands. follow: the arms that are asked where they go
+WHY = {"comes in": "arms that come in", "goes out": "arms that go out", "moves": "arms in the middle of a movement"}
+SIZE = {"arm": 700, "hand": 560, "neck": 640, "follow": 560, "points": 800}              # the longest side of a picture for a checker
 EDGE = 44                                                      # white frame with a ruler, for reading points
 MOST = 48                                                      # pictures for one checker; with more it gets careless
 USUAL = {"level": "light", "tokens": 300000, "effort": "medium", "model": "sonnet", "neck_effort": "low", "neck_model": "opus", "at_once": 5}
@@ -82,14 +86,21 @@ def rows(d):
     if not f.exists():
         raise Wrong(f"{f} is missing. First: film, or new")
     with open(f, encoding="utf-8", newline="") as h:
-        return [{**r, "box": [int(float(r[k])) for k in ("x0", "y0", "x1", "y1")], "stands": int(r.get("stands") or 1)} for r in csv.DictReader(h)]
+        R = [{**r, "box": [int(float(r[k])) for k in ("x0", "y0", "x1", "y1")], "stands": int(r.get("stands") or 1), "why": r.get("why") or "", "follow": (r.get("follow") or "").split()} for r in csv.DictReader(h)]
+    if (d / "moments.csv").exists():                           # a film whose joints nobody knew: the picture itself says why it was taken
+        with open(d / "moments.csv", encoding="utf-8", newline="") as h:
+            why = {r["picture"]: r["why"] for r in csv.DictReader(h)}
+        for r in R:
+            if r["picture"] in why and not r["why"]:
+                r.update(why=why[r["picture"]], follow=list(SIDES))
+    return R
 
 
 def write_rows(d, R):
     with open(d / "people.csv", "w", encoding="utf-8", newline="") as h:
         w = csv.DictWriter(h, COLUMNS, extrasaction="ignore")
         w.writeheader()
-        w.writerows(R)
+        w.writerows([{**r, "follow": " ".join(r["follow"]) if isinstance(r.get("follow"), list) else r.get("follow", "")} for r in R])
 
 
 def people(R):
@@ -176,6 +187,13 @@ def new(d, what):
     n = 0
     if what and Path(what[0]).suffix.lower() in (".mp4", ".mov", ".mkv", ".webm"):
         c = cv2.VideoCapture(what[0])
+        if what[1:2] == ["between"]:
+            found, left = between(what[0], what[2] if len(what) > 2 else None)
+            with open(d / "moments.csv", "w", encoding="utf-8", newline="") as h:
+                w = csv.writer(h)
+                w.writerows([("picture", "why"), *found])
+            what = [what[0], *(str(k) for k, _ in found)]
+            print(", ".join(f"{sum(y == w for _, y in found)} {w}" for w in WHY) + (f". {left} more movements were left out, at most {PER_SHOT} pictures a shot" if left else ""))
         for k in what[1:]:
             c.set(cv2.CAP_PROP_POS_FRAMES, int(k))
             ok, i = c.read()
@@ -192,8 +210,56 @@ def new(d, what):
     return 0
 
 
+PER_SHOT = 8                                                   # pictures that "between" takes from one shot, at most
+
+
+def between(movie, shots=None, wide=320, band=.04):
+    """Where a limb comes in and where it goes out, in a film that knows no joints: [(picture, why)], and how many movements were left out."""
+    c, new, edge, last, f = cv2.VideoCapture(movie), [], [], None, 0
+    if not c.isOpened():
+        raise Wrong(f"{movie} cannot be read")
+    while True:
+        ok, i = c.read()
+        if not ok:
+            break
+        i = cv2.GaussianBlur(cv2.resize(i, (wide, max(2, round(wide * i.shape[0] / i.shape[1]))), interpolation=cv2.INTER_AREA), (3, 3), 0).astype(np.int16)
+        m = np.abs(i - last).max(-1) > 26 if last is not None else np.zeros(i.shape[:2], bool)
+        b, rim = max(2, round(band * wide)), m.copy()
+        rim[b:-b, b:-b] = False
+        new.append(float(m.mean()))
+        edge.append(int(rim.sum()) >= 6)
+        last = i
+    n = len(new)
+    if shots:
+        with open(shots, encoding="utf-8", newline="") as h:
+            S = [(int(r["first"]), int(r["stop"]) if r.get("stop") else int(r["last"]) + 1) for r in csv.DictReader(h)]
+    else:
+        cuts = [0, *(f for f in range(1, n) if new[f] > .5 and new[f] > 4 * max(new[f - 1], .02)), n]
+        S = list(zip(cuts, cuts[1:]))
+    out, left = {}, 0
+    for a, z in S:
+        z = min(z, n)
+        at = [f for f in range(a + 1, z) if edge[f]]           # the cut itself is no movement
+        mine = [(at[0], "comes in"), (max(at[-1] - 1, a), "goes out")] if at else []
+        runs, q = [], None
+        for f in range(a + 1, z):
+            if new[f] > .002:
+                if q and f - q[-1] <= 4:
+                    q.append(f)
+                else:
+                    runs.append(q := [f])
+        runs = sorted((r for r in runs if len(r) > 2), key=lambda r: -sum(new[f] for f in r))
+        for r in runs:
+            s = np.cumsum([new[f] for f in r])
+            mine.append((r[int(np.searchsorted(s, s[-1] / 2))], "moves"))
+        left += max(0, len(mine) - PER_SHOT)
+        for f, why in mine[:PER_SHOT]:
+            out.setdefault(f, why)
+    return sorted(out.items()), left
+
+
 def film(d, home, shots, every=6, hold=8):
-    """Pictures and joints out of the film machine: every drawing that stands, and every sixth one of a movement. Grey stand-ins and people who come from another program are left out, and named."""
+    """Pictures and joints out of the film machine: every drawing that stands, every sixth one of a movement, and where an arm comes in, goes out and moves. Grey stand-ins and people who come from another program are left out, and named."""
     if str(HERE) not in sys.path:
         sys.path.insert(0, str(HERE))
     from night import film as machine
@@ -231,20 +297,27 @@ def film(d, home, shots, every=6, hold=8):
             for a, z, _ in runs:
                 n = 0 if z - a >= hold else n + 1
                 if z - a >= hold or n % every == every // 2:
-                    want[(a + z) // 2].append((p, z - a))
+                    want[(a + z) // 2].append((p, z - a, "", []))
+            for f, why, side in _limbs(p, s, F, runs):         # on a picture that is taken anyway the question is only added
+                old = next((q for q in want[f] if q[0] is p), None)
+                if old is None:
+                    want[f].append((p, 1, why, [side]))
+                elif side not in old[3]:
+                    old[3].append(side)
         for f, who in sorted(want.items()):
             name, seen = f"{s.name}_{f:03d}", []
-            for p, stands in who:
+            for p, stands, why, sides in who:
                 if (q := _joints_of(p, s, f, F, place)) is not None:
                     J.setdefault(name, {})[p.who] = q[0]
-                    seen.append(dict(zip(COLUMNS, [name, p.who, _wears(home, p.who), *q[1], "front", stands])))
+                    seen.append(dict(zip(COLUMNS, [name, p.who, _wears(home, p.who), *q[1], "front", stands, why, sides])))
             if seen:
                 s.picture(f, 1.).save(str(d / "pictures" / f"{name}.png"))
                 R += seen
         s.forget()
     write_rows(d, R)
     (d / "joints.json").write_text(json.dumps(J), encoding="utf-8")
-    print(f"{len(J)} pictures with {len(R)} people out of {len(chosen)} shots" + (f"\nNobody looks at these, they have no finished drawing yet: {'; '.join(sorted(other))}" if other else ""))
+    C = Counter(r["why"] for r in R if r.get("why"))
+    print(f"{len(J)} pictures with {len(R)} people out of {len(chosen)} shots" + (" (" + ", ".join(f"{C[w]} {t}" for w, t in WHY.items() if C[w]) + ")" if C else "") + (f"\nNobody looks at these, they have no finished drawing yet: {'; '.join(sorted(other))}" if other else ""))
 
 
 def _joints_of(p, shot, f, F, place):
@@ -268,13 +341,72 @@ def _joints_of(p, shot, f, F, place):
     return out, [round(v) for v in (min(x) - .5 * big, min(y) - .3 * big, max(x) + .5 * big, max(y) + .3 * big)]
 
 
-def _to_be_seen(p, f, side):
+def _limbs(p, shot, F, runs, still=.05, far_=.4):
+    """[(picture, why, side)] for both arms of a person: the first and the last picture in which one sees it at the edge of the frame or before the body, and the middle of each of its movements.
+    The held drawings may all be right, and a hand still comes in without an arm: nobody sees it who looks at the poses alone."""
+    side, m = -1 if p.row.get("mirror") else 1, p.matrix(None)
+    cam, out = shot.camera, []
+
+    def spot(d, name, f, grip=False):
+        x, y = d["grip"][name][:2] if grip else d["joints"][name]
+        q = m.mapXY(side * float(x), float(y))
+        q = cam.matrix(p.away, cam.u(f)).mapXY(q.x(), q.y())
+        return np.array((q.x(), q.y()))
+    for w in SIDES:
+        own, big, way, seen = SIDES[w == "right"] if p.row.get("mirror") else w, [], [], {}
+        for a, z, i in runs:
+            d = p.told["drawings"][i]
+            if f"{w} wrist" not in d["joints"] or f"{w} elbow" not in d["joints"]:
+                continue
+            for f in ((a, z - 1) if not cam.moves else range(a, z)):
+                if not p.there(f):
+                    continue
+                big = cam.matrix(p.away, cam.u(f)).getScaleX() * p.size
+                hand, *arm = spot(d, w, f, True), spot(d, f"{w} wrist", f), spot(d, f"{w} elbow", f)
+                inside = lambda q, more=0.: -more < q[0] < F.w + more and -more < q[1] < F.h + more
+                if not inside(hand, .2 * big) and not inside(arm[0]):
+                    continue
+                edge = min(min(q[0], F.w - q[0], q[1], F.h - q[1]) for q in (hand, *arm)) < .5 * big
+                S = [spot(d, f"{s} shoulder", f) for s in SIDES if f"{s} shoulder" in d["joints"]]
+                hips = spot(d, "hips middle", f)[1] if "hips middle" in d["joints"] else F.h
+                before = len(S) == 2 and min(q[0] for q in S) - .3 * big < hand[0] < max(q[0] for q in S) + .3 * big and min(q[1] for q in S) - .8 * big < hand[1] < hips
+                if edge or before:
+                    seen[f] = i
+        looks = {}
+
+        def visible(f):
+            if seen[f] not in looks:
+                looks[seen[f]] = _to_be_seen(p, f, w, .06)     # also a hand that is only just there
+            return looks[seen[f]]
+        at = sorted(seen)
+        first, last = next((f for f in at if visible(f)), None), next((f for f in reversed(at) if visible(f)), None)
+        if first is not None:
+            out += [(first, "comes in", own)] + ([(last, "goes out", own)] if last != first else [])
+        # the movements: a row of drawings in which the wrist goes on, against the body
+        rel = lambda d: (np.array(d["joints"][f"{w} wrist"], float) - d["joints"].get(f"{w} shoulder", (0, 0))) / p.told["head"]
+        run, steps = [], [(a, z, i) for a, z, i in runs if f"{w} wrist" in p.told["drawings"][i]["joints"]]
+        for (a0, z0, i0), (a, z, i) in [*zip(steps, steps[1:]), (steps[-1:] or [(0, 0, 0)]) * 2]:
+            go = far(rel(p.told["drawings"][i]), rel(p.told["drawings"][i0])) if steps and i != i0 else 0.
+            if go > still:
+                run.append((a, go))
+                if z - a < 8:                                  # a drawing that stands ends the movement
+                    continue
+            if sum(g for _, g in run) > far_:
+                s = np.cumsum([g for _, g in run])
+                f = run[int(np.searchsorted(s, s[-1] / 2))][0]
+                if p.there(f):
+                    out.append((f, "moves", own))
+            run = []
+    return out
+
+
+def _to_be_seen(p, f, side, much=.25):
     """Is enough of this arm in front of the body?"""
     from night import drawing as D
     e = side[0].upper()
     told = p.told["drawings"][p.number(f)]
     v = D.visible(p.drawing({"_d": p.number(f)})[0].ops, {f"arm{e}", f"sleeve{e}", f"hand{e}"}, D.sk.Matrix(), D.sk.Rect.MakeLTRB(-9999, -9999, 9999, 9999), .25)
-    return v is not None and (v.image.toarray()[..., 3] > 128).sum() * 16 > .25 * told["head"] ** 2
+    return v is not None and (v.image.toarray()[..., 3] > 128).sum() * 16 > much * told["head"] ** 2
 
 
 def _wears(home, who):
@@ -352,8 +484,8 @@ def joints(d, R):
 
 
 # -------------------------------------------------------------------- the pages for the checkers
-def pieces(big, a):
-    """The pictures of one person: (arm, hand or neck, side, picture, where in it the hand lies). An arm is cut out from the chin to the finger tips, so that the whole shoulder is in it."""
+def pieces(big, a, follow=None):
+    """The pictures of one person: (arm, hand, follow or neck, side, picture, where in it the hand lies). An arm is cut out from the chin to the finger tips, so that the whole shoulder is in it."""
     H = big.shape[0]
     for s in SIDES:
         P = {j: np.array(((a or {}).get(s) or {})[j], float) for j in JOINTS if ((a or {}).get(s) or {}).get(j)}
@@ -377,8 +509,31 @@ def pieces(big, a):
             if -m < c[0] < big.shape[1] + m and -m < c[1] < H + m:
                 b = 400
                 yield "hand", s, cut(cv2.copyMakeBorder(big, b, b, b, b, cv2.BORDER_REPLICATE), (*(c + b - m), *(c + b + m)), SIZE["hand"])[0], None
+        if follow is not None and P and (s in follow or E and not ({"elbow", "shoulder"} <= P.keys())):      # asked at the pictures between, and wherever nobody could say where the arm of a hand is
+            c = sum(E) / len(E) if E else None                 # a hand outside the picture asks nothing
+            if E and -.03 * H < c[1] < 1.03 * H and -.03 * H < c[0] < big.shape[1] + .03 * H:
+                yield ("follow", s, *_follow(big, a, P, E))
     if (i := _neck(big, a or {})) is not None:
         yield "neck", "neck", i, None
+
+
+OUTSIDE = (214, 120, 232)                                      # what lies outside the picture, for the question where an arm goes: a colour nobody paints with
+
+
+def _follow(big, a, P, E):
+    """The hand in a ring, the whole way to the shoulder, and the edge of the picture: outside it all is one plain colour. So a checker sees whether an arm leaves the picture or simply ends."""
+    H, W = big.shape[:2]
+    head = far(a["chin"], a["hair_top"]) if a.get("chin") and a.get("hair_top") else .2 * H
+    c, r = sum(E) / len(E), max(.75 * far(E[0], E[-1]), .22 * head)
+    A = np.array([c - 1.6 * head, c + 1.6 * head, *P.values()], float)
+    lo, hi = np.maximum(A.min(0) - .5 * head, [-.35 * head] * 2), np.minimum(A.max(0) + .5 * head, [W + .35 * head, H + .35 * head])
+    b = int(.35 * head) + 2
+    i = cv2.copyMakeBorder(big, b, b, b, b, cv2.BORDER_CONSTANT, value=OUTSIDE)
+    i, k, corner = cut(i, (*(lo + b), *(hi + b)), SIZE["follow"])
+    at = (c + b - corner) * k
+    cv2.circle(i, tuple(int(v) for v in at), int(r * k), (255, 255, 255), 5, cv2.LINE_AA)
+    cv2.circle(i, tuple(int(v) for v in at), int(r * k), (30, 30, 230), 2, cv2.LINE_AA)
+    return i, (at / i.shape[1::-1]).tolist()
 
 
 def _neck(big, a):
@@ -434,13 +589,13 @@ def make(d, s):
         return 0
     (d / "cuts").mkdir(exist_ok=True)
     known, groups, hidden, twins, only = len(book), defaultdict(list), [], 0, s.get("only")
-    page_of = lambda b: f"{only}s" if only else "necks" if b["kind"] == "neck" else b["person"]       # necks have a stronger reader, so pages of their own; one kind alone: several people share a page
+    page_of = lambda b: "follow" if b["kind"] == "follow" else f"{only}s" if only else "necks" if b["kind"] == "neck" else b["person"]       # necks have a stronger reader, so pages of their own; one kind alone: several people share a page
     for r in R:
         a, found = J.get((r["picture"], r["person"])), set()
         big = _picture(d, r)
-        for kind, side, i, hand in pieces(big, a):
+        for kind, side, i, hand in pieces(big, a, r["follow"]):
             found.add((kind, side))
-            if only and kind != only:
+            if only and kind != only or r["why"] and kind != "follow":
                 continue
             p = _print(i)
             old = next((b for b in book if (b["person"], b["kind"], b["side"]) == (r["person"], kind, side) and _same(b["print"], p)), None)
@@ -457,9 +612,9 @@ def make(d, s):
                      print=p.tolist(), also=[], pages=[], size=i.shape[:2])
             book.append(b)
             groups[r["person"], r["picture"], side].append(b)
-        hidden += [f"{r['person']} {r['picture']} {w}" for w in SIDES if ("arm", w) not in found]
+        hidden += [f"{r['person']} {r['picture']} {w}" for w in SIDES if ("arm", w) not in found and not r["why"]]
     # the most doubtful first, then what stands longest; what does not fit into the budget waits
-    stands = {(r["person"], r["picture"]): r["stands"] for r in R}
+    stands = {(r["person"], r["picture"]): 1e6 if r["why"] in ("comes in", "goes out") else r["stands"] for r in R}      # where an arm comes in or goes out nobody else looks, and it is one small picture
     first = sorted((g for g in groups if groups[g]), key=lambda g: (-len(measured(J.get((g[1], g[0])), g[2])), -stands.get((g[0], g[1]), 1)))
     fresh, seen = [], 0.
     for g in first:
@@ -484,12 +639,15 @@ def make(d, s):
                 names.append(f"r{number}{'abc'[t]}-{w}" + (f"-{n + 1}" if len(mine) > MOST else ""))
                 _questions(d, names[-1], w, mine[a:a + MOST])
     (d / "asked.json").write_text(json.dumps(book), encoding="utf-8")
-    kinds = f"{only}s" if only else "arms, hands and necks"
+    kinds = ("arms to follow" if only == "follow" else f"{only}s") if only else "arms, hands and necks"
     hidden = [] if only == "neck" else hidden
     print(f"OK {s['level']}: {len(fresh)} {kinds} to look at. {twins} are the same as one that was asked before" + (f", {len(hidden)} arms are not in the picture" if only != "neck" else "")
           + (": " + "; ".join(hidden[:8]) + (" ..." if len(hidden) > 8 else "") if hidden else ""))
     if later:
         print(f"{len(later)} more wait, they do not fit into tokens={s['tokens']}. Run, judge, then call this again for the rest")
+        why = {(r["person"], r["picture"]): r["why"] for r in R}
+        C = Counter(WHY.get(why.get((b["person"], b["picture"])), "arms, hands and necks of drawings that stand") for b in later)
+        print("Left out for now, so nobody has looked there: " + ", ".join(f"{n} {t}" for t, n in C.items()) + f" ({' '.join(dict.fromkeys(b['picture'] for b in later[:8]))}{' ...' if len(later) > 8 else ''})")
     if names:
         _cost(d, names, seen * rounds, len(fresh) * rounds)
         print("Then: run")
@@ -500,7 +658,7 @@ def _questions(d, name, w, mine):
     kinds = [k for k in KINDS if any(b["kind"] == k for b in mine)]
     who = list(dict.fromkeys(b["person"] for b in mine))
     whose = f"one person, {who[0]} ({mine[0]['wears']})" if len(who) == 1 else f"{len(who)} people"
-    T = [f"# {w}: {' and '.join(f'the {k}s' for k in kinds)}", "",
+    T = [f"# {w}: {' and '.join('where the arms go' if k == 'follow' else f'the {k}s' for k in kinds)}", "",
          f"You look at {len(mine)} pictures of drawings of {whose}, and answer the same questions for each, with letters.", "", *RULES]
     for k in kinds:
         if e := FORM[k].get("examples"):                       # in the folder of the pictures: a checker reads nothing outside
@@ -516,6 +674,8 @@ def _questions(d, name, w, mine):
         for b in mine:
             if b["kind"] == "neck" == k:
                 T.append(f"- {b['key']}-{k}: {d / 'cuts' / b['file']} ({b['person']}'s neck" + (f"; {b['wears']})" if len(who) > 1 else ")"))
+            elif b["kind"] == "follow" == k:
+                T.append(f"- {b['key']}-{k}: {d / 'cuts' / b['file']} (the hand in the red ring; {b['wears']})")
             elif b["kind"] == k:
                 where = f"this arm comes from the {b['at']} side" + (f", its hand is about {round(100 * b['hand'][0])} % from the left and {round(100 * b['hand'][1])} % from the top" if b["hand"] else "") \
                     if k == "arm" else f"its sleeve comes from the {b['at']} side"
@@ -619,6 +779,18 @@ def measured(a, side):
     return out
 
 
+def _shoulder_seen(d, a, side, picture):
+    """Is this shoulder in the picture, and nobody knows of an elbow outside it? Then the arm cannot come from outside."""
+    q = (a or {}).get(side) or {}
+    i = cv2.imread(str(d / "pictures" / f"{picture}.png"))
+    if not q.get("shoulder") or i is None:
+        return False
+    H, W = i.shape[:2]
+    inside = lambda p, m: m < p[0] < W - m and m < p[1] < H - m
+    m = .15 * far(a["hair_top"], a["chin"]) if a.get("hair_top") and a.get("chin") else .02 * H
+    return inside(q["shoulder"], m) and (not q.get("elbow") or inside(q["elbow"], m))
+
+
 def judge(d):
     R = rows(d)
     J, book = joints(d, R), read(d / "asked.json", [])
@@ -648,6 +820,8 @@ def judge(d):
                 got[q["id"]], weight = q["answers"][m]
                 if weight:
                     signs[(here[0], *who)].append((weight, g, b["kind"], got[q["id"]]))
+            if b["kind"] == "follow" and got.get("goes", "").startswith("out of the picture") and _shoulder_seen(d, J.get((here[0], b["person"])), b["side"], here[0]):
+                signs[(here[0], *who)].append((3, g, "follow", "the arm is said to be outside the picture, but its shoulder is in it"))
             if b["kind"] == "hand" and hand_of(got) not in ("", b["side"]):
                 signs[(here[0], *who)].append((1.5, g, "hand", f"it looks like a {hand_of(got)} hand on the {b['side']} arm"))
             for n in here:
@@ -661,9 +835,9 @@ def judge(d):
             signs[(seen.get((n, w, "neck")) or [n])[0], w, "neck"].append((1.5, "measured", "measured", text))
     out = []
     for (n, w, s), L in signs.items():
-        strong = {(g, text) for weight, g, _, text in L if weight == 2}
+        strong = {(g, text) for weight, g, _, text in L if weight >= 2}
         weak = sum(weight for weight, _ in {(weight, text) for weight, _, _, text in L if weight < 2})
-        state = "FAULT" if len(strong) > 1 or strong and weak else "look" if strong or weak >= 1.5 else "one weak sign"
+        state = "FAULT" if len(strong) > 1 or strong and weak or any(weight > 2 for weight, *_ in L) else "look" if strong or weak >= 1.5 else "one weak sign"
         out.append(dict(state=state, picture=n, person=w, side=s, checkers=len({g for _, g, _, _ in L} - {"measured"}),
                         signs=" | ".join(dict.fromkeys(f"{kind}: {text}" for _, _, kind, text in sorted(L, key=lambda x: -x[0]))), also=" ".join(x for x in seen.get((n, w, s), []) if x != n)))
     out.sort(key=lambda r: (LOOKS[r["state"]], r["person"], r["picture"], r["side"]))

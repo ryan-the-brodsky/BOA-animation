@@ -6,6 +6,7 @@
 if __name__ == "__main__":
     import right_python; right_python.go()
 import csv
+import gzip
 import io
 import json
 import os
@@ -275,6 +276,49 @@ def main(d):
     code, said = ask("make", p)
     check("and the arms are cut out by them", code == 0 and len(json.loads((p / "asked.json").read_text())) == 10, said)
 
+    # between two poses: where does the arm go?
+    b = d / "between"
+    ask("new", b, d / "own" / "one.png", d / "own" / "two.png")
+    M = json.loads(json.dumps(J))
+    M["one"]["ann"]["left"].update(elbow=None, wrist=None)                                                         # a hand is seen, its shoulder too, and nobody knows where the arm is
+    (b / "joints.json").write_text(json.dumps(M))
+    swarm.write_rows(b, [{**r, "why": "comes in" if r["picture"] == "two" else "", "follow": "right" if r["picture"] == "two" else ""} for r in R])
+    code, said = ask("make", b)
+    book = json.loads((b / "asked.json").read_text())
+    page = (b / "tasks" / "r1a-follow.md").read_text() if (b / "tasks" / "r1a-follow.md").exists() else ""
+    keys = {(x["key"], x["kind"]) for x in book}
+    check("at a picture between two poses only one thing is asked: where does the arm go", {k for k in keys if "-two" in k[0]} == {("ann-two-right", "follow"), ("ben-two-right", "follow")} and "where the arms go" in page and page.count("\n1. ") == 2, (keys, page[-700:]))
+    check("a hand whose arm nobody could place is asked too, also in a drawing that stands", ("ann-one-left", "follow") in keys and ("ann-one-right", "follow") not in keys, keys)
+    i = cv2.imread(str(b / "cuts" / next(x["file"] for x in book if x["key"] == "ben-two-right" and x["kind"] == "follow")))
+    check("hand, elbow and shoulder are in its picture", seen(i, SHOULDER) and i.shape[0] > 300)
+    plant.write_text(json.dumps({"ann-two-right-follow": {"goes": "it ends, nothing is there"}, "ben-two-right-follow": {"goes": "out of the picture"}, "ann-one-left-follow": {"goes": "behind the body"}}))
+    ask("run", b)
+    code, said = ask("judge", b)
+    r = result(b)
+    check("an arm that ends in nothing is a fault by itself", r[("two", "ann", "right")]["state"] == "FAULT" and "it ends, nothing is there" in r[("two", "ann", "right")]["signs"], r)
+    check("an arm that is said to be outside, although its shoulder is in the picture: a fault", r[("two", "ben", "right")]["state"] == "FAULT" and "its shoulder is in it" in r[("two", "ben", "right")]["signs"], r)
+    check("an arm behind the body is none", ("one", "ann", "left") not in r, r)
+    M["two"]["ben"]["right"].update(elbow=[620, H + 40])
+    (b / "joints.json").write_text(json.dumps(M))
+    ask("judge", b)
+    check("nor is one whose elbow lies below the picture", ("two", "ben", "right") not in result(b), result(b))
+    shutil.rmtree(b / "tasks"), (b / "asked.json").unlink()
+    code, said = ask("make", b, "tokens=1")
+    check("what does not fit into the limit is named by its kind", "Left out for now" in said and "that come in" in said and "drawings that stand" in said, said)
+    v = cv2.VideoWriter(str(d / "arm.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), 24, (320, 180))
+    for f_ in range(60):                                                                                           # an arm comes in from the left at 20, goes on to 30, rests, and is gone from 50 on
+        i = np.full((180, 320, 3), 200, "u1")
+        if f_ >= 20:
+            cv2.line(i, (-20, 90), ((min(f_, 30) - 20) * 14 - max(0, f_ - 44) * 24, 90), (40, 60, 160), 26)
+        v.write(i)
+    v.release()
+    code, said = ask("new", d / "arm", d / "arm.mp4", "between")
+    L = [(int(x["picture"]), x["why"]) for x in csv.DictReader(open(d / "arm" / "moments.csv"))]
+    first, last = [n for n, w in L if w == "comes in"], [n for n, w in L if w == "goes out"]
+    check("in any film: the first and the last picture of an arm at the edge, and the middle of its ways", code == 0 and len(first) == len(last) == 1 and 19 <= first[0] <= 22 and 46 <= last[0] <= 51 and any(23 <= n <= 28 for n, w in L if w == "moves") and all((d / "arm" / "pictures" / f"{n}.png").exists() for n, _ in L), (L, said))
+    swarm.write_rows(d / "arm", [dict(zip(swarm.COLUMNS, [first[0], "arm", "a sleeve", 0, 0, 320, 180, "front"]))])
+    check("and every hand on them is asked where its arm goes", swarm.rows(d / "arm")[0]["follow"] == ["right", "left"] and swarm.rows(d / "arm")[0]["why"] == "comes in")
+
     # a film made with this skill: pictures and joints by themselves
     home = d / "example"
     shutil.copytree(HERE.parent / "assets" / "example-film", home, ignore=shutil.ignore_patterns("*.mp4", "kept", "out"))
@@ -295,6 +339,21 @@ def main(d):
                         all_ += 1
                         skin += r_ > g_ > b and r_ - b > 25
     check("its joints lie on the drawing: where the hand should be there is skin", all_ >= 8 and skin >= .8 * all_, (skin, all_))
+    # planted: a hand comes into the picture without its sleeve, on two drawings that nobody holds. The sleeve is there in every pose that stands
+    take = home / "takes" / "ben-reads-watch.json.gz"
+    whole = take.read_bytes()
+    q = json.loads(gzip.decompress(whole))
+    for n, x in zip(q["people"]["ben"]["rows"], q["people"]["ben"]["drawings"]):
+        if n in (18, 20):
+            x["ops"] = [o for o in x["ops"] if o[0] != "armL" or o[4] not in ("4f6d68", "3d4d4d", "1c1715")]
+    take.write_bytes(gzip.compress(json.dumps(q).encode()))
+    ask("film", home, "102")
+    L = [r for r in swarm.rows(w) if r["picture"] in ("102_026", "102_027", "102_028", "102_029")]
+    come = [r for r in L if r["why"] == "comes in" and "left" in r["follow"]]
+    check("a hand that comes in without an arm, between two good poses, is among the pictures that are asked", len(come) == 1 and any(b["kind"] == "follow" and b["picture"] == come[0]["picture"] and b["side"] == "left" for b in swarm.read(w / "asked.json", [])), swarm.rows(w))
+    take.write_bytes(whole)
+    ask("film", home, "102")
+    J, R = swarm.read(w / "joints.json", {}), swarm.rows(w)
     shots = {n.rpartition("_")[0] for n in J}
     first = sorted(shots)[0]
     (w / "joints.json").write_text(json.dumps({k: v for k, v in J.items() if k.rpartition("_")[0] != first}))

@@ -8,7 +8,7 @@
 2. What do they see or hear that **changes** something? That is the moment. It becomes a beat of the storyboard.
 3. Who listens, and when does it hurt them? Show the listener then.
 
-Give talking people something to do: a table that is laid, a bus that does not come.
+Give talking people something to do.
 
 ## One change at a time
 
@@ -19,10 +19,13 @@ The drawing stands. Then one thing changes, for a reason, and rests again. The s
 | eyes, brows, a smile | `changes` in the row of the person, one drawing between, on twos |
 | the head up to 10 degrees | `turn`, `nod` |
 | anything that needs shoulders or hands | a chart (page 4) |
+| the body of whoever talks or listens | `"lives": true` in the row of the person |
 
 Order: eyes, two pictures later the head, then the chest, then the hand. A change begins 6 to 8 pictures before the stressed word and is there ON the word. The listener's face changes shortly after the word that hurts: frame `"hears"`.
 
-Hold the end. A reaction needs 24 pictures to be read, and a face that has just understood something needs no movement at all.
+Hold the end. A reaction needs 24 pictures to be read, and a face that has just understood something needs no gesture.
+
+**Held is not frozen.** `"lives": true`, or `{"mood": "tired", "beats": [[96, "swallow"]]}`, draws a held drawing anew on a body that breathes, thinks before a sentence, nods with the stress and answers what it hears. Everybody who talks or listens gets it. Example: `assets/example-film/talk.json`; words: `scripts/night/alive.py`.
 
 ![One thing changes: mouth, eyes, lids, brow](pictures/6-one-thing-changes.jpg)
 
@@ -33,7 +36,7 @@ Hold the end. A reaction needs 24 pictures to be read, and a face that has just 
 ## Voices
 
 1. **Recording first, drawing after it.** Time belongs to the voices. Record or make the lines, put them into `sounds/`, and plan the storyboard with their real lengths.
-2. No recording yet? A line without a file gets a mumbling voice of about the right length. Good for the timing, never for delivery. On a Mac `say -v NAME -o line.aiff "Text"` gives a scratch voice with words.
+2. No recording yet? A line without a file gets a mumbling voice of about the right length. On a Mac `say -v NAME -o line.aiff "Text"` gives a scratch voice with words.
 3. **A narrator** is a line whose `who` is nobody in the scene. It may run over a cut. Show what the voice does not say.
 4. Whose voices, may a paid service be used? Ask the client. Never clone a voice without consent.
 5. In the storyboard: `"lines": [{"who": "ann", "first": 160, "stop": 208, "text": "Was that the last one?", "file": "ann-1.wav"}]`. Mouths follow the recording.
@@ -41,7 +44,7 @@ Hold the end. A reaction needs 24 pictures to be read, and a face that has just 
 
 ## Sound
 
-The film machine makes noises, rooms and music by code, from words in the storyboard. Your own recording with the same name in `sounds/` goes first.
+The film machine makes noises, rooms and music by code. Your own recording with the same name in `sounds/` goes first.
 
 | What | Where | How it is written |
 |---|---|---|
@@ -55,15 +58,15 @@ You decide:
 
 - **Each noise needs a cause that one sees** or that somebody in the picture hears.
 - A hit sounds ON the picture of the contact. The chart knows it. A sound may begin before the cut that shows its source.
-- Silence before the most important line is a sound too. The largest shock stops the music.
-- Music not under everything: two or three pieces in five minutes. First say what one shall feel: a rescue rises, a loss sinks. It comes on an action or after a line, and leaves on a look.
+- Silence before the most important line. The largest shock stops the music.
+- Music not under everything: two or three pieces in five minutes. It comes on an action or after a line, and leaves on a look.
 
 **Nobody has heard this kit, it was only measured.** A person must listen once.
 
 ## What you must look at yourself
 
 - Sound off: is the scene understood? Then only the words, no picture: does the picture add something?
-- Whoever speaks moves with head, shoulders and hand on the most important word, and then rests. A mouth alone, in a frozen head, for more than 3.5 seconds: `check` says `mouth`, and `body` when nobody's body moves for four. But no fidgeting: every movement wants something. In a quiet talk they may rest a third of the time.
+- Whoever speaks moves with head, shoulders and hand on the most important word, and then rests. `night.py alive` names everybody with fewer than 8 new drawings a second. No fidgeting: every gesture wants something.
 - Every close-up of a talking person, drawing by drawing: is the mouth shut at m, b, p, and does anything besides the mouth live?
 - The listeners: do they do something else than wait?
 
