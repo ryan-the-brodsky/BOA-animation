@@ -52,9 +52,9 @@ Never answer a remark with a longer list for the drawer to remember.
 
 ## A new gate
 
-**A program:** `scripts/gates/NAME.py` with `look(material, pieces)`, and one line in `assets/stations/`. The limit comes from a measurement of good films, and a comment says from which.
+**A program:** a file `NAME.py` in `scripts/gates` with `look(material, pieces)`, and one line in `assets/stations`. The limit comes from a measurement of good films, and a comment says from which.
 
-**A question:** `assets/forms/NAME.json` and `scripts/gates/NAME.py` with `cards(material, pieces, folder)`. One thing on a card, large. The best question is a choice between several answers of which only the program knows the right one: "Which of these six is he doing?" instead of "Is the pose clear?" Then plant faults, `planted(folder)`, and ask `cel cards exam NAME`: a question that finds fewer than eight of ten or cries wolf more than once in ten is not taken in.
+**A question:** `NAME.json` in `assets/forms` and `NAME.py` in `scripts/gates` with `cards(material, pieces, folder)`. One thing on a card, large. The best question is a choice between several answers of which only the program knows the right one: "Which of these six is he doing?" instead of "Is the pose clear?" Then plant faults, `planted(folder)`, and ask `cel cards exam NAME`: a question that finds fewer than eight of ten or cries wolf more than once in ten is not taken in.
 
 ## What it costs
 
