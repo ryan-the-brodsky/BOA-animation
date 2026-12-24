@@ -3,7 +3,7 @@ import numpy as np
 
 import moving
 
-EVEN = .75            # the smallest step of a movement through its largest. The most even healthy movement in 21 finished takes: .53, the usual one .15
+EVEN = .62            # the smallest step of a movement through its largest. The most even healthy movement in 21 finished takes: .53, the usual one .15
 STRAIGHT = .025       # how far a hand's way bends, through its length. The straightest healthy way: .06
 TOGETHER = .07        # largest difference between the parts of a body in the share of their way that is done. The smallest in 16 healthy movements: .11, the usual one .36
 TURNS = 4             # turns back in seven steps. The most in healthy takes: 3

@@ -1,0 +1,7 @@
+{
+ "id": "deed", "title": "What does this person do?", "station": "motion", "per": "take", "class": "e", "from": "normal", "back": "pose", "many": 12, "needs": ["takes"],
+ "finds": "a movement that a stranger cannot read, or reads as another one",
+ "about": "Every picture shows drawings of one person, taken from a film one after another: 1 comes first, the highest number last. Look how the body changes from the first drawing to the last one, then choose the sentence that says what the person does. Look only at what is drawn. If a movement only begins and does not get there, it has not happened.",
+ "ask": [{"id": "what", "ask": "What does the person do between the first drawing and the last one?", "choices": true, "wrong": 2, "cannot": 2}],
+ "measured": {"found": "9 of 9", "wolf": "0 of 11", "model": "sonnet medium", "on": "2026-12-23"}
+}
