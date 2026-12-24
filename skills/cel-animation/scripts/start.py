@@ -126,48 +126,23 @@ def film(folder, title):
     print(f"Call every program like this: {f}/cel board check {f}")
     if right_python.missing() and not (right_python.inside(f) or right_python.inside(f.absolute().parent)):
         print(f"FIRST the packages, once: python3 {HERE / 'start.py'} machine setup {f}")
-    print(f"{f}: ready. Next: the people (cast/NAME.json, systems/3-body.md), then the storyboard (systems/1-cut.md)")
+    print(f"{f}: ready. Next: the storyboard, boards/1-first.json (systems/1-cut.md). Do you know the scenes already? about.json, \"scenes\": [\"1-first\", \"2-kitchen\"]")
+    print(f"From now on: {f}/cel line round {f}      It says what is missing and what is wrong, in the right order, and writes one page of work for each helper")
     return done.returncode
 
 
 def where(folder):
-    """The chain, link by link: what is there, and the first thing that is not."""
+    """What is in the folder, and then what the studio line says: one table for both, so that nobody hears two answers."""
     f = Path(folder)
     if not (f / "about.json").exists():
         print(f'there is no film in {f}. start.py film {f} "Title"')
         return 2
     names = lambda d, *ends: sorted({p.name.split(".")[0] for e in ends for p in (f / d).glob("*" + e)})
-    cast, boards, charts, places = names("cast", ".json"), names("boards", ".json"), names("charts", ".json"), names("places", ".py", ".json")
-    takes, rough = [], []
-    for c in charts:
-        t, q = f / "takes" / f"{c}.json.gz", f / "charts" / f"{c}.json"
-        if t.exists() and t.stat().st_mtime >= q.stat().st_mtime:
-            takes.append(c)
-        else:
-            rough.append(c)
-    ordered, used = set(), set()
-    if (f / "film.json").exists():
-        table = json.loads((f / "film.json").read_text(encoding="utf-8"))
-        for s in table.get("shots", []):
-            used.add(s.get("place"))
-            ordered |= {p["take"] for p in s.get("people", []) if p.get("take")}
-    movie = sorted((f / "out").glob("*.mp4")) if (f / "out").exists() else []
-    print(f"people    {', '.join(cast) or '-'}\nboards    {', '.join(boards) or '-'}\nplaces    {', '.join(places) or '-'}\ncharts    {', '.join(charts) or '-'}")
-    try:
-        print(f"mode      {mode.of(f)[0]}   (mode.py {folder} says what that means)")
-    except mode.Wrong as e:
-        print(f"mode      LOOK: {e}")
-    steps = [
-        (not cast, "write cast/NAME.json for each person and look at a sheet of them (systems/3-body.md)"),
-        (not boards, "write the storyboard: board.py new NAME FILM (systems/1-cut.md, 2-state.md)"),
-        (not (f / "film.json").exists(), "board.py check FILM/boards/*.json, then board.py film FILM"),
-        (bool(used - set(places) - {None}), f"paint: {', '.join(sorted(x for x in used - set(places) if x))} (systems/5-place-and-light.md). Until then a grey place stands there"),
-        (bool(ordered - set(charts)), f"charts are missing: {', '.join(sorted(ordered - set(charts)))} (systems/4-movement.md)"),
-        (bool(rough), f"no drawing yet, or the chart is newer: {', '.join(rough)}. chart.py test, correct, then chart.py make"),
-        (not movie, "night.py check FILM, night.py sheet FILM, night.py print FILM"),
-        (True, "look at the printed film, two readers, repair, hand over (systems/7-print.md)")]
-    print("next      " + next(t for yes, t in steps if yes))
-    return 0
+    for title, found in ("people", names("cast", ".json")), ("boards", names("boards", ".json")), ("places", names("places", ".py", ".json")), ("charts", names("charts", ".json")), ("takes", names("takes", ".json.gz")):
+        print(f"{title:9} {', '.join(found) or '-'}")
+    sys.stdout.flush()
+    return min(1, subprocess.run([sys.executable, "-B", str(HERE / "line.py"), str(f)]).returncode) if not right_python.missing() or right_python.inside(f) or right_python.inside(f.absolute().parent) else print(
+        f"FIRST the packages, once: python3 {HERE / 'start.py'} machine setup {f}") or 2
 
 
 if __name__ == "__main__":

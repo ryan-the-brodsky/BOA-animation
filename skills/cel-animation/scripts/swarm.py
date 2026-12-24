@@ -335,7 +335,7 @@ def neck_of(d, look):
     take. What hair, hand or collar hides stays unknown."""
     import skia as sk
     P, j, skin = d["face"]["points"], d["joints"], str(look.get("skin", "")).lower()
-    if not (P.get("chin") and P.get("crown")) or not skin:
+    if not (P.get("chin") and P.get("crown")) or not skin or "paths" not in d:
         return {}
     chin, crown, T = np.array(P["chin"], float), np.array(P["crown"], float), float(d["head"])
     out = {"chin": chin.tolist(), "hair_top": crown.tolist(), "neckline": neckline(look)}
@@ -383,7 +383,7 @@ def neck_of(d, look):
         out["cloth"] = [float(chin[0]), float(y0 + (min(n - 1, y + 3) + z) / k)]
     a, b = at(j["skull on neck"]), at(j["neck"])
     way = (b - a) / max(1e-6, np.linalg.norm(b - a))
-    side, best = np.array([-way[1], way[0]]), None
+    side, cuts = np.array([-way[1], way[0]]), []
     inside = lambda q: 0 <= q[0] < n and 0 <= q[1] < n
     for t in np.linspace(.35, 1.1, 26):
         o = a + (b - a) * t
@@ -399,10 +399,11 @@ def neck_of(d, look):
             ends.append(o + side * w * r)
         if free < .6 * np.linalg.norm(ends[1] - ends[0]):      # jaw, hair or collar lie over it: nobody sees how wide the neck is here
             continue
-        if (best is None or np.linalg.norm(ends[1] - ends[0]) < np.linalg.norm(best[1] - best[0])):
-            best = ends
-    if best and np.linalg.norm(best[1] - best[0]) > 4:
-        l, r = sorted(((e / k + (x0, y0)).tolist() for e in best))
+        cuts.append(ends)
+    bent = np.degrees(np.arctan2(abs(chin[0] - crown[0]), chin[1] - crown[1])) > 15       # the head hides one side of the neck
+    if len(cuts) > 3 and not bent:                                          # the narrowest place, but no corner in which the column runs out
+        cuts.sort(key=lambda e: np.linalg.norm(e[1] - e[0]))
+        l, r = sorted((e / k + (x0, y0)).tolist() for e in cuts[len(cuts) // 4])
         out.update(neck_l=l, neck_r=r)
     return out
 

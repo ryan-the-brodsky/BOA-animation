@@ -15,7 +15,7 @@ import cv2
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE / "gates")]
+sys.path.insert(0, str(HERE))
 import cards, line, material, swarm
 
 bad = 0

@@ -4,11 +4,11 @@
   line.py FILM                         where everything stands: one row for each shot, one letter for each station, and what is open
   line.py round FILM [SHOT ...] [WORDS]    one whole round: the programs measure what is new or changed, small checkers answer one narrow question each, what one of them doubts is asked again, then the orders
   line.py orders FILM                  one page of work for one helper each, for the first station at which a piece is stopped. Give each to a helper of its own with nothing but "Read PAGE and do exactly what it says."
-  line.py gate FILM SHOT ... [station=NAME] [only=GATE]    the programs alone, for these shots: for the drawer, before handing in. Costs nothing
+  line.py gate FILM SHOT ... [station=NAME] [until=NAME] [only=GATE]    the programs alone, for these shots: for the drawer, before handing in. Costs nothing
   line.py done FILM                    may it be handed over? Refuses while a gate is open or a fault stands, and writes what was checked and by whom: FILM/out/line/report.md
   line.py list                         every station and every gate, what it finds and who looks
 
-WORDS   those of cards.py (tokens=300000, light, normal, full, model=, effort=, at_once=), only=GATE,GATE   station=NAME   free: only the programs, no checkers
+WORDS   those of cards.py (tokens=300000, light, normal, full, model=, effort=, at_once=), only=GATE,GATE   station=NAME   until=NAME: up to this station   free: only the programs, no checkers
 Letters  + passed   x fault   ? somebody has to look   o open: new or changed since it was looked at   . not made yet   - left out, with a reason
 A gate that is wrong about one piece: FILM/line.json {"waive": {"GATE KEY": "why, in at least four words"}, "off": {"GATE": "why"}}. Every one of them is printed in the report.
 The stations and gates are assets/stations/*.json; a program gate is gates/NAME.py: look(material, pieces) -> {key: {"weight": 0 to 3, "say": "one sentence", "numbers": {}, "picture": file}}.
@@ -18,7 +18,6 @@ Ends with 0 = everything passed, 1 = something is open, 2 = CANNOT RUN."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()
 import csv
-import importlib
 import json
 import os
 import subprocess
@@ -30,9 +29,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-for p in (HERE, HERE / "gates"):
-    if str(p) not in sys.path:
-        sys.path.insert(0, str(p))
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
 import cards
 import mode
 import swarm
@@ -60,12 +58,14 @@ def table():
 
 
 def words(W):
-    out, rest = {"only": [], "station": None, "free": False}, []
+    out, rest = {"only": [], "station": None, "until": None, "free": False}, []
     for w in W:
         if w.startswith("only="):
             out["only"] += w[5:].split(",")
         elif w.startswith("station="):
             out["station"] = w[8:]
+        elif w.startswith("until="):
+            out["until"] = w[6:]
         elif w == "free":
             out["free"] = True
         else:
@@ -88,7 +88,12 @@ def wanted(M, G, w):
     level, off = MODES.index(mode.of(M.home)[0]) if M.made else 1, own(M)[1]
     if unknown := (set(w["only"]) | set(off)) - set(G):
         raise Wrong(f"there is no gate {', '.join(sorted(unknown))}. line.py list")
-    return {n: g for n, g in G.items() if MODES.index(g.get("from", "sketch")) <= level and n not in off and (not w["only"] or n in w["only"]) and (not w["station"] or g["station"] == w["station"])
+    order = [s["id"] for s in table()[0]]
+    for k in "station", "until":
+        if w[k] and w[k] not in order:
+            raise Wrong(f"there is no station {w[k]}. There are: {', '.join(order)}")
+    near = lambda g: not w["until"] or g["station"] == w["until"] or not g.get("beside") and order.index(g["station"]) < order.index(w["until"])
+    return {n: g for n, g in G.items() if near(g) and MODES.index(g.get("from", "sketch")) <= level and n not in off and (not w["only"] or n in w["only"]) and (not w["station"] or g["station"] == w["station"])
             and (M.made or not g.get("own films only"))}
 
 
@@ -139,7 +144,7 @@ def look(M, name, g, shots=()):
     P, R = pieces(M, g, shots), results(M, name)
     todo = [p for p in P if R.get(p.key, {}).get("print") != p.print and there(M, g, p)]
     if todo:
-        got = importlib.import_module(g.get("run", name).removesuffix(".py").split("/")[-1]).look(M, todo)
+        got = cards.program(g.get("run", name).removesuffix(".py").split("/")[-1]).look(M, todo)
         for p in todo:
             q = got.get(p.key) or {}
             R[p.key] = {"weight": int(q.get("weight", 0)), "say": q.get("say", ""), "numbers": q.get("numbers", {}), "picture": str(q.get("picture") or ""), "back": q.get("back", g["back"]), "print": p.print,
@@ -148,7 +153,7 @@ def look(M, name, g, shots=()):
 
 
 def refresh(M, G):
-    """The quick gates, measured now and kept in the memory: where a film stands is true without a round, and asking leaves nothing in its folder."""
+    """The quick gates, measured now and kept in the memory: where a film stands is true without a round, and asking leaves no result in its folder."""
     for n, g in G.items():
         if g.get("quick"):
             M.__dict__.setdefault("fresh", {})[n] = look(M, n, g)[1]
@@ -259,8 +264,9 @@ def standing(M, S, G):
                 open_.append((n, p.key, "new or changed" if not r or r.get("print") != p.print else r["open"] if isinstance(r["open"], str) else "nobody has looked everywhere yet" if n == "swarm" else "one checker doubts it"))
             else:
                 c = "+?xx"[r["weight"]]
-                if r["weight"]:
-                    faults.append((r["weight"], n, p.key, r))
+            if c not in "-." and r and r.get("print") == p.print and r["weight"]:      # what was found stands, also while somebody still looks at the rest
+                faults.append((r["weight"], n, p.key, r))
+                c = "o" if c == "o" and r["weight"] < 2 else "+?xx"[r["weight"]]
             for s in p.shots:
                 if g["per"] != "film" and rank.index(c) > rank.index(rows[s][g["station"]]):
                     rows[s][g["station"]] = c
@@ -365,7 +371,7 @@ def order(M, S, G, st, unit, u, F, helpers):
                 T.append(f"  {who} {q}" + (f", and {s['ends'][who]} at the end" if s["ends"].get(who) not in (None, q) else ""))
         T += [f"  Before it: shot {before['shot']}, {before['what'] or before['because']}" for _ in [0] if before] + [f"  After it: shot {after['shot']}, {after['what'] or after['because']}" for _ in [0] if after]
     T += ["", "## How"] + [f"{n}. {fill(x)}" for n, x in enumerate(st["do"], 1)]
-    T += ["", "## The gate", f"You are finished when this says that these shots have passed: `{fill('{cel} line gate {film} {shots}')}`. It costs nothing, call it as often as you like. After you, others look who do not know what you intended.",
+    T += ["", "## The gate", f"You are finished when this says that {'the storyboards' if st['id'] == 'plan' else 'these shots'} have passed: `{fill('{cel} line gate {film} station=plan' if st['id'] == 'plan' else '{cel} line gate {film} {shots} until=' + st['id'])}`. It costs nothing, call it as often as you like. After you, others look who do not know what you intended.",
           "Repair the cause, never the gate: no limits, no line.json, no words in \"meant\". Change nothing else in the film. If a fault is wrong or cannot be repaired from here, say so in your report and why.",
           f"You have {st.get('minutes', 45)} minutes. Then hand in the best you have.", "", "## Hand in", fill(st["hand in"])]
     if helpers:
@@ -476,6 +482,8 @@ def main(W):
     if len(W) == 1:
         M = Material(W[0])
         _, faults, open_ = show(M, S, wanted(M, G, words([])[0]))
+        i = min([S.index(s) for w, n, _, r in faults if w > 1 for s in S if s["id"] == (r.get("back") or G[n]["back"])], default=None)
+        print("next: " + (f"{S[i]['title']}. line.py round {W[0]} writes the pages of work" if i is not None else f"line.py round {W[0]}: somebody has to look" if open_ else f"line.py done {W[0]}"))
         return int(bool(faults or open_))
     print(__doc__)
     return 2
