@@ -60,6 +60,7 @@ WHY = {"comes in": "arms that come in", "goes out": "arms that go out", "moves":
 SIZE = {"arm": 700, "hand": 560, "neck": 640, "follow": 560, "points": 800}              # the longest side of a picture for a checker
 EDGE = 44                                                      # white frame with a ruler, for reading points
 MOST = 48                                                      # pictures for one checker; with more it gets careless
+FEW, TOGETHER = 10, 24                                         # people with fewer pictures than this share a page, about so many pictures on it
 USUAL = {"level": "light", "tokens": 300000, "effort": "medium", "model": "sonnet", "neck_effort": "low", "neck_model": "opus", "at_once": 5}
 ROUNDS = {"off": 0, "light": 1, "normal": 2, "full": 3}
 START, SMALL = 49000, 5000                                     # tokens before a checker has looked at anything: a usual helper, the small one of this skill
@@ -700,7 +701,8 @@ def make(d, s):
         return 0
     (d / "cuts").mkdir(exist_ok=True)
     known, groups, hidden, twins, only = len(book), defaultdict(list), [], 0, s.get("only")
-    page_of = lambda b: "follow" if b["kind"] == "follow" else f"{only}s" if only else "necks" if b["kind"] == "neck" else b["person"]       # necks have a stronger reader, so pages of their own; one kind alone: several people share a page
+    shared = {}                                                # people of whom there are only a few pictures share a page: every new checker costs tokens before it has looked at anything
+    page_of = lambda b: "follow" if b["kind"] == "follow" else f"{only}s" if only else "necks" if b["kind"] == "neck" else shared.get(b["person"], b["person"])       # necks have a stronger reader, so pages of their own; one kind alone: several people share a page
     for r in R:
         a, found = J.get((r["picture"], r["person"])), set()
         big = _picture(d, r)
@@ -726,6 +728,10 @@ def make(d, s):
         hidden += [f"{r['person']} {r['picture']} {w}" for w in SIDES if ("arm", w) not in found and not r["why"]]
     # the most doubtful first, then what stands longest; what does not fit into the budget waits
     stands = {(r["person"], r["picture"]): 1e6 if r["why"] in ("comes in", "goes out") else r["stands"] for r in R}      # where an arm comes in or goes out nobody else looks, and it is one small picture
+    few, full = Counter(b["person"] for g in groups for b in groups[g] if b["kind"] in ("arm", "hand")), 0
+    for w, n in few.items():
+        if n < FEW and len(few) > 2:
+            shared[w], full = f"several{1 + (full + n) // TOGETHER}", full + n
     first = sorted((g for g in groups if groups[g]), key=lambda g: (-len(measured(J.get((g[1], g[0])), g[2])), -stands.get((g[0], g[1]), 1)))
     fresh, seen = [], 0.
     for g in first:
