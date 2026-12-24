@@ -724,20 +724,33 @@ def marks(c, D, seed):
                     nib(c, b.put(p[r]), (.7 + .5 * ease(.8, .95, z)) * b.k, seed + 55 + i, None, "ink", (.2, 2.4), 1., 0)
 
 
-def paint_ring(c, D, seed):
-    """The gold ring: on the finger next to the little one, where a cartoon hand has its only finger left for it."""
-    f, b, k = D.f[3], D.b, D.b.k
+def ring_at(D):
+    """The ring on the finger next to the little one: (place on the finger, angles round it, its middle line, half its width), or None where nobody can see it.
+    Two questions, and either may say yes: is the finger free from above, or does the ring look out beside the hand, as on a fist? Each of them alone makes it go on and off while a hand turns."""
+    f = D.f[3]
     i = int(np.abs(f.s - .74 * f.S0[1]).argmin())
-    if not D.free(f.mid[i:i + 1], [f.Z[i] + 2.5], f)[0] or abs(f.deep[i]) > .9:
-        return
+    if abs(f.deep[i]) > .9:                                    # the finger points at us, or straight away
+        return None
     t = np.linspace(-1.5, 1.5, 15)
     r = np.where(t < 0, f.wr[i], f.wl[i]) * 1.10
     up = -np.cos(t) * (f.wl[i] + f.wr[i]) / 2 * (.18 + .8 * f.deep[i] if f.deep[i] > -.2 else .8 * f.deep[i] + .1)
     mid = f.mid[i] + np.outer(np.sin(t) * r, f.left[i]) + np.outer(up, f.t[i])
     w = 1.25 * (1 + .12 * np.cos(t))[:, None] * f.t[i]
-    ok = D.free(mid, np.full(15, f.Z[i] + 3.), f) | (np.abs(t) > 1.2)
-    if ok.mean() < .6:
+    if D.free(f.mid[i:i + 1], [f.Z[i] + 2.5], f)[0] and (D.free(mid, np.full(15, f.Z[i] + 3.), f) | (np.abs(t) > 1.2)).mean() >= .6:
+        return i, t, mid, w
+    root = np.abs(f.where - f.s[i]) < 1.5
+    if root.any() and f.by[D.base.name][root].mean() > .5:     # the back of the hand hides the edge of the finger, so it hides the ring too
+        return None
+    over = np.any([g.has(mid) & (g.depth(mid) > f.Z[i] + (7. if g is f else 4.5)) for g in D.every if g is not D.base], 0)
+    return (i, t, mid, w) if (~over).mean() >= .3 else None    # less than a third: a crumb of gold
+
+
+def paint_ring(c, D, seed):
+    """The gold ring: on the finger next to the little one, where a cartoon hand has its only finger left for it."""
+    f, b, k, at = D.f[3], D.b, D.b.k, ring_at(D)
+    if at is None:
         return
+    i, t, mid, w = at
     band = b.put(np.vstack([mid + w, (mid - w)[::-1]]))
     c.save()
     for g in f.over:

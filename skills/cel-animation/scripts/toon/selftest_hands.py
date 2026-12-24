@@ -82,6 +82,12 @@ def looks(R):
     p = R["points"]                                            # where the finger with the ring does not point at us
     one = lambda side, ring: picture(lambda c: (middle(c, p, side), H.hand(c, p, side, ring=ring)))
     check("a ring is seen on the left hand and never on the right one", (one("L", True) - one("L", False)).any() and not (one("R", True) - one("R", False)).any())
+    shapes, on = rig.load(file=Path(H.__file__).with_name("bench-hands.json.gz")), {}
+    for n in ("relaxed", "fist", "point", "spread"):
+        on[n] = [H.ring_at(H.Drawing(shapes[n].around(d), "L", "skin")) is not None for d in range(0, 360, 10)]
+    seen = {n: sum(v) for n, v in on.items()}
+    check("the ring is seen from nearly every side of an open hand, on a fist wherever its finger looks out beside the back of the hand, and not where the hand covers it",
+          min(seen["relaxed"], seen["spread"]) > 32 and seen["fist"] > 9 and seen["point"] > 12 and not on["fist"][0] and not on["fist"][20], {n: "".join(".o"[q] for q in v) for n, v in on.items()})
     w = H.wrist(R["points"], "R")
     check("wrist() knows an arm that comes at us", w["over"] and w["deep"] and not H.wrist(R["arms down"], "R")["over"] and abs(math.hypot(*w["way"]) - 1) < 1e-6)
 

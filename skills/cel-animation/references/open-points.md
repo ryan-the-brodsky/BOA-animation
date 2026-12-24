@@ -55,7 +55,7 @@ Contents: [hands and arms](#hands-and-arms) · [charts](#charts) · [held things
 
 ## The cartoon look
 
-- A ring goes on and off on a fist that is seen from the back: `paint_ring` in `toon/hands.py` asks for every drawing anew whether the finger is free.
+- A ring can still go off for some pictures while a hand turns, because every drawing is asked alone (`ring_at` in `toon/hands.py`). In one film with 37 shots of a ringed hand it happened 51 times, before 85. A drawing would have to know its neighbours.
 - Sleeves cannot be pushed up.
 
 ## Faces
