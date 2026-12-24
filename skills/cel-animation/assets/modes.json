@@ -1,0 +1,52 @@
+{
+ "note": "What each mode of a film means. Change it here for all films, or in the about.json of one film: \"modes\": {\"high-res\": {\"swarm\": \"normal\"}}. Page: references/modes.md. The names of models get old: write there what your tool calls its strongest and its usual one. A model that is null was never measured: choose one yourself.",
+ "measured": {
+  "how": "One shot of six seconds, one person hangs up a telephone, drawn by seven models. One client judged them without knowing which was which. One shot and one judge are little.",
+  "seconds": 6, "people": 1,
+  "rows": [
+   {"provider": "claude", "model": "opus", "name": "Claude Opus 5.6", "effort": "high", "minutes": 35, "tokens": 296000, "judged": "good"},
+   {"provider": "claude", "model": "opus", "name": "Claude Opus 5.6", "effort": "medium", "minutes": 40, "tokens": 342000, "judged": "good"},
+   {"provider": "claude", "model": "sonnet", "name": "Claude Sonnet 5.6", "effort": "high", "minutes": 39.5, "tokens": 273000, "judged": "good"},
+   {"provider": "gpt", "model": "sol", "name": "GPT 6.2 Sol", "effort": "medium", "minutes": 42, "tokens": 402000, "judged": "good"},
+   {"provider": "claude", "model": "fable", "name": "Claude Fable 5.2", "effort": "high", "minutes": 35, "tokens": 284000, "judged": "a little worse"},
+   {"provider": "gpt", "model": "astra", "name": "GPT 6.3 Astra", "effort": "medium", "minutes": 29, "tokens": 151000, "judged": "a little worse"},
+   {"provider": "gpt", "model": "luna", "name": "GPT 6 Luna", "effort": "medium", "minutes": 2.4, "tokens": 27000, "judged": "failed"}
+  ]
+ },
+ "modes": {
+  "sketch": {
+   "means": "story, cuts, staging, timing, voices: the whole film in grey figures, for approval and ideas",
+   "helpers": {
+    "claude": {"model": "sonnet", "effort": "medium", "note": "a guess: nobody has measured a cheap model for grey films"},
+    "gpt": {"model": "sol", "effort": "low", "note": "a guess, never measured"},
+    "google": {"model": null, "effort": null, "note": "never measured: write your own choice here"}
+   },
+   "swarm": "off", "swarm_before_print": "off", "critics": "off", "wide": 960,
+   "may_change": ["everything"], "locked": [],
+   "checks": ["board.py check", "chart.py check", "night.py check", "night.py alive"]
+  },
+  "normal": {
+   "means": "the usual way of working: everything is drawn, checked and printed",
+   "helpers": {
+    "claude": {"model": "sonnet", "effort": "high", "note": "measured on one shot"},
+    "gpt": {"model": "sol", "effort": "medium", "note": "measured on one shot"},
+    "google": {"model": null, "effort": null, "note": "never measured: write your own choice here"}
+   },
+   "swarm": "light", "swarm_before_print": "normal", "critics": "medium", "wide": 1920,
+   "may_change": ["everything the client has not approved"], "locked": [],
+   "checks": ["board.py check", "chart.py check", "night.py check", "night.py alive", "swarm.py", "filmcheck.py all", "filmstats.py", "reading.py critics"]
+  },
+  "high-res": {
+   "means": "a second pass over an approved film, for a night: better drawings, in a copy beside the film",
+   "helpers": {
+    "claude": {"model": "opus", "effort": "high", "note": "measured on one shot: as good as sonnet, not better"},
+    "gpt": {"model": "sol", "effort": "high", "note": "only effort medium was measured"},
+    "google": {"model": null, "effort": null, "note": "never measured: write your own choice here"}
+   },
+   "swarm": "full", "swarm_before_print": "full", "critics": "large", "wide": 1920,
+   "may_change": ["drawings: people, movements between the same first and last picture, places, things"],
+   "locked": ["cuts", "staging", "timing", "voices", "sound"],
+   "checks": ["night.py check", "night.py alive", "swarm.py", "filmcheck.py all", "filmstats.py", "reading.py critics", "highres.py pair and judge for every shot", "highres.py report"]
+  }
+ }
+}

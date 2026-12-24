@@ -9,7 +9,9 @@
 | Command | One line |
 |---|---|
 | `start.py film FOLDER "Title"`, `where FOLDER` | Begins a film; says what it has and what comes next. It also writes `FOLDER/cel`, the short way to every program here: `FOLDER/cel chart test …`, `cel board check FOLDER`, `cel night sheet FOLDER` |
-| `wait_turn.py PROGRAM ...` | Waits for a free place on the computer, then runs the program. In front of everything that draws or prints when more than one helper is at work |
+| `mode.py FILM [sketch, normal, high-res]` | How good the film must be now: which helpers, how much swarm and critics, how wide the print, what may still change. Table: `assets/modes.json`. Page: `references/modes.md` |
+| `highres.py begin FILM`, `plan`, `pair`, `judge`, `keep`, `report` | A second pass over an approved film, in a copy beside it. Old and new are judged blind, the loser is kept, and checksums prove that the film was not touched. Its test, with the modes and the clock: `selftest_modes.py`, about a minute |
+| `wait_turn.py [--job=SHOT] PROGRAM ...` | Waits for a free place on the computer, then runs the program. In front of everything that draws or prints when more than one helper is at work. With `--job` it says how many of the 45 minutes for a shot are used |
 | `board.py new SCENE FILM`, `check FILE …`, `plan FILE` | The storyboard of a scene: an empty form, the rules of cutting and of continuity, the scene as a text to read aloud. `check FILM` looks at all scenes and counts what the drawings will cost. `systems/1-cut.md`, `systems/2-state.md` |
 | `board.py film FILM` | All storyboards become the table of the film, `film.json`, and are compared with what is really drawn |
 | `chart.py kinds`, `new KIND NAME WHO FILM`, `check FILE`, `sheet FILE` | The timing chart of a movement, or of several in a row (`set_down+24+reach_take`). Hands are sent to things by name (`stage/spots.py`). Limits: `chart-limits.csv`, usual lengths and spacing: `movement-table.csv`. `systems/4-movement.md` |

@@ -39,6 +39,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import mode
 import reading as rd
 
 fc, np = rd.fc, rd.np
@@ -313,7 +314,13 @@ def plan(argv):
         ap.add_argument("--settings")
     o = rd.asked(argv, "reading.py critics plan", "Makes the pictures and says who looks at what, and what it costs. Sends nothing.", more)
     s, path = settings(o.settings)
-    b = "own" if o.views else o.budget or s["budget"]
+    try:
+        m = mode.critics(o.clips[0])                            # the film says how good it must be now: sketch, normal, high-res
+    except mode.Wrong as e:
+        stop(str(e))
+    b = "own" if o.views else o.budget or (m or s["budget"])
+    if b == "off":
+        stop(f"in the mode of this film the critics are off (mode.py FILM). Do you want them all the same? --budget small")
     if b not in s["budgets"]:
         stop(f"there is no budget '{b}' in {path.name}. There are: {', '.join(s['budgets'])}.")
     budget = dict(s["budgets"][b], **({"views": o.views.split(",")} if o.views else {}))

@@ -1234,11 +1234,9 @@ class Film:
                     yield q, a
 
     # ---------------------------------------------------------------- strips
-    def stamp(self, shot, wide):
-        """Changes when anything changes that this shot is made of: its row, its drawings, the machine, a line that runs into it."""
-        h = hashlib.sha256(f"{wide} {self.w} {self.h} {self.fps}".encode())
-        h.update(json.dumps([shot.row, self.marks.get(shot.row["place"]), shot.start % 2], sort_keys=True).encode())
-        files = set(Path(__file__).parent.glob("*.py"))
+    def files(self, shot):
+        """Every file whose drawings are seen in this shot, from the film and from the kit."""
+        files = set()
         for kind, name in [("places", shot.row["place"])] + [("people", q.get("drawing", q["who"])) for q in shot.people_rows if "take" not in q] + [("things", q["thing"]) for q in shot.thing_rows]:
             f = find(self.home, kind, name) or next((p for p in [self.home / kind / f"{name}.json"] if p.exists()), None)
             if f:
@@ -1248,6 +1246,13 @@ class Film:
         for q in shot.people_rows:
             if "take" in q:
                 files |= {takes.file_of(self.home, q["take"]), *KIT.glob("*.py")}
+        return files
+
+    def stamp(self, shot, wide):
+        """Changes when anything changes that this shot is made of: its row, its drawings, the machine, a line that runs into it."""
+        h = hashlib.sha256(f"{wide} {self.w} {self.h} {self.fps}".encode())
+        h.update(json.dumps([shot.row, self.marks.get(shot.row["place"]), shot.start % 2], sort_keys=True).encode())
+        files = set(Path(__file__).parent.glob("*.py")) | self.files(shot)
         for f in sorted(f for f in files if f.exists()):
             h.update(f.name.encode() + f.read_bytes())
         for q, a in self.lines_in(shot):

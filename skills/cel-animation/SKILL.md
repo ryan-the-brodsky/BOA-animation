@@ -31,7 +31,7 @@ One page each. Read it when you get there.
 
 ## A new film, from an empty folder
 
-FILM is your folder, for example `film`. All programs lie in `scripts/` of this skill. Step 0 puts a short way to them into your folder: where a page says `chart.py make X`, type `FILM/cel chart make X`. It finds the right Python. What every file looks like: `assets/example-film`. **Copy its form, not its standard:** too little moves in it.
+FILM is your folder, for example `film`. All programs lie in `scripts/` of this skill. Step 0 puts a short way to them into your folder: where a page says `chart.py make X`, type `FILM/cel chart make X`. What every file looks like: `assets/example-film`. **Copy its form, not its standard:** too little moves in it.
 
 **How much is drawn.** Every movement from beginning to end: 12 new drawings a second for whoever moves, and after the fastest moment a new one at least every second picture for 16 pictures. Over the whole picture 16 to 20 a second, as in the studios: something is always alive somewhere. With 12 our client said "not fluid". Nothing moves for at most 15 % of the film. So plan, for 6 seconds of talk, one movement that counts and one to three small ones, and in every wide picture something with its own cause: wind, water, traffic, light. `scripts/filmstats.py` measures it.
 
@@ -50,7 +50,7 @@ FILM is your folder, for example `film`. All programs lie in `scripts/` of this 
 
 `start.py where FILM` tells what comes next. After every change of a storyboard run `board.py film FILM` again. Never edit `film.json` by hand.
 
-**A film of five minutes:** 6 to 10 scenes, 45 to 70 shots, 20 to 30 set-ups, 40 to 80 movements with a chart, half of them small. Do step 5 for ALL scenes before you draw one of them well. If time gets short, make a shorter film; never hurry a movement. Let `make` run in the background while you write the next chart. Finished drawings are kept.
+**A film of five minutes:** 6 to 10 scenes, 45 to 70 shots, 20 to 30 set-ups, 40 to 80 movements with a chart, half of them small. If time gets short, make a shorter film; never hurry a movement. Let `make` run in the background while you write the next chart. Finished drawings are kept.
 
 **Time, honestly.** A stranger with this skill made 30 seconds (six shots, 183 drawings) alone in 81 minutes. A drawing in ink takes 3 to 4 seconds on a free computer. Five minutes are 1,500 to 2,500 drawings: two to four hours of computing and, with four or five helpers, about a day (calculated, not tried).
 
@@ -75,16 +75,17 @@ FILM is your folder, for example `film`. All programs lie in `scripts/` of this 
 4. **Another picture or no cut.** Never cut because a shot is long or a movement is hard.
 5. **A row of poses, never one drawing on its way.** Trunk, preparation, breakdown, tail.
 6. **One place for one truth.** Colours in the cast file, times in the chart, states in the storyboard. Nothing is typed twice.
-7. **A stranger decides.** The maker no longer sees it. Every arm, hand, neck goes through `scripts/swarm.py`, after every redraw (`references/joint-swarm.md`). Say what nobody has checked, watched or heard.
+7. **A stranger decides.** The maker no longer sees it. Every arm, hand, neck goes through `scripts/swarm.py`, after every redraw (`references/joint-swarm.md`).
 
 ## Ask the client only this
 
-Length, deadline, whose voices, whether paid services are allowed, how much of their allowance the swarm may use (it tells the price first), what they dislike in animation, which existing drawings are the standard. Decide everything else, and say so. Show the grey film early.
+Length, deadline, whose voices, whether paid services are allowed, how much of their allowance the swarm may use (it tells the price first), what they dislike in animation, which existing drawings are the standard. Decide everything else, and say so.
 
 ## Other jobs
 
 | The job | Open |
 |---|---|
+| Only a grey draft, or a finished film made better overnight, without touching it | `cel mode FILM`, `cel highres`, `references/modes.md` |
 | Somebody's animation to check: "is this all right?" | `scripts/filmcheck.py all FILE OUT`, `references/checking.md` |
 | A finished film to improve, extend, match | `references/remake.md` |
 | "It should look like that series" | `references/look-study.md`, `references/look.md` |
@@ -106,7 +107,7 @@ All commands: `scripts/README.md`. Texts to hand out to helpers: `assets/templat
 
 ## Working with helpers
 
-Give out links of the chain, not scenes: one helper boards, one paints places, one makes charts. All work on the same FILM folder, each on their own files, and everything that draws or prints goes through the queue, `scripts/wait_turn.py`. A brief is one page: the shot, the page of the system, the files, and "look at the strip, large, before you hand it in". A reader never sees the brief.
+Give out links of the chain, not scenes: one helper boards, one paints places, one makes charts. All work on the same FILM folder, each on their own files, and everything that draws or prints goes through the queue, `scripts/wait_turn.py`; `--job=SHOT` is their clock, 45 minutes a shot. A brief is one page: the shot, the page of the system, the files, and "look at the strip, large, before you hand it in". A reader never sees the brief.
 
 ## If something does not work
 

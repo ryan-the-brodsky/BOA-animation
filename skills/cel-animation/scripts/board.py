@@ -339,7 +339,7 @@ def one_after_the_other(r):
     return out
 
 
-HELPERS = ('checkers', 'mode')      # settings in about.json for those who work on the film. The film machine does not know them
+HELPERS = ('checkers', 'mode', 'modes', 'approved')      # settings in about.json for those who work on the film. The film machine does not know them
 
 
 def film(home):

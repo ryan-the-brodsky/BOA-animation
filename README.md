@@ -88,6 +88,8 @@ The table was measured with arms and hands. The necks came later, have a stronge
 "checkers": {"level": "light", "tokens": 300000, "effort": "medium", "model": "sonnet", "neck_effort": "low", "neck_model": "opus", "at_once": 5}
 ```
 
+Three modes set this and more with one word: `sketch` for a grey draft with voices, `normal`, and `high-res` for a second pass over an approved film, overnight and in a copy, so that the finished film is never drawn over. [references/modes.md](skills/cel-animation/references/modes.md) has the measured times.
+
 ## What it cannot do
 
 - Two people who hold each other, animals and crowds have to be drawn by hand in code.
@@ -99,7 +101,7 @@ The table was measured with arms and hands. The necks came later, have a stronge
 
 Everything is in `skills/cel-animation`: `SKILL.md` is the front page for the agent, `systems/` the seven pages it works by, `references/` what it reads when needed, `scripts/` the programs, `assets/` examples and forms. [scripts/README.md](skills/cel-animation/scripts/README.md) explains every command. `evals/` holds five tests of the whole skill.
 
-After a change, run `selftest.py`, `selftest_boards.py` and `selftest_night.py` in `scripts/`. Every push reaches people with their next update. A new kind of fault should become a test in one of the seven systems, not another entry in a list.
+After a change, run `selftest.py`, `selftest_boards.py`, `selftest_night.py` and `selftest_modes.py` in `scripts/`. Every push reaches people with their next update. A new kind of fault should become a test in one of the seven systems, not another entry in a list.
 
 ## Whose work is in it
 

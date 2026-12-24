@@ -9,7 +9,7 @@
 Any Python 3 can run this file."""
 import json, os, shutil, subprocess, sys
 from pathlib import Path
-import right_python
+import mode, right_python
 
 HERE = Path(__file__).resolve().parent
 CEL = """#!/bin/sh
@@ -31,7 +31,7 @@ name=${1:-help}
 file="$skill/$name.py"
 for place in night stage places; do [ -f "$file" ] || file="$skill/$place/$name.py"; done
 if [ ! -f "$file" ]; then
-  echo "cel PROGRAM ...: board, chart, night, swarm, start, movement, filmcheck, natural, faults, places, soundkit, wait_turn ... (all: $skill/README.md)"
+  echo "cel PROGRAM ...: board, chart, night, swarm, start, mode, highres, movement, filmcheck, natural, faults, places, soundkit, wait_turn ... (all: $skill/README.md)"
   exit 2
 fi
 exec "$python" -B "$file" "$@"
@@ -118,7 +118,7 @@ def film(folder, title):
         return 1
     for name in FOLDERS:
         (f / name).mkdir(parents=True, exist_ok=True)
-    (f / "about.json").write_text(json.dumps({"title": title, "voices": {}, "rooms": {}, "beds": [], "checkers": CHECKERS}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    (f / "about.json").write_text(json.dumps({"title": title, "voices": {}, "rooms": {}, "beds": [], "mode": "normal", "checkers": CHECKERS}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     done = subprocess.run([sys.executable, str(HERE / "board.py"), "new", "1-first", str(f)], capture_output=True, text=True)
     print((done.stdout + done.stderr).strip())
     (f / "cel").write_text(CEL % (HERE, sys.executable, os.environ.get("PYTHONPATH", "")), encoding="utf-8")
@@ -153,6 +153,10 @@ def where(folder):
             ordered |= {p["take"] for p in s.get("people", []) if p.get("take")}
     movie = sorted((f / "out").glob("*.mp4")) if (f / "out").exists() else []
     print(f"people    {', '.join(cast) or '-'}\nboards    {', '.join(boards) or '-'}\nplaces    {', '.join(places) or '-'}\ncharts    {', '.join(charts) or '-'}")
+    try:
+        print(f"mode      {mode.of(f)[0]}   (mode.py {folder} says what that means)")
+    except mode.Wrong as e:
+        print(f"mode      LOOK: {e}")
     steps = [
         (not cast, "write cast/NAME.json for each person and look at a sheet of them (systems/3-body.md)"),
         (not boards, "write the storyboard: board.py new NAME FILM (systems/1-cut.md, 2-state.md)"),

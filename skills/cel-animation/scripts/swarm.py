@@ -46,6 +46,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+import mode
+
 HERE = Path(__file__).resolve().parent
 FORM = json.loads((HERE.parent / "assets" / "swarm-form.json").read_text(encoding="utf-8"))["pages"]
 SIDES, JOINTS, KINDS = ("right", "left"), ("shoulder", "elbow", "wrist", "tips"), ("arm", "hand", "neck")
@@ -96,7 +98,13 @@ def settings(d, words):
     out = dict(USUAL)
     for p in (d, *d.parents):
         if (p / "about.json").exists():
-            out.update((read(p / "about.json") or {}).get("checkers", {}))
+            a = read(p / "about.json") or {}
+            if "mode" in a:                                    # sketch, normal, high-res: each has its level. What stands under "checkers" is stronger
+                try:
+                    out["level"] = mode.of(p)[1]["swarm"]
+                except mode.Wrong as e:
+                    raise Wrong(e) from None
+            out.update(a.get("checkers", {}))
             break
     rest = []
     for w in words:

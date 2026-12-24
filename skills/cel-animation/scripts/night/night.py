@@ -16,8 +16,8 @@ FILM is a folder with film.json and the folders people, places, things, sounds. 
   printing   night.py print FILM [03 ...]          every shot that has changed, then the film. With numbers: only these shots
              night.py join  FILM                   the strips and the sound once more, for example after a new recording
 
-  --wide 960     width of the picture. Usual: 1920 for frame and print, 960 for clip
-  --out FILE     where a sheet or a frame goes. Usual: FILM/out
+  --wide 960     width of the picture. Usual: 1920 for frame and print (960 for print if the mode of the film is sketch), 960 for clip
+  --out FILE     where a sheet or a frame goes. Usual: FILM/out. With clip: the folder for the clip
   --again        print also what has not changed
 
 The first word of an answer: OK (ends with 0), LOOK (somebody has to look, ends with 1), CANNOT RUN (ends with 2)."""
@@ -37,6 +37,7 @@ try:
     from night import checks, film, gate, sound
     from night.drawing import font, surface
     from night.effects import paint
+    import mode
 except ImportError as e:
     raise SystemExit(print(f"CANNOT RUN: {e}. Needed: pip install numpy skia-python, and ffmpeg.") or 2)
 
@@ -96,6 +97,14 @@ def frame(F, a):
     print(f"OK {save(s.picture(a.frame, (a.wide or F.w) / F.w), a.out or F.out / f'{s.name}_{a.frame:03d}.png')}")
 
 
+def usual_width(F):
+    """The width of the frame, or less if the mode of the film says so (about.json, "mode": "sketch")."""
+    try:
+        return mode.wide(F.home, F.w)
+    except mode.Wrong as e:
+        raise film.Wrong(e) from None
+
+
 def printing(F, a, shots, wide, join):
     t, done = time.time(), 0
     for i, s in enumerate(shots):
@@ -112,12 +121,14 @@ def printing(F, a, shots, wide, join):
 
 
 def clip(F, a):
+    if a.out:                                                  # strips and film go there, and nothing is written into the film folder
+        F.out = Path(a.out).resolve()
     i, j = (F.shots.index(F.shot(n)) for n in (a.shot, a.last or a.shot))
     printing(F, a, F.shots[min(i, j):max(i, j) + 1], a.wide or 960, True)
 
 
 def print_(F, a):
-    printing(F, a, [F.shot(n) for n in a.shot] or F.shots, a.wide or F.w, not a.shot)
+    printing(F, a, [F.shot(n) for n in a.shot] or F.shots, a.wide or usual_width(F), not a.shot)
     if not a.shot:
         found, _ = checks.check(F)
         print(f"   the checks have {len(found)} questions: night.py check {a.film}" if found else "   the checks have no question")
@@ -286,7 +297,7 @@ def main():
             gate.answer(F.home, a.name, a.command == "yes", getattr(a, "why", ""))
             print(f"OK {a.name}: {a.command}")
         elif a.command == "join":
-            print(f"OK {F.join(a.wide or F.w)}")
+            print(f"OK {F.join(a.wide or usual_width(F))}")
         else:
             return dict(sheet=sheet, frame=frame, clip=clip, print=print_, check=check, alive=alive, moves=moves, faces=faces, gate=lambda F, a: faces(F, a, True))[a.command](F, a) or 0
     except ValueError as e:                                    # said in plain words by the machine
