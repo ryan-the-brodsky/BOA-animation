@@ -50,7 +50,7 @@ def take(what='the stage', again=False):
             if f: break
             if n != said and time.time() - last > 60:                 # at once, then whenever the number has changed, but not more than once a minute
                 print((f'{n} before me' if n else 'next in line') + (', waiting for ' + what if said is None else ''), flush=True); said = n; last = time.time()
-            time.sleep(.2)
+            time.sleep(min(2., .2 + .05 * n))                         # every look asks for each ticket whether its program is alive: fifty who wait look less often than the next in line
     finally: mine.unlink(missing_ok=True)
     for s in seats:
         if s is not f: s.close()
