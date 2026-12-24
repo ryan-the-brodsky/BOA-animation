@@ -178,7 +178,7 @@ quiet(line.verdict, h, [str(work / "v.csv")])
 ok("several at once: small is only a remark, yes stays", names() == {("zcolour", b): 1, ("zshape", a): 2}, names())
 ok("an order without a fault is thrown away", not any(f"zcolour {b}]" in t for t in O().values()) and any(f"zshape {a}]" in t for t in O().values()), O().keys())
 n = len(cards.verdicts(h))
-for q in (["zcolour", few[5], "no"], ["zcolour", b, "perhaps"], ["znothing", b, "no"]):
+for q in (["zcolour", few[5], "no"], ["zcolour", b, "perhaps"], ["znothing", b, "no"], [str(work / "nowhere.csv")]):
     try:
         quiet(line.verdict, h, q); said = "nothing"
     except line.Wrong as e:
@@ -186,6 +186,12 @@ for q in (["zcolour", few[5], "no"], ["zcolour", b, "perhaps"], ["znothing", b, 
     ok(f"refused: {' '.join(q)}", not said and len(cards.verdicts(h)) == n)
 quiet(line.done, h)
 ok("the report says what was turned down, and why", "it is a lamp" in (h / "out/line/report.md").read_text(encoding="utf-8"))
+
+h1 = film("remark", "small")
+red.add(("zcolour", few[0])), judge.update({few[0]: "E"})      # nobody can tell: a remark
+quiet(line.round_, h1, [])
+code, _ = quiet(line.done, h1)
+ok("only a remark is left: the report says finished, as the command does", code == 0 and "NOT finished" not in (h1 / "out/line/report.md").read_text(encoding="utf-8"), code)
 
 print("A picture that was cleaned away")
 h2, keep = film("lost", "small"), dict(judge)

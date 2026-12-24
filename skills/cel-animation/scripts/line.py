@@ -654,7 +654,7 @@ def done(home):
     G = wanted(M, G, words([])[0])
     rows, faults, open_ = show(M, S, G)
     waive, off = own(M)
-    T = [f"# What was checked: {M.about.get('title', M.home.name)}", "", f"{len(rows)} shots. {'Everything has passed.' if not faults and not open_ else 'NOT finished: ' + str(sum(q[0] > 1 for q in faults)) + ' faults, ' + str(len(open_)) + ' pieces open.'}", "",
+    T = [f"# What was checked: {M.about.get('title', M.home.name)}", "", f"{len(rows)} shots. {'Everything has passed' + (f', {len(faults)} remarks are left.' if faults else '.') if not open_ and all(q[0] < 2 for q in faults) else 'NOT finished: ' + str(sum(q[0] > 1 for q in faults)) + ' faults, ' + str(len(open_)) + ' pieces open.'}", "",
          "| Station | Gate | What it finds | Who looked | Pieces | Faults now |", "|---|---|---|---|---|---|"]
     for n, g in G.items():
         R = heard(M, n, g)
@@ -684,8 +684,11 @@ def verdict(home, W):
     M = Material(home)
     G, rows = table()[1], [dict(zip(("gate", "key", "verdict", "why"), W))]
     if len(W) == 1:
-        with open(W[0], encoding="utf-8-sig", newline="") as h:
-            rows = list(csv.DictReader(h))
+        try:
+            with open(W[0], encoding="utf-8-sig", newline="") as h:
+                rows = list(csv.DictReader(h))
+        except (OSError, UnicodeDecodeError) as e:
+            raise Wrong(f"{W[0]} cannot be read as a table in UTF-8: {e}") from None
         if not rows or not {"gate", "key", "verdict"} <= set(rows[0]):
             raise Wrong(f"{W[0]} needs the columns gate,key,verdict,why and at least one row")
     new = []
