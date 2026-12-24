@@ -63,8 +63,9 @@ def cast(who):
 
 
 def is_by(person):
-    """Is this person of a take (people/NAME in it) drawn by somebody else?"""
-    return bool(person["drawings"]) and "rig" in person["drawings"][0]
+    """Is this person of a take (people/NAME in it) drawn by somebody else? {}: somebody without a take, whom a file of the film draws picture by picture."""
+    D = person.get("drawings")
+    return bool(D) and "rig" in D[0]
 
 
 def big(person):
