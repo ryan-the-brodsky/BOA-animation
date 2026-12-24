@@ -88,7 +88,7 @@ def wanted(M, G, w):
     if unknown := (set(w["only"]) | set(off)) - set(G):
         raise Wrong(f"there is no gate {', '.join(sorted(unknown))}. line.py list")
     return {n: g for n, g in G.items() if MODES.index(g.get("from", "sketch")) <= level and n not in off and (not w["only"] or n in w["only"]) and (not w["station"] or g["station"] == w["station"])
-            and (M.made or not g.get("own films only"))}
+            and not g.get("foreign films only" if M.made else "own films only")}
 
 
 def there(M, g, p):

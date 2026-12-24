@@ -14,7 +14,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE / "gates")]
-import busy, deed, jump, moving, path, pops, row, swing
+import busy, deed, jump, moving, path, pops, pushed, row, swing, whatisthis
 from material import Material
 
 FILM, bad = HERE.parent / "assets" / "example-film", 0
@@ -175,6 +175,46 @@ shutil.copy(next((FILM / "out").glob("*.mp4")), other / "film.mp4")
 O = Material(other)
 F = pops.cards(O, O.pieces("shot"), d)
 ok("pops: cards for a film of which there is only the file", len({c["shot"] for c in F}) == len(O.shots()) and all(Path(c["file"]).exists() for c in F), F)
+T = json.loads((FILM / "film.json").read_text())
+next(q for q in T["shots"] if q["shot"] == "104")["effects"] = [{"effect": "fire", "at": [1900, 1800], "size": 2.5}, {"effect": "smoke", "at": [90000, 1700]}]
+(film / "film.json").write_text(json.dumps(T))
+M = Material(film)
+E = whatisthis.cards(M, M.pieces("shot"), d)
+ok("whatisthis: the fire has a card and the program knows that it is one, the smoke outside of the picture has none", [(c["key"], c["choices"]["what"][c["right"]["what"]]) for c in E] == [("104-fire1", "fire, smoke, dust or steam")], [c["key"] for c in E])
+F = whatisthis.cards(O, O.pieces("shot"), d)
+ok("whatisthis: any film, every shot, and nobody claims to know the answer", len(F) == len(O.shots()) and not any(c["right"] for c in F))
+print("pushed")
+import cv2
+
+
+def film_of(name, n, place):
+    """A film of one shot in which one still drawing goes where place(f) says: shift, turn, size."""
+    v = cv2.VideoCapture(str(other / "film.mp4"))
+    v.set(cv2.CAP_PROP_POS_FRAMES, 60)
+    a = v.read()[1]
+    h, w = a.shape[:2]
+    m, ground = np.zeros((h, w), np.uint8), a[:, ::-1]
+    m[int(.12 * h):int(.9 * h), int(.62 * w):int(.76 * w)] = 255          # the man at the stop, laid over the same street in a mirror
+    home = work / name
+    home.mkdir()
+    out = cv2.VideoWriter(str(home / "film.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), 24, (w, h))
+    for f in range(n):
+        x, turn, size = place(f // 2 * 2)
+        T = cv2.getRotationMatrix2D((.7 * w, .5 * h), turn, size)
+        T[0, 2] += x * w
+        k = cv2.warpAffine(m, T, (w, h))[..., None] / 255.
+        out.write((cv2.warpAffine(a, T, (w, h)) * k + ground * (1 - k)).astype(np.uint8))
+    out.release()
+    (home / "about.json").write_text(json.dumps({"title": name, "movie": "film.mp4"}))
+    (home / "shots.csv").write_text(f"shot,first,stop,scene,who,says,what\n001,0,{n},,,,\n")
+    return Material(home)
+
+
+ok("the example film passes", not any(r["weight"] for r in pushed.look(O, O.pieces("shot")).values()))
+for name, way in ("shaken to and fro", lambda f: (.09 * (-1) ** (f // 4) * .93 ** (f // 4), 0, 1)), ("pushed across", lambda f: (.014 * f - .55, 0, 1)), ("turned and enlarged", lambda f: (.013 * f - .5, 3 * f - 40, .8 + f / 120)):
+    N = film_of(name.split()[0], 44, way)
+    r = pushed.look(N, N.pieces("shot"))
+    ok(f"one drawing that is {name}", r and r["001"]["weight"] == 2, r)
 shutil.rmtree(work)
 print("ALL GOOD" if not bad else f"{bad} BAD")
 sys.exit(bool(bad))
