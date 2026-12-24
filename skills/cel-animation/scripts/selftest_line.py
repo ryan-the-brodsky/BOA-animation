@@ -142,6 +142,7 @@ line.round_(film, [])
 stopped = {s for s in ("101", "102", "103", "104") if "ann-turns" in material.Material(film).shot(s)["takes"].values()}
 ok("nobody is asked about a shot that a program has stopped", not any(k.split("-")[0] in stopped for k, _ in asked), asked)
 ok("the end refuses while a fault stands", line.done(film) == 1)
+ok("a remark of the client is kept, and the report asks which gate finds it now", line.missed(film, "101", "her arm comes from nowhere") == 0 and line.done(film) == 1 and "NO GATE FINDS IT YET" in (film / "out/line/report.md").read_text())
 print("ALL GOOD" if not bad else f"{bad} BAD")
 shutil.rmtree(work)
 sys.exit(bool(bad))

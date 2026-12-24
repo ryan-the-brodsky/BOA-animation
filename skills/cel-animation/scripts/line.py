@@ -6,6 +6,7 @@
   line.py orders FILM                  one page of work for one helper each, for the first station at which a piece is stopped. Give each to a helper of its own with nothing but "Read PAGE and do exactly what it says."
   line.py gate FILM SHOT ... [station=NAME] [only=GATE]    the programs alone, for these shots: for the drawer, before handing in. Costs nothing
   line.py done FILM                    may it be handed over? Refuses while a gate is open or a fault stands, and writes what was checked and by whom: FILM/out/line/report.md
+  line.py missed FILM SHOT "WORDS"     the client found something that no gate had named: what did each gate say about this shot? Keeps the words, so that a gate can be made of them (references/line.md)
   line.py list                         every station and every gate, what it finds and who looks
 
 WORDS   those of cards.py (tokens=300000, light, normal, full, model=, effort=, at_once=), only=GATE,GATE   station=NAME   free: only the programs, no checkers
@@ -357,12 +358,40 @@ def done(home):
         T.append(f"| {g['station']} | {n} | {g['finds']} | {next((r['by'] for r in R.values()), 'nobody')} | {len(R)} | {sum(r['weight'] > 1 for r in R.values())} |")
     T += ["", "## Let through by hand"] + ([f"- {k}: {v}" for k, v in {**waive, **off}.items()] or ["- nothing"])
     T += ["", "## Still standing"] + ([f"- {n} {k}: {r['say']}" for w, n, k, r in faults] or ["- nothing"])
+    if (M.home / "missed.csv").exists():
+        with open(M.home / "missed.csv", encoding="utf-8", newline="") as h:
+            T += ["", "## What the client had to find"] + [f"- {r['shot']}: \"{r['said']}\". " + (f"Now found by: {r['which gate finds it now']}" if r["which gate finds it now"].strip() else "NO GATE FINDS IT YET") for r in csv.DictReader(h)]
     if (M.out / "rounds.csv").exists():
         T += ["", "## The rounds", "", *(f"    {x}" for x in (M.out / "rounds.csv").read_text(encoding="utf-8").splitlines())]
     (M.out / "report.md").write_text("\n".join(T) + "\n", encoding="utf-8")
     stop = bool(open_) or any(q[0] > 1 for q in faults)
     print(f"{'LOOK: not finished' if stop else 'OK: every gate has passed'}. {M.out / 'report.md'}")
     return int(stop)
+
+
+def missed(home, shot, said):
+    """A remark of the client is a hole in the line. What had looked at this shot, and at which cards?"""
+    M = Material(home)
+    s, (S, G) = M.shot(shot), table()
+    print(f'Shot {shot} ({s["what"] or s["because"] or s["scene"]}). The client: "{said}"\nWhat the line had said about it:')
+    looked = 0
+    for n, g in wanted(M, G, words([])[0]).items():
+        for k, r in results(M, n).items():
+            if shot in r.get("shots", ()):
+                looked += 1
+                print(f"  {'+?xx'[r['weight']]} {g['station']}/{n} {k}: {r['say'] or 'nothing'}" + (f"   {r['picture']}" if r.get("picture") else ""))
+        for c in (read(M.out / "ask" / "book.json", {}).get(n, {}) if g["kind"] == "narrow" else {}).values():
+            if c["shot"] == shot and c["seen"]:
+                print(f"      a checker saw \"{c['seen'][0]['sees']}\" on {c['file']}")
+    f = M.home / "missed.csv"
+    new = not f.exists()
+    with open(f, "a", encoding="utf-8", newline="") as h:
+        c = csv.writer(h)
+        if new:
+            c.writerow(["when", "shot", "said", "print of the shot", "gates that had looked", "which gate finds it now"])
+        c.writerow([time.strftime("%Y-%m-%d %H:%M"), shot, said, next(p.print for p in M.pieces("shot", [shot])), looked, ""])
+    print(f"Kept in {f}. Repair the shot. Then close the hole: references/line.md, \"When the client finds something\". The last column says which gate finds it now; an empty one is work")
+    return 0
 
 
 def names():
@@ -395,6 +424,8 @@ def main(W):
         return gate(W[1], W[2:])
     if W[0] == "done" and len(W) == 2:
         return done(W[1])
+    if W[0] == "missed" and len(W) == 4:
+        return missed(*W[1:])
     S, G = table()
     if W[0] == "orders" and len(W) == 2:
         M = Material(W[1])
