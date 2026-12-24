@@ -54,6 +54,7 @@ def floor(clean, home):
     q = said(True, ("ann", 1905, 1), ("ben", 1905, 2)); ok("found: somebody far away with the feet of somebody near", len(q) == 1 and "ben stands" in q[0] and "lower" in q[0], q)
     for how in ("sits", "kneels", "stands on the stairs", "flies"): ok(f"who {how} is not asked", not said(True, ("ann", 1905, 1), ("ben", 1205, 1), ben=how), said(True, ("ann", 1905, 1), ("ben", 1205, 1), ben=how))
     ok("who stands on the floor is asked", len(said(True, ("ann", 1905, 1), ("ben", 1205, 1), ben="stands on the floor")) == 1)
+    ok("a hand that comes in from below: nobody asks where its owner stands", not said(True, ("ann", 1905, 1), ("ben", 4300, 1)) and len(said(True, ("ann", 1905, 1), ("ben", 3000, 1))) == 1, (said(True, ("ann", 1905, 1), ("ben", 4300, 1)), said(True, ("ann", 1905, 1), ("ben", 3000, 1))))
 
 
 def boards(folder):

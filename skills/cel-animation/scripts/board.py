@@ -129,6 +129,14 @@ def on_the_floor(row, states):
     return 'stand' in how and (' on ' not in how or 'floor' in how or 'ground' in how)
 
 
+def head_seen(home, setup, shot, row, k):
+    """Is the head of this person in the picture? Of a hand that comes in from below nobody can say on which floor its owner stands. k: a grown-up's head at that place, in points of the painting."""
+    f = Path(home) / 'cast' / f"{row['who']}.json"; body = load(f).get('body') if f.is_file() else None
+    crown = row['stands'][1] - float((body or {}).get('height') or 1.7) / HEAD * k
+    cams = [c for c in (setup.get('camera'), seen_by(setup, shot)) if isinstance(c, list)]
+    return not cams or any(abs(row['stands'][0] - c[0]) < c[2] / 2 + k and crown < c[1] + c[2] * 9 / 32 for c in cams)
+
+
 def floors(home, setup, shot, states):
     """Who stands on the same floor and is about as tall has the eyes at the height of the camera, near or far. So for everybody (feet - horizon) / head is the same number: the height of the camera in heads.
     [(who, metres higher than the others, times too tall, how many stand there)]"""
@@ -144,7 +152,7 @@ def floors(home, setup, shot, states):
     size, cam = {}, setup.get('camera')
     for q in rows:
         k = q.get('size') or (high / float(q.get('away', 1)) if high else setup['heads'].get(q['who'], 0) * cam[2] * 9 / 16 if isinstance(cam, list) else 0)
-        if k: size[q['who']] = k
+        if k and head_seen(home, setup, shot, q, k): size[q['who']] = k
     feet_at = {q['who']: q['stands'][1] for q in rows if q['who'] in size}; who = sorted(size, key=size.get)
     if len(who) < 2: return []
     middle = lambda v: sorted(v)[len(v) // 2] if len(v) % 2 else sum(sorted(v)[len(v) // 2 - 1:len(v) // 2 + 1]) / 2
