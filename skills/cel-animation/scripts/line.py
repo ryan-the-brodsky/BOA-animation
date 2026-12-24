@@ -174,6 +174,9 @@ def questions(M, G, shots, W):
             q["open"] += r["ok"] is None
             if r["weight"] >= max(1, q["weight"]):
                 q.update(weight=r["weight"], picture=r["picture"], say=r["say"] if r["weight"] > q["weight"] else f"{q['say']}; {r['say']}"[:600])
+        for k, x in ((read(cards.folder(M.home) / "none.json") or {}).get(n) or {}).items():      # nobody is in the picture, or nothing that this question is about
+            if k in prints[n] and k not in R and prints[n][k].print == x:
+                R[k] = {"weight": 0, "say": "", "picture": "", "numbers": {}, "cards": 0, "open": 0, "print": x, "shots": prints[n][k].shots, "back": G[n]["back"], "by": "nobody: nothing to ask here"}
         write(M.out / "gates" / f"{n}.json", {**{k: v for k, v in results(M, n).items() if k in prints[n]}, **R}, indent=0)
 
 
