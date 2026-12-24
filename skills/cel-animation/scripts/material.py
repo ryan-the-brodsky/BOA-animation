@@ -57,6 +57,13 @@ def write(f, what, **how):
     new.replace(f)
 
 
+def write_numbers(f, save, /, *what, **named):
+    """The same for numbers. save: np.save or np.savez_compressed. Whoever reads meanwhile gets the old file or the new one, never half of one."""
+    new = f.with_name(f"{f.stem}.{os.getpid()}.new{f.suffix}")  # numpy hangs its own ending on a name that has another one
+    save(new, *what, **named)
+    new.replace(f)
+
+
 def sha(*what):
     h = hashlib.sha256()
     for w in what:
@@ -169,7 +176,7 @@ class Material:
             if not table.exists():
                 edges = [0, *(i for i, _ in filmcheck.find_cuts(list(small))), len(small)]
                 table.write_text("shot,first,stop,scene,who,says,what\n" + "".join(f"{k:03d},{a},{b},,,,\n" for k, (a, b) in enumerate(zip(edges, edges[1:]), 1)), encoding="utf-8")
-            np.save(self.out / "movie.npy", grey(small) if small.ndim > 2 else small)
+            write_numbers(self.out / "movie.npy", np.save, grey(small) if small.ndim > 2 else small)
             kept = {"stamp": stamp, "n": len(small), "pieces": pieces if sum(n for *_, n in pieces) == len(small) else []}
             write(self.out / "movie.json", kept)
         small, prints, rows, new = np.load(self.out / "movie.npy"), read(self.out / "prints.json") or {}, [], False
@@ -190,7 +197,7 @@ class Material:
                                  for x in g("says").split("|") if ":" in x], begins={}, ends={}, print=old["id"]))
         if new:
             write(self.out / "prints.json", prints)
-            np.savez_compressed(self.out / "prints.npz", **known)
+            write_numbers(self.out / "prints.npz", np.savez_compressed, **known)
         self._files = rows, float(fps)
         return self._files
 
