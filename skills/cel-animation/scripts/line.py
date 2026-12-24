@@ -730,8 +730,12 @@ def strike(M, n, k, small):
 
 def accounts(M):
     G = {n: g for n, g in table()[1].items() if not g.get("foreign films only" if M.made else "own films only")}      # what never runs on such a film has no worth there
-    A = worth.account(M, G, lambda n: results(M, n))
-    write(M.home / "accounts.json", {"title": M.about.get("title", M.home.name), "when": time.strftime("%Y-%m-%d %H:%M"), "gates": A}, indent=1)
+    A, f, old = worth.account(M, G, lambda n: results(M, n)), M.out / "accounts-of.json", read(M.home / "accounts.json") or {}
+    if not (here := read(f)):
+        write(f, here := str(time.time_ns()))
+    before = old.get("before") if old.get("of", here) == here else old["gates"]      # the folder out was put away since: what was counted there is kept, and the new sums are added to it
+    A = worth.add([before, A]) if before else A
+    write(M.home / "accounts.json", {"title": M.about.get("title", M.home.name), "when": time.strftime("%Y-%m-%d %H:%M"), "of": here, "gates": A, **({"before": before} if before else {})}, indent=1)
     return A
 
 

@@ -222,6 +222,10 @@ code, said = quiet(line.worth_, [h, two])
 other = json.loads((two / "accounts.json").read_text(encoding="utf-8"))["gates"]
 row = next(x for x in said.splitlines() if x.startswith("zcolour")).split()
 ok("two films are added up, also one that was put away", [int(row[1]), int(row[4])] == [one["zcolour"]["looked"] + other["zcolour"]["looked"], one["zcolour"]["kept"] + other["zcolour"]["kept"]] and f"{one['zcolour']['tokens'] + other['zcolour']['tokens']:,}" in row, row)
+(two / "out").rename(work / "away")
+quiet(line.round_, two, ["free"]), quiet(line.worth_, [two]), quiet(line.worth_, [two])
+again = json.loads((two / "accounts.json").read_text(encoding="utf-8"))["gates"]
+ok("a film that was put away and is opened again keeps its sums, and counts them once", again["zcolour"] == other["zcolour"] and again["zlong"]["looked"] == other["zlong"]["looked"] + MANY, (again["zcolour"], other["zcolour"], again["zlong"]["looked"]))
 base = {**dict.fromkeys(worth.SUMS, 0), "kind": "narrow", "judge": True}
 ok("dear is called dear", worth.sentence({**base, "looked": 120, "kept": 2, "seen": 2, "tokens": 180000}) == "dear: 90,000 tokens for each true one")
 ok("and never right is called that", worth.sentence({**base, "looked": 344, "tokens": 90000}) == "nothing right in 344 pieces")
