@@ -25,7 +25,7 @@ Order: eyes, two pictures later the head, then the chest, then the hand. A chang
 
 Hold the end. A reaction needs 24 pictures to be read, and a face that has just understood something needs no gesture.
 
-**Held is not frozen.** `"lives": true`, or `{"mood": "tired", "beats": [[96, "swallow"]]}`, draws a held drawing anew on a body that breathes, thinks before a sentence, nods with the stress and answers what it hears. Everybody who talks or listens gets it. Example: `assets/example-film/talk.json`; words: `scripts/night/alive.py`.
+**Held is not frozen.** `lives` draws a held drawing anew on a body that breathes, thinks before a sentence, nods with the stress and answers what it hears. For whoever talks or listens and rests longer than half a second. Moods, cost, limits: `references/acting.md`, "Held people".
 
 ![One thing changes: mouth, eyes, lids, brow](pictures/6-one-thing-changes.jpg)
 

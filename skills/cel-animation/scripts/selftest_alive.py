@@ -115,7 +115,11 @@ def two_people(home, keep):
         for j in ("neck", "right shoulder", "hips middle", "right wrist"):
             v = np.array([np.subtract(p.at_frame(j, f)[0], q.at_frame(j, f)[0]) / p.size for f in range(0, 144, 9)])
             away[p.who, j] = float(np.hypot(*v.T).max())
-    ok("the body moves in itself: neck and shoulders go, the hips stay. Nobody slides, and what lies in the hand goes along", all(away[w, "neck"] > .03 and away[w, "right shoulder"] > .02 and away[w, "right wrist"] > .01 and away[w, "hips middle"] < .3 * away[w, "neck"] for w in ("ann", "ben")), away)
+    ok("the body moves in itself: neck and shoulders go, the hips stay. Nobody slides, and a hand that hangs goes along", all(away[w, "neck"] > .03 and away[w, "right shoulder"] > .02 and away[w, "right wrist"] > .01 and away[w, "hips middle"] < .3 * away[w, "neck"] for w in ("ann", "ben")), away)
+    c = film.Film(home, table).shots[0].layout(1.).persons[0]
+    c.holds.append((0, 144, ("right",)))                       # this is how the film machine notes who holds a thing
+    far = {j: max(float(np.hypot(*np.subtract(c.at_frame(j, f)[0], b.persons[0].at_frame(j, f)[0]))) / c.size for f in range(0, 144, 9)) for j in ("neck", "right wrist")}
+    ok("a hand that holds something stays where it is while the body moves; without the thing it went along", far["right wrist"] < .003 and far["neck"] > .03 and away[c.who, "right wrist"] > .01, far)
     p, d = a.persons[1], a.persons[1].told["drawings"][0]
     old = {o[5] for o in d["ops"] if o[1] == "line"}
     new = alive.bent(d, p.life.bones(80, -50., 1))
