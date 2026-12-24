@@ -729,7 +729,8 @@ def strike(M, n, k, small):
 
 
 def accounts(M):
-    A = worth.account(M, table()[1], lambda n: results(M, n))
+    G = {n: g for n, g in table()[1].items() if not g.get("foreign films only" if M.made else "own films only")}      # what never runs on such a film has no worth there
+    A = worth.account(M, G, lambda n: results(M, n))
     write(M.home / "accounts.json", {"title": M.about.get("title", M.home.name), "when": time.strftime("%Y-%m-%d %H:%M"), "gates": A}, indent=1)
     return A
 

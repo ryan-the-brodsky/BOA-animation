@@ -7,7 +7,7 @@
  "from": "normal",
  "needs": [
   "takes"
- ],
+ ], "own films only": true,
  "many": 12,
  "title": "What is this person doing?",
  "finds": "a pose that is read as something else than what the storyboard wants, and a hand held up for no reason",

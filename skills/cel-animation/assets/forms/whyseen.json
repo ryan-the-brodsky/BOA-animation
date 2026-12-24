@@ -1,4 +1,4 @@
-{"id": "whyseen", "title": "Four shots in a row", "station": "scene", "per": "cut", "class": "i", "back": "plan", "needs": ["takes", "table"], "many": 14,
+{"id": "whyseen", "title": "Four shots in a row", "station": "scene", "per": "cut", "class": "i", "back": "plan", "needs": ["takes", "table"], "own films only": true, "many": 14,
  "finds": "people who are suddenly there or elsewhere, and an action or a word without a reason that one has seen or heard",
  "about": "Each file shows a few shots of a drawn film in their order: small ones, one picture each, and the last one large, at its beginning and later. The words that are spoken stand under each shot. You know nothing else about the film, and nobody can tell you more. Look at the last shot, then go back through the small ones. In the words that you write first, name the person and the number of the shot that tells it, or \"none\".",
  "ask": [
