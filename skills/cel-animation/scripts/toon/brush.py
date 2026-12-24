@@ -2,6 +2,7 @@
 
     # things/crate.py
     from toon.brush import *
+    HEADS = 1.6                                                # how high its box is: 1 is the head of a grown-up, 23 cm
     BOX = (-60, -80, 60, 4)
     def draw(c, state):
         v = shape("-50,-70! 48,-72! 52,0! -52,0! z")
