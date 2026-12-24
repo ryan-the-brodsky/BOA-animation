@@ -32,7 +32,7 @@ One shot of six seconds: somebody hangs up a telephone. One client judged withou
 
 **One shot and one judge are little.** Neither Opus nor more effort drew better here, so a second pass may bring less than you hope. The comparison decides, shot by shot.
 
-**Do the same with a hard, typical shot of your film.** Each model gets the same brief and its own copy of the folder. Let the client choose blind, note minutes and tokens.
+**Do the same with a hard shot of your film.** Each model gets the same brief and its own copy. Let the client choose blind, note minutes and tokens.
 
 ## Another setting
 
