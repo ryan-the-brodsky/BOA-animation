@@ -11,7 +11,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
 import numpy as np
-import board, faces as F
+import board, expressions as F
 
 BOARD = """{"scene": "Yard",   "fps": 24,
  "setups": {"A": {"place": "yard", "people": [{"who": "ann", "take": "ann-waits", "stands": [900, 1500]}, {"who": "ben", "take": "ben-sweeps"}]},
