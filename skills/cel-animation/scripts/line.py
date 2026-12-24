@@ -39,6 +39,7 @@ import swarm
 from material import Material, Piece, Wrong, read, sha, write
 
 TABLES, MODES = HERE.parent / "assets" / "stations", ("sketch", "normal", "high-res")
+EARS = "waits for ears"                                        # how a gate begins its "open" when only somebody who can hear, or a program that writes down speech, can close it
 UNIT = {"film": "the whole film", "person": "person", "scene": "scene", "shot": "shot", "take": "take", "place": "place"}
 
 
@@ -52,7 +53,7 @@ def table():
     if twice := [n for n, k in Counter([g["id"] for t in T for g in t.get("gates", ())] + list(cards.forms())).items() if k > 1]:
         raise Wrong(f"two gates have the same name: {', '.join(twice)}")
     for n, q in cards.forms().items():
-        G[n] = {"id": n, "kind": "narrow", "station": q["station"], "per": q["per"], "class": q.get("class", ""), "finds": q["finds"], "back": q.get("back", q["station"]), "from": q.get("from", "normal"), "needs": q.get("needs", [])}
+        G[n] = {"id": n, "kind": "narrow", "station": q["station"], "per": q["per"], "class": q.get("class", ""), "finds": q["finds"], "back": q.get("back", q["station"]), "from": q.get("from", "normal"), "needs": q.get("needs", []), "ear": q.get("ear", False)}
     order = [s["id"] for s in S]
     for g in G.values():
         for k in "station", "back":
@@ -198,7 +199,7 @@ def one(home, name, shots):
 
 def look(M, name, g, shots=()):
     P, R = pieces(M, g, shots), results(M, name)
-    todo = [p for p in P if R.get(p.key, {}).get("print") != mark(M, g, p) and there(M, g, p)]
+    todo = [p for p in P if (R.get(p.key, {}).get("print") != mark(M, g, p) or R[p.key].get("open")) and there(M, g, p)]      # an open one waits for something that may have come
     if todo:
         file, _, what = g.get("run", name).partition(":")      # "gates/printed.py:stands" is the function stands of that file
         got = getattr(cards.program(file.removesuffix(".py").split("/")[-1]), what or "look")(M, todo)
@@ -283,10 +284,13 @@ def questions(M, G, shots, W):
         if swarm.ROUNDS[s["level"]] and who.make(M, ready, at, int(s["tokens"])) == 0 and swarm.run(who.folder(M), s) < 2:
             who.take(M)
             M = Material(M.home)
+    before = None
     for turn in range(3):
         cards.make(M.home, [f"only={','.join(mine)}", *W, *ready], M)
-        if not any(read(cards.folder(M.home) / "answers" / f"{f.stem}.json") is None for f in (cards.folder(M.home) / "tasks").glob("*.md")):
+        ears = [x for x, _ in cards.ears(M.home)]
+        if not any(read(cards.folder(M.home) / "answers" / f"{f.stem}.json") is None for f in (cards.folder(M.home) / "tasks").glob("*.md")) and ears in ([], before):
             break
+        before = ears
         if cards.run(M.home, W) == 2:
             break
         cards.judge(M.home, quiet=True)
@@ -309,6 +313,8 @@ def questions(M, G, shots, W):
         for p in M.pieces(G[n]["per"], ready) if n in book else ():      # its program found nothing in this piece that one could ask about: that is an answer, not an open question
             if p.key not in asked and there(M, G[n], p):
                 R[p.key].update(print=p.print, shots=p.shots, back=G[n]["back"], by="nothing to ask")
+            elif G[n].get("ear") and p.key not in R and p.key in asked:
+                R[p.key].update(print=p.print, shots=p.shots, back=G[n]["back"], by="nobody", open=f"{EARS}: {cards.folder(M.home) / 'listen.html'}")
         write(M.out / "gates" / f"{n}.json", {**{k: v for k, v in results(M, n).items() if k in prints[n]}, **R}, indent=0)
 
 
@@ -336,7 +342,7 @@ def standing(M, S, G):
                 faults.append((r["weight"], n, p.key, r))
                 c = "o" if c == "o" and r["weight"] < 2 else "+?xx"[r["weight"]]
             for s in p.shots:
-                if g["per"] != "film" and rank.index(c) > rank.index(rows[s][g["station"]]):
+                if g["per"] not in ("film", "mix") and rank.index(c) > rank.index(rows[s][g["station"]]):
                     rows[s][g["station"]] = c
     if lost := set(waive) - used:
         print(f"   line.json lets through what does not exist: {', '.join(sorted(lost)[:6])}")
@@ -493,8 +499,8 @@ def gate(home, W):
     for n, k, why in left[:12]:
         print(f"open  {n} {k}: {why}")
     bad = sum(q[0] > 1 for q in mine)
-    print(f"{'OK, passed' if not bad and not left and not broken else 'LOOK'}: {len(keys)} pieces at {len(G)} program gates, {bad} faults, {len(mine) - bad} to look at, {len(left)} open. The narrow questions come with line.py round")
-    return int(bool(bad or left or broken))
+    print(f"{'OK, passed' if not bad and not broken and all(q[2].startswith(EARS) for q in left) else 'LOOK'}: {len(keys)} pieces at {len(G)} program gates, {bad} faults, {len(mine) - bad} to look at, {len(left)} open. The narrow questions come with line.py round")
+    return int(bool(bad or broken or not all(q[2].startswith(EARS) for q in left)))      # what waits for somebody with ears does not hold up the one who hands in
 
 
 def done(home):

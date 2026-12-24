@@ -1,0 +1,46 @@
+{
+ "id": "stands_where",
+ "title": "Where does this person stand?",
+ "ear": true,
+ "station": "sound",
+ "back": "sound",
+ "per": "line",
+ "class": "j",
+ "from": "normal",
+ "own films only": true,
+ "many": 6,
+ "finds": "a voice that sounds close to the microphone, in an empty hall or through a telephone, though the person stands elsewhere",
+ "about": "Each file is one sentence of a drawn film, spoken by one person, without the picture and without music. It sounds as in the finished film, with the place behind it.",
+ "ask": [
+  {
+   "id": "where",
+   "ask": "Where does this person stand, as far as you can hear?",
+   "choices": true,
+   "wrong": 2
+  },
+  {
+   "id": "canned",
+   "ask": "Is there something artificial on the voice?",
+   "answers": [
+    [
+     "no, a person speaks",
+     0
+    ],
+    [
+     "yes, an echo as in an empty hall",
+     2,
+     "the voice has an echo as in an empty hall: take it away, the room belongs to the place"
+    ],
+    [
+     "yes, as through a telephone or a loudspeaker",
+     2,
+     "the voice sounds as through a telephone, though the person is in the picture"
+    ],
+    [
+     "I cannot tell",
+     0
+    ]
+   ]
+  }
+ ]
+}

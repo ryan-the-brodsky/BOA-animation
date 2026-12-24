@@ -1,0 +1,22 @@
+{
+ "id": "wants",
+ "title": "What does this voice want?",
+ "ear": true,
+ "station": "sound",
+ "back": "sound",
+ "per": "line",
+ "class": "j",
+ "from": "normal",
+ "own films only": true,
+ "many": 6,
+ "finds": "a line that is spoken with another intention than the storyboard has",
+ "about": "Each file is one sentence of a drawn film, spoken by one person, without the picture and without music. Do not go by the words, go by how they are said.",
+ "ask": [
+  {
+   "id": "want",
+   "ask": "What does this voice do?",
+   "choices": true,
+   "wrong": 2
+  }
+ ]
+}
