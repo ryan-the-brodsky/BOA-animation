@@ -557,10 +557,11 @@ def rows_of(setup, shot, what, name):
 
 
 def one_after_the_other(r):
-    """"then": [[60, "ben-leans"], [140, "ben-nods"]]: the takes that follow in the same shot, each with the picture on which it begins. One row for each of them."""
+    """"then": [[60, "ben-leans"], [140, "ben-nods"]]: the takes that follow in the same shot, each with the picture on which it begins. One row for each of them.
+    What is different from then on stands behind the name: [140, "ben-nods", {"stands": [1450, 1340]}]."""
     out = [{k: v for k, v in r.items() if k != 'then'}]
-    for at, take in sorted(r.get('then', ())):
-        out[-1]['leaves'] = int(at); out.append({**out[0], 'take': take, 'from': int(at), 'enters': int(at)}); out[-1].pop('leaves')
+    for at, take, *own in sorted(r.get('then', ()), key=lambda q: q[0]):
+        out[-1]['leaves'] = int(at); out.append({**out[-1], **(own[0] if own else {}), 'take': take, 'from': int(at), 'enters': int(at)}); out[-1].pop('leaves')
     if len(out) > 1 and 'leaves' in r: out[-1]['leaves'] = r['leaves']
     return out
 

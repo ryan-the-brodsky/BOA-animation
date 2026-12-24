@@ -84,6 +84,7 @@ with tempfile.TemporaryDirectory() as d:
     T.fit(b, V); T.write(b, d / "boards" / "1-stop.json"); ok("a board that was written reads back the same", board.load(d / "boards" / "1-stop.json") == b)
     U = T.uses(b); name, u = next((n, u) for n, u in U.items() if u["who"] == "ann"); long = max(z - a for _, _, a, z in u["seen"])
     rows = [{"name": n, "kind": "gesture", "poses": "{0} she waits, {0-10} breathes", "hits": " ".join("{" + k + "}" for k, q in zip(said, b["lines"]) if q["who"] == v["who"]), "drawings": 5} for n, v in U.items()]
+    own = {"setups": {"a": {"people": [{"who": "ann", "take": "x", "then": [[50, "z"], [20, "y", {"stands": [1, 2]}]]}]}}, "shots": [{"setup": "a", "first": 0, "stop": 90}]}; ok("takes that follow each other, one with a place of its own", {k: v["seen"][0][2:] for k, v in T.uses(own).items()} == {"x": (0, 20), "y": (20, 50), "z": (50, 90)}, T.uses(own))
     text, told = T.moves(d, rows); line = next(l for l in text.splitlines() if l.startswith(f"| `{name}`"))
     ok("start and length come from the board", f"; {u['seen'][0][2]} | {long} | ann" in line, line); ok("a picture of the take says where it lies in the scene", f"0 ({u['at']}) she waits" in line, line)
     ok("a line stands there with its words", "Was that the last bus?" in text and "bus" in text and f"{b['lines'][0]['first']} to {b['lines'][0]['stop']}" in text); ok("nothing to object to", told == [], told)

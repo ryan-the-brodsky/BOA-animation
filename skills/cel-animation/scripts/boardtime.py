@@ -183,7 +183,7 @@ def uses(b):
         for who in dict.fromkeys([*base, *own]):
             for q in [{**base.get(who, {}), **o} for o in own.get(who, [{}])]:
                 if q.get("out") or not q.get("take"): continue
-                row = [[q.get("from", 0), q["take"]], *sorted(q.get("then", ()))]
+                row = [[q.get("from", 0), q["take"]], *([a, t] for a, t, *_ in sorted(q.get("then", ()), key=lambda r: r[0]))]
                 for k, (a, take) in enumerate(row):
                     if abs(a) >= 9999: continue
                     end = min(row[k + 1][0] if k + 1 < len(row) else 9999, q.get("leaves", 9999), s["stop"] - s["first"])

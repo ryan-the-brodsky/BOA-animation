@@ -122,6 +122,7 @@ def boards(folder):
     b = copy.deepcopy(clean); S(b, 3).update(camera={"kind": "follow", "first": 480, "stop": 560, "to": [1, 2, 3]}); ok("found: \"to\" inside the camera", "beside it" in words(b, folder), words(b, folder))
     S(b, 3).update(camera={"kind": "follow", "first": 480, "stop": 560}); ok("found: a camera that follows nobody", "whom does the camera follow" in words(b, folder))
     r = {"who": "ann", "take": "a", "stands": [1, 2], "leaves": 200, "then": [[90, "c"], [40, "b"]]}; ok("takes that follow each other in one shot", [(q["take"], q.get("from"), q.get("enters"), q.get("leaves")) for q in board.rows_of({"people": [r]}, {}, "people", "who")] == [("a", None, None, 40), ("b", 40, 40, 90), ("c", 90, 90, 200)], board.rows_of({"people": [r]}, {}, "people", "who"))
+    r["then"][0].append({"stands": [7, 8]}); ok("a take that follows can have a place of its own, and the person stays there", [q["stands"] for q in board.one_after_the_other({**r, "then": [*r["then"], [120, "d"]]})] == [[1, 2], [1, 2], [7, 8], [7, 8]], board.one_after_the_other(r))
     from types import SimpleNamespace as N
     run = lambda on, to=1: board.trembles(N(row={"to": to and [1, 2, 3]}, n=60), N(who="leo", row={"take": "leo-runs"}, size=80., there=lambda f: True, head_now=lambda f: (12. * (f // on * on), 0.)))
     ok("found: the camera follows a runner on twos; on ones, and with a camera that stands, nothing", run(2) and "ones" in run(2) and not run(1) and not run(2, 0), (run(2), run(1), run(2, 0)))

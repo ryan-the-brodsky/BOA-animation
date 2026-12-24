@@ -549,6 +549,23 @@ def things_in_hands(home):
     ok("the other hand, when it lies on the paper, to write or to point, stays before it", seen((150, 80)) == [True])
     seen = before_paper(((130, 60), (130, 150), (200, 150), (240, 150)), "left")
     ok("the other arm, whose shoulder is behind the paper as well, does not grow out of it", seen((130, 75), (130, 130), (220, 150)) == [False, True, True], seen((130, 75), (130, 130), (220, 150)))
+    # ---- the check asks for the word: a wide sheet before the chest, and the arm lies over it
+    plain = film.Film(home, table([ben], [], n)).shots[0].layout(.25); c = plain.camera
+    spots = [((q[0] - c.w / 2) / c.k + c.x, (q[1] - c.h / 2) / c.k + c.y) for q in (plain.persons[0].at_frame(name, last)[0] for name in ("left shoulder", "right shoulder", "hips middle"))]
+    chest, held_at = [(spots[0][0] + spots[1][0]) / 2, .35 * (spots[0][1] + spots[1][1]) + .3 * spots[2][1]], where(ben, last, up)
+    (home / "things" / "sheet.py").write_text(CUP.replace("HEADS = .4", "HEADS = 1.6").replace("box(0, 0, 80, 100)", "box(0, 0, 360, 160)").replace("c.grip(40, 50)", f"c.grip({180 + (held_at[0] - chest[0]) / 2.3:.1f}, {80 + (held_at[1] - chest[1]) / 2.3:.1f})"))
+
+    def asked(**row):
+        q = film.Film(home, table([ben], [{"thing": "sheet", "hand": "ben", "which": up, **row}], n)).shots[0].arrange(checks.SMALL)
+        return checks.arms_over(q, q.things[0], last)
+    ok("found: a sheet before the chest, and the arm that holds it lies over it [arms]", asked() > checks.ARMS, asked())
+    ok("whoever has written \"covers\" is not asked, and nobody is asked about a cup", asked(covers=False) == asked(covers=True) == asked(thing="cup") == 0., (asked(covers=False), asked(covers=True), asked(thing="cup")))
+    # ---- one thing on both sides of a cut has one size
+    two = lambda **second: film.Film(home, {"title": "shop", "shots": [{"shot": name, "place": "shop", "frames": 60, "camera": [1920, 1080, wide], "people": [ben], "things": [{"thing": "cup", "hand": "ben", "which": up, **more}]} for name, wide, more in (("1", 3840, {}), ("2", 2400, second))]})
+    grown = lambda **second: [q for q in checks.check(two(**second))[0] if q.kind == "scale" and "shot 1" in q.text]
+    ok("the camera comes nearer, the cup keeps its size beside the hand: no question", not grown(), [str(q) for q in grown()])
+    s = two().shots[1].layout(.25); right = s.things[0].true; wrong = grown(size=round(1.3 * right))
+    ok("found: after the cut the cup is a third larger, with the number that cures it [scale]", wrong and f'"size": {right:.0f}' in wrong[0].text and not grown(size=round(right)), ([str(q) for q in wrong], right))
     # ---- a low light behind somebody: a long shadow away from it, and the person stays as it was
     (home / "places" / "open.py").write_text(SHOP % (2140, 2150, 2140))      # no counter before the feet
     lit_by = lambda at: picture(film.Film(home, {"title": "shop", "shots": [{"shot": "1", "place": "open", "frames": n, "camera": [1920, 1080, 3840], "people": [ben], "things": [], **({"light": {"low": {"at": at}}} if at else {})}]}).shots[0], last).astype(int)
@@ -589,6 +606,19 @@ def finished_drawings(home):
     s = show([{**one, "leaves": n}, {**one, "take": "ann-stands-up", "from": n - last("ann-stands-up"), "enters": n}], n + 40)
     ok("found: she sits, and in the next drawing she stands [join]", checks.joins(s) and "begins" in checks.joins(s)[0][1], checks.joins(s))
     s = show([{**one, "leaves": n}, {**one, "take": "ann-stands-up", "from": n, "enters": n, "stands": [1600, 1950]}], n + 40)
+    class Runs(film.Taken):
+        """Runs to the left on twos, .4 heads a drawing."""
+        def __init__(self, take, stands, **row):
+            spot = lambda i: dict(face=dict(points=dict(crown=[-40 * i, 0], chin=[-40 * i, 100])), joints={"left shoulder": [60 - 40 * i, 130], "right shoulder": [-60 - 40 * i, 130], "hips middle": [-40 * i, 300]}, grip={})
+            self.who, self.size, self.x, self.y, self.row, self.told = "ann", 100, stands, 50, dict(take=take, stands=[stands, 900], **row), dict(head=100, drawings=[spot(i) for i in range(10)])
+
+        def number(self, f): return max(0, f - self.row.get("from", 0)) // 2
+
+        def there(self, f): return self.row.get("enters", 0) <= f < self.row.get("leaves", 10 ** 9)
+    from types import SimpleNamespace as Shot
+    on = lambda x: checks.joins(Shot(persons=[Runs("ann-runs", 1000, leaves=20), Runs("ann-stops", x, **{"from": 20, "enters": 20})], n=40, camera=Shot(k=1.)))
+    ok("two takes of a run that go on step by step: no question", not on(600), on(600))
+    ok("found: she runs to the left and lands a step to the right, with the place where she belongs [join]", on(680) and "back, against its own way" in on(680)[0][1] and '"stands": [600, 900]' in on(680)[0][1], on(680))
     q = checks.joins(s); ok("found: she sits a little further to the right, with the numbers that cure it", q and '"stands": [150' in q[0][1] and "95" in q[0][1], q)
     whole = show([one], 60, camera=[1500, 1150, 3000]); p = whole.persons[0]; x, y, k = checks.head_of(whole, p, 0); top = y - checks.reach(p, 0)[0] * k; ok("a whole head: no question", not checks.cut_heads(whole), checks.cut_heads(whole))
     far = 1150 + (top + .03 * whole.film.h) / whole.camera.k; q = checks.cut_heads(show([one], 60, camera=[1500, far, 3000])); ok("found: the edge takes only the hair, shot, picture and side", q and "upper edge" in q[0][3] and "finished" in q[0][3], (q, top, far))
