@@ -3,7 +3,7 @@ import numpy as np
 
 import moving
 
-# heads a part may go from one drawing to the next, seen from the hips. Largest in 21 finished takes, nobody walking: head .37, chest .16, hand .83, elbow .41, knee .34, foot .77
+# heads a part may go from one drawing to the next, seen from the hips. Largest in 17 different finished takes of two films, nobody walking: head .37, chest .16, hand .83, elbow .41, knee .34, foot .77
 FAR = {"head": .5, "chest": .3, "hand": 1.1, "elbow": .6, "knee": .55, "foot": 1., "whole body": 1.}
 # heads a drawing may lie beside the curve through its neighbours. Largest in the same takes: head .13, chest .06, hand .23, elbow .17, knee .14, foot .35, whole body .09
 BESIDE = {"head": .19, "chest": .1, "hand": .32, "elbow": .27, "knee": .24, "foot": .45, "whole body": .14}

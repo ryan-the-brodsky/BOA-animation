@@ -6,7 +6,7 @@ import moving
 SWIVEL = 36           # degrees the line of the shoulders turns to and fro in two steps, seen from above. Five walks of our own machine, calm to angry: 13 to 24
 WITH = -.3            # arms and legs swing against each other: -.99 in the same walks (1 = the arm goes with the leg of its side)
 SLIDE = .1            # of the way of the hips: so far a foot may slide while it carries. up to .02 in the same walks
-BESIDE = .27          # metres the weight may lie beside the line between the feet. The most in 15 healthy takes of people who stand: .18
+BESIDE = .27          # metres the weight may lie beside the line between the feet. The most in the healthy takes of people who stand: .18
 
 
 def walk(T):
