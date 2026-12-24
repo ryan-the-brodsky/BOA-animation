@@ -23,7 +23,7 @@ import ears
 import heard
 import line
 import mix
-import music
+import music_cues as music
 import outside
 import speaks
 import voice
