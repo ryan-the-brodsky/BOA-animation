@@ -10,6 +10,7 @@ FILM is a folder with film.json and the folders people, places, things, sounds. 
   checking   night.py check FILM [03 ...]          heads cut, things that hover or vanish, a size twice in a row ... with shot and picture number
              night.py alive FILM [03 ...]          how much is new in every shot, before anything is printed, beside what professional films have
              night.py moves FILM [MOVIE]           every movement of the PRINTED film, measured (movement.py): is it drawn or only pushed, does it come to rest
+             night.py hear  FILM                   mixes the sound and measures it: dead pauses, blows, voices without distance, movements that nobody hears
   a drawing  night.py faces FILM NAME              what the tool found in the drawing, and 21 faces of it
              night.py gate  FILM NAME [hands=up]   the same and the measured faults, also in another state. Then look, and answer:
              night.py yes   FILM NAME              or:  night.py no FILM NAME "the thumb is on the wrong side"
@@ -34,7 +35,7 @@ sys.path[0] = str(Path(__file__).resolve().parents[1])         # so the parts ar
 try:
     import skia as sk
 
-    from night import checks, film, gate, sound
+    from night import checks, film, gate, hearing, sound
     from night.drawing import font, surface
     from night.effects import paint
     import heat, mode
@@ -132,6 +133,7 @@ def print_(F, a):
     if not a.shot:
         found, _ = checks.check(F)
         print(f"   the checks have {len(found)} questions: night.py check {a.film}" if found else "   the checks have no question")
+        print(f"   the sound, measured: night.py hear {a.film}")
 
 
 def check(F, a):
@@ -312,7 +314,7 @@ def faces(F, a, test=False):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, usage="night.py COMMAND FILM ...")
     sub = p.add_subparsers(dest="command", required=True, metavar="COMMAND")
-    for name in "sheet frame clip print join check alive moves faces gate yes no".split():
+    for name in "sheet frame clip print join check alive hear moves faces gate yes no".split():
         q = sub.add_parser(name)
         q.add_argument("film")
         if name in ("sheet", "print", "check", "alive"):
@@ -342,7 +344,7 @@ def main():
         elif a.command == "join":
             print(f"OK {F.join(a.wide or usual_width(F))}")
         else:
-            return dict(sheet=sheet, frame=frame, clip=clip, print=print_, check=check, alive=alive, moves=moves, faces=faces, gate=lambda F, a: faces(F, a, True))[a.command](F, a) or 0
+            return dict(sheet=sheet, frame=frame, clip=clip, print=print_, check=check, alive=alive, hear=lambda F, a: hearing.hear(F), moves=moves, faces=faces, gate=lambda F, a: faces(F, a, True))[a.command](F, a) or 0
     except ValueError as e:                                    # said in plain words by the machine
         print(f"CANNOT RUN: {e}")
         return 2

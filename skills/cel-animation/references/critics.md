@@ -80,4 +80,6 @@ From the same measurement, with the pages of this skill:
 | Claude Opus | nine drawings, cuts | slow if it opens pictures one by one |
 | smaller Claude models | not measured yet | |
 
+**Sound, and a viewer who knows nothing:** `references/outside-viewer.md`.
+
 **Try yours.** `assets/critics-exam/` has 15 of our teaching pictures, 12 with one planted fault and 3 clean. `critics exam FOLDER`, `critics run FOLDER`, `critics mark FOLDER`. The answers of each model, as it gave them, will stand in its folder `answers`; no model has taken it yet.

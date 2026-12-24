@@ -1,6 +1,6 @@
 # The measured numbers in one place
 
-"Studios": measured in professional films. "Limit": where our program speaks up, wider, because good scenes differ. Aim at the studios.
+"Studios": measured in professional films; aim at these. "Limit": where our program speaks up.
 
 | What | Studios | Limit | Who checks |
 |---|---|---|---|
@@ -15,6 +15,8 @@
 | The same, who talks or listens | | 8; "quiet" free | `night.py alive` |
 | New drawings a second in the whole picture | 16 to 20 | by heat; ours with 12 was "not fluid" | `night.py alive`, `filmstats.py` |
 | Time in rests of 8 pictures or more | 4 to 21 % | 20 %; ours had 26 | `filmstats.py` |
+| **Sound:** room tone, dB under the voices | | 12 to 16; outdoors 6 to 10 higher | `night.py hear` |
+| A blow, dB over the voices | | 6 to 8 | `night.py hear` |
 | **Movement** | | | |
 | New drawings a second, one person who moves | 12 | on twos, so 12; ones for a whole fast part and when the camera follows | `chart.py check`, `board.py film` |
 | Drawings in one movement | a fall 17 in 21 pictures | by kind: nod 4 to 8, gesture 7 to 17, sitting down 14 to 30, fall 16 to 36 | `chart.py kinds` |
@@ -34,8 +36,8 @@
 | Nothing new, seconds | 6 | 4 | 3 | 2 |
 | Hand at chin, glasses, hip, seconds | free | 2 | 2 | 2 |
 
-**How sure is this?** Cuts and life: seven whole films from 1941 to 2023 with little talk. Movement: 23 to 33 movements, nearly all from one action series of 1941 and 1942. The fall is a single one. Drawings by kind come from teachers and recordings of people.
+**How sure is this?** Cuts and life: seven films, 1941 to 2023, with little talk. Movement: 23 to 33 movements, nearly all from one series of 1941. The fall: a single one. Drawings by kind: teachers, recordings. Sound: one film.
 
-**Measure any film the same way,** one you admire and your own: `python scripts/filmstats.py FILM --name X --out FOLDER --sheet`. In our example film nothing moves for 63 % of the time: copy its form, not that.
+**Measure any film the same way,** `python scripts/filmstats.py FILM --name X --out FOLDER --sheet`.
 
 **To change a limit,** change it in the program: `scripts/board.py` (top), `scripts/chart-limits.csv`, `scripts/movement.py` (LIMITS). `scripts/selftest_boards.py` compares this page with them.

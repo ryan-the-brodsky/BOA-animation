@@ -16,6 +16,7 @@ python3 scripts/night/night.py frame FILM 05 40    one picture, large
 python3 scripts/night/night.py clip  FILM 04 06    three shots with sound, half size
 python3 scripts/night/night.py check FILM          what is usually wrong, with shot and picture number: at most five unusual things first, then one line for each kind
 python3 scripts/night/night.py moves FILM          every movement of the printed film: drawn or only pushed, does it come to rest
+python3 scripts/night/night.py hear  FILM          the sound, measured: dead pauses, blows, distance, what one sees and does not hear
 python3 scripts/night/night.py gate  FILM ann      21 faces of one drawing, and its faults
 python3 scripts/night/night.py print FILM          every shot that has changed, then the film
 ```
@@ -67,7 +68,7 @@ This is a whole film:
 }
 ```
 
-**The film** (you write this into `about.json`, `board.py film` copies it): `title`, `frame` (usual [1920, 1080]; [1280, 720] prints faster), `fps` (24), `voices` (a mumbling voice for each person: `pitch`, `speed`, `loud`), `marks` (where people stand in each place: the middle of the head), `rooms` (the tone of each place: `{"kitchen": "kitchen", "stop": "street night"}`), `beds` (a sound under several shots, for example a clock: `sound`, `how`, `from` and `to` as names of shots, `loud`, `pan`, `fade` in seconds), `loudness` (of the whole film, usual -20 LUFS), `shots`.
+**The film** (you write this into `about.json`, `board.py film` copies it): `title`, `frame` (usual [1920, 1080]; [1280, 720] prints faster), `fps` (24), `voices` (a mumbling voice for each person: `pitch`, `speed`, `loud`), `marks` (where people stand in each place: the middle of the head), `rooms` (the tone of each place: `{"kitchen": "kitchen", "stop": "street night"}`; what is not named gets the one that its name says, or a quiet room), `beds` (a sound under several shots, for example a clock: `sound`, `how`, `from` and `to` as names of shots, `loud`, `pan`, `fade` in seconds), `loudness` (of the voices, or of the whole film if nobody speaks, usual -20 LUFS), `shots`.
 
 **A shot:**
 
@@ -82,8 +83,8 @@ This is a whole film:
 | `wind`, `still` | painted places live by themselves (`scripts/places/Places.md`). `"wind": 0` to 1 says how strong the gusts get, `"still": true` stops everything but rain and snow. Both also work inside `state` |
 | `people`, `things`, `effects` | see below |
 | `light` | changes the light of the place for this shot |
-| `says` | `who`, `says`, `at` (frame), `file` (a recording in `sounds`), `loud`, `pan` |
-| `sounds` | `sound`, `how`, `at` (the picture of the contact, or a list of them), `for` (how many pictures, if it lasts), `loud` (1 is usual), `pan` (-1 left, 1 right). They may run over the cut. Names and words: `soundkit.py list` |
+| `says` | `who`, `says`, `at` (frame), `file` (a recording in `sounds`), `loud`, `pan`, `near` (true: no distance. Otherwise a speaker whose head is smaller than a sixth of the picture is softer and duller) |
+| `sounds` | `sound`, `how`, `at` (the picture of the contact, or a list of them), `for` (how many pictures, if it lasts), `loud` (1 is usual), `pan` (-1 left, 1 right), `hit` (true: a blow that matters, 7 dB over the voices; `hit`, `explosion`, something heavy that falls and a window that breaks are that by themselves, false switches it off). They may run over the cut. Names and words: `soundkit.py list` |
 | `music` | `music` (the mood), `at`, `for`, `hits` (counted from its own beginning), `leave` (ring, fade, stop), `how`, `loud`. It may run over cuts |
 | `gone` | who or what has left: `["ben"]`. Then the checks do not miss them |
 | `meant` | a warning that is meant so, with the reason: `{"still": "the silence is the joke"}` |
@@ -233,7 +234,9 @@ Also possible in a place: `SINGLES = {"lamp": ["wall", x0, y0, x1, y1]}` for sin
 
 `check` looks at the first, the middle and the last frame, and at every cut. The word in brackets says what it is:
 
-`stops` a drawing that cannot do what is ordered (turn its head, speak): the print would stop there · `head` a face cut by the frame · `chin` a chin cut (both measured on the drawings that are really there, with their own hair) · `room` too little or too much air over the hair · `join` two takes of one person meet in a shot and the body jumps · `hand` a hand lies at the chin, the glasses or the hip for longer than two seconds, and the scene is not quiet · `body` for more than five seconds only faces move · `covered` something lies over a face · `grows` something seems to grow out of a head · `scale` a wrong size beside a person · `hovers` a thing without table or hand · `gone` somebody or something vanished at the cut · `jumps` it stands somewhere else · `still` nothing new for more than four seconds: let something happen in the picture, do not cut · `mouth` somebody speaks for more than 3.5 seconds and only the mouth moves · `quick` under two seconds, or a scene cut too fast · `same` nearly the same picture after the cut · `unfinished` a take is cut off before it rests · `posture` somebody sat before the cut and stands after it · `rough` the take is only a line test · `horizon` a take is seen from another height than the place · `ends` a body ends inside the picture · `edge` the painting ends inside the picture · `empty` · `late` ordered for a frame that is not there · `missing` a stand-in is used · `approved` nobody has said yes
+`stops` a drawing that cannot do what is ordered (turn its head, speak): the print would stop there · `head` a face cut by the frame · `chin` a chin cut (both measured on the drawings that are really there, with their own hair) · `room` too little or too much air over the hair · `join` two takes of one person meet in a shot and the body jumps · `hand` a hand lies at the chin, the glasses or the hip for longer than two seconds, and the scene is not quiet · `body` for more than five seconds only faces move · `covered` something lies over a face · `grows` something seems to grow out of a head · `scale` a wrong size beside a person · `hovers` a thing without table or hand · `gone` somebody or something vanished at the cut · `jumps` it stands somewhere else · `still` nothing new for more than four seconds: let something happen in the picture, do not cut · `mouth` somebody speaks for more than 3.5 seconds and only the mouth moves · `quick` under two seconds, or a scene cut too fast · `same` nearly the same picture after the cut · `unfinished` a take is cut off before it rests · `posture` somebody sat before the cut and stands after it · `rough` the take is only a line test · `horizon` a take is seen from another height than the place · `ends` a body ends inside the picture · `edge` the painting ends inside the picture · `empty` · `late` ordered for a frame that is not there · `missing` a stand-in is used · `approved` nobody has said yes · `unheard` one sees it and hears nothing (only `hear` asks this)
+
+`hear` mixes the film and measures the pauses, the blows, the distance of the voices, and the movements without a sound (`references/sound.md`).
 
 A warning is a question. Repair it, or write the reason into `meant`.
 

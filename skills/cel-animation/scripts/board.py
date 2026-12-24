@@ -535,7 +535,7 @@ def film(home):
                 row['ease'] = [c['first'] - at, c['stop'] - at]; to = s.get('to') or (None if c['kind'] == 'follow' else pushed(u['camera'], c, f, i))
                 if to: row['to'] = to
                 if c['kind'] == 'follow': row['follow'] = c.get('who') or row['people'][0]['who']
-            says = [dict({k: v for k, v in q.items() if k in ('who', 'file', 'loud', 'pan')}, says=q['text'], at=q['first'] - at) for q in b.get('lines', ()) if at <= q['first'] < s['stop']]
+            says = [dict({k: v for k, v in q.items() if k in ('who', 'file', 'loud', 'pan', 'near')}, says=q['text'], at=q['first'] - at) for q in b.get('lines', ()) if at <= q['first'] < s['stop']]
             if says: row['says'] = says
             for k, v in ('sounds', noises), ('music', tunes):
                 v = [{**q, 'at': q['at'] - at} for q in v if at <= q['at'] < s['stop']]
