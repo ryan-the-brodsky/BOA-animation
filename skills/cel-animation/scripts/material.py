@@ -153,12 +153,22 @@ class Material:
         table = self.home / "shots.csv"
         if kept.get("stamp") != stamp or not (self.out / "movie.npy").exists():
             self.out.mkdir(parents=True, exist_ok=True)
-            small = np.stack(list(filmstats.read(str(self.movie), "null", 64, 36)))
+            grey = lambda P: np.stack([cv2.cvtColor(p, cv2.COLOR_BGR2GRAY) for p in P])[:, ::2, ::2].reshape(len(P), -1)
+            pieces, small = self._pieces(), None
+            if table.exists() and pieces and kept.get("pieces") and (self.out / "movie.npy").exists():      # only what is packed otherwise than in the last print is opened
+                old, was, src = np.load(self.out / "movie.npy"), {m: (a, n) for m, a, n in kept["pieces"]}, filmcheck.Source(self.movie)
+                rows = []
+                for m, a, n in pieces:
+                    x = old[was[m][0]:was[m][0] + n] if m in was else grey([p for _, p in zip(range(n), src._pipe(64, 36, a))])
+                    rows.append(x)
+                small = np.concatenate(rows) if all(len(x) == n for x, (_, _, n) in zip(rows, pieces)) else None
+            if small is None:
+                small = np.stack(list(filmstats.read(str(self.movie), "null", 64, 36)))
             if not table.exists():
                 edges = [0, *(i for i, _ in filmcheck.find_cuts(list(small))), len(small)]
                 table.write_text("shot,first,stop,scene,who,says,what\n" + "".join(f"{k:03d},{a},{b},,,,\n" for k, (a, b) in enumerate(zip(edges, edges[1:]), 1)), encoding="utf-8")
-            np.save(self.out / "movie.npy", np.stack([cv2.cvtColor(p, cv2.COLOR_BGR2GRAY) for p in small])[:, ::2, ::2].reshape(len(small), -1))
-            kept = {"stamp": stamp, "n": len(small)}
+            np.save(self.out / "movie.npy", grey(small) if small.ndim > 2 else small)
+            kept = {"stamp": stamp, "n": len(small), "pieces": pieces if sum(n for *_, n in pieces) == len(small) else []}
             write(self.out / "movie.json", kept)
         small, prints = np.load(self.out / "movie.npy").astype(np.int16), read(self.out / "prints.json") or {}
         rows, at = [], 0
@@ -177,6 +187,13 @@ class Material:
         write(self.out / "prints.json", prints)
         self._files = rows, float(fps)
         return self._files
+
+    def _pieces(self):
+        """[(fingerprint, first picture, how many)] of a movie, from one key picture to the next: what a packing program can open by itself"""
+        import filmcheck
+        P = filmcheck.packets(self.movie)
+        K = [i for i, (key, _) in enumerate(P) if key]
+        return [[sha([m for _, m in P[a:b]]), a, b - a] for a, b in zip(K, [*K[1:], len(P)])] if K and K[0] == 0 else []
 
     def small(self):
         """Of a foreign film: every picture as a row of 576 grey points (32 x 18), for measuring where something changes."""

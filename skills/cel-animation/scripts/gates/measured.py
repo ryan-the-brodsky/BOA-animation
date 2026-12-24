@@ -254,7 +254,7 @@ class Kept:
         def go(k):
             spec = self.d / f"work-{os.getpid()}-{k}.json"
             write(spec, {"movie": str(self.movie), "F": F, "items": groups[k]})
-            r = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), "_work", str(spec)], capture_output=True, text=True)
+            r = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), "_work", str(spec)], capture_output=True, text=True, env={**os.environ, "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "VECLIB_MAXIMUM_THREADS": "1"})
             spec.unlink()
             return r
         with ThreadPoolExecutor(many) as pool:
@@ -291,6 +291,13 @@ def kept(M):
     if "_kept" not in M.__dict__:
         M._kept = Kept(M)
     return M._kept
+
+
+def source(M):
+    """The printed movie, opened once."""
+    if "_source" not in M.__dict__:
+        M._source = filmcheck.Source(kept(M).movie)
+    return M._source
 
 
 def measured(M, what):

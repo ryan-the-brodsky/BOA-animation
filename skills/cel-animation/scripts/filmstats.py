@@ -316,15 +316,19 @@ class Shot:
 # ---------------------------------------------------------------- the cuts
 class Alike:
     def __init__(s): s.o = cv2.SIFT_create(1400, contrastThreshold=.02); s.c = {}
+    def points(s, im):
+        """(places of the points, their descriptions: whole numbers from 0 to 255)"""
+        k, p = s.o.detectAndCompute(im, None); return np.float32([q.pt for q in k]).reshape(-1, 2), None if p is None else p.astype(np.uint8)
     def f(s, k, jpg):
-        if k not in s.c: s.c[k] = s.o.detectAndCompute(cv2.imdecode(jpg, 0), None)
+        if k not in s.c: s.c[k] = s.points(cv2.imdecode(jpg, 0))
         return s.c[k]
     def __call__(s, a, b, W, z=1):
         (k, p), (l, q) = a, b
         if p is None or q is None or len(k) < 12 or len(l) < 12: return 0., 1., 0.
-        m = [x for x, y in cv2.BFMatcher().knnMatch(p, q, k=2) if x.distance < .78 * y.distance]
+        p, q = p.astype(np.float32), q.astype(np.float32); d = (p * p).sum(1)[:, None] + (q * q).sum(1) - 2 * (p @ q.T)      # exact, the numbers are whole; ten times as fast as a matcher
+        row = np.arange(len(p)); near = d.argmin(1); one = d[row, near]; d[row, near] = np.inf; m = np.flatnonzero(np.sqrt(one).astype(float) < .78 * np.sqrt(d.min(1)).astype(float))
         if len(m) < 10: return 0., 1., 0.
-        P, Q = z * np.float32([k[x.queryIdx].pt for x in m]), z * np.float32([l[x.trainIdx].pt for x in m]); M, ok = cv2.estimateAffinePartial2D(P, Q, method=cv2.RANSAC, ransacReprojThreshold=5)
+        P, Q = z * k[m], z * l[near[m]]; M, ok = cv2.estimateAffinePartial2D(P, Q, method=cv2.RANSAC, ransacReprojThreshold=5)
         if M is None: return 0., 1., 0.
         ok = ok.ravel() > 0
         if ok.sum() < 8: return 0., 1., 0.
@@ -358,7 +362,7 @@ class Seam:
         if v > 5:
             t = len(s.S); s.cand[t] = in_place(s.big, x)
             if not s.cand[t]:                                        # is it the same camera, only something very fast in front of it?
-                z = s.al(s.al.o.detectAndCompute(s.big, None), s.al.o.detectAndCompute(x, None), 2 * s.w, 2); s.cand[t] = z[0] > .10 and .95 < z[1] < 1.053 and z[2] < .04
+                z = s.al(s.al.points(s.big), s.al.points(x), 2 * s.w, 2); s.cand[t] = z[0] > .10 and .95 < z[1] < 1.053 and z[2] < .04
         s.S.append(q); s.u.append(v); s.big = x.copy()
 
     def kind(s, i):
@@ -450,6 +454,8 @@ def compose(pics, shots, F, last=90., many=14, known=None):
     known: {two pictures: how alike}, from the last time, filled here"""
     known = {} if known is None else known; name = {(i, k): hashlib.md5(np.asarray(p[k]).tobytes()).hexdigest()[:16] for i, p in pics.items() for k in (0, 1)}; used = {}
     al, cuts, feats, small, W, fps, a = Alike(), [], {}, {}, F['W'], F['fps'], F['from']
+    old = {z[k:k + 16] for z in known for k in (0, 16)}; todo = [q for q in name if name[q] not in old]      # points of new pictures, several at a time
+    with ThreadPoolExecutor(max(1, (os.cpu_count() or 2) // 2)) as pool: al.c.update(zip(todo, pool.map(lambda q: Alike().points(cv2.imdecode(pics[q[0]][q[1]], 0)), todo)))
     def ft(i, k):
         if (i, k) not in feats: feats[i, k] = al.f((i, k), pics[i][k])
         return feats[i, k]

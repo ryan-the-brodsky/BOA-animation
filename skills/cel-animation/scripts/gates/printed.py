@@ -10,9 +10,8 @@ import numpy as np
 import filmcheck
 import filmstats
 import heat
-import line
-from material import card
-from measured import edges, measured, small
+from material import card, read, sha, write
+from measured import edges, kept, measured, small, source
 
 HOLD = 1.5, 2.3                # seconds in which nothing moves, one shot in 20, one in 50 (scripts/heat.py knows better if the storyboard says how warm the scene is)
 STILL = 14.3, 8.7              # % of the time of a whole film: the most of the seven, and the upper end of their middle half
@@ -25,7 +24,8 @@ RESTLESS = 7.2, 11.7           # seconds without 8 quiet pictures, one shot in 2
 CAMERA = 5.8, 10.8             # seconds of one camera move, one in 20, one in 100
 SHAKE = 2.8, 6.                # seconds of a shaking camera, one in 20, one in 100
 WHOLE = 30., 58.               # % of the pictures of a shot in which more than half of the picture is drawn anew, one in 20, one in 100
-FAINT = 10., 3, 5.             # GUESS: strength of a trembling place, times, and % of the picture, under which nobody notices it in the running film
+MOST, LINES = .6, .03           # a pushed thing covers at most this share of the picture (else it is the camera), and at least this share of its place is drawn lines. GUESS, after 24 places looked at
+FAINT = 60., 3, 25., .15       # GUESS: strength of a trembling place, times, % of the picture, and share of a wholly trembling one, under which nobody minds: with 10 and 5 it named 51 shots of a film whose client never spoke of it
 AROUND = .01                   # share of the surroundings that may change when something pops up by mistake. Without it all of fourteen places named in two minutes of film were things that passed by
 NEAR = .15, 2.78               # share of the new picture that stood in the old one, from which on it was right in 26 of 27 cuts looked at by eye (below: 10 of 14); most cuts of this kind in a professional film, %
 
@@ -51,7 +51,13 @@ class Film:
     def look(self, gate, key, F, boxes=None, across=0):
         """The pictures of the print that show it. F: [(shot, picture)]; boxes: {number in F: [x0, y0, x1, y1] in points of a picture 1920 wide}"""
         import cv2
-        src = self.__dict__.setdefault("_src", filmcheck.Source(line.printed(self.M)))
+        files = kept(self.M).measure()["files"]                # the same shots, the same pictures: the card of the last print is still right
+        file = self.M.out / "looks" / f"{gate}-{key}-{sha([files[s] for s, _ in F], F, boxes, across)[:8]}.jpg"
+        if file.exists():
+            return str(file)
+        for old in file.parent.glob(f"{gate}-{key}-????????.jpg"):
+            old.unlink(missing_ok=True)
+        src = source(self.M)
         N = [self.E[s][0] + max(0, min(self.E[s][1] - self.E[s][0] - 1, int(f))) for s, f in F]
         got, P = src.grab(N, 640), []
         for i, n in enumerate(N):
@@ -61,7 +67,7 @@ class Film:
                     x0, y0, x1, y1 = (round(v / 3) for v in boxes[i])
                     cv2.rectangle(im, (max(1, x0), max(1, y0)), (min(im.shape[1] - 2, x1), min(im.shape[0] - 2, y1)), (40, 40, 255), 2)
                 P.append((im, f"{F[i][0]} / {int(F[i][1])}"))
-        return str(card(self.M.out / "looks" / f"{gate}-{key}.jpg", [p for p, _ in P], across=across, letters=[t for _, t in P])) if P else ""
+        return str(card(file, [p for p, _ in P], across=across, letters=[t for _, t in P])) if P else ""
 
 
 def pushing(rows, allowed, usual):
@@ -116,7 +122,7 @@ def stands(M, P):
         film = f" The whole film stands still for {100 * share:.0f} % of its time, at most {100 * allowed:.0f} is usual; {_one_of(named)} push it there ({part:.0f} % of this one)." if s in named else f" In all it stands still for {part:.0f} % of its time; only one professional shot in {50 if dead == 2 else 20} does." if dead else ""
         goes = any(m["first"] < a + n and m["first"] + m["len"] * F.fps > a and m["kind"] != "shake" for m in q["moves"])
         say = f"Nothing {'but the camera ' if goes else ''}moves for {long:.1f} s, from picture {a} of the shot on ({F.at(s, a)}).{film} Something with a cause has to happen: a look, a breath, an answer of the body, wind or light. Or the shot ends earlier"
-        out[s] = result(max(w, 2 if s in named and q["still"] / q["n"] > allowed else w) if not goes else 1, say, F.look("stands", s, [(s, a), (s, a + n // 2), (s, a + n + 2)]), seconds=round(long, 2), first=a, still_pct=round(100 * q["still"] / q["n"], 1), film_pct=round(100 * share, 1))
+        out[s] = result(max(w, 2 if s in named and part > STILL_SHOT[0] * warmer else w) if not goes else 1, say, F.look("stands", s, [(s, a), (s, a + n // 2), (s, a + n + 2)]), seconds=round(long, 2), first=a, still_pct=round(100 * q["still"] / q["n"], 1), film_pct=round(100 * share, 1))
     return out
 
 
@@ -132,7 +138,7 @@ def drawings(M, P):
         if s not in want or n < F.fps:
             continue
         new = min(q["new_drawn"], n) / n * F.fps
-        w = 2 if new < NEW[1] * warm[s] or s in named else 1 if new < NEW[0] * warm[s] else 0
+        w = 2 if new < NEW[1] * warm[s] or s in named and new < NEW[0] * warm[s] else 1 if new < NEW[0] * warm[s] or s in named else 0
         if w:
             film = f" In the whole film it is {-share:.1f}, and {allowed:.1f} is the least; {_one_of(named)} hold it down." if s in named else ""
             a = max(0, max(range(max(1, q["n"] - 24)), key=lambda f: sum(c not in ".-" for c in q["line"][f:f + 24])))
@@ -225,10 +231,12 @@ def lights(M, P):
     """Flashes that harm people with photosensitive epilepsy, light that pumps, lines and paper that tremble."""
     found = []
     for a, b, many, share, name in measured(M, "flash"):
-        found += [(s, 3, x, y, f"{many} flashes ({name}) in one second over {100 * share:.0f} % of the picture; more than three can harm people with photosensitive epilepsy. Make the area smaller or the change slower", None) for s, x, y in by_shot(M, a, b)]
+        p = max(0, a - 2)                                      # at the same moment, or something that passes by? Clouds and speed lines turn each spot at its own time
+        sure = max(filmcheck.flashes(list(small(M)[p:b + 1]), round(M.fps))) > 6
+        found += [(s, 3 if sure else 1, x, y, f"{many} flashes ({name}) in one second over {100 * share:.0f} % of the picture; more than three can harm people with photosensitive epilepsy. Make the area smaller or the change slower", None) for s, x, y in by_shot(M, a, b)]
     for q in measured(M, "flicker"):
         a, b, v = int(q["first"]), int(q["last"]), float(q["strength"])
-        if q["kind"] == "trembles" and v < FAINT[0]:
+        if q["kind"] == "trembles" and v < FAINT[0] or q["kind"] == "all trembles" and v < FAINT[3]:
             continue
         words = {"strobing": (2, f"the light of the whole picture turns up and down {v:.0f} times in a second"), "all trembles": (1, "the whole picture trembles: grain, lines or paper"), "trembles": (1, "a small place trembles though nothing moves there")}.get(q["kind"])
         box = _box(M, q) if q["x"] else None
@@ -242,7 +250,7 @@ def lights(M, P):
 
 
 def _box(M, q):
-    k = 1920 / filmcheck.Source(line.printed(M)).w
+    k = 1920 / source(M).w
     x, y, w, h = (float(q[v]) * k for v in ("x", "y", "width", "height"))
     return [x, y, x + w, y + h]
 
@@ -258,14 +266,34 @@ def _who(M, s, f, box):
     return None, 0.
 
 
+def _tall(M):
+    src = source(M)
+    return 1920 * src.h / src.w
+
+
+def _flat(F, s, f, box):
+    """Is there no line in the place where the thing should lie now?"""
+    import cv2
+    known, k = F.M.__dict__.setdefault("_lines", read(F.M.out / "measured" / "lines.json") or {}), sha(kept(F.M).measure()["files"][s], f, box)
+    if k not in known:
+        n = F.E[s][0] + f
+        got = source(F.M).grab([n], 640)
+        x0, y0, x1, y1 = (max(0, round(v / 3)) for v in box)
+        known[k] = float((np.abs(cv2.Laplacian(cv2.cvtColor(got[n][y0:y1, x0:x1], cv2.COLOR_BGR2GRAY), cv2.CV_32F)) > 24).mean()) if n in got and y1 > y0 and x1 > x0 else 1.
+        write(F.M.out / "measured" / "lines.json", known)
+    return known[k] < LINES
+
+
 def slide(M, P):
     """One unchanged drawing that is pushed across the picture, or a large piece that goes along without bending."""
-    found, want = [], {p.key for p in P}
+    F, found, want = Film(M), [], {p.key for p in P}
     for kind in "slides", "stiff":
         for q in measured(M, kind):
             for s, a, b in by_shot(M, int(q["first"]), int(q["last"]))[:1]:
                 if s in want:
                     box = _box(M, q)
+                    if (box[2] - box[0]) * (box[3] - box[1]) > MOST * 1920 * _tall(M) or kind == "slides" and _flat(F, s, b, box):
+                        continue                               # the camera, or an even wall that something has uncovered
                     who, part = _who(M, s, b, box)
                     if who and part < .12:                     # the hem of a coat, a strip of a sleeve: no body goes there
                         continue
@@ -278,14 +306,17 @@ def slide(M, P):
 def pops(M, P):
     """Something is there for a moment only, or suddenly there and stays, while everything around it keeps still. What passes by also comes and goes: then the surroundings change, and it is not named."""
     F, found = Film(M), []
-    src, want = filmcheck.Source(line.printed(M)), {p.key for p in P}
+    src, want, known, now = source(M), {p.key for p in P}, read(M.out / "measured" / "around.json") or {}, {}
+    files = kept(M).measure()["files"]
     w, k = 480, 480 / src.w
     Q = [(q, int(q["frame"]), int(q["frame"]) + int(q["lasts_frames"]), 1) for q in measured(M, "pops") if q["what"] in ("comes and goes",) or q["what"].startswith("jumps")] \
         + [(q, int(q["frame"]), int(q["frame"]), 0) for q in measured(M, "steps") if q["what"] in ("is gone", "is suddenly there")]
     Q = [(q, s, x, f, after, pop) for q, f, after, pop in Q for s, x, _ in by_shot(M, f, f)[:1] if s in want and x > 0 and after < F.E[s][1]]
-    got = src.grab([n for _, _, _, f, after, _ in Q for n in (f - 1, after)], w)
+    name = lambda q, s, x, f, after: sha(files[s], x, after - f, [q[v] for v in ("x", "y", "width", "height")])
+    got = src.grab([n for q, s, x, f, after, _ in Q for n in (f - 1, after) if name(q, s, x, f, after) not in known], w)
     for q, s, x, f, after, pop in Q:
-        if f - 1 in got and after in got:
+        k_ = name(q, s, x, f, after)
+        if k_ not in known and f - 1 in got and after in got:
             d = np.abs(got[f - 1].astype(np.int16) - got[after]).max(2) > 24
             x0, y0, bw, bh = (round(float(q[v]) * k) for v in ("x", "y", "width", "height"))
             m = max(12, bw // 2, bh // 2)
@@ -293,9 +324,13 @@ def pops(M, P):
             box[max(0, y0 - 3):y0 + bh + 3, max(0, x0 - 3):x0 + bw + 3] = True
             ring = np.zeros(d.shape, bool)
             ring[max(0, y0 - m):y0 + bh + m, max(0, x0 - m):x0 + bw + m] = True
-            if box.mean() < .5 and d[ring & ~box].mean() < AROUND:
+            known[k_] = float(d[ring & ~box].mean()) if box.mean() < .5 else 1.
+        if k_ in known:
+            now[k_] = known[k_]
+            if known[k_] < AROUND:
                 n = after - f
                 found.append((s, 1, x, x + max(0, n - 1), f"something is there for {n} picture{'s' * (n > 1)} only" if pop else f"something {q['what']} from one picture to the next, with nothing between", _box(M, q)))
+    write(M.out / "measured" / "around.json", {**known, **now} if len(P) < len(F.E) else now)
     return finish("glimpse", gather(M, P, found))
 
 
@@ -312,9 +347,10 @@ def stray(M, P):
             continue
         for x, k in runs(J["dark"][a:b], "1"):
             if k <= 12 and k < n and not (i == 0 and x == 0 or i == len(E) - 1 and x + k == n):
-                before, after = (T[max(0, a + x - 1)].mean(), T[min(b - 1, a + x + k)].mean())
-                if max(before, after) > 20:                    # a fade comes to black slowly
-                    found.append((s, 2, x, x + k - 1, f"{k} black picture{'s' * (k > 1)} in the middle of the shot", None))
+                inside = 0 < x and x + k < n                   # at the end of a shot it is a fade or a blow that goes to black
+                near = [T[q].mean() for q in (a + x - 1, a + x + k) if a <= q < b]
+                if min(near) > 20 if inside else max(near) > 60:
+                    found.append((s, 2 if inside else 1, x, x + k - 1, f"{k} black picture{'s' * (k > 1)} {'in the middle' if inside else 'at the beginning' if not x else 'at the end'} of the shot", None))
         f, odd = a + 1, []
         while f < b - 1:                                       # goes away and comes back within three pictures
             jump = far(f - 1, f)
@@ -322,7 +358,9 @@ def stray(M, P):
             if k and min(far(f, g) for g in (a, (a + b) // 2, b - 1)) > .5 * jump:      # it is the odd one, not the picture between two flashes
                 odd.append((f, k))
             f += max(1, k)
-        for f, k in odd[:1] if len(odd) > 2 else odd:          # again and again: lightning, a lamp, a blow
+        light = lambda f: float(T[f].mean())
+        odd = [(f, k) for f, k in odd if abs(light(f) - light(f - 1)) < 30 or owner(f, s)]      # much lighter or darker than its neighbours: a blow or lightning is meant so. GUESS
+        for f, k in odd[:1] if len(odd) > 2 else odd:          # again and again: a lamp, a shake
             other = owner(f, s) if len(odd) <= 2 else None
             found.append((s, 2 if other else 1, f - a, f - a + k - 1, f"{'a picture of shot ' + other + ' stands' if other else 'something else stands'} between two equal ones" + (f", and {len(odd) - 1} times more" if len(odd) > 2 else "") + ("" if other else ": a flash that is meant, or a picture of something else?"), None))
         if M.made:                                             # here the table knows where the cut must lie
@@ -367,4 +405,4 @@ def ranges(M, P):
             high = V[k] > d
             told.append((V[k] / d if high else a / max(V[k], .01), f"{what}: {V[k]:.3g} {unit}, professional films {a:g} to {d:g}" + (f". Look at {names(who[k]())}" if high and k in who and who[k]() else "")))
     told.sort(reverse=True)
-    return {"film": result(1, "The film as a whole lies outside what professional films do. " + ". ".join(t for _, t in told) + ". There may be a reason; somebody has to know it", outside=len(told))} if told else {}
+    return {"film": {"shots": [], **result(1, "The film as a whole lies outside what professional films do. " + ". ".join(t for _, t in told) + ". There may be a reason; somebody has to know it", outside=len(told))}} if told else {}
