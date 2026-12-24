@@ -14,6 +14,7 @@ FILM is a folder with film.json and the folders people, places, things, sounds. 
   a drawing  night.py faces FILM NAME              what the tool found in the drawing, and 21 faces of it
              night.py gate  FILM NAME [hands=up]   the same and the measured faults, also in another state. Then look, and answer:
              night.py yes   FILM NAME              or:  night.py no FILM NAME "the thumb is on the wrong side"
+                                                   a yes against a measured fault needs the reason: night.py yes FILM NAME "why it is right"
   printing   night.py print FILM [03 ...]          every shot that has changed, then the film. With numbers: only these shots
              night.py join  FILM                   the strips and the sound once more, for example after a new recording
 
@@ -331,14 +332,18 @@ def main():
             q.add_argument("name")
         if name in ("faces", "gate"):
             q.add_argument("state", nargs="*")
-        if name == "no":
-            q.add_argument("why")
+        if name in ("no", "yes"):
+            q.add_argument("why", nargs="?" if name == "yes" else None, default="")
         for flag, how in (("--wide", dict(type=int)), ("--out", {}), ("--again", dict(action="store_true"))):
             q.add_argument(flag, **how)
     a = p.parse_args()
     try:
         F = film.Film(a.film) if a.command not in ("faces", "gate", "yes", "no") else _Folder(a.film)
         if a.command in ("yes", "no"):
+            bad = gate.faults(gate.Trial(F.home, a.name)) if a.command == "yes" else []
+            if bad and len(a.why.split()) < 4:
+                print("\n".join(f"LOOK {a.name}: {q}" for q in bad) + f"\nLOOK no yes was written: {len(bad)} measured faults. Repair them, or say in at least four words why the drawing is right: night.py yes {a.film} {a.name} \"why\"")
+                return 1
             gate.answer(F.home, a.name, a.command == "yes", getattr(a, "why", ""))
             print(f"OK {a.name}: {a.command}")
         elif a.command == "join":

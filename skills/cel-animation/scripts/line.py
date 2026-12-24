@@ -12,7 +12,7 @@
 WORDS   those of cards.py (tokens=300000, light, normal, full, model=, effort=, at_once=), only=GATE,GATE   station=NAME   free: only the programs, no checkers
 Letters  + passed   x fault   ? somebody has to look   o open: new or changed since it was looked at   . not made yet   - left out, with a reason
 A gate that is wrong about one piece: FILM/line.json {"waive": {"GATE KEY": "why, in at least four words"}, "off": {"GATE": "why"}}. Every one of them is printed in the report.
-The stations and gates are assets/stations/*.json; a program gate is gates/NAME.py: look(material, pieces) -> {key: {"weight": 0 to 3, "say": "one sentence", "numbers": {}, "picture": file}}.
+The stations and gates are assets/stations/*.json; a program gate is gates/NAME.py: look(material, pieces), or "run": "gates/FILE.py:FUNCTION" -> {key: {"weight": 0 to 3, "say": "one sentence", "numbers": {}, "picture": file}}.
 Ends with 0 = everything passed, 1 = something is open, 2 = CANNOT RUN."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()
@@ -35,7 +35,7 @@ for p in (HERE, HERE / "gates"):
 import cards
 import mode
 import swarm
-from material import Material, Wrong, read, write
+from material import Material, Wrong, read, sha, write
 
 TABLES, MODES = HERE.parent / "assets" / "stations", ("sketch", "normal", "high-res")
 UNIT = {"film": "the whole film", "scene": "scene", "shot": "shot", "take": "take", "place": "place"}
@@ -48,6 +48,8 @@ def table():
     if not T or None in T:
         raise Wrong(f"a table in {TABLES} is missing or cannot be read")
     S, G = [s for t in T for s in t.get("stations", ())], {g["id"]: {"kind": "program", **g} for t in T for g in t.get("gates", ())}
+    if twice := [n for n, k in Counter([g["id"] for t in T for g in t.get("gates", ())] + list(cards.forms())).items() if k > 1]:
+        raise Wrong(f"two gates have the same name: {', '.join(twice)}")
     for n, q in cards.forms().items():
         G[n] = {"id": n, "kind": "narrow", "station": q["station"], "per": q["per"], "class": q.get("class", ""), "finds": q["finds"], "back": q.get("back", q["station"]), "from": q.get("from", "normal"), "needs": q.get("needs", [])}
     order = [s["id"] for s in S]
@@ -95,15 +97,67 @@ def there(M, g, p):
     """Is everything there that this gate has to look at?"""
     for k in g.get("needs", ()):
         if k == "takes" and not all(M.take_file(t).exists() for s in p.shots for _, t in M.shot(s)["all_takes"]) or k == "table" and M.made and not (M.home / "film.json").exists() \
-                or k == "print" and not printed(M):
+                or k == "print" and not (printed(M) and all(shown(M, s) for s in p.shots)):
             return False
     return True
 
 
 def printed(M):
-    """The finished film, if there is one."""
-    F = [M.movie] if not M.made else sorted((f for f in (M.home / "out").glob("*.mp4") if not f.name.startswith(("preview", "sketch"))), key=lambda f: f.stat().st_mtime)
-    return F[-1] if F and F[-1].exists() else None
+    """The finished film, if there is one: the newest file that has as many pictures as the table. A clip of two shots is not the film."""
+    if "_print" not in M.__dict__:
+        import filmcheck
+        F = [M.movie] if not M.made else sorted((f for f in (M.home / "out").glob("*.mp4") if not f.name.startswith(("preview", "sketch"))), key=lambda f: -f.stat().st_mtime)
+        n = sum(s["n"] for s in M.shots()) if M.made and F else 0
+        M._print = next((f for f in F if f.exists() and (not n or abs(filmcheck.Source(f).count - n) <= 1)), None)
+    return M._print
+
+
+def shown(M, s):
+    """Does the printed film show this shot as it is now? If the strip has the stamp of today, yes. Otherwise (another version of the skill, a film from somewhere else) six pictures are drawn and laid beside the print."""
+    if not M.made:
+        return True
+    f, known = printed(M), M.__dict__.setdefault("_shown", read(M.out / "shown.json") or {})
+    k = sha(M._shot_print(M.shot(s)), file_mark(M, f))
+    if known.get(s, [""])[0] != k:
+        T = sorted((M.home / "out" / "strips").glob(f"{s}_*.txt"), key=lambda t: t.stat().st_mtime)
+        same = bool(T) and T[-1].stat().st_mtime <= f.stat().st_mtime + 2 and T[-1].read_text() == M.machine.stamp(M.machine.shot(s), int(T[-1].stem.rpartition("_")[2]))
+        known[s] = [k, same or _alike(M, s, f)]
+        write(M.out / "shown.json", known)
+    return known[s][1]
+
+
+def _alike(M, s, f):
+    import cv2
+    import filmcheck
+    import numpy as np
+    q = M.shot(s)
+    F = sorted({round((q["n"] - 1) * i / 5) for i in range(6)})
+    now, then = M.pictures([(s, x) for x in F], 480), filmcheck.Source(f).grab([q["first"] + x for x in F], 480)
+    for x in F:
+        a, b = now[s, x], then.get(q["first"] + x)
+        if b is None or (np.abs(cv2.blur(a, (5, 5)).astype(np.int16) - cv2.blur(b, (5, 5))).max(2) > 24).mean() > .001:
+            return False
+    return True
+
+
+def mark(M, g, p):
+    """What a program's result holds for. A gate that measures the print: for this file too. A gate with "with": "film" looks at the other shots as well."""
+    more = []
+    if g["kind"] == "program" and "print" in g.get("needs", ()) and (f := printed(M)):
+        more.append(file_mark(M, f))
+    if g["kind"] == "program" and g.get("with") == "film":
+        more.append(M.__dict__.setdefault("_whole", [q.print for q in M.pieces("shot")]))
+    return sha(p.print, more) if more else p.print
+
+
+def file_mark(M, f):
+    """The fingerprint of a movie by its content, quickly: its length and sixty-four samples."""
+    known = M.__dict__.setdefault("_marks", {})
+    if f not in known:
+        n = f.stat().st_size
+        with open(f, "rb") as h:
+            known[f] = sha(n, [h.read(65536) for k in range(64) if h.seek(n * k // 64) is not None])
+    return known[f]
 
 
 # -------------------------------------------------------------------- looking
@@ -116,12 +170,13 @@ def one(home, name, shots):
     M = Material(home)
     g = table()[1][name]
     P, R = M.pieces(g["per"], shots), results(M, name)
-    todo = [p for p in P if R.get(p.key, {}).get("print") != p.print and there(M, g, p)]
+    todo = [p for p in P if R.get(p.key, {}).get("print") != mark(M, g, p) and there(M, g, p)]
     if todo:
-        got = importlib.import_module(g.get("run", name).removesuffix(".py").split("/")[-1]).look(M, todo)
+        file, _, what = g.get("run", name).partition(":")      # "gates/printed.py:stands" is the function stands of that file
+        got = getattr(importlib.import_module(file.removesuffix(".py").split("/")[-1]), what or "look")(M, todo)
         for p in todo:
             q = got.get(p.key) or {}
-            R[p.key] = {"weight": int(q.get("weight", 0)), "say": q.get("say", ""), "numbers": q.get("numbers", {}), "picture": str(q.get("picture") or ""), "back": q.get("back", g["back"]), "print": p.print,
+            R[p.key] = {"weight": int(q.get("weight", 0)), "say": q.get("say", ""), "numbers": q.get("numbers", {}), "picture": str(q.get("picture") or ""), "back": q.get("back", g["back"]), "print": mark(M, g, p),
                         "shots": p.shots, "by": "program"}
     keep = {p.key for p in M.pieces(g["per"])}
     write(M.out / "gates" / f"{name}.json", {k: r for k, r in R.items() if k in keep}, indent=0)
@@ -197,8 +252,8 @@ def standing(M, S, G):
                 c = "-"
             elif not there(M, g, p):
                 c = "."
-                open_.append((n, p.key, "not made yet"))
-            elif r is None or r.get("print") != p.print or r.get("open"):
+                open_.append((n, p.key, "not made yet, or the print is older than the drawings (night.py print)" if "print" in g.get("needs", ()) else "not made yet"))
+            elif r is None or r.get("print") != mark(M, g, p) or r.get("open"):
                 c = "o"
                 open_.append((n, p.key, "new or changed" if not r or not r.get("open") else "one checker doubts it"))
             else:
