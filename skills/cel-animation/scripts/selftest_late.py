@@ -82,6 +82,8 @@ def movie(home):
     shots["two pictures"] = [a, a]
     shots["once"] = acts(c, 48, x=500)
     shots["twice"] = [im.copy() for im in shots["once"]]
+    on = acts(b, 144, x=360)
+    shots["good five"], shots["goes on"] = on[:72], on[72:]    # a border in the list of shots where nothing is cut
     home.mkdir(parents=True)
     (home / "about.json").write_text('{"title": "planted", "movie": "m.mp4"}')
     rows, at = ["shot,first,stop,scene,who,says,what"], 0
@@ -113,6 +115,8 @@ def printed(work):
         ok(f"planted: {name}. The gate {gate} names it, with a picture", r.get("weight", 0) >= least and r["say"] and Path(r["picture"]).exists(), r)
     k = f"{N['good too']}-{N['same picture']}"
     ok("planted: a cut to nearly the same picture", R["samecut"][k]["weight"] >= 1 and "larger by" in R["samecut"][k]["say"], R["samecut"][k])
+    k = f"{N['good five']}-{N['goes on']}"
+    ok("a border of the list where the picture goes on is no cut to nearly the same picture", not R["samecut"].get(k, {}).get("weight"), R["samecut"].get(k))
     ok("the sentence says when: minute, second, picture", "0:15+04" in R["stray"][N["pops"]]["say"] or "(0:" in R["stands"][N["stands"]]["say"])
     own = {"stands": {"stands"}, "drawings": {"few drawings", "slides", "stands"}, "toomuch": {"too much"}, "slide": {"slides"}, "glimpse": {"pops"}, "stray": {"a picture of another shot", "black", "two pictures", "twice"}, "lights": {"flashes"}}
     for gate, may in own.items():

@@ -364,6 +364,11 @@ def leaves(part, size, dice):
     return sorted(out, key=lambda q: -max(c.get("seconds", 0) for c in q))
 
 
+def unsettled(c):
+    """Somebody still has to look at this card: nobody has yet, a checker doubts it, or its claim waits for the judge."""
+    return not c["seen"] or c.get("doubt") or c.get("court") and not c["court"]["said"]
+
+
 def make(home, W=(), M=None, book=None, stock=None):
     """stock: {form name: [cards]} from an exam; otherwise the programs in gates make them out of the film."""
     s, shots, only = words(home, list(W))
@@ -384,11 +389,12 @@ def make(home, W=(), M=None, book=None, stock=None):
                 known = [c for c in old.values() if c["piece"] == p.key]
                 if none.get(name, {}).get(p.key) == p.print:
                     continue
-                if not known or any(c["print"] != p.print for c in known) or not all(Path(c["file"]).exists() or c["seen"] for c in known):
+                if not known or any(c["print"] != p.print for c in known) or any(unsettled(c) and not Path(c["file"]).exists() for c in known):
                     open_.append(p)
             made = cut(M, name, open_, d / "cuts") if open_ else []
             prints = {p.key: p.print for p in P}
             gone = {p.key for p in open_}
+            lost = {k: c for k, c in old.items() if c["piece"] in gone and c["print"] == prints[c["piece"]]}      # only its picture was cleaned away: what was said about it still holds
             B[name] = {k: c for k, c in old.items() if c["piece"] not in gone}
             for c in made:
                 c.setdefault("piece", c["key"])
@@ -396,13 +402,15 @@ def make(home, W=(), M=None, book=None, stock=None):
             have = {c["piece"] for c in made}
             none[name] = {**{k: v for k, v in none.get(name, {}).items() if k not in have}, **{k: prints[k] for k in gone - have}}
         else:
-            made, B[name] = stock.get(name, []), {}
+            made, B[name], lost = stock.get(name, []), {}, {}
             for c in made:
                 c.setdefault("piece", c["key"])
                 c.update(print="", hash=sha(Path(c["file"]).read_bytes(), c.get("say"), c.get("choices")))
         same = {c["hash"]: c for c in B[name].values()}
         for c in made:
-            c.update(id=f"{name}-{sha(name, c['key'])[:6]}", seen=list(same.get(c["hash"], {}).get("seen", ())), shot=str(c.get("shot", c["key"])))
+            was = lost.get(c["key"], {})
+            was = was if was.get("hash") == c["hash"] else {}
+            c.update({"seen": list(same.get(c["hash"], {}).get("seen", ())), **{k: was[k] for k in ("seen", "pages", "asked", "doubt", "ok", "court") if k in was}}, id=f"{name}-{sha(name, c['key'])[:6]}", shot=str(c.get("shot", c["key"])))
             B[name][c["key"]] = c
             named(c["file"], c["id"])
         for c in B[name].values():

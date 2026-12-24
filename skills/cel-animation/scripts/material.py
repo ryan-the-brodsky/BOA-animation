@@ -81,6 +81,16 @@ def every(people):
     return list(dict.fromkeys((p["who"], p["take"]) for p in people if p.get("take")))
 
 
+def sudden(x, t, borders=()):
+    """Is there a cut at picture t at all? x: every picture of the film, small. A border of a shot list may lie in a flash, in doors that open, in the middle of a movement, or where nothing happens, above all in a list that was made for an
+    older version of the film. A cut changes at least half as much again as anything in the five pictures before and after it. The other borders do not count among those: two cuts may follow each other closely.
+    GUESS, after a film of 344 shots: 16 of its 343 borders were no cuts, and all ten that we looked at were something else."""
+    import numpy as np
+    change = {i: float(np.abs(x[i].astype(np.int16) - x[i - 1]).mean()) for i in range(max(1, t - 5), min(len(x), t + 6)) if i == t or i not in borders}
+    at = change.pop(t, 0)
+    return at > 1 and at > 1.5 * max(change.values(), default=0)
+
+
 class Material:
     def __init__(self, home):
         self.home = Path(home).resolve()

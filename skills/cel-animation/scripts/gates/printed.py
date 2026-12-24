@@ -10,7 +10,7 @@ import numpy as np
 import filmcheck
 import filmstats
 import heat
-from material import card, read, sha, write
+from material import card, read, sha, sudden, write
 from measured import edges, kept, measured, small, source
 
 HOLD = 1.5, 2.3                # seconds in which nothing moves, one shot in 20, one in 50 (scripts/heat.py knows better if the storyboard says how warm the scene is)
@@ -183,6 +183,8 @@ def samecut(M, P):
     """A cut to nearly the same picture: it reads as a jump."""
     F, C = Film(M), [c for c in measured(M, "stats")["cuts"] if c["how"] == "cut"]
     near = [c for c in C if c["what"].startswith("nearly") and min(float(c["before_s"]), float(c["after_s"])) > 1 / 3]
+    borders = {a for a, _ in F.E.values()}
+    near = [c for c in near if sudden(small(M), F.E[c["to"]][0], borders)]      # a flash or a movement that goes on over the border is no cut
     share, out, want = 100 * len(near) / max(1, len(C)), {}, {p.key for p in P}
     many = len(near) > max(1, NEAR[1] / 100 * len(C))
     for c in near:

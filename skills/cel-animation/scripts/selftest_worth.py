@@ -185,6 +185,19 @@ for q in (["zcolour", few[5], "no"], ["zcolour", b, "perhaps"], ["znothing", b, 
 quiet(line.done, h)
 ok("the report says what was turned down, and why", "it is a lamp" in (h / "out/line/report.md").read_text(encoding="utf-8"))
 
+print("A picture that was cleaned away")
+h2, keep = film("lost", "small"), dict(judge)
+red.add(("zcolour", few[0])), judge.update({few[0]: "A"})
+for _ in range(2):
+    quiet(cards.make, h2, ["only=zcolour"]), quiet(cards.run, h2), quiet(cards.judge, h2)
+card = lambda k: json.loads((h2 / "out/line/ask/book.json").read_text(encoding="utf-8"))["zcolour"][k]
+ok("two checkers have named it, the judge has not looked yet", len(card(few[0])["seen"]) == 2 and card(few[0])["court"]["said"] == "", card(few[0]))
+shutil.rmtree(h2 / "out/line/ask/cuts")
+asked.clear()
+quiet(cards.make, h2, ["only=zcolour"]), quiet(cards.run, h2), quiet(cards.judge, h2)
+ok("its picture is cut again and goes to the judge, and no checker is asked twice", card(few[0])["court"]["said"] == "A" and len(card(few[0])["seen"]) == 2 and {p.split("-")[0] for _, _, p in asked} == {"claims"}, (card(few[0]), asked))
+ok("nobody cuts the pictures that nobody needs any more", not Path(card(few[3])["file"]).exists())
+
 print("What it is worth")
 A = json.loads((h / "accounts.json").read_text(encoding="utf-8"))["gates"]
 Q = A["zcolour"]

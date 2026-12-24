@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cv2
 import numpy as np
 import plans                                                   # noqa: F401  it finds the other programs
-from material import Material, card
+from material import Material, card, sudden
 
 
 def text(lines, wide, size=22, ground=(255, 255, 255)):
@@ -77,6 +77,9 @@ def corners(p, box, colour=(30, 30, 235)):
 def cuts(m, pieces, name, d):
     """The cards of a question about cuts. Between two scenes everything may change: nobody is asked. A film without scenes in its shots.csv is asked everywhere, the questions have an answer for another place."""
     P = [p for p in pieces if p.about["same scene"]]
+    if not m.made:                                             # a list of shots that somebody else has made: is there a cut?
+        x, first = m.small(), {s["shot"]: s["first"] for s in m.shots()}
+        P = [p for p in P if sudden(x, first[p.about["to"]], set(first.values()))]
     want = {p.key: ((p.about["from"], m.shot(p.about["from"])["n"] - 1), (p.about["to"], 0)) for p in P}
     G = m.pictures([x for w in want.values() for x in w], 600) if want else {}
     return [dict(key=p.key, shot=p.shots[0], seconds=p.seconds, file=pair(d / f"{name}-{p.key}.jpg", *(G[x] for x in want[p.key]))) for p in P if all(x in G for x in want[p.key])]
