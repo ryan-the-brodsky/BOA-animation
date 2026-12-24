@@ -224,7 +224,8 @@ def forearm(sheet, x, parts=10):
 
 
 def apart(sheet, least=.004):
-    """A person is one shape. What is painted away from the body, with nothing between: a hand without its forearm, a foot without a leg. -> names of the pieces, [] is right. least: smaller crumbs are not counted, in squares of a head."""
+    """A person is one shape. What is painted away from the body, with nothing between: a hand without its forearm, a foot without a leg. -> names of the pieces, [] is right. least: smaller crumbs are not counted, in squares of a head.
+    For the people in the ink of the stage. Whom a file of the film draws, toon/one_piece.py asks."""
     import cv2
     thing = [i for i, p in enumerate(sheet.p) if p.name.startswith("thing")]
     m = (sheet.top >= 0) & ~np.isin(sheet.top, thing)
@@ -317,7 +318,11 @@ class Kept:
 
     def tidy(self, days=30):
         for p in self.folder.iterdir():
-            if time.time() - p.stat().st_mtime > days * 86400:
+            try:
+                old = time.time() - p.stat().st_mtime > days * 86400
+            except FileNotFoundError:                          # another run has just finished with it
+                continue
+            if old:
                 p.unlink(missing_ok=True)
 
 

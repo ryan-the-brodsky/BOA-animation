@@ -44,6 +44,8 @@ ROOMS = {
     "car": (WALL, 1.5, -41, (.15, .08, 2500), "motor", []),
     "ship": (AIR, 1, -42, (1.1, .22, 3500), "ship", [(3, "beep", "one", -45, 2500), (1.5, "lift", "doors", -45, 1200), (2, "switch", "button", -45, 4000)]),
     "hospital": (AIR, 1, -43, (.9, .20, 4500), "lamp", [(3, "beep", "one", -44, 2500), (3, "step", "tile, trainers", -42, 3000), (1, "lift", "doors", -44, 1500)]),
+    "studio": (AIR, 1.5, -44, (1.9, .28, 3200), "people 14", [(8, "workshop", "hammer", -39, 2600), (3, "workshop", "saw", -41, 2600), (5, "paper", "sheet", -43, 4000), (5, "pencil", "stroke", -43, 4500), (3, "step", "stone", -42, 3000), (1.5, "spotlight", "off", -43, 1500), (2, "mannequin", "clack", -44, 3000)]),
+    "screening": (WALL, 1, -44, (.5, .12, 2600), "projector", [(2, "chair", "creak", -45, 2500), (1, "beam", "creak", -47, 1800)]),
     "fireside": (CALM, 1.5, -46, (.4, .12, 4000), "fire", [(2, "beam", "creak", -46, 1800), (1, "chair", "creak", -47, 2500)]),
     "campfire": (LEAVES, 3, -47, (.5, .03, 4000), "fire", [(1, "bird", "owl", -44, 3000), (2, "beam", "creak", -46, 2500)]),
     "none": (None, 0, -99, None, None, []),
@@ -54,7 +56,7 @@ OPEN = {"street day", "street night", "park", "forest", "country night", "sea", 
 SAME = {"quiet room": "room", "quiet": "room", "bedroom": "room", "living room": "room", "flat": "room", "bakery": "shop", "restaurant": "cafe", "bar": "cafe", "church": "hall", "station": "hall", "museum": "hall", "tunnel": "corridor", "stairs": "corridor",
         "stairwell": "corridor", "basement": "cellar", "cave": "cellar", "street": "street day", "city": "street day", "town": "street day", "square": "street day", "city night": "street night", "night": "street night", "street evening": "street night",
         "garden": "park", "meadow": "park", "wood": "forest", "beach": "sea", "rain": "rain outside", "space ship": "ship", "spaceship": "ship", "space station": "ship", "laboratory": "ship", "train carriage": "train", "carriage": "train", "bus": "car",
-        "winter": "snow", "ward": "hospital", "country": "country night", "silence": "none", "nothing": "none", "camp fire": "campfire", "fireplace": "fireside", "hearth": "fireside"}
+        "winter": "snow", "ward": "hospital", "film studio": "studio", "stage": "studio", "workshop": "studio", "cinema": "screening", "screening room": "screening", "country": "country night", "silence": "none", "nothing": "none", "camp fire": "campfire", "fireplace": "fireside", "hearth": "fireside"}
 # more words for a place, as they stand in the names of paintings. Only for the tone that a place gets by itself
 PLACES = {q: r for r, words in {
     "room": "living classroom class attic bath bathroom hotel house home hut cabin studio library study workshop dining waiting", "cellar": "garage cell prison", "shop": "store baker", "cafe": "pub canteen diner",
@@ -62,6 +64,9 @@ PLACES = {q: r for r, words in {
     "forest": "woods jungle", "sea": "harbour harbor coast shore island boat", "wind": "desert mountain mountains cliff", "snow": "ice", "car": "taxi", "ship": "cockpit lab", "hospital": "clinic surgery", "campfire": "camp", "fireside": "fire"}.items() for q in words.split()}
 PAIRS = {"bus stop": "street day", "train station": "hall", "bus station": "hall", "fire station": "hall", "car park": "street day", "engine room": "ship"}
 NIGHT = {"street day": "street night", "park": "country night", "forest": "country night"}
+
+
+ASKED = {"studio", "screening"}      # rooms in which people are at work: only for a film that names them. A painting called "studio" may be the flat of a painter
 
 
 def find(words):
@@ -80,9 +85,10 @@ def guess(name, hour=""):
     late, wet = bool(now & {"night", "evening", "dusk", "midnight"}), "rain" in now
     two = [" ".join(words[i:i + 2]) for i in range(len(words) - 1)]
     one_ = [q for q in words if q not in ("night", "rain", "room", "none", "nothing", "silence", "quiet")]
+    named = {q: r for q in two + words for r in [q if q in ROOMS else SAME.get(q)] if r and r not in ASKED}
     for q in two + one_ + words:
-        r = PAIRS.get(q) or (q if q in ROOMS else SAME.get(q))
-        if r is None and q in one_ and not any(p in ROOMS or p in SAME for p in one_):
+        r = PAIRS.get(q) or named.get(q)
+        if r is None and q in one_ and not any(p in named for p in one_):
             r = PLACES.get(q)
         if r:
             r = "rain outside" if wet and r in OPEN - {"fireside", "campfire"} else "rain inside" if wet and r == "room" else r
@@ -141,6 +147,9 @@ def _hum(r, n, what):
                 y[a:a + len(b)] += b
         y[:RATE] += y[n:]
         return 1.4 * level(y[:n]) + .8 * coloured(r, n, CITY, 3)
+    if kind == "projector":                                    # behind a wall with a small window
+        y = NOISES["projector"]["make"](r, Words(NOISES["projector"]["groups"], ["run"], n / RATE + 1.))[0]
+        return 1.3 * level(circular(band(y, 90, 1500), n, size(.6)))
     if kind == "fire":
         return 1.6 * level(circular(one(NOISES["fire"]["make"](r, Words(NOISES["fire"]["groups"], ["small"], n / RATE + 1.))[0]), n, size(.6)))
     if kind == "motor":

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """filmcheck: look at a finished animated film. It reads pictures and sound only, so any drawing program will do.
 
-  filmcheck.py all     SOURCE OUTDIR            every check below once, the pictures you need, and a form to fill in (up to 5 minutes of film)
+  filmcheck.py all     SOURCE OUTDIR            every check below once, but not focus; the pictures you need, and a form to fill in (up to 5 minutes of film)
 
   filmcheck.py sheet   SOURCE OUT.jpg FRAMES [w=480 cols=4 rows=6 box=x,y,w,h every=N shots=LIST.csv]
   filmcheck.py drawings SOURCE [SHOTS.csv] OUT.jpg [from=N to=N least=1.0 w=400 cols=6 rows=6 only=CHANGED.csv]
@@ -14,12 +14,15 @@
   filmcheck.py stiff   SOURCE [SHOTS.csv] OUT.csv OUT.jpg [top=12 from=N to=N]
   filmcheck.py life    SOURCE [SHOTS.csv] OUT.jpg [w=480 cols=4 rows=5]
   filmcheck.py flicker SOURCE [SHOTS.csv] [top=8 out=OUT.csv]
+  filmcheck.py focus   SOURCE [SHOTS.csv] OUT.csv OUT.jpg [top=12 box=x,y,w,h from=N to=N]      by itself, on the print: a minute for each minute of film
   filmcheck.py holds   SOURCE [SHOTS.csv] [min=2.0]
   filmcheck.py accents SOUND [LINES.csv] [OUT.csv] [fps=24 from=N to=N]
   filmcheck.py movie   FILE [frames=N fps=24 size=1920x1080 loud=-14 peak=-1 captions=yes sound=no]
   filmcheck.py same    FILE PART [PART ...]
   filmcheck.py changed OLD NEW [SHOTS.csv] OUT.csv OUT.jpg [top=24 from=N to=N offset=0]
+  filmcheck.py changed OLD NEW OUT.csv OUT.jpg near=yes [top=8 from=N to=N offset=0]      one shot after a repair, picture by picture
   filmcheck.py blind   SOURCE OUTDIR FRAMES [w= box=x,y,w,h key=FILE.csv shuffle=yes]
+  filmcheck.py first   SOURCE OUTDIR [words=FILM.srt|WORDS.csv about="scene 3 of 7" ask=MINE.txt shots=LIST.csv every=N from=N to=N w=470 cols=4 rows=5 key=FILE.md]
 
 SOURCE  a movie file, or a folder of numbered pictures (0001.png ...). Folders count as 24 pictures a second; say fps=25 if not.
 FRAMES  numbers and ranges, e.g.  120 130-160 200-400/10   (a-b/step, last one included)  or  all
@@ -685,14 +688,14 @@ def joins(args):
             continue
         x, y = got[a], got[b]
         g = [cv2.cvtColor(v, cv2.COLOR_BGR2GRAY).astype(float) for v in (x, y)]
-        light.append((abs(g[0].mean() - g[1].mean()), a, b, g[0].mean(), g[1].mean()))
+        light.append((abs(g[0].mean() - g[1].mean()), a, b, g[0].mean(), g[1].mean(), s, t))
         if np.abs(cv2.blur(g[0], (9, 9)) - cv2.blur(g[1], (9, 9))).mean() < 5:
-            alike.append((a, b))
-        cells.append(cv2.copyMakeBorder(np.hstack([label(x.copy(), f"{a} end"), np.full((x.shape[0], 2, 3), 255, np.uint8), label(y.copy(), f"{b} start", (200, 255, 170))]), 0, 4, 0, 10, cv2.BORDER_CONSTANT, value=DARK))
+            alike.append((a, b, s, t))
+        cells.append(cv2.copyMakeBorder(np.hstack([label(x.copy(), f"{s} end, {a}"), np.full((x.shape[0], 2, 3), 255, np.uint8), label(y.copy(), f"{t} start, {b}", (200, 255, 170))]), 0, 4, 0, 10, cv2.BORDER_CONSTANT, value=DARK))
     ps = pages(out, cells, number(opt, "cols", min(3, len(cells)), int), number(opt, "rows", 8, int))
     pct = lambda v: f"{v / 2.55:.0f}%"
-    rows = [f"almost the same picture on both sides of the cut {a} | {b}: is it a cut at all, or a jump?" for a, b in alike[:8]]
-    rows += [f"light goes from {pct(p)} to {pct(q)} at {a} | {b}: meant?" for d, a, b, p, q in sorted(light, reverse=True)[:4] if d > 45]
+    rows = [f"almost the same picture on both sides of the cut {a} | {b}, shot {s} to {t}: is it a cut at all, or a jump?" for a, b, s, t in alike[:8]]
+    rows += [f"light goes from {pct(p)} to {pct(q)} at {a} | {b}, shot {s} to {t}: meant?" for d, a, b, p, q, s, t in sorted(light, reverse=True)[:4] if d > 45]
     return tell(alike, f"{len(cells)} joins on {files(ps)}. Left: last picture of a shot. Right: first picture of the next.", rows,
                 "whether people, doors and glasses are in the right place. Look at every pair and ask: same clothes, same side, same time of day?", src)
 
@@ -1656,6 +1659,130 @@ def flicker(args):
                 "whether a part is meant to be still. Rain, smoke, water, a talking mouth and hand-made line boil also tremble. It is no certified test for photosensitive viewers: red flashes and fine stripes are not measured.", src, more)
 
 
+# ------------------------------------------------------------------ a part that turns soft for a moment
+class Focus:
+    """Fed with every picture. Keeps two things of every field: how strong its finest lines are, and what one sees there with half-closed eyes."""
+
+    def __init__(s, t, box=None):
+        s.t, s.box, s.fine, s.rough = t, box, [], []
+
+    def feed(s, im):
+        if s.box:
+            x, y, w, h = s.box
+            im = im[y:y + h, x:x + w]
+        t, h, w = s.t, im.shape[0] // s.t, im.shape[1] // s.t
+        im = im[:h * t, :w * t]
+        e = cv2.Laplacian(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), cv2.CV_16S)
+        s.fine.append(np.log(cv2.resize(cv2.multiply(e, e, dtype=cv2.CV_32F), (w, h), interpolation=cv2.INTER_AREA) + 3) / 2)
+        s.rough.append(cv2.resize(im, (2 * w, 2 * h), interpolation=cv2.INTER_AREA))
+
+
+def blinks_of(E, R, most, need):
+    """One shot: where fields lose (or win) their fine lines from one picture to the next and have them back within `most` pictures, while the same thing stands there.
+    -> [(first, stop, how strong the lines are in between: 1 = as before, fields)]"""
+    if len(E) < 3:
+        return []
+    E, (h, w) = np.stack(E), E[0].shape
+    d = np.diff(E, axis=0)
+    moved = np.stack([cv2.absdiff(a, b).max(2).reshape(h, 2, w, 2).max((1, 3)) for a, b in zip(R, R[1:])])
+    way = np.where((np.abs(d) > .22) & (moved < 5), np.sign(d), 0)      # .22: less than 80 of 100 parts of the lines are left
+    out = []
+    for i in range(len(way)):
+        left, step = way[i] != 0, np.abs(d[i])
+        for j in range(i + 1, min(len(way), i + most + 1)):
+            if not left.any():
+                break
+            hit = left & (way[j] == -way[i]) & (np.abs(E[j + 1] - E[i]) < .35 * step)
+            left &= (np.abs(E[j + 1] - E[i + 1]) < .5 * step) & ~hit      # in between it stays as it is
+            for q in (-1, 1):
+                m = (hit & (way[i] == q)).astype(np.uint8)
+                if m.sum() < need:
+                    continue
+                n, lab = cv2.connectedComponents(cv2.dilate(m, np.ones((3, 3), np.uint8)))      # something that sways may lie between them
+                for p in range(1, n):
+                    f = (lab == p) & (m > 0)
+                    if f.sum() >= need:
+                        out.append((i + 1, j + 1, float(np.exp(np.median(d[i][f]))), f))
+    return out
+
+
+def focus(args):
+    pos, opt = options(args, ("shots", "top", "fps", "box", "from", "to"))
+    if len(pos) == 4:
+        opt["shots"] = pos.pop(1)
+    if len(pos) != 3:
+        stop("focus needs: SOURCE [SHOTS.csv] OUT.csv OUT.jpg")
+    src, out, jpg, box = Source(pos[0], opt.get("fps")), out_file(pos[1], ".csv"), out_file(pos[2], ".jpg", ".jpeg", ".png"), get_box(opt)
+    if out.exists() and not out.read_text(errors="replace").startswith("softer_or_sharper,"):
+        stop(f"'{out}' exists and is not a list of this command. It could be your shot list, so it is not overwritten. The order is: SOURCE SHOTS.csv OUT.csv OUT.jpg")
+    src.check_box(box)
+    w = min(src.w, 1920)                                       # large: a small copy has lost the finest lines already
+    k = src.w / w
+    small = [round(v / k) for v in box] if box else None
+    if box and min(small[2:]) < 32:
+        stop("that box is too small for this. It needs 32 points each way.")
+    S, T, N = Focus(max(8, min([w // 32] + ([min(small[2:]) // 4] if box else []))), small), [], []
+    for f, im in src.read(w, start=number(opt, "from", src.numbers[0], int), end=number(opt, "to", src.numbers[-1] + 1, int)):
+        S.feed(im)
+        T.append(thumb(im if box else S.rough[-1]))            # the small copy is there already
+        N.append(f)
+    if len(N) < 3:
+        stop("fewer than three pictures could be read.")
+    if "shots" in opt:
+        L = read_shots(opt["shots"], src)
+    else:                                                      # not shots_from(): that counts from the first picture of the film, and here only a part may have been read
+        e = [0, *(i for i, _ in find_cuts(T)), len(N)]
+        L = [(N[x], N[y - 1] + 1, str(i + 1)) for i, (x, y) in enumerate(zip(e, e[1:]))]
+        if len(N) < src.count:
+            src.notes.append("there is no shot list, so the shots are counted from the start of the part that was read")
+    need, most, G = max(3, round(.01 * S.fine[0].size)), max(2, round(float(src.fps) / 2)), []
+    for a, b, name in L:
+        i, j = bisect_left(N, a), bisect_left(N, b)
+        for p, q, v, m in sorted(blinks_of(S.fine[i:j], S.rough[i:j], most, need), key=lambda r: r[1] - r[0]):
+            g = next((g for g in G if g["shot"] == name and (g["fields"] & m).sum() > .3 * m.sum()), None)
+            if g is None:
+                G.append(g := dict(shot=name, fields=m.copy(), soft=v < 1, at=[]))
+            if g["soft"] == (v < 1):                           # soft and sharp in turn: the shorter of the two is the fault
+                g["fields"] |= m
+                g["at"].append((i + p, i + q, v, m))
+    for g in G:
+        (ys, xs), (x, y) = np.where(g["fields"]), box[:2] if box else (0, 0)
+        g["box"] = [round(x + xs.min() * S.t * k), round(y + ys.min() * S.t * k), round((xs.max() + 1 - xs.min()) * S.t * k), round((ys.max() + 1 - ys.min()) * S.t * k)]
+        g["at"].sort(key=lambda r: r[0])
+        g["worst"] = max(g["at"], key=lambda r: abs(np.log(r[2])))
+        g["word"] = "softer" if g["soft"] else "sharper"
+    G.sort(key=lambda g: -sum(abs(np.log(v)) * m.sum() for *_, v, m in g["at"]))
+    with open(out, "w", newline="") as fh:
+        c = csv.writer(fh)
+        c.writerow("softer_or_sharper,shot,first,last,lines_percent,x,y,width,height".split(","))
+        c.writerows([g["word"], g["shot"], N[p], N[q - 1], round(100 * v), *g["box"]] for g in G for p, q, v, _ in g["at"])
+    top = G[:number(opt, "top", 12, int)]
+    if top:
+        write(jpg, tiles([c for i, g in enumerate(top) for c in focus_row(src, f"#{i + 1}  ", g, N, S.t * k, box)], 3))
+    elif jpg.exists():
+        jpg.unlink()
+    spans = lambda g: ", ".join(str(N[p]) if q - p == 1 else f"{N[p]}-{N[q - 1]}" for p, q, *_ in g["at"][:10]) + (f" and {len(g['at']) - 10} more" if len(g["at"]) > 10 else "")
+    rows = [f"{i + 1}. shot {g['shot']}, {g['word']} for a moment, {len(g['at'])} time{'s' * (len(g['at']) > 1)}: frames {spans(g)} (first at {clock(src, N[g['at'][0][0]])}), box={','.join(map(str, g['box']))}, "
+            f"its fine lines have {100 * g['worst'][2]:.0f}% of their strength there" for i, g in enumerate(top)]
+    line = f"{len(G)} part{'s' * (len(G) > 1)} of the picture turn{'s' * (len(G) == 1)} soft or sharp for a moment and back, although nothing moves there. On {jpg}: before, during, after, twice as large as in the film." if G else \
+        f"no part of the picture turns soft or sharp for a moment ({len(N)} pictures read{', only inside the box' if box else ''})."
+    return tell(G, line, rows, "a part that is soft or sharp all the time, one that changes slowly or stays changed, and one in which something moves or the light changes at the same moment. Thin rays, rain and sparks that are there for one drawing look to it like a part that turns sharp. Parts smaller than about 1% of the picture are left out; box= looks closer. Give it the print: a small copy that was squeezed hard turns soft like this by itself.", src,
+                [f"All {len(G)} are in {out}."] if len(G) > len(rows) else [])
+
+
+def focus_row(src, no, g, N, t, box):
+    """Three pictures of the middle of one part, large. Made smaller, soft and sharp would look the same."""
+    p, q, _, m = g["worst"]
+    ys, xs = np.where(m)
+    n = int(np.argmin((xs - xs.mean()) ** 2 + (ys - ys.mean()) ** 2))
+    x, y = [(box[i] if box else 0) + (v[n] + .5) * t for i, v in enumerate((xs, ys))]
+    w, h = min(src.w, 240), min(src.h, 150)
+    near = [int(min(max(x - w / 2, 0), src.w - w)), int(min(max(y - h / 2, 0), src.h - h)), w, h]
+    f = [N[p - 1], N[p], N[q]]
+    got = src.grab(f, 480, near)
+    return [label(got[z].copy() if z in got else np.full((src.size(480, near)[1], 480, 3), 60, np.uint8), f"{no if i == 0 else ''}{z} {('before', g['word'], 'after')[i]}") for i, z in enumerate(f)]
+
+
 # ------------------------------------------------------------------ holds
 class Holds:
     def __init__(s):
@@ -1705,6 +1832,18 @@ def holds(args):
 
 
 # ------------------------------------------------------------------ the voices
+def read_lines(path):
+    """[(first, stop, text)] from a csv with the columns first,stop and, if you like, text."""
+    with open(path, newline="", encoding="utf-8-sig") as h:
+        rows = list(csv.DictReader(h))
+    if not rows or not {"first", "stop"} <= {(k or "").strip().lower() for k in rows[0]}:
+        stop(f"'{path}' needs the columns first,stop and, if you like, text.")
+    try:
+        return [(int(q["first"]), int(q["stop"]), (q.get("text") or "").strip()) for q in ({(k or "").strip().lower(): v for k, v in w.items()} for w in rows)]
+    except (TypeError, ValueError):
+        stop(f"in '{path}' first and stop have to be whole numbers.")
+
+
 def accents(args):
     """On which frames is a voice loudest? A body that answers a word has to be there on that frame."""
     pos, opt = options(args, ("fps", "from", "to"))
@@ -1727,14 +1866,7 @@ def accents(args):
     if len(pos) == 3 and not known:
         stop(f"there is no file '{pos[1]}'.")
     if known:
-        with open(pos[1], newline="", encoding="utf-8-sig") as h:
-            rows = list(csv.DictReader(h))
-        if not rows or not {"first", "stop"} <= {(k or "").strip().lower() for k in rows[0]}:
-            stop(f"'{pos[1]}' needs the columns first,stop and, if you like, text.")
-        try:
-            L = [(int(q["first"]), int(q["stop"]), (q.get("text") or "").strip()) for q in ({(k or "").strip().lower(): v for k, v in w.items()} for w in rows)]
-        except (TypeError, ValueError):
-            stop(f"in '{pos[1]}' first and stop have to be whole numbers.")
+        L = read_lines(pos[1])
     else:                                                                                   # stretches of speech between pauses of a third of a second
         loud = s > max(np.percentile(s, 95) - 26, -58)
         L, gap = [], round(fps / 3)
@@ -1930,21 +2062,26 @@ def same(args):
 
 def changed(args):
     """Two versions of one film: which shots do not look the same any more? Frame numbers are those of the new version."""
-    pos, opt = options(args, ("shots", "top", "from", "to", "offset", "fps"))
+    pos, opt = options(args, ("shots", "top", "from", "to", "offset", "fps", "near"))
     if len(pos) == 5:
         opt["shots"] = pos.pop(2)
     if len(pos) != 4:
         stop("changed needs: OLD NEW [SHOTS.csv] OUT.csv OUT.jpg")
+    near = opt.get("near") == "yes"
+    if near and "shots" in opt:
+        stop("near=yes looks at one shot after a repair, picture by picture. It needs no shot list; from= and to= name the piece.")
     A, B, out, jpg = Source(pos[0], opt.get("fps")), Source(pos[1], opt.get("fps")), out_file(pos[2], ".csv"), out_file(pos[3], ".jpg", ".jpeg", ".png")
-    if out.exists() and not out.read_text(errors="replace").startswith("first,stop,changed,"):
+    if out.exists() and not out.read_text(errors="replace").startswith("picture,points," if near else "first,stop,changed,"):
         stop(f"'{out}' exists and is not a list of changes. It could be your shot list, so it is not overwritten. The order is: OLD NEW SHOTS.csv OUT.csv OUT.jpg")
     part, k = "from" in opt or "to" in opt, number(opt, "offset", 0, int)
-    if part and "shots" not in opt:
+    if part and "shots" not in opt and not near:
         stop("from= and to= need a shot list, because the cuts are found in the whole film. Make one with 'shots'.")
     lo = max(number(opt, "from", B.numbers[0], int), B.numbers[0], A.numbers[0] + k)
     hi = min(number(opt, "to", B.numbers[-1] + 1, int), B.numbers[-1] + 1, A.numbers[-1] + 1 + k)
     if lo >= hi:
         stop("the two versions have no frames in common there.")
+    if near:
+        return changed_near(A, B, out, jpg, lo, hi, k, number(opt, "top", 8, int))
     w = 320
     grey = lambda im: cv2.cvtColor(im, cv2.COLOR_BGR2GRAY).astype(np.float32)
     N, D, at, T = [], [], [], []
@@ -1992,8 +2129,68 @@ def changed(args):
                 [f"All {many} are in {out}."] if many > len(rows) else [])
 
 
+def changed_near(A, B, out, jpg, lo, hi, k, top):
+    """One shot after a repair: every picture that is not the same any more, how much of it and where, and the largest changes cut out, old above new. It sees a thumb and a thin line."""
+    w = min(960, B.w)
+    h, r, seen, G = B.size(w)[1], B.w / w, 0, []
+    for (f, a), (g, b) in zip(A.read(w, h, lo - k, hi - k), B.read(w, h, lo, hi)):
+        if f + k != g:
+            stop(f"a picture is missing near frame {g}. Both versions must be complete to be compared.")
+        m, seen = cv2.blur(cv2.absdiff(a, b).max(2), (3, 3)) > 26, seen + 1
+        if m.sum() > 60 * (w / 1920) ** 2:                     # less is the noise of packing
+            y, x = np.nonzero(m)
+            G.append(dict(picture=g, points=round(int(m.sum()) * (1920 / w) ** 2), left=int(x.min() * r), top=int(y.min() * r), width=round((x.max() - x.min() + 1) * r), height=round((y.max() - y.min() + 1) * r)))
+    if not seen:
+        stop("not one picture could be read.")
+    with open(out, "w", newline="") as fh:
+        c = csv.DictWriter(fh, "picture,points,left,top,width,height".split(","))
+        c.writeheader()
+        c.writerows(G)
+    if A.count != B.count:
+        B.notes.append(f"the old version has {A.count} pictures, the new one {B.count}")
+    if not G:
+        if jpg.exists():
+            jpg.unlink()
+        return tell(G, f"{seen} pictures, and all look the same in both versions.", (), "whether the repair is in at all. If something was changed here, this is the old print.", B)
+    pick = []
+    for q in sorted(G, key=lambda q: -q["points"]):            # a drawing often stands for two pictures: one of them is enough
+        if len(pick) < top and all(abs(q["picture"] - p["picture"]) > 1 for p in pick):
+            pick.append(q)
+    cells = []
+    for q in sorted(pick, key=lambda q: q["picture"]):
+        f, side = q["picture"], int(min(max(1.5 * q["width"], 1.5 * q["height"], .22 * B.w), B.w, B.h))      # with something round it, so that one knows where one is
+        box = [min(max(0, a + n // 2 - side // 2), full - side) for a, n, full in ((q["left"], q["width"], B.w), (q["top"], q["height"], B.h))] + [side, side]
+        old, now = A.grab([f - k], 460, [int(v * A.w / B.w) for v in box])[f - k], B.grab([f], 460, box)[f]
+        cells.append(np.vstack([label(fit(old, 460, 460).copy(), f"old {f - k}"), np.full((3, 460, 3), 90, np.uint8), label(now.copy(), f"new {f}")]))
+    ps = pages(jpg, cells, min(4, len(cells)), 4)
+    rows = [f"picture {q['picture']}: {q['points']} points, box={q['left']},{q['top']},{q['width']},{q['height']}" for q in G[:12]]
+    return tell(G, f"{len(G)} of {seen} pictures differ: {brief([q['picture'] for q in G])}. The largest changes are on {files(ps)}, old above new.", rows,
+                "whether it is better. Ask at every box: was this ordered? A change beside the place that was repaired is one that nobody wanted. Both versions must be packed alike, else every edge differs a little.", B,
+                [f"All {len(G)} are in {out}."] if len(G) > len(rows) else [])
+
+
 # ------------------------------------------------------------------ pictures for a reader who knows nothing
 NEUTRAL = re.compile(r"(set|pictures|images|batch|group|folder)?[-_ ]?(\d{1,3}|[a-z])?")
+
+
+def key_beside(out, opt, ending):
+    """A folder that tells the reader nothing, and the place of the key outside it."""
+    if not NEUTRAL.fullmatch(out.name.lower()):
+        stop(f"the folder name '{out.name}' could tell the reader something. Call it set-1, set-2 and so on.")
+    if out.exists() and any(out.iterdir()):
+        stop(f"the folder '{out.name}' is not empty. Take a new one, so that old pictures do not mix in.")
+    key = Path(opt["key"]).resolve() if "key" in opt else out.parent / f"KEEP-AWAY-{out.name}{ending}"
+    if out == key.parent or out in key.parents:
+        stop("the key must not be inside the folder that the reader gets.")
+    return key
+
+
+def names_film(src, out):
+    """What to say if the path to the folder gives the film away."""
+    plain = "film films movie movies video videos frames pictures images final master render renders output export deliverables release parts folder scene scenes shot shots clip the and with from".split()
+    words = {x for x in re.findall(r"[a-z]{4,}", (src.path.stem + " " + src.path.resolve().parent.name).lower()) if x not in plain}
+    leak = [p.name for p in out.parents if any(x in p.name.lower() for x in words)]
+    return [f"the path to the folder names the film ('{leak[0]}'). Copy the folder to a place with a neutral path before you hand it over"] if leak else []
 
 
 def blind(args):
@@ -2002,13 +2199,7 @@ def blind(args):
         stop("blind needs: SOURCE OUTDIR FRAMES")
     src, out, box = Source(pos[0], opt.get("fps")), Path(pos[1]).resolve(), get_box(opt)
     src.check_box(box)
-    if not NEUTRAL.fullmatch(out.name.lower()):
-        stop(f"the folder name '{out.name}' could tell the reader something. Call it set-1, set-2 and so on.")
-    if out.exists() and any(out.iterdir()):
-        stop(f"the folder '{out.name}' is not empty. Take a new one, so that old pictures do not mix in.")
-    key = Path(opt["key"]).resolve() if "key" in opt else out.parent / f"KEEP-AWAY-{out.name}.csv"
-    if out == key.parent or out in key.parents:
-        stop("the key must not be inside the folder that the reader gets.")
+    key = key_beside(out, opt, ".csv")
     F = frames_of(pos[2:], src)
     if len(F) > 200:
         stop(f"that would be {len(F)} pictures. At most 200.")
@@ -2027,16 +2218,156 @@ def blind(args):
         for i, f in enumerate(F):
             write(out / f"{i + 1}.jpg", got[f])
             c.writerow([f"{i + 1}.jpg", f, clock(src, f), src.path.name])
-    plain = "film films movie movies video videos frames pictures images final master render renders output export deliverables release parts folder scene scenes shot shots clip the and with from".split()
-    words = {x for x in re.findall(r"[a-z]{4,}", (src.path.stem + " " + src.path.resolve().parent.name).lower()) if x not in plain}
-    leak = [p.name for p in out.parents if any(x in p.name.lower() for x in words)]
-    rows = [f"the key is {key}. The reader must not see it."]
-    if leak:
-        rows.append(f"the path to the folder names the film ('{leak[0]}'). Copy the folder to a place with a neutral path before you hand it over")
+    leak = names_film(src, out)
+    rows = [f"the key is {key}. The reader must not see it.", *leak]
     if gone:
         rows.append(f"these frames do not exist: {brief(gone)}")
     return tell(leak or gone, f"{len(F)} pictures, 1.jpg to {len(F)}.jpg, in {out}." , rows,
                 "whether a picture gives itself away: a title, a caption or a sign inside it. Open every picture once. The reader also sees the path of the folder; if it names the film or the question, copy the folder elsewhere. Ask the reader open questions, for example: whose hands are these?", src)
+
+
+# ------------------------------------------------------------------ somebody who has never seen the film
+ASK = """# You are seeing this film for the first time
+
+You know nothing about it.{about} Read nothing but this page and the picture pages below: no notes, no script, no code, no other file, also none that lies in the same folder.
+
+The film in still pictures, {rate}, each with a plain number and its time{words}. Look at them in order and large:
+
+{pages}
+
+Do not go back to change an answer.
+
+Then write into {answer} (if that file is there already, do not open it: take answer-b.md, then answer-c.md). First line: how many picture pages there are, how many of them you have looked at, and what you had heard or read about this film before.
+
+{questions}
+
+Be exact. A polite answer is of no use. Do not suggest repairs. Your last message: what happens, where you were lost, where you were bored and what looked wrong, in short.
+"""
+STORY = "What happens, in six sentences, as you would tell a friend."
+ALWAYS = ["Every moment where you were lost or had to guess, with the number of the picture.",
+          "The best moment, and why. Whatever went by too fast.",
+          "Stretches where you would have looked at your phone, with numbers.",
+          "Anything that looks like a mistake in the drawing, with the number of the picture. If you think it is meant, say so. Look at hands, arms, necks, and at who stands in front of whom. And: what is whole again that was broken, or back again that was gone?"]
+KEY = """# Key to {name}. For the maker, never for the reader
+
+**Fill in the first three lists before you read an answer.** Afterwards you will believe that you meant what the reader saw.
+
+Must have arrived, the most important first (three or four points, no more):
+
+1.
+
+Would be bad (a wrong story that somebody could read out of these pictures):
+
+-
+
+May be missed (small things for the second time):
+
+-
+
+Cannot arrive: a movement, a noise, the tone of a voice. The reader has still pictures.
+
+| pictures | frames | time | {what} |
+|---|---|---|---|
+{rows}
+
+When the answer is there: a point of the first list that has not arrived is a fault of the film, not of the reader. Change the picture, never the question. Then ask somebody new: this reader is no longer a stranger.
+"""
+
+
+def heard(path, src):
+    """[(first, stop, word)] in pictures. From an .srt or .vtt file, from a csv (first,stop,text), else from the captions inside the movie. The words of a whole line are spread over it by their length."""
+    if path and Path(path).suffix.lower() == ".csv":
+        if not Path(path).is_file():
+            stop(f"there is no file '{path}'.")
+        L = read_lines(path)
+    elif path or src.kind == "movie":
+        import screening
+        L = [(a * float(src.fps), b * float(src.fps), re.sub(r"<[^>]*>", "", t)) for a, b, t in screening.get_captions(src, path)]
+    else:
+        L = []
+    out = []
+    for a, b, text in L:
+        ws, at = text.split(), a
+        for w in ws:
+            e = at + (b - a) * (len(w) + 1) / sum(len(x) + 1 for x in ws)
+            out.append((at, e, w))
+            at = e
+    return out
+
+
+def captioned(im, number, time, words, tall=30):
+    """The picture, and below it its number, its time and the words that are heard."""
+    h, w = im.shape[:2]
+    out = np.full((h + tall, w, 3), DARK, np.uint8)
+    out[:h] = im
+    try:
+        import skia as sk                                      # letters of every language
+    except ImportError:
+        for x, t, c in ((4, f"{number}  {time}", (170, 160, 165)), (112, words, (225, 245, 255))):
+            cv2.putText(out, t.encode("ascii", "replace").decode()[:max(1, (w - x) // 10)], (x, h + 21), 0, .5, c, 1, cv2.LINE_AA)
+        return out
+    strip = sk.Surface(w, tall)
+    c = strip.getCanvas()
+    c.clear(0xff141014)
+    face = sk.Typeface("Helvetica", sk.FontStyle.Bold())
+    odd = next((x for x in words if not x.isspace() and not face.unicharToGlyph(ord(x))), "")
+    face = odd and sk.FontMgr().matchFamilyStyleCharacter("", sk.FontStyle.Bold(), [], ord(odd)) or face
+    font, ink = sk.Font(face, 17), sk.Paint(Color=0xfffff6e0, AntiAlias=True)
+    font.setSize(min(17., 17. * (w - 104) / max(1., font.measureText(words))))
+    c.drawString(f"{number}   {time}", 4, 20, sk.Font(sk.Typeface("Helvetica"), 14), sk.Paint(Color=0xffa9a3b5, AntiAlias=True))
+    c.drawString(words, 98, 21, font, ink)
+    out[h:] = strip.toarray(colorType=sk.kBGRA_8888_ColorType)[:, :, :3]
+    return out
+
+
+def first(args):
+    """The film as pages for somebody who has never seen it, a page of questions, and a key that its maker fills in before."""
+    pos, opt = options(args, ("words", "about", "ask", "shots", "every", "from", "to", "w", "cols", "rows", "key", "fps"))
+    if len(pos) != 2:
+        stop("first needs: SOURCE OUTDIR")
+    src, out = Source(pos[0], opt.get("fps")), Path(pos[1]).resolve()
+    key = key_beside(out, opt, ".md")
+    every, cols, rows = number(opt, "every", max(1, round(float(src.fps) / 2)), int), number(opt, "cols", 4, int), number(opt, "rows", 5, int)
+    if min(every, cols, rows) < 1:
+        stop("every=, cols= and rows= have to be 1 or more.")
+    a, b = number(opt, "from", src.numbers[0], int), number(opt, "to", src.numbers[-1], int)
+    F = [f for f in src.numbers if a <= f <= b][::every]
+    if not F:
+        stop(f"there is no picture from {a} to {b}. The film has {src.numbers[0]} to {src.numbers[-1]}.")
+    if len(F) > 900:
+        stop(f"that would be {len(F)} pictures, more than anybody reads with care. Take one part of the film at a time with from= and to=, or fewer pictures with every={every * 2}.")
+    mine = []
+    if "ask" in opt:
+        if not Path(opt["ask"]).is_file():
+            stop(f"there is no file '{opt['ask']}' with your own questions.")
+        mine = [re.sub(r"^\s*(?:[-*]|\d+[.)])\s*", "", q).strip() for q in Path(opt["ask"]).read_text(encoding="utf-8-sig").splitlines() if q.strip()]
+        if len(mine) > 4:
+            stop(f"{len(mine)} questions of your own. At most four: every question tells the reader something about the film.")
+    shots_ = read_shots(opt["shots"], src) if "shots" in opt else []
+    said, w = heard(opt.get("words"), src), number(opt, "w", 470, int)
+    got = src.grab(F, w)
+    F = [f for f in F if f in got]
+    for d in (out, key.parent):
+        d.mkdir(parents=True, exist_ok=True)
+    told = lambda i, f: " ".join(x for p, q, x in said if (p >= f or not i and q > f) and p < f + every)      # every word once, under the picture on which it begins
+    cells = [captioned(got[f], i + 1, clock(src, f), told(i, f)) for i, f in enumerate(F)]
+    n = cols * rows
+    many = -(-len(cells) // n)
+    P = [out / f"page-{i + 1:0{len(str(many))}d}.jpg" for i in range(many)]
+    for i, p in enumerate(P):
+        write(p, tiles(cells[i * n:i * n + n], cols))
+    about = opt.get("about", "").strip().rstrip(".")
+    rate = float(src.fps) / every
+    Q = [STORY, *mine, *ALWAYS]
+    (out / "ask.md").write_text(ASK.format(about=f" It is {about}." if about else "", rate="two for each second" if abs(rate - 2) < .1 else f"one every {1 / rate:.2g} seconds" if rate < 1 else f"{rate:.2g} for each second",
+                                           words=" and the words that begin in that moment" if said else ". What is said in it is not written there", pages="\n".join(f"- {p}" for p in P), answer=out / "answer.md",
+                                           questions="\n".join(f"{i + 1}. {q}" for i, q in enumerate(Q))), encoding="utf-8")
+    parts = [(name, [i for i, f in enumerate(F) if p <= f < q]) for p, q, name in shots_] or [(p.name, list(range(i * n, min(len(F), i * n + n)))) for i, p in enumerate(P)]
+    key.write_text(KEY.format(name=out.name, what="shot" if shots_ else "page", rows="\n".join(f"| {i[0] + 1} to {i[-1] + 1} | {F[i[0]]} to {F[i[-1]]} | {clock(src, F[i[0]])} | {name} |" for name, i in parts if i)), encoding="utf-8")
+    leak = names_film(src, out)
+    return tell(leak, f"{len(F)} pictures on {files(P)}, {'with the words' if said else 'without any words'}, and the questions in {out / 'ask.md'}.",
+                [f"fill in {key} now, before anybody answers. The reader must not see it", f'give the reader only this sentence: "Read {out / "ask.md"} and do exactly what it says."', *leak],
+                "whether your reader is a stranger. An agent that is started inside the project has often read its notes before the first picture: start it somewhere else, or ask another maker. And nobody has seen the film move.", src)
 
 
 # ------------------------------------------------------------------ the first look at a film: everything at once
@@ -2186,11 +2517,12 @@ def everything(args):
         hands="\n".join(f"| {n} | {a}-{b - 1} | | | | | |" for a, b, n in L), moves="\n".join(f"| {n} | {a}-{b - 1} | | | | |" for a, b, n in L), said="\n\n".join(f"### {q}\n\n```\n{x}\n```" for q, x in said), heard=", and there is no sound in it" if silent else " or listened to it"), encoding="utf-8")
     print(f"LOOK: the pictures and the form are in {out}. Open look.md and fill it in, table by table.")
     print(f"  {len(L)} shot{'s' * (len(L) > 1)}, {len(L) - 1} cut{'s' * (len(L) != 2)}, {len(list(out.glob('*.jpg')))} sheets. {found} of the {len(said)} checks found something.")
+    print("  Not among them, because it takes a minute for each minute of film and wants the finished print: filmcheck.py focus, a layer that turns soft for a moment.")
     print("This cannot tell: whether anything is wrong. It only makes sure that you look at every cut, every hand and every movement.")
     return 1
 
 
-COMMANDS = dict(all=everything, sheet=sheet, drawings=drawings, pair=pair, shots=shots, joins=joins, pops=pops, steps=steps, slides=slides, stiff=stiff, life=life, flicker=flicker, holds=holds, accents=accents, movie=movie, same=same, changed=changed, blind=blind)
+COMMANDS = dict(all=everything, sheet=sheet, drawings=drawings, pair=pair, shots=shots, joins=joins, pops=pops, steps=steps, slides=slides, stiff=stiff, life=life, flicker=flicker, focus=focus, holds=holds, accents=accents, movie=movie, same=same, changed=changed, blind=blind, first=first)
 
 
 def main(argv):

@@ -2,15 +2,19 @@
 """The storyboard as a form, tested before anything is drawn, and turned into the table of the film machine. Nobody types it twice.
 
     board.py new NAME [FILM]          an empty form: FILM/boards/NAME.json
-    board.py check FILE or FILM ...   cuts without a reason, near-equal pictures, too many set-ups, restless cameras, dead pictures. FAULT = change it, LOOK = a person decides
+    board.py check FILE or FILM ...   cuts without a reason, near-equal pictures, too many set-ups, restless cameras, dead pictures. FAULT = change it, LOOK = a person decides.
+                                      check FILM 3-market, or check FILM 3: only this scene of the film
     board.py film FILM                boards/*.json in the order of their names, and about.json, become film.json. Then it measures the heads in the pictures against the form
-    board.py marks FILM [PLACE ...]   what broke stays broken: all shots of one place side by side, in the order of the film, with what has to be seen written under each. FILM/out/marks
+    board.py marks FILM [PLACE ...] [movie=FILM.mp4]   what broke stays broken: all shots of one place side by side, in the order of the film, with what has to be seen written under each. FILM/out/marks.
+                                      movie: the pictures come out of the printed film, which takes seconds. Without it every shot is painted
     board.py plan FILE                the scene as a list to read aloud: who is seen, how long, why we cut
+    board.py set FILM CHANGES.json [write]   a list of changes for finished storyboards, each with the value that stood there. If one of them does not fit any more, nothing is written:
+                                      so two people can repair one scene. How such a list looks: change(), below
 
 Rules, reasons and fields: systems/1-cut.md. The ledger of states: systems/2-state.md. Exit 0 = nothing wrong, 1 = faults, 2 = cannot run."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go(must=False)
-import hashlib, json, math, re, sys
+import ast, difflib, hashlib, json, math, os, re, sys
 from pathlib import Path
 from heat import HEAT
 
@@ -25,7 +29,7 @@ HEAD, HIGHER, LENS = .23, .3, (1.3, 11)            # metres of a head; metres so
 SAME_SIZE, SAME_SPOT = 1.38, .35                  # two cameras of one painting: less than so many times larger, and moved by less than this part of the width
 SCENE = {'scene', 'sentence', 'kind', 'heat', 'people', 'key', 'line', 'fps', 'beats', 'setups', 'lines', 'shots', 'sounds', 'music', 'note', 'states', 'meant'}
 SETUP = {'place', 'painting', 'what', 'heads', 'angle', 'master', 'close', 'favours', 'aside', 'line', 'camera', 'people', 'things', 'light', 'blur', 'depth', 'state', 'effects', 'wind', 'still', 'note'}
-SHOT = {'first', 'stop', 'setup', 'reason', 'because', 'alive', 'camera', 'move', 'on', 'who', 'people', 'things', 'to', 'state', 'effects', 'light', 'wind', 'still', 'meant', 'gone', 'note'}
+SHOT = {'first', 'stop', 'setup', 'reason', 'because', 'alive', 'camera', 'move', 'on', 'who', 'people', 'things', 'to', 'state', 'effects', 'light', 'wind', 'still', 'meant', 'gone', 'note', 'clip'}
 
 
 POSTURE = {'stands': (3., 9), 'sits': (1.4, 3.1), 'kneels': (1.4, 3.1), 'crouches': (.8, 3.), 'lies': (-1, 1.3)}   # hips over the ground, in heads
@@ -46,6 +50,106 @@ def load(path):
         raise Wrong(f'there is no {path}')
     except json.JSONDecodeError as e:
         raise Wrong(f'{path}, line {e.lineno}: {e.msg}. Often it is a comma too many or too few on the line before')
+
+
+def effect_names():
+    """The effects of the film machine, read out of its text: a storyboard is checked without loading a pen."""
+    out = set()
+    for f in ('effects.py', 'airs.py'):
+        for q in ast.parse((Path(__file__).resolve().parent / 'night' / f).read_text(encoding='utf-8')).body:
+            if isinstance(q, ast.Assign) and any(getattr(t, 'id', '') == 'USUAL' for t in q.targets): out |= {k.arg for k in q.value.keywords if k.arg}
+    return out
+
+
+def drawn_here(name, own):
+    """Does a file of the film draw an effect of this name? The name stands there, or the words it is put together of ("drawer 3")."""
+    words = re.findall(r'[^\W\d]+', name)
+    return re.search(rf'''["']{re.escape(name)}["']|\b{re.escape(name)}\s*=''', own) or words != [name] and all(w in own for w in words)
+
+
+def nameless(b, path):
+    """Effects without a name, or with one that neither the film machine nor a file of this film draws (ACTS of a place). Else the print stops at that shot, hours later."""
+    rows = [(f'set-up {k}', q) for k, u in b['setups'].items() for q in u.get('effects') or ()] + [(f'shot {i}', q) for i, s in enumerate(b['shots'], 1) for q in s.get('effects') or ()]
+    if not rows: return []
+    known, home, bad = effect_names(), Path(path).resolve().parent.parent, []
+    own = ' '.join(f.read_text(encoding='utf-8', errors='replace') for d in ('places', 'toon') for f in sorted((home / d).glob('*.py')))
+    for where, q in rows:
+        name = q.get('effect') if isinstance(q, dict) else None
+        if not name: bad.append(f'{where}: an effect needs its name first: {{"effect": "dust", "at": [x, y]}}')
+        elif name not in known and not drawn_here(str(name), own):
+            like = difflib.get_close_matches(str(name), known, 1)
+            bad.append(f'{where}: no effect is called {name!r}' + (f', did you mean {like[0]!r}?' if like else '') + f" There are: {', '.join(sorted(known))}, and what a place draws by itself (ACTS)")
+    return bad
+
+
+def unknown_words(home, b):
+    """Words in "state", "face" and "changes" that the file of a figure does not know (cast field "by", people/NAME.py). Else the print stops there, hours later. [(shot from 0 on, what is wrong)]"""
+    words, out = {}, []                                        # who -> {word: the first shot in which it stands}
+    for i, s in enumerate(b['shots']):
+        for q in rows_of(b['setups'][s['setup']], s, 'people', 'who'):
+            for told in (q.get('state'), q.get('face'), *(c[-1] for c in q.get('changes') or ())):
+                for w in told if isinstance(told, dict) else (): words.setdefault(q['who'], {}).setdefault(w, i)
+    for who, said in words.items():
+        f = Path(home) / 'cast' / f'{who}.json'; name = load(f).get('by') if f.is_file() else None
+        if not name or not (Path(home) / 'people' / f'{name}.py').is_file(): continue      # drawn by the stage, or nobody has drawn this figure yet
+        sys.path[:0] = [str(Path(__file__).resolve().parent)]
+        from night import by
+        by.film(home)
+        for w, i in said.items():
+            try: by.Somebody(who, None, {w: 1})
+            except by.Wrong as e:
+                if all(x != str(e) for _, x in out): out.append((i, str(e)))
+    return out
+
+
+def over_the_cuts(path, b):
+    """A word of "state" (a hat, a badge, a mark on a face) that is another one than at the end of the last shot in which one saw this person in this place, also when that was the scene before: nobody has seen it change. "meanwhile" is no answer, the audience does not read it. Numbers are acting and may go on during a cut. [(shot from 0 on, what is wrong)]"""
+    path = Path(path).resolve(); home = path.parent.parent; files = sorted(path.parent.glob('*.json')) if path.parent.name == 'boards' else []; named = {}
+    def seen(b):                                               # for every shot: who is in it, where, and the words of this person on the first picture and on the last
+        out = []
+        for s in b['shots']:
+            u = b['setups'][s['setup']]; rows = rows_of(u, s, 'people', 'who'); out.append([])
+            for who in dict.fromkeys(q['who'] for q in rows):
+                mine = [q for q in rows if q['who'] == who]; ends = []
+                for q, until in (mine[0], 0), (mine[-1], s['stop'] - s['first'] - 1):
+                    ends.append(dict(q.get('state') or {})); named.setdefault(who, set()).update(ends[-1])
+                    for n, c in sorted(q.get('changes') or (), key=lambda c: c[0]): ends[-1].update(c if n <= until else {})
+                out[-1].append((who, u['place'], *ends))
+        return out
+    def usual(who, word):                                      # nobody says it: the cast file or the code of the figure does
+        sys.path[:0] = [str(Path(__file__).resolve().parent)]
+        from night import by
+        by.film(home)
+        try: q = by.Somebody(who) if by.cast(who).get('by') else None
+        except by.Wrong: return None
+        return q and q.state.get(word, next((p[word].default for p in q.asks.values() if word in p and p[word].default is not p[word].empty), None))
+    show = lambda v: f'"{v}"' if isinstance(v, str) else 'nothing' if v is None else json.dumps(v); before, last, out = [], {}, []
+    for f, g in zip(files, files[1:]):
+        try: before = seen(load(f)) if g == path else before
+        except (Wrong, KeyError, TypeError, ValueError, AttributeError): pass      # that scene is checked by itself
+    for scene, shots in (' of the scene before', before), ('', seen(b)):
+        for i, people in enumerate(shots):
+            for who, place, first, end in people:
+                where, then = last.get((who, place), ('', None))
+                for k in sorted(named[who]) if then is not None and not scene else ():
+                    old, new = (q[k] if k in q else usual(who, k) for q in (then, first))
+                    if (old or None) != (new or None) and any(isinstance(v, (str, bool)) for v in (old, new)):
+                        out.append((i, f'a word of "state" is another one after the cut: {who}, "{k}", is {show(new)} here and was {show(old)} at the end of {where}, and nobody has seen it change. Let one see it ("changes" in one of the two shots), or say the same in both'))
+                last[who, place] = f'shot {i + 1}{scene}', end
+    return out
+
+
+def chosen(rest):
+    """What "check" is asked about: (storyboards, films that are meant as a whole). A word after a folder names one of its scenes: 3-market, or only 3."""
+    files, scenes, home = [], {}, None
+    for p in rest:
+        if Path(p).is_dir(): home = p; scenes.setdefault(p, []); continue
+        if home is None or Path(p).is_file(): files.append(p); continue
+        there = sorted((Path(home) / 'boards').glob('*.json')); hit = [f for f in there if p in (f.stem, f.name, f.stem.split('-')[0])]
+        if len(hit) != 1: raise Wrong(f"{p!r} is no file, and {home} has {'more than one scene' if hit else 'no scene'} of this name. There are: {', '.join(f.stem for f in there) or 'none'}")
+        scenes[home] += hit
+    for home, hit in scenes.items(): files += hit or sorted((Path(home) / 'boards').glob('*.json'))
+    return files, [home for home, hit in scenes.items() if not hit]
 
 
 def shape(b, path):
@@ -69,7 +173,8 @@ def shape(b, path):
         same = [str(e[1]).strip().lower() for e in s.get('alive') or [] if e not in told_]
         if len(set(same)) < len(same): bad.append(f'shot {i}: two events in "alive" have the same words. What is new the second time?')
     for k in ('sentence', 'kind', 'people', 'beats'):
-        if not b.get(k): bad.append(f'{k!r} is empty')
+        if not b.get(k) and not (k == 'people' and b.get(k) == 0): bad.append(f'{k!r} is empty')      # nobody at all: a street, a page of the credits
+    bad += nameless(b, path)
     if b.get('heat', 'talk') not in HEAT: bad.append(f"\"heat\" says how warm the scene is: {', '.join(HEAT)}")
     if b.get('kind') and b['kind'] not in AVERAGE: bad.append(f"kind is one of {', '.join(AVERAGE)}")
     for i, s in enumerate(b['shots']):
@@ -104,15 +209,45 @@ def lives(home, setup, shot):
     return bool(f.is_file() and load(f).get('alive')) and not {**setup, **shot}.get('still') and {**setup, **shot}.get('wind') != 0
 
 
-def feet(setup, shot):
-    """Whose feet does the lower edge cut? Either whole shoes with ground under them, or a cut above the knee. (who, edge over the floor in heads)"""
+def large(home, who):
+    """How many times higher than those of a grown-up are the drawn head and the knees of this person? 1 and 1, unless a file of the film draws a figure with a large head (cast field "by", scripts/toon/Toon.md)."""
+    f = Path(home) / 'cast' / f'{who}.json'
+    if not f.is_file() or not (name := load(f).get('by')): return 1., 1.
+    sys.path[:0] = [str(Path(__file__).resolve().parent)]
+    from night import by
+    by.film(home)
+    try: return by.large(who), by.knee(who)
+    except (by.Wrong, SyntaxError, ValueError) as e: raise Wrong(f'{who} cannot be measured, people/{name}.py: {e}')      # somebody is at work on it
+
+
+def feet(home, setup, shot):
+    """Whose feet does the lower edge cut? Either whole shoes with ground under them, or a cut above the knee. (who, edge over the floor in heads of a grown-up, such a head in points of the painting)"""
     cam = seen_by(setup, shot)
     if not isinstance(cam, list): return []
     out, edge = [], cam[1] + cam[2] * 9 / 32
     for p in {q['who']: q for q in [*setup.get('people', []), *shot.get('people', [])] if 'stands' in q}.values():
-        head = setup['heads'].get(p['who'], 0) * setup['camera'][2] * 9 / 16 if isinstance(setup.get('camera'), list) else 0
-        if head and -KNEE < (edge - p['stands'][1]) / head < GROUND and abs(p['stands'][0] - cam[0]) < cam[2] / 2: out.append((p['who'], (edge - p['stands'][1]) / head))
+        big, knee = large(home, p['who'])
+        head = setup['heads'].get(p['who'], 0) * setup['camera'][2] * 9 / 16 / big if isinstance(setup.get('camera'), list) else 0
+        if head and -KNEE * knee < (edge - p['stands'][1]) / head < GROUND and abs(p['stands'][0] - cam[0]) < cam[2] / 2: out.append((p['who'], (edge - p['stands'][1]) / head, head))
     return out
+
+
+def crowns(home, setup, shot):
+    """Whose head does the upper edge cut, if this person stands upright? Known before anything is drawn, from "height" in the cast file. Once the take is there, its drawing is measured instead (checks.cut_heads). (who, height, missing part of the head, points the camera has to go up)"""
+    cam = seen_by(setup, shot)
+    if not isinstance(cam, list): return []
+    out, top, metre = [], cam[1] - cam[2] * 9 / 32, None
+    for p in rows_of(setup, shot, 'people', 'who'):
+        if p.get('take') and (Path(home) / 'takes' / f"{p['take']}.json.gz").is_file(): continue
+        f = Path(home) / 'cast' / f"{p['who']}.json"; tall = (load(f).get('body') or {}).get('height') if 'stands' in p and f.is_file() else None
+        if not tall: continue
+        if metre is None:
+            sys.path[:0] = [str(Path(__file__).resolve().parent)]
+            try: from night import film as machine; metre = machine.Place(home, painting(setup)).head / .23
+            except Exception: metre = 1000.                    # no such place yet: the usual scale
+        away = float(p.get('away', 1)); crown = p['stands'][1] - tall * metre / away; head = .23 * metre * large(home, p['who'])[0] / away
+        if .12 < (top - crown) / head < .95 and head < .3 * cam[2] * 9 / 16 and abs(p['stands'][0] - cam[0]) < cam[2] / 2: out.append((p['who'], tall, (top - crown) / head, top - crown + .06 * cam[2] * 9 / 16))
+    return list({q[0]: q for q in out}.values())
 
 
 def behind_a_counter(home, setup, shot, who):
@@ -135,6 +270,14 @@ def on_the_floor(row, states):
     return 'stand' in how and (' on ' not in how or 'floor' in how or 'ground' in how)
 
 
+def head_seen(home, setup, shot, row, k):
+    """Is the head of this person in the picture? Of a hand that comes in from below nobody can say on which floor its owner stands. k: a grown-up's head at that place, in points of the painting."""
+    f = Path(home) / 'cast' / f"{row['who']}.json"; body = load(f).get('body') if f.is_file() else None
+    crown = row['stands'][1] - float((body or {}).get('height') or 1.7) / HEAD * k
+    cams = [c for c in (setup.get('camera'), seen_by(setup, shot)) if isinstance(c, list)]
+    return not cams or any(abs(row['stands'][0] - c[0]) < c[2] / 2 + k and crown < c[1] + c[2] * 9 / 32 for c in cams)
+
+
 def floors(home, setup, shot, states):
     """Who stands on the same floor and is about as tall has the eyes at the height of the camera, near or far. So for everybody (feet - horizon) / head is the same number: the height of the camera in heads.
     [(who, metres higher than the others, times too tall, how many stand there)]"""
@@ -149,8 +292,8 @@ def floors(home, setup, shot, states):
     except Exception: pass                                     # no such place yet, or no packages: then the form alone
     size, cam = {}, setup.get('camera')
     for q in rows:
-        k = q.get('size') or (high / float(q.get('away', 1)) if high else setup['heads'].get(q['who'], 0) * cam[2] * 9 / 16 if isinstance(cam, list) else 0)
-        if k: size[q['who']] = k
+        k = q.get('size') or (high / float(q.get('away', 1)) if high else setup['heads'].get(q['who'], 0) * cam[2] * 9 / 16 / large(home, q['who'])[0] if isinstance(cam, list) else 0)
+        if k and head_seen(home, setup, shot, q, k): size[q['who']] = k
     feet_at = {q['who']: q['stands'][1] for q in rows if q['who'] in size}; who = sorted(size, key=size.get)
     if len(who) < 2: return []
     middle = lambda v: sorted(v)[len(v) // 2] if len(v) % 2 else sum(sorted(v)[len(v) // 2 - 1:len(v) // 2 + 1]) / 2
@@ -230,14 +373,16 @@ def found(path):
             # 3 the line between the people
             if new['place'] == old['place'] and new.get('line') == old.get('line'):
                 if not (0 <= new['angle'] <= 180 and 0 <= old['angle'] <= 180): fault(n, 'the camera crosses the line')
-        for who, high in feet(new, s):
+        for who, high, head in feet(Path(path).resolve().parent.parent, new, s):
             if behind_a_counter(Path(path).resolve().parent.parent, new, s, who): continue
-            fault(n, f'the lower edge cuts the {"feet" if high > -.6 else "shin"} of {who}. Show whole shoes with ground under them (look lower, for example "camera": [{seen_by(new, s)[0]:g}, {seen_by(new, s)[1] + (GROUND - high) * new["heads"][who] * new["camera"][2] * 9 / 16 + 3:.0f}, {seen_by(new, s)[2]:g}], or wider), or cut above the knee')
+            fault(n, f'the lower edge cuts the {"feet" if high > -.6 else "shin"} of {who}. Show whole shoes with ground under them (look lower, for example "camera": [{seen_by(new, s)[0]:g}, {seen_by(new, s)[1] + (GROUND - high) * head + 3:.0f}, {seen_by(new, s)[2]:g}], or wider), or cut above the knee')
         for who, up, tall, more in floors(Path(path).resolve().parent.parent, new, s, ledger(b)[1](at + 2)) + floors(Path(path).resolve().parent.parent, new, s, ledger(b)[1](s['stop'] - 1)):
             if (who, s['setup']) in stood: continue
             stood.add((who, s['setup'])); others = 'the others' if more > 2 else 'the other'; times = f'{tall:.1f} times as tall' if tall < 5 else 'far too tall'
             look(n, f'{who} stands {up:.1f} m higher than {others} or is {times}: is there something under these feet? If yes, say so in "states": "posture": "stands on the stairs". If not, change "stands" or "away"' if up > 0 else
                  f'{who} stands {-up:.1f} m lower than {others} or is only {tall:.1f} times as tall: does the floor go down there? If yes, say so in "states": "posture": "stands on the lower step". If not, change "stands" or "away"')
+        for who, tall, part, up in crowns(Path(path).resolve().parent.parent, new, s):
+            if 'stands' in str(ledger(b)[1](at + 2).get(who, {}).get('posture', 'stands')): look(n, f'the upper edge cuts {100 * part:.0f} % of the head of {who}, who stands upright and is {tall:g} m tall. Camera {up:.0f} points higher (y smaller), or wider. If {who} bends or ducks here, say so in "states"')
         # 5 length; 6 inside a sentence
         if t < 2 and why not in ('BLOW', 'LOOK', 'ACTION'): fault(n, f'{t:.1f} s is under 2 s')
         for l in lines:
@@ -265,6 +410,8 @@ def found(path):
                 if why != 'TURN' and not any(abs(x['first'] - c['first']) <= fps * 8 for x in b['beats']): look(n, 'push without a turn')
 
     for x in ledger(b)[0]: fault('states', x)
+    for i, x in unknown_words(Path(path).resolve().parent.parent, b): fault(f"{i + 1} {shots[i]['setup']}", x)
+    for i, x in over_the_cuts(path, b): look(f"{i + 1} {shots[i]['setup']}", x)
     for level, i, text in marked(path, b):
         if level == 'SEE': seen_marks.append(f"  must be seen in {i + 1} {shots[i]['setup']}: {text}")
         else: (fault if level == 'FAULT' else look)(f"{i + 1} {shots[i]['setup']}" if i is not None else 'marks', text)
@@ -391,6 +538,16 @@ def own_marks(b):
     return sorted(out, key=lambda x: x[0]), bad
 
 
+def in_story(files):
+    """The storyboards in the order of the story, not of the film. A scene that goes back in time says before which one it plays: "states": {"before": "1-ball"}."""
+    out = []
+    for f in files:
+        try: name = (load(f).get('states') or {}).get('before')
+        except Wrong: name = None                              # that scene is checked by itself
+        out.insert(next((i for i, g in enumerate(out) if g.stem == name), len(out)), f)
+    return out
+
+
 def marks_at(path, b):
     """For every shot of a scene: the marks that hold there, those of earlier scenes too. [[mark, ...], ...]. A mark holds on a person everywhere, on a thing in its place."""
     path = Path(path); now, S = {}, b['setups']                # (place or None for a person, what) -> {word: mark}
@@ -399,9 +556,9 @@ def marks_at(path, b):
         k = (None if m['what'] in who else m['place'], m['what'])
         if m['is'] == 'whole': now.pop(k, None)
         else: now.setdefault(k, {})[m['is']] = {**m, 'scene': scene}
-    every = set(persons(b)); files = sorted(path.parent.glob('*.json')) if path.parent.name == 'boards' else []
+    every = set(persons(b)); files = in_story(sorted(path.parent.glob('*.json'))) if path.parent.name == 'boards' else []
     for f in files:
-        if f.name >= path.name: break
+        if f.name == path.name: break
         try: x = load(f); every |= persons(x); [put(m, every, f.stem) for _, m in own_marks(x)[0]]
         except (Wrong, KeyError, TypeError, AttributeError): continue      # that scene is checked by itself
     out, mine = [], own_marks(b)[0]
@@ -420,6 +577,9 @@ def said_of(m):
 def marked(path, b):
     """What must be seen in every later shot, and what the programs can know about it: [(SEE, FAULT or LOOK, shot, words)]. They know names of drawings, states and places; everything else is a question for the eye."""
     out, S, shots = [('FAULT', None, x) for x in own_marks(b)[1]], b['setups'], b['shots']; asked = set()
+    if back := (b.get('states') or {}).get('before'):
+        shown = sorted(f.stem for f in Path(path).parent.glob('*.json') if f.name < Path(path).name)
+        if back not in shown: out.append(('FAULT', None, f'"before": {json.dumps(back, ensure_ascii=False)} is no scene that the film has shown by then. There are: {", ".join(shown) or "none"}'))
     begins = {}
     for i, L in enumerate(marks_at(path, b)):
         s, u = shots[i], S[shots[i]['setup']]
@@ -464,7 +624,22 @@ def laid_over(setup, shot, what, word):
     return any(what.lower() in n and word in n + json.dumps(q.get('state', {})) for q in rows_of(setup, shot, 'things', 'thing') for n in [f"{q['thing']} {q.get('name', '')}".lower()])
 
 
-def marks(home, places=(), wide=600, across=4, down=5):
+def printed(movie, shots, wide, high):
+    """Pictures out of a printed film: a function (shot, picture of it) -> picture. The film must be this storyboard, to the picture."""
+    import cv2
+    from night.drawing import sk
+    if not Path(movie).is_file(): raise Wrong(f'there is no film {movie}')
+    film, at, n = cv2.VideoCapture(str(movie)), {}, 0
+    for s in shots: at[s.name] = n; n += s.n
+    if (there := int(film.get(cv2.CAP_PROP_FRAME_COUNT))) != n: raise Wrong(f'{movie} has {there} pictures, the storyboard {n}. Print it again, or leave movie= out')
+    def picture(s, f):
+        film.set(cv2.CAP_PROP_POS_FRAMES, at[s.name] + f); ok, a = film.read()
+        if not ok: raise Wrong(f'{movie}: picture {at[s.name] + f} cannot be read')
+        return sk.Image.fromarray(cv2.cvtColor(cv2.resize(a, (wide, high), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2RGBA), sk.ColorType.kRGBA_8888_ColorType)
+    return picture
+
+
+def marks(home, places=(), wide=600, across=4, down=5, movie=None):
     """All shots of one place on one sheet, with the marks under each. A reader sees in one look what no single picture shows."""
     home = Path(home).resolve(); files = sorted((home / 'boards').glob('*.json')); by = {}
     if not files: raise Wrong(f'there are no boards in {home / "boards"}')
@@ -478,7 +653,7 @@ def marks(home, places=(), wide=600, across=4, down=5):
     from night.drawing import font, sk, surface
     try: F = machine.Film(home)
     except machine.Wrong as e: raise Wrong(str(e))
-    here = {s.name: s for s in F.shots}; made = []; high = round(wide * F.h / F.w); room = 104; out = home / 'out' / 'marks'; out.mkdir(parents=True, exist_ok=True)
+    here = {s.name: s for s in F.shots}; made = []; high = round(wide * F.h / F.w); seen = printed(movie, F.shots, wide, high) if movie else lambda s, f: s.picture(f, wide / F.w); room = 104; out = home / 'out' / 'marks'; out.mkdir(parents=True, exist_ok=True)
     line = lambda c, text, x, y, size, colour: c.drawString(text, x, y, font(size), sk.Paint(AntiAlias=True, Color=colour))
     chosen = list(places) or [p for p, L in by.items() if any(m for _, m, _ in L)]
     if not chosen: print('OK no storyboard has a mark. Did nothing break, vanish or get wet in this film? If something did: "marks" in "states" (systems/2-state.md)'); return 0
@@ -489,7 +664,7 @@ def marks(home, places=(), wide=600, across=4, down=5):
             some = L[a:a + across * down]; lines = -(-len(some) // across); q = surface(across * (wide + 10) + 10, lines * (high + room) + 10); c = q.getCanvas(); c.clear(0xfffafaf7)
             for k, (name, M, happens) in enumerate(some):
                 x, y = 10 + k % across * (wide + 10), 10 + k // across * (high + room); s = here[name]
-                i = s.picture(s.n - 1 if happens else s.n // 2, wide / F.w); s.forget(); c.drawImageRect(i, sk.Rect.MakeXYWH(x, y, wide, high), sk.SamplingOptions(sk.FilterMode.kLinear, sk.MipmapMode.kLinear))
+                i = seen(s, s.n - 1 if happens else s.n // 2); s.forget(); c.drawImageRect(i, sk.Rect.MakeXYWH(x, y, wide, high), sk.SamplingOptions(sk.FilterMode.kLinear, sk.MipmapMode.kLinear))
                 line(c, name + (f'   here it happens: {happens}' if happens else ''), x, y + high + 22, 18, 0xff202020)
                 words, rows, letters = '; '.join(map(said_of, M)) or 'nothing yet', [''], font(17)
                 for w in words.split():
@@ -497,7 +672,9 @@ def marks(home, places=(), wide=600, across=4, down=5):
                     rows[-1] = f'{rows[-1]} {w}'.strip()
                 if len(rows) > 3: rows = rows[:3]; rows[-1] += ' ...'
                 for n, t in enumerate(rows): line(c, t, x, y + high + 44 + 20 * n, 17, 0xffb01818 if M else 0xff808080)
-            f = out / (f'{place}.jpg' if len(L) <= across * down else f'{place}-{page}.jpg'); q.makeImageSnapshot().save(str(f), sk.kJPEG, 92); made.append(f)
+            f = out / (f'{place}.jpg' if len(L) <= across * down else f'{place}-{page}.jpg')
+            try: f.write_bytes(bytes(q.makeImageSnapshot().encodeToData(sk.kJPEG, 92))); made.append(f)      # not .save(): that says nothing when the disk is full, and a sheet is announced that is not there
+            except OSError as e: raise Wrong(f'this sheet could not be saved: {e}')
     print(f"OK {len(made)} sheets: " + ' '.join(map(str, made)) + f'\nLook at them yourself, then give them to somebody who has not seen the film, with one question: "{QUESTION}"'); return 0
 
 
@@ -514,10 +691,11 @@ def rows_of(setup, shot, what, name):
 
 
 def one_after_the_other(r):
-    """"then": [[60, "ben-leans"], [140, "ben-nods"]]: the takes that follow in the same shot, each with the picture on which it begins. One row for each of them."""
+    """"then": [[60, "ben-leans"], [140, "ben-nods"]]: the takes that follow in the same shot, each with the picture on which it begins. One row for each of them.
+    What is different from then on stands behind the name: [140, "ben-nods", {"stands": [1450, 1340]}]."""
     out = [{k: v for k, v in r.items() if k != 'then'}]
-    for at, take in sorted(r.get('then', ())):
-        out[-1]['leaves'] = int(at); out.append({**out[0], 'take': take, 'from': int(at), 'enters': int(at)}); out[-1].pop('leaves')
+    for at, take, *own in sorted(r.get('then', ()), key=lambda q: q[0]):
+        out[-1]['leaves'] = int(at); out.append({**out[-1], **(own[0] if own else {}), 'take': take, 'from': int(at), 'enters': int(at)}); out[-1].pop('leaves')
     if len(out) > 1 and 'leaves' in r: out[-1]['leaves'] = r['leaves']
     return out
 
@@ -525,11 +703,17 @@ def one_after_the_other(r):
 HELPERS = ('checkers', 'mode', 'modes', 'approved', 'scenes')      # settings in about.json for those who work on the film. The film machine does not know them
 
 
+UNREAD = 'cannot be read'
+
+
 def stamps(home):
     """What the table of the film was made from: a fingerprint for every storyboard, and one for about.json. It stands in film.json as "made_of", so that a changed board is noticed, whatever the clock of its file says."""
-    one = lambda v: hashlib.sha1(json.dumps({k: x for k, x in v.items() if k not in ('note', *HELPERS)} if isinstance(v, dict) else v, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
+    def one(f):
+        try: v = load(f)
+        except Wrong: return UNREAD                            # somebody is writing it just now: that stops nobody
+        return hashlib.sha1(json.dumps({k: x for k, x in v.items() if k not in ('note', *HELPERS)} if isinstance(v, dict) else v, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
     home = Path(home); about = home / 'about.json'
-    return {**{f.stem: one(load(f)) for f in sorted((home / 'boards').glob('*.json'))}, 'about.json': one(load(about)) if about.exists() else ''}
+    return {**{f.stem: one(f) for f in sorted((home / 'boards').glob('*.json'))}, 'about.json': one(about) if about.exists() else ''}
 
 
 def outdated(home):
@@ -538,13 +722,13 @@ def outdated(home):
     if not files or not f.exists(): return {}
     table = load(f); then = table.get('made_of')
     if then is not None:
-        now = stamps(home); gone = sorted(set(then) - set(now)); out = {q.stem: 'its storyboard has changed since film.json was made' if q.stem in then else 'film.json does not know this scene yet' for q in files if then.get(q.stem) != now[q.stem]}
+        now = stamps(home); gone = sorted(set(then) - set(now)); out = {q.stem: f'its storyboard {UNREAD}' if now[q.stem] == UNREAD else 'its storyboard has changed since film.json was made' if q.stem in then else 'film.json does not know this scene yet' for q in files if then.get(q.stem) != now[q.stem]}
         if gone or then.get('about.json') != now['about.json']: out.setdefault(files[0].stem, f"film.json still has the scene {', '.join(gone)}" if gone else 'about.json (voices, rooms, title) has changed since film.json was made')
         return out
     rows = {str(r.get('shot')): r for r in table.get('shots', ())}; out = {}      # a table from before there were fingerprints: compare what one can compare
     for number, q in enumerate(files, 1):
         try: b = load(q)
-        except Wrong: out[q.stem] = 'its storyboard cannot be read'; continue
+        except Wrong: out[q.stem] = f'its storyboard {UNREAD}'; continue
         for i, s in enumerate(b.get('shots', ()), 1):
             r, u = rows.get(f'{number}{i:02d}'), b.get('setups', {}).get(s.get('setup'), {}); takes = lambda P: [(p.get('who'), p.get('take')) for p in P]
             if r is None or r.get('frames') != s.get('stop', 0) - s.get('first', 0) or r.get('place') != (u.get('painting') or u.get('place')) or takes(r.get('people', ())) != takes(rows_of(u, s, 'people', 'who')): out[q.stem] = f'shot {number}{i:02d} is another one in film.json'; break
@@ -572,7 +756,7 @@ def film(home):
             u = b['setups'][s['setup']]; at, n = s['first'], s['stop'] - s['first']; name = f'{number}{i:02d}'
             if 'camera' not in u: raise Wrong(f"{f.name}, set-up {s['setup']}: \"camera\" is missing: [x, y, width] in the painting, or {{\"on\": \"ann\", \"head\": .3}}")
             row = dict(shot=name, place=painting(u), frames=n, camera=u['camera'], note=f"{s['setup']}. {s['reason']}: {s['because']}", **({'heat': b['heat']} if b.get('heat') else {}))
-            for k in ('light', 'blur', 'depth', 'state', 'effects', 'wind', 'still', 'meant', 'gone'):
+            for k in ('light', 'blur', 'depth', 'state', 'effects', 'wind', 'still', 'meant', 'gone', 'clip'):
                 v = {**u.get(k, {}), **s.get(k, {})} if isinstance(s.get(k, u.get(k)), dict) else s.get(k, u.get(k))
                 if v or k == 'wind' and v == 0: row[k] = v
             left = [m['what'] for m in holds[i - 1] if m['is'] == 'gone']      # night.py check need not ask where it is
@@ -612,11 +796,36 @@ def steps_of(b, f, who):
     return sorted(out)
 
 
+def moment_of(b, f, text):
+    """The pictures of the scene on which one sees a moment of a real clip, "touch of jump-2". "touch of jump-2 + 2": two pictures later. The clip's folder knows its moments (toon/screen.py)."""
+    q, here, out = re.fullmatch(r'(.+?) of (\S+)(?: *([+-]) *(\d+))?', text.strip()), Path(f).name, []
+    if not q: raise Wrong(f'{here}: "at" is a picture of the scene, a list of them, "feet of ann", or "touch of jump-2" for a moment of a clip, not {text!r}')
+    sys.path[:0] = [str(Path(__file__).resolve().parent)]
+    from night import film as machine
+    home = Path(f).resolve().parent.parent
+    for s in b['shots']:
+        if not s.get('clip'): continue
+        try: out += [s['first'] + k for k in machine.screens(home).when(s['stop'] - s['first'], q[2], q[1], home=home, **s['clip'])]
+        except (LookupError, SystemExit) as e: raise Wrong(f'{here}, "at": {text!r}: {e}')
+    if not out: raise Wrong(f'{here}, "at": {text!r}: no shot of this scene shows this moment. Is the clip in "clip" of a shot, and does it run long enough?')
+    return [k + int((q[3] or '+') + (q[4] or '0')) for k in out]
+
+
+def when(b, f, a):
+    """The pictures of the scene that an "at" means: one picture, a list of them, "feet of ann", or "touch of jump-2"."""
+    if not isinstance(a, str): return a if isinstance(a, list) else [a]
+    return steps_of(b, f, a.removeprefix('feet of ').strip()) if a.startswith('feet of ') else moment_of(b, f, a)
+
+
+def hits_of(b, f, q):
+    """The hits of a piece of music: [(picture of the scene, what happens there or None), ...]."""
+    return [(p, h[1] if isinstance(h, list) else None) for h in q.get('hits', ()) for p in when(b, f, h[0] if isinstance(h, list) else h)]
+
+
 def heard(b, f):
-    """Noises and music of a scene, each with the picture on which it begins. "at" may be a list, or "feet of ann"."""
-    when = lambda a: steps_of(b, f, a.removeprefix('feet of ').strip()) if isinstance(a, str) and a.startswith('feet of ') else a if isinstance(a, list) else [a]
-    noises = [{**q, 'at': a} for q in b.get('sounds', ()) for a in when(q['at'])]
-    tunes = [{**{k: v for k, v in q.items() if k not in ('from', 'to')}, 'at': q['from'], 'for': q['to'] - q['from'], 'hits': [[h[0] - q['from'], h[1]] if isinstance(h, list) else h - q['from'] for h in q.get('hits', ())]} for q in b.get('music', ())]
+    """Noises and music of a scene, each with the picture on which it begins. "at" as in when()."""
+    noises = [{**q, 'at': a} for q in b.get('sounds', ()) for a in when(b, f, q['at'])]
+    tunes = [{**{k: v for k, v in q.items() if k not in ('from', 'to')}, 'at': q['from'], 'for': q['to'] - q['from'], 'hits': [[p - q['from'], how] if how else p - q['from'] for p, how in hits_of(b, f, q)]} for q in b.get('music', ())]
     first, stop = b['shots'][0]['first'], b['shots'][-1]['stop']
     for q in noises + tunes:
         if not first <= q['at'] < stop: raise Wrong(f"{Path(f).name}: {q.get('sound') or q.get('music')} begins on picture {q['at']}, the scene has the pictures {first} to {stop}")
@@ -672,11 +881,18 @@ def measure(home, planned):
 
 
 def silent(home):
-    """A noise of a storyboard that neither the film nor the kit has: otherwise only the print would say it, in the middle of the night."""
-    from night import sound, soundkit
+    """A noise or a piece of music of a storyboard that neither the film nor the kit has: otherwise only the print would say it, in the middle of the night."""
+    from night import music, sound, soundkit
     said = []
     for f in sorted((home / 'boards').glob('*.json')):
-        for q in load(f).get('sounds', ()):
+        b = load(f); fps = b.get('fps', 24)
+        for q in b.get('music', ()):
+            try:
+                music.mood_of(q['music'], home), music.said_of(q.get('how', ''), q.get('leave', 'ring'))
+                for _, how in hits_of(b, f, q): music.hit_of(q['music'], how, home)
+                if (e := music.misfit(home, q['music'], (q['to'] - q['from']) / fps, [(p - q['from']) / fps for p, _ in hits_of(b, f, q)])): said.append(f"{f.name}, music from {q['from']}: {e}")
+            except music.Unknown as e: said.append(f"{f.name}, music from {q.get('from')}: {e}")
+        for q in b.get('sounds', ()):
             if sound.own(home, q['sound']) is not None: continue
             try: soundkit.sort(q['sound'], q.get('how', ''))
             except soundkit.Unknown as e: said.append(f"{f.name}, noise at {q.get('at')}: {e}")
@@ -748,6 +964,43 @@ def new(name, home):
 """ % name, encoding='utf-8'); print(f'{f}\nNow fill in: sentence, beats, set-ups, lines, shots. Then: board.py check {f}'); return 0
 
 
+def change(home, file, write=False):
+    """Several people repair one storyboard. Each hands in a list of changes and never the file, else the second one takes back what the first one did:
+    [{"board": "3-market", "shot": 4, "path": ["people", {"who": "ann"}, "state"], "old": {"hat": "red"}, "new": {"hat": "blue"}}, ...]
+    "setup": "B" instead of "shot"; without both the path begins at the scene ("lines", "states"). A step of the path is a field, a number from 0 on, or {"who": "ann"}: the first row with this value.
+    "old": null, there was nothing. "new": null takes it away. Without "write" it only says what it would do."""
+    there = {f.stem: f for f in sorted((Path(home) / 'boards').glob('*.json'))}; todo, boards, bad = load(file), {}, 0; show = lambda v: json.dumps(v, ensure_ascii=False)
+    if not isinstance(todo, list) or not all(isinstance(q, dict) for q in todo): raise Wrong(f'{file} is no list of changes: [{{"board": "3-market", "shot": 4, "path": ["note"], "old": null, "new": "rain"}}]')
+    def step(x, p):                                            # a field, a number, or the row that has this value; None: there is no such row
+        if not isinstance(p, dict): return p
+        (k, v), = p.items(); return next((n for n, r in enumerate(x) if isinstance(r, dict) and r.get(k) == v), None)
+    for q in todo:
+        name = ', '.join([str(q.get('board'))] + [f'{k} {q[k]}' for k in ('shot', 'setup') if k in q] + [' > '.join(' '.join(map(str, *p.items())) if isinstance(p, dict) and len(p) == 1 else str(p) for p in q.get('path') or ['?'])])
+        miss = [k for k in ('board', 'path', 'old', 'new') if k not in q or k in ('board', 'path') and not q[k]]
+        if miss: bad += 1; print(f'  NOT CLEAR    {name}: {", ".join(miss)} missing. "old" is what stood there when you made this change, null if there was nothing'); continue
+        if q['board'] not in there: bad += 1; print(f"  NOT FOUND    {name}. There are: {', '.join(there) or 'no storyboards'}"); continue
+        b = boards[q['board']] = boards.get(q['board']) or load(there[q['board']])
+        try:
+            if 'shot' in q and not 1 <= q['shot'] <= len(b['shots']): raise IndexError
+            x = b['shots'][q['shot'] - 1] if 'shot' in q else b['setups'][q['setup']] if 'setup' in q else b
+            for p in q['path'][:-1]: x = x[step(x, p)]
+            k = step(x, q['path'][-1]); now = x.get(k) if isinstance(x, dict) else x[k] if k is not None and k < len(x) else None
+        except (KeyError, IndexError, TypeError, ValueError, AttributeError): bad += 1; print(f'  NOT FOUND    {name}'); continue
+        if now == q['new']: print(f'  already so   {name}'); continue
+        if now != q['old']: bad += 1; print(f'  OTHER VALUE  {name}\n      there now: {show(now)[:300]}\n      "old":     {show(q["old"])[:300]}'); continue
+        if q['new'] is None: x.pop(k)
+        elif isinstance(x, list) and now is None: x.append(q['new'])      # a row that was not there
+        else: x[k] = q['new']
+        print(f'  {"set" if write else "would set":12s} {name} = {show(q["new"])[:110]}')
+    if bad: print(f'\nLOOK: {bad} of {len(todo)} changes do not fit. Nothing is written'); return 1
+    for n, b in boards.items(): shape(b, there[n])             # before the first file is touched
+    if write:
+        from boardtime import write as save
+        for n, b in boards.items():
+            if b != load(there[n]): save(b, there[n])
+    print(f'\nOK {len(todo)} changes fit' + ('. Now board.py check ' + str(home) if write else '. Nothing is written yet: once more with the word "write" at the end')); return 0
+
+
 def cost(home):
     """How many drawings the film needs, and how long this computer draws at them. Said before the first one is made."""
     home = Path(home); names, seconds = {}, 0
@@ -782,15 +1035,17 @@ def cost(home):
 def main(a):
     if not a or a[0] in ('-h', '--help'): print(__doc__); return 0
     word, rest = a[0], a[1:]
-    if word not in ('new', 'check', 'film', 'plan', 'marks') or not rest: raise Wrong('board.py new NAME [FILM], check FILE or FILM ..., film FILM, plan FILE, marks FILM [PLACE ...]')
+    if word not in ('new', 'check', 'film', 'plan', 'marks', 'set') or not rest or word == 'set' and len(rest) < 2: raise Wrong('board.py new NAME [FILM], check FILE or FILM ..., film FILM, plan FILE, marks FILM [PLACE ...] [movie=FILM.mp4], set FILM CHANGES.json [write]')
     if word == 'new': return new(rest[0], rest[1] if len(rest) > 1 else '.')
     if word == 'film': return film(rest[0])
     if word == 'plan': return plan(rest[0])
-    if word == 'marks': return marks(rest[0], rest[1:])
-    files = [f for p in rest for f in (sorted((Path(p) / 'boards').glob('*.json')) if Path(p).is_dir() else [p])]
+    if word == 'set': return change(rest[0], rest[1], 'write' in rest[2:])
+    if word == 'marks': return marks(rest[0], [x for x in rest[1:] if not x.startswith('movie=')], movie=next((x[6:] for x in rest[1:] if x.startswith('movie=')), None))
+    files, whole = chosen(rest)
     if not files: raise Wrong(f'no boards/*.json in {rest[0]}. First board.py new NAME {rest[0]}')
+    os.environ.setdefault('TOON_NOW', '1')                     # it reads what places and people look like and paints nothing: no need to wait for a place on the computer (toon/_kit.py)
     n = sum(check(p) for p in files)
-    for home in dict.fromkeys(Path(p) for p in rest if Path(p).is_dir()):
+    for home in map(Path, whole):
         for line in cost(home): print(f'\n{line}')
     print(f"\n{'LOOK: ' + str(n) + ' faults' if n else 'OK'}"); return int(bool(n))
 

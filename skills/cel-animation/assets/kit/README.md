@@ -31,8 +31,8 @@ Work in this order: **draw, look, change, look again, gate, print.** The gate fi
 
 | File | What it does |
 |---|---|
-| `style.py` | The look, in one place: colours, thickness of the line, strength of shadow and paper. Two looks: `warm` and `noir` |
-| `pen.py` | The tools: `ink` a line, `wash` a flat colour, `form` a thing with a light and a dark side, `glow`, `grade`, `at` (put something somewhere), `inside`, `camera`, `plate` (a background drawn once) |
+| `style.py` | The look, in one place: colours, thickness of the line, strength of shadow and paper. Three looks: `warm`, `noir` and `cartoon`. A film brings its own in `look.json` |
+| `pen.py` | The tools: `ink` a line, `wash` a flat colour, `form` a thing with a light and a dark side, `glow`, `grade`, `at` (put something somewhere), `inside`, `camera`, `plate` (a background drawn once). The first program makes the texture of paint and paper, three seconds, and leaves it in the temporary folder for all others |
 | `timing.py` | `twos`, `span`, `keys`, `hold`, `spring`, `blink`: when things move. `unroll`: tails, ropes and tentacles from pose to pose |
 | `hands.py` | Twenty-one hands: free ones, and hands that hold a glass, a cup, a pen, a sheet, a telephone, a door handle, press a button, shake hands. `python hands.py find "…"` says which one you need |
 | `limbs.py` | Whole arms: shoulder, sleeve, elbow, cuff, hand. All words for an arm are explained at its top |
@@ -171,9 +171,22 @@ def passing(c, f):
 
 ## Change the look
 
-Open `style.py`. `LOOK` at the top chooses the look. Colours have names there (`wool`, `lamp`, `wall`), and shots use only the names.
-To see the film in the other look without changing anything: `KIT_LOOK=noir python look.py out.jpg sprout@66`.
-For a look of your own, copy one of the two blocks and give it a new name.
+Colours have names (`wool`, `lamp`, `wall`), and shots use only the names. The look decides what a name means. `style.py` has three: `warm`, `noir` and `cartoon`.
+
+**The colours of your film stand in your film,** in a file `look.json` beside your shots or in the folder of the film. It says only what is different, and it may add names of its own:
+
+```
+{"like": "cartoon",
+ "second": 0.2,
+ "paint": {"wool": "dfa63a",
+           "Ann": {"coat": "3d4a63", "scarf": "c8412f"}}}
+```
+
+`like` is the look it begins with. `second` is one of the words in `style.py`, here the strength of the second line. Colours may stand in groups, like Ann's; the name of a group is only for people. A word that does not exist, a colour that is none, and a name that stands there twice are told at once.
+Two words are for the pen of a cartoon. `"lean": 1` makes every outline heavy on the side away from the light and thin where the light falls, .5 half as much. `"fine": 2` is a hand that draws half as large: for small figures that are printed large.
+The pen finds the file by itself, in the kit, in the film machine and in programs of your own. Strips that were printed before a change are printed again.
+
+To see the film in another look without changing anything: `KIT_LOOK=noir python look.py out.jpg sprout@66`, or `KIT_LOOK=other.json`.
 
 ## Add a person
 

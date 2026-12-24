@@ -4,7 +4,8 @@ Page: references/joint-swarm.md (when, what each level finds and costs). Nothing
 
 A film made with this skill (it knows all joints by itself):
   swarm.py film  FILM [SHOT ...] [WORDS]       cuts out every arm, hand and neck: held drawings, and every sixth drawing of a movement. For every arm also the first and the last picture in which it is
-                                               seen at the edge of the frame or before the body, and the middle of each of its movements: there one question only, "where does this arm go?" Says what it costs
+                                               seen at the edge of the frame or before the body, the middle of each of its movements, and every second drawing in which a thing somebody holds
+                                               covers their shoulder: there one question only, "where does this arm go?" Says what it costs
   swarm.py run   FILM [WORDS]                  starts the checkers, prints the tokens they really used
   swarm.py judge FILM                          FILM/out/swarm/faults.csv and faults-1.jpg ...
 
@@ -32,8 +33,9 @@ A drawing that is the same as another one is asked only once. After a repair cal
 No Claude Code? Give each page in tasks/ to a helper of your own with nothing but: "Read PAGE and do exactly what it says."
 joints.json: {"PICTURE": {"PERSON": {"hair_top": [x, y], "chin": [x, y], "right": {"shoulder": [x, y], "elbow": .., "wrist": .., "tips": ..}, "left": {..}}}}, in pixels of the picture;
 if you know them also "neck_l" and "neck_r", the two sides of the neck where it is narrowest, "cloth", the place below the chin where the skin ends, and
-"neckline": "closed" (tie, buttoned or standing collar), "round" or "open" (open shirt, V): then the length and the width of the neck are measured, without a reader;
-right is the person's own right, null is what is not in the picture.
+"neckline": "closed" (tie, buttoned or standing collar), "round" or "open" (open shirt, V): then the length and the width of the neck are measured, without a reader.
+"neck": {"right shoulder": [x, y], "left shoulder": [x, y]} are the shoulders if no arm is to be seen; "neck": null says that the neck is not in the picture.
+A neck nobody could see is counted as skipped, never as passed. Right is the person's own right, null is what is not in the picture.
 Ends with 0 = OK, 1 = LOOK (something was named, or answers are missing), 2 = CANNOT RUN."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()
@@ -57,8 +59,8 @@ import mode
 HERE = Path(__file__).resolve().parent
 FORM = json.loads((HERE.parent / "assets" / "swarm-form.json").read_text(encoding="utf-8"))["pages"]
 SIDES, JOINTS, KINDS = ("right", "left"), ("shoulder", "elbow", "wrist", "tips"), ("arm", "hand", "neck", "follow")
-COLUMNS = ["picture", "person", "wears", "x0", "y0", "x1", "y1", "seen", "stands", "why", "follow"]      # why: comes in, goes out, moves; empty is a drawing that stands. follow: the arms that are asked where they go
-WHY = {"comes in": "arms that come in", "goes out": "arms that go out", "moves": "arms in the middle of a movement"}
+COLUMNS = ["picture", "person", "wears", "x0", "y0", "x1", "y1", "seen", "stands", "why", "follow"]      # why: comes in, goes out, moves, covered; empty is a drawing that stands. follow: the arms that are asked where they go
+WHY = {"comes in": "arms that come in", "goes out": "arms that go out", "moves": "arms in the middle of a movement", "covered": "arms over a thing that covers their shoulder"}
 SIZE = {"arm": 700, "hand": 560, "neck": 640, "follow": 560, "points": 800}              # the longest side of a picture for a checker
 EDGE = 44                                                      # white frame with a ruler, for reading points
 MOST = 48                                                      # pictures for one checker; with more it gets careless
@@ -69,6 +71,7 @@ START, SMALL = 49000, 5000                                     # tokens before a
 PAGE, ANSWER = 1500, 190                                       # tokens that a checker writes for a page, and for each picture
 NECK = {"closed": .18, "round": .45, "open": .45}              # so many heads of skin between chin and cloth, at most. Measured: references/joint-swarm.md
 THICK, TILT = .70, 25                                          # widest neck in heads; a head bent further than so many degrees is not measured
+SHORT = "forearm"                                                # the question about the length of the forearm
 LOOKS = {"FAULT": 0, "look": 1, "one weak sign": 2}
 
 
@@ -277,7 +280,7 @@ def film(d, home, shots, every=6, hold=8):
     for f in (d / "pictures").glob("*.png"):
         if f.stem.rpartition("_")[0] in mine:
             f.unlink()
-    other = set()
+    other, few = set(), read(d / "fingers.json", {})
 
     def place(m, q):
         p = m.mapXY(float(q[0]), float(q[1]))
@@ -290,8 +293,12 @@ def film(d, home, shots, every=6, hold=8):
             if not isinstance(p, machine.Taken) or "wanted" in p.row:
                 other.add(f"{p.who} in {s.name}")
                 continue
+            if (k := machine.by.fingers(p.told)) != 4:
+                few[p.who] = k
             runs = []                                          # [first picture, picture after the last, drawing]
             for f in range(s.n):
+                if not p.there(f):                             # not yet in the shot, or gone
+                    continue
                 if runs and runs[-1][2] == p.number(f):
                     runs[-1][1] = f + 1
                 else:
@@ -301,7 +308,7 @@ def film(d, home, shots, every=6, hold=8):
                 n = 0 if z - a >= hold else n + 1
                 if z - a >= hold or n % every == every // 2:
                     want[(a + z) // 2].append((p, z - a, "", []))
-            for f, why, side in _limbs(p, s, F, runs):         # on a picture that is taken anyway the question is only added
+            for f, why, side in _limbs(p, s, F, runs) + _covered(p, s, runs):         # on a picture that is taken anyway the question is only added
                 old = next((q for q in want[f] if q[0] is p), None)
                 if old is None:
                     want[f].append((p, 1, why, [side]))
@@ -311,16 +318,26 @@ def film(d, home, shots, every=6, hold=8):
             name, seen = f"{s.name}_{f:03d}", []
             for p, stands, why, sides in who:
                 if (q := _joints_of(p, s, f, F, place)) is not None:
-                    J.setdefault(name, {})[p.who] = q[0]
-                    seen.append(dict(zip(COLUMNS, [name, p.who, _wears(home, p.who), *q[1], "front", stands, why, sides])))
+                    me = _called(p.who, J.setdefault(name, {}))
+                    J[name][me] = q[0]
+                    if p.who in few:
+                        few[me] = few[p.who]
+                    seen.append(dict(zip(COLUMNS, [name, me, _wears(home, p.who), *q[1], "front", stands, why, sides])))
             if seen:
                 s.picture(f, 1.).save(str(d / "pictures" / f"{name}.png"))
                 R += seen
         s.forget()
     write_rows(d, R)
     (d / "joints.json").write_text(json.dumps(J), encoding="utf-8")
+    if few:                                                    # a cartoon hand
+        (d / "fingers.json").write_text(json.dumps(few), encoding="utf-8")
     C = Counter(r["why"] for r in R if r.get("why"))
     print(f"{len(J)} pictures with {len(R)} people out of {len(chosen)} shots" + (" (" + ", ".join(f"{C[w]} {t}" for w, t in WHY.items() if C[w]) + ")" if C else "") + (f"\nNobody looks at these, they have no finished drawing yet: {'; '.join(sorted(other))}" if other else ""))
+
+
+def _called(who, there):
+    """The same person twice in one picture, guards for example: the second one gets a name of its own, "guard+2", or it would take the joints of the first."""
+    return next(w for w in (who, *(f"{who}+{n}" for n in range(2, 99))) if w not in there)
 
 
 NECKLINES = {"shirt": "collar", "blouse": "collar", "pullover": "round", "tshirt": "round", "dress": "round"}      # what the wardrobe sews if the cast file says nothing
@@ -328,7 +345,7 @@ NECKLINES = {"shirt": "collar", "blouse": "collar", "pullover": "round", "tshirt
 
 def neckline(look):
     """closed, round or open, from the words of the cast file; None if nobody can know."""
-    top = look.get("top") or {}
+    top = look["top"] if isinstance(look.get("top"), dict) else {}
     kind = str(top.get("neck") or NECKLINES.get(top.get("kind"), ""))
     return "closed" if kind == "high" or kind == "collar" and look.get("tie") else "open" if kind in ("collar", "v", "wide") else "round" if kind == "round" else None
 
@@ -338,11 +355,11 @@ def neck_of(d, look):
     take. What hair, hand or collar hides stays unknown."""
     import skia as sk
     P, j, skin = d["face"]["points"], d["joints"], str(look.get("skin", "")).lower()
-    if not (P.get("chin") and P.get("crown")) or not skin or "paths" not in d:
+    if not (P.get("chin") and P.get("crown")):
         return {}
     chin, crown, T = np.array(P["chin"], float), np.array(P["crown"], float), float(d["head"])
     out = {"chin": chin.tolist(), "hair_top": crown.tolist(), "neckline": neckline(look)}
-    if "neck" not in j or "skull on neck" not in j:
+    if not skin or "paths" not in d or "neck" not in j or "skull on neck" not in j:      # a file of the film draws this person: nobody knows here what is skin
         return out
     k, x0, y0, n = 100 / T, chin[0] - 1.6 * T, chin[1] - .8 * T, 330      # a map of what is seen round the neck: 1 = skin that belongs to the body, 2 = face, 0 = everything else
     s, bare = sk.Surface.MakeRasterN32Premul(n, n), sk.Surface.MakeRasterN32Premul(n, n)      # bare: the same skin without anything over it
@@ -423,18 +440,22 @@ def _sk_path(text, sk):
 
 def _joints_of(p, shot, f, F, place):
     """Joints of one person on one picture and the box round them, or None if neither an arm nor the neck is to be seen."""
+    from night import by
     m = shot.camera.matrix(p.away, shot.camera.u(f))
     big = m.getScaleX() * p.size
     x, y = place(m, p.head_now(f))
+    big *= by.big(p.told)                                      # a drawn head may be larger than that of a grown-up
     out = {"hair_top": [x, y - .56 * big], "chin": [x, y + .47 * big]}
     try:
-        d = p.drawing({"_d": p.number(f), **({"_l": p.life.at[min(max(f, 0), shot.n - 1)]} if p.life else {})})[0]
-        on, neck = p.matrix(d), neck_of(d.told, p.told["look"])
-        for k, v in neck.items():
+        told, side, on = p.told["drawings"][p.number(f)], -1 if p.row.get("mirror") else 1, p.matrix(None)
+        if not by.is_by(p.told):                               # in the ink of this skill: the neck is measured as it is painted, on a body that breathes
+            d = p.drawing({"_d": p.number(f), **({"_l": p.life.at[min(max(f, 0), shot.n - 1)]} if p.life else {})})[0]
+            told, side = d.told, d.side
+        for k, v in neck_of(told, p.told.get("look") or {}).items():
             if k == "neckline":
                 out[k] = v
             else:
-                q = on.mapXY(d.side * v[0], v[1])
+                q = on.mapXY(side * float(v[0]), float(v[1]))
                 out[k] = place(m, (q.x(), q.y()))
         if out.get("neck_l") and out["neck_l"][0] > out["neck_r"][0]:
             out["neck_l"], out["neck_r"] = out["neck_r"], out["neck_l"]
@@ -448,7 +469,8 @@ def _joints_of(p, shot, f, F, place):
         inside = any(v and 0 < v[0] < F.w and 0 < v[1] < F.h for v in (q["elbow"], q["wrist"]))
         own = SIDES[w == "right"] if p.row.get("mirror") else w      # a person laid the other way round: the right arm becomes a left one
         out[own] = q if inside and _to_be_seen(p, f, w) else None
-    if not (out["right"] or out["left"] or 0 < x < F.w and .3 * big < out["chin"][1] < F.h - .25 * big):
+    out["neck"] = {f"{w} shoulder": place(m, q[0]) for w in SIDES if (q := p.at_frame(f"{w} shoulder", f))}      # also that of an arm nobody sees
+    if not (out["right"] or out["left"] or neck_box(out, F.w, F.h)):
         return None
     P = [v for w in SIDES if out[w] for v in out[w].values() if v] + [out["hair_top"], out["chin"]]
     x, y = [v[0] for v in P], [v[1] for v in P]
@@ -514,6 +536,30 @@ def _limbs(p, shot, F, runs, still=.05, far_=.4):
     return out
 
 
+def _covered(p, shot, runs, long=3):
+    """[(picture, why, side)] where somebody holds a thing, or one lies in front of them, that covers the shoulder or the elbow of an arm which is painted over it: the first and the last drawing, every second one
+    between them, every one that stands a little; and the two drawings on both sides of the moment when the hand takes the thing or lets it go. There an arm can end in the open, in the middle of a sheet of paper,
+    in one drawing and not in the next. In a film of ours both arms did, four pictures long, in a drawing between two that had been asked about: the question had found it at once, but nobody had been shown it."""
+    out, own = [], lambda w: SIDES[w == "right"] if p.row.get("mirror") else w
+    for t in shot.things:
+        if t.holder is not p and t.row.get("in_front_of") != p.who:
+            continue
+        for w in SIDES:
+            here = []
+            for a, z, _ in runs:
+                f = (a + z) // 2
+                if not t.seen(f) or w[0].upper() not in p.arms(f):
+                    continue
+                b, S = t.box(f), [q[0] for j in ("shoulder", "elbow") if (q := p.at_frame(f"{w} {j}", f))]
+                if any(b.left() < x < b.right() and b.top() < y < b.bottom() for x, y in S):
+                    here.append((f, z - a))
+            out += [(f, "covered", own(w)) for n, (f, stands) in enumerate(here) if n % 2 == 0 or stands >= long or n == len(here) - 1]
+        if t.holder is p:
+            begins, ends, which = t.row.get("from", 0), t.row.get("until", shot.n), t.row.get("which", "right")
+            out += [(f, "covered", own(w)) for f in (begins - 1, begins, ends - 1, ends) if 0 < f < shot.n - 1 and p.there(f) for w in (SIDES if which == "both" else (which,))]
+    return out
+
+
 def _to_be_seen(p, f, side, much=.25):
     """Is enough of this arm in front of the body?"""
     from night import drawing as D
@@ -526,6 +572,8 @@ def _to_be_seen(p, f, side, much=.25):
 def _wears(home, who):
     """What a stranger needs to know this person in a picture."""
     c = read(home / "cast" / f"{who}.json", {})
+    if "by" in c:
+        return str(c.get("about", ""))
     top = " and ".join(c[k]["kind"] for k in ("top", "over", "coat", "jacket") if isinstance(c.get(k), dict) and c[k].get("kind"))
     return " ".join(x for x in (c.get("body", {}).get("who", ""), f"with a {top}" if top else "") if x)
 
@@ -597,6 +645,40 @@ def joints(d, R):
     return J
 
 
+# -------------------------------------------------------------------- the neck
+def neck_box(a, w, h):
+    """From the hair to the chest, both shoulders in it. None: this neck is not in the picture of w x h, or nobody knows where it is."""
+    q, top = a.get("neck", {}), a.get("hair_top")
+    if q is None or not top:
+        return None
+    S = [s for side in SIDES if (s := q.get(f"{side} shoulder") or (a.get(side) or {}).get("shoulder"))]
+    c = a.get("chin") or (top + .63 * (np.mean(S, 0) - top) if S else None)      # somebody seen from behind has no chin
+    if c is None:
+        return None
+    c, head = np.array(c, float), far(c, top)
+    if head < 12 or not (0 < c[0] < w and 0 < c[1] < h - .25 * head):
+        return None
+    X = [s[0] for s in S if abs(s[0] - c[0]) < 1.2 * head]
+    return min([c[0] - head, *X]), min(top[1], c[1]) - .05 * head, max([c[0] + head, *X]), c[1] + .95 * head
+
+
+def necks_seen(d, book, R):
+    """How many necks somebody has really looked at, and which not. "covered" in the form names the answer that means: the neck itself is not to be seen. That is skipped, and never passed."""
+    state, like = {}, FORM["neck"]["ask"][0]
+    shown = [not a.startswith(like["covered"]) for a, _ in like["answers"]]
+    for b in (b for b in book if b["kind"] == "neck"):         # the last round about a neck counts
+        A = [(read(d / "answers" / f"{g}.json") or {}).get(f"{b['key']}-neck") for g in b["pages"]]
+        A = [ord(str(a[1]).strip()[:1].upper() or "?") - 65 for a in A if isinstance(a, list) and len(a) > 1]
+        sure = any(0 <= m < len(shown) and shown[m] for m in A)
+        state.update({(n, b["person"]): "seen" if sure else "covered in the drawing" if A else "without an answer yet" for n in (b["picture"], *b["also"])})
+    L, R = defaultdict(list), [r for r in R if not r["why"]]       # between two poses only the arm is asked about
+    for r in R:
+        L[state.get((r["picture"], r["person"]), "not in the picture, or not asked yet")].append(f"{r['person']} {r['picture']}")
+    print(f"{len(L.pop('seen', []))} necks of {len(R)} people were looked at")
+    for why, who in L.items():
+        print(f"{len(who)} necks are skipped, that is not passed. They are {why}: " + "; ".join(who[:8]) + (" ..." if len(who) > 8 else ""))
+
+
 # -------------------------------------------------------------------- the pages for the checkers
 def pieces(big, a, follow=None):
     """The pictures of one person: (arm, hand, follow or neck, side, picture, where in it the hand lies). An arm is cut out from the chin to the finger tips, so that the whole shoulder is in it."""
@@ -620,15 +702,16 @@ def pieces(big, a, follow=None):
         if E:
             c = sum(E) / len(E)
             m = max(1.15 * far(E[0], E[-1]), .085 * H) + 0
-            if -m < c[0] < big.shape[1] + m and -m < c[1] < H + m:
+            r = .5 * far(E[0], E[-1])
+            if -r < c[0] < big.shape[1] + r and -r < c[1] < H + r:      # a hand that lies wholly outside the picture asks nothing
                 b = 400
                 yield "hand", s, cut(cv2.copyMakeBorder(big, b, b, b, b, cv2.BORDER_CONSTANT, value=OUTSIDE), (*(c + b - m), *(c + b + m)), SIZE["hand"])[0], None      # (the last row of the picture drawn on and on made a stump of every hand at the edge)
         if follow is not None and P and (s in follow or E and not ({"elbow", "shoulder"} <= P.keys())):      # asked at the pictures between, and wherever nobody could say where the arm of a hand is
             c = sum(E) / len(E) if E else None                 # a hand outside the picture asks nothing
             if E and -.03 * H < c[1] < 1.03 * H and -.03 * H < c[0] < big.shape[1] + .03 * H:
                 yield ("follow", s, *_follow(big, a, P, E))
-    if (i := _neck(big, a or {})) is not None:
-        yield "neck", "neck", i, None
+    if (b := neck_box(a or {}, *big.shape[1::-1])) is not None:
+        yield "neck", "neck", cut(big, b, SIZE["neck"])[0], None
 
 
 OUTSIDE = (214, 120, 232)                                      # what lies outside the picture: a colour nobody paints with
@@ -648,17 +731,6 @@ def _follow(big, a, P, E):
     cv2.circle(i, tuple(int(v) for v in at), int(r * k), (255, 255, 255), 5, cv2.LINE_AA)
     cv2.circle(i, tuple(int(v) for v in at), int(r * k), (30, 30, 230), 2, cv2.LINE_AA)
     return i, (at / i.shape[1::-1]).tolist()
-
-
-def _neck(big, a):
-    """From the hair to the chest, both shoulders in it. None if the neck lies below or beside the picture."""
-    if not (a.get("chin") and a.get("hair_top")):
-        return None
-    c, h = np.array(a["chin"], float), far(a["chin"], a["hair_top"])
-    if h < 12 or not (0 < c[0] < big.shape[1] and 0 < c[1] < big.shape[0] - .25 * h):
-        return None
-    S = [s[0] for w in SIDES if (s := (a.get(w) or {}).get("shoulder")) and abs(s[0] - c[0]) < 1.2 * h]
-    return cut(big, (min([c[0] - h, *S]), min(a["hair_top"][1], c[1]) - .05 * h, max([c[0] + h, *S]), c[1] + .95 * h), SIZE["neck"])[0]
 
 
 def starts(r, side, a):
@@ -703,8 +775,10 @@ def make(d, s):
         return 0
     (d / "cuts").mkdir(exist_ok=True)
     known, groups, hidden, twins, only = len(book), defaultdict(list), [], 0, s.get("only")
-    shared = {}                                                # people of whom there are only a few pictures share a page: every new checker costs tokens before it has looked at anything
-    page_of = lambda b: "follow" if b["kind"] == "follow" else f"{only}s" if only else "necks" if b["kind"] == "neck" else shared.get(b["person"], b["person"])       # necks have a stronger reader, so pages of their own; one kind alone: several people share a page
+    fingers = read(d / "fingers.json", {})                     # cartoon hands have questions of their own (_fewer): people share a page only if their hands have the same number of fingers
+    hands = lambda w: f"-{fingers[w]}" if w in fingers else ""
+    shared, bare = {}, []                                      # people of whom there are only a few pictures share a page: every new checker costs tokens before it has looked at anything. bare: necks that are not in the picture
+    page_of = lambda b: "follow" if b["kind"] == "follow" else f"{only}s" + (hands(b["person"]) if only == "hand" else "") if only else "necks" if b["kind"] == "neck" else shared.get(b["person"], b["person"])       # necks have a stronger reader, so pages of their own; one kind alone: several people share a page
     for r in R:
         a, found = J.get((r["picture"], r["person"])), set()
         big = _picture(d, r)
@@ -713,6 +787,8 @@ def make(d, s):
             if only and kind != only or r["why"] and kind != "follow":
                 continue
             p = _print(i)
+            if kind == "neck":
+                p = _print(i[len(i) // 2:])                    # from the chin down: a mouth that speaks is no other neck
             old = next((b for b in book if (b["person"], b["kind"], b["side"]) == (r["person"], kind, side) and _same(b["print"], p)), None)
             if old:
                 old["also"] = sorted({*old["also"], r["picture"]} - {old["picture"]})
@@ -728,12 +804,14 @@ def make(d, s):
             book.append(b)
             groups[r["person"], r["picture"], side].append(b)
         hidden += [f"{r['person']} {r['picture']} {w}" for w in SIDES if ("arm", w) not in found and not r["why"]]
+        bare += [f"{r['person']} {r['picture']}"] * (("neck", "neck") not in found)
     # the most doubtful first, then what stands longest; what does not fit into the budget waits
-    stands = {(r["person"], r["picture"]): 1e6 if r["why"] in ("comes in", "goes out") else r["stands"] for r in R}      # where an arm comes in or goes out nobody else looks, and it is one small picture
-    few, full = Counter(b["person"] for g in groups for b in groups[g] if b["kind"] in ("arm", "hand")), 0
+    stands = {(r["person"], r["picture"]): 1e6 if r["why"] in ("comes in", "goes out", "covered") else r["stands"] for r in R}      # where an arm comes in, goes out or lies over a thing nobody else looks, and it is one small picture
+    few, full = Counter(b["person"] for g in groups for b in groups[g] if b["kind"] in ("arm", "hand")), Counter()
     for w, n in few.items():
         if n < FEW and len(few) > 2:
-            shared[w], full = f"several{1 + (full + n) // TOGETHER}", full + n
+            shared[w] = f"several{1 + (full[hands(w)] + n) // TOGETHER}{hands(w)}"
+            full[hands(w)] += n
     first = sorted((g for g in groups if groups[g]), key=lambda g: (-len(measured(J.get((g[1], g[0])), g[2])), -stands.get((g[0], g[1]), 1)))
     fresh, seen = [], 0.
     for g in first:
@@ -763,6 +841,8 @@ def make(d, s):
     hidden = [] if only == "neck" else hidden
     print(f"OK {s['level']}: {len(fresh)} {kinds} to look at. {twins} are the same as one that was asked before" + (f", {len(hidden)} arms are not in the picture" if only != "neck" else "")
           + (": " + "; ".join(hidden[:8]) + (" ..." if len(hidden) > 8 else "") if hidden else ""))
+    if bare and only in (None, "neck"):
+        print(f"{len(bare)} necks are not in the picture and are skipped: " + "; ".join(bare[:8]) + (" ..." if len(bare) > 8 else ""))
     if later:
         print(f"{len(later)} more wait, they do not fit into tokens={s['tokens']}. Run, judge, then call this again for the rest")
         why = {(r["person"], r["picture"]): r["why"] for r in R}
@@ -772,6 +852,17 @@ def make(d, s):
         _cost(d, names, seen * rounds, len(fresh) * rounds)
         print("Then: run")
     return 0
+
+
+def _fewer(q, n, w):
+    """The questions about the fingers and the size, for a cartoon hand that has another number of them. The letters stay the same, so the judge need not know."""
+    if n != 4 and q["id"] == "ends":
+        return {**q, "ask": q["ask"].replace("(chin to eyebrows)", "(this is a cartoon, its hands may be larger than in life)")}
+    if q["id"] != "fingers" or n == 4:
+        return q
+    say = {"4": str(n), "1 to 3": f"1 to {n - 1}", "5 or more": f"{n + 1} or more"}
+    return {**q, "ask": f"{q['ask']} {w} is a cartoon with {n} fingers and a thumb on each hand.",
+            "answers": [[next((new + a[len(old):] for old, new in say.items() if a == old or a.startswith(old + ",")), a), weight] for a, weight in q["answers"]]}
 
 
 def _questions(d, name, w, mine):
@@ -786,6 +877,7 @@ def _questions(d, name, w, mine):
             T += ["## The examples", f"{d / 'cuts' / e}", ""]
         T += [f"## Questions for the pictures whose name ends with {k}", FORM[k]["about"], ""]
         for n, q in enumerate(FORM[k]["ask"]):
+            q = _fewer(q, (read(d / "fingers.json") or {}).get(who[0], 4), who[0] if len(who) == 1 else "Everybody here")
             T += [f"{n + 1}. {q['ask']}", *[f"   {chr(65 + m)} {a}" for m, (a, _) in enumerate(q["answers"])]]
         T += ["", 'Answer: ["what you see there, at most 8 words", ' + ", ".join(f'"{n + 1}"' for n in range(len(FORM[k]["ask"]))) + "], with the letter of your answer in the place of each number.", ""]
     T += ["## What to write", '{"NAME": ["...", "A", ...], "NEXT NAME": [...], ...}, one line for each picture, with the names as in the list.',
@@ -900,7 +992,7 @@ def measured(a, side):
 
 
 def _shoulder_seen(d, a, side, picture):
-    """Is this shoulder in the picture, and nobody knows of an elbow outside it? Then the arm cannot come from outside."""
+    """Is this shoulder in the picture, and nobody knows of an elbow or a wrist outside it? Then the arm cannot come from outside. A hand below the edge does make the arm run up to the edge: that answer is right."""
     q = (a or {}).get(side) or {}
     i = cv2.imread(str(d / "pictures" / f"{picture}.png"))
     if not q.get("shoulder") or i is None:
@@ -908,7 +1000,7 @@ def _shoulder_seen(d, a, side, picture):
     H, W = i.shape[:2]
     inside = lambda p, m: m < p[0] < W - m and m < p[1] < H - m
     m = .15 * far(a["hair_top"], a["chin"]) if a.get("hair_top") and a.get("chin") else .02 * H
-    return inside(q["shoulder"], m) and (not q.get("elbow") or inside(q["elbow"], m))
+    return inside(q["shoulder"], m) and all(not q.get(j) or inside(q[j], m) for j in ("elbow", "wrist"))
 
 
 def judge(d):
@@ -921,6 +1013,7 @@ def judge(d):
         for n in (b["picture"], *b["also"]):
             last[n, b["person"], b["side"], b["kind"]] = b["round"]
     signs, seen, missing, odd, sizes = defaultdict(list), {}, [], [], defaultdict(list)
+    cartoon = read(d / "fingers.json", {})
     for b in book:
         who, asks = (b["person"], b["side"]), FORM[b["kind"]]["ask"]
         here = [n for n in (b["picture"], *b["also"]) if (n, b["person"]) in now and last[(n, *who, b["kind"])] == b["round"]]
@@ -938,6 +1031,8 @@ def judge(d):
                     odd.append(f"{g}: {b['key']} {q['id']} {v!r}")
                     continue
                 got[q["id"]], weight = q["answers"][m]
+                if q["id"] == SHORT and got[q["id"]].startswith("half") and b["person"] in cartoon and not any("forearm" in x for x in measured(J.get((here[0], b["person"])), b["side"])):
+                    weight = 0                                 # the large glove of a cartoon hides half a forearm: only if the joints say it too is it short
                 if weight:
                     signs[(here[0], *who)].append((weight, g, b["kind"], got[q["id"]]))
             if b["kind"] == "follow" and got.get("goes", "").startswith("out of the picture") and _shoulder_seen(d, J.get((here[0], b["person"])), b["side"], here[0]):
@@ -983,6 +1078,7 @@ def judge(d):
         L = list(dict.fromkeys(L))
         print(f"NECK of {w}: too long or too thick against the head in {len(L)} pictures ({' '.join(L[:6])}{' ...' if len(L) > 6 else ''}). It is the same neck in every picture: "
               "repair it once in the body or the head, chin down to the collar, then draw every picture of this person anew")
+    necks_seen(d, book, R)
     if missing:
         print(f"{len(missing)} answers are missing, nobody has looked there: " + "; ".join(missing[:8]) + (" ..." if len(missing) > 8 else ""))
     if odd:
@@ -1080,16 +1176,18 @@ def told(d, pieces, back):
     waits |= {(n.rpartition("_")[0], b["person"]) for b in book for n in (b["picture"], *b["also"]) if f"{b['key']}-{b['kind']}" in lost}
     asked = {(n.rpartition("_")[0], b["person"]) for b in book for n in (b["picture"], *b["also"])}
     seen, out = {(r["picture"].rpartition("_")[0], r["person"]) for r in rows(d)}, {}
+    of = lambda w: re.sub(r"\+\d+$", "", w)                    # the same person twice in one picture is called "guard+2" there (_called)
+    waits, asked, seen = ({(shot, of(w)) for shot, w in q} for q in (waits, asked, seen))
     for p in pieces:
         k = p.shots[0], p.about["who"]
-        mine = [r for r in F if r["person"] == k[1] and r["state"] in ("FAULT", "look") and any(n.rpartition("_")[0] == k[0] for n in (r["picture"], *r["also"].split()))]
+        mine = [r for r in F if of(r["person"]) == k[1] and r["state"] in ("FAULT", "look") and any(n.rpartition("_")[0] == k[0] for n in (r["picture"], *r["also"].split()))]
         wait = any(r.get("judge") == "waits" for r in mine)     # nobody gets an order before the stronger reader has said that it is so
         mine = [r for r in mine if r.get("judge") != "waits"]
         mine.sort(key=lambda r: LOOKS[r["state"]])
         say = "; ".join(f"{'neck' if r['side'] == 'neck' else r['side'] + ' arm and hand'} on picture {next(n for n in (r['picture'], *r['also'].split()) if n.rpartition('_')[0] == k[0]).rpartition('_')[2]}: {r['signs']}" + (f" [the judge: {r['judge']}]" if r.get("judge") else "") for r in mine[:6])
         pic = next((str(f) for r in mine for b in reversed(book) if (b["person"], b["side"], b["picture"]) == (r["person"], r["side"], r["picture"]) if (f := d / "cuts" / b["file"]).exists()), "")
         out[p.key] = {"weight": 2 if mine and mine[0]["state"] == "FAULT" else 1 if mine else 0, "say": f"{k[1]}: {say}" if mine else "", "numbers": {"faults": sum(r["state"] == "FAULT" for r in mine), "looks": sum(r["state"] == "look" for r in mine)},
-                      "picture": pic, "back": back, "print": p.print, "shots": p.shots, "by": f"checkers ({len({g for b in book if b['person'] == k[1] for g in b['pages']})} pages)" if k in asked else "nobody: neither arm, hand nor neck is to be seen",
+                      "picture": pic, "back": back, "print": p.print, "shots": p.shots, "by": f"checkers ({len({g for b in book if of(b['person']) == k[1] for g in b['pages']})} pages)" if k in asked else "nobody: neither arm, hand nor neck is to be seen",
                       "open": wait or k in waits or k in seen and k not in asked}
     return out
 

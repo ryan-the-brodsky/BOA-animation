@@ -32,6 +32,7 @@ Made by a program or taken from free recordings the client may use. No paid serv
 - A heavy landing needs part of its energy in the middle range (200 to 2,000 Hz). A hit at 46 Hz is silent on a phone.
 - Left and right follow the picture, but gently: at the edge of the picture two thirds of the way out.
 - Quiet is allowed. If nothing happens, only the room sounds.
+- What belongs to a real clip hangs on its moments: `"at": "touch of jump-2"`. Which noises are drowned by others is measured. Both: `references/more-sound.md`.
 - Names lie. Draw the loudness of every noise once before you use it. A sound called "folder" was two hands clapping, and it went through every version of a film because nobody could hear.
 
 ## Rooms
@@ -53,6 +54,7 @@ A blow that matters lies 6 to 8 dB over the voices in its loudest half second, w
 - Decide for each piece why it comes in and how it leaves. Best on an action, or on the first quiet after an important line.
 - A new shot between two old ones must not cut a phrase in half. Hold and loop a bar, fade under, or write a short bridge.
 - The biggest joke or shock stops the music.
+- A cartoon has an orchestra that plays one tune in many ways, and it can be played by real instruments: `references/more-sound.md`.
 
 ## When the picture gets longer (new shots between old ones)
 
@@ -61,6 +63,8 @@ A blow that matters lies 6 to 8 dB over the voices in its loudest half second, w
 3. Effects and rooms get their tails back over the join.
 4. **When a picture was replaced, take its old sound out.** An electric buzz under a kitchen door is worse than nothing.
 5. Shift captions and chapters by the same table.
+
+A finished mix can be put right without mixing everything again, word by word and scene by scene: `references/more-sound.md`.
 
 ## Checks, in about a minute
 

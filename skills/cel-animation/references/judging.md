@@ -18,29 +18,31 @@ Open ONE drawing as large as the screen. Then the strip, then the film.
 | **6. The hand** | As long as the face from chin to hairline. Thumb on the right side, grown out of the hand. It touches what it holds and never floats |
 | **7. What stands in front?** | No glass, bottle or lamp before a face or the middle of a chest |
 | **8. Do two people share the room?** | Same floor and light, eyes that meet; whoever is touched reacts, and a mirror blinks too |
-| **9. What moved, and what pushed it?** | Before a rise a lean and a push. Whoever stands has the hips above the table and is as large as before (one of ours shrank by a fifth). Nobody travels as one stiff piece (`filmcheck.py stiff`) |
+| **9. What moved, and what pushed it?** | Before a rise a lean and a push. Whoever stands has the hips above the table and is as large as before. Nobody travels as one stiff piece (`filmcheck.py stiff`) |
 | **10. How far does a hand go in one drawing?** | Less than its own length (the fastest in our demo: .6 in a gesture, .7 while turning round). Further needs a drawing in between, or a cut. A hand that turns over or swaps with the other one in one drawing is a fault at any distance |
 | **11. Across the cut** | Same seat height, same hand holds the same thing |
 
 Then the red pen: *what would the client circle in this picture?* Name one thing for each shot. "Nothing" needs a reason.
 
-The measures in 3 come from posed 3D bodies, the one in 10 from a single short demo. They raise the alarm, your eye decides.
+The measures in 3 come from posed bodies, the one in 10 from one demo. They raise the alarm, your eye decides.
 
 ## Who may say "accepted"
 
-- **Nobody alone.** Two readers of different make, with different pictures (`checking.md`, "Two readers, two kinds of pictures"), then you.
+**First the story:** after the first rough cut a reader who knows nothing retells the scene (`checking.md`, "The first viewer").
+
+- **Nobody alone.** Two readers of different make (`checking.md`, "Two readers, two kinds of pictures"), then you.
 - **Never whoever drew it.** They see what they meant.
 - **Never somebody who has seen only small pictures.** At 460 pixels a bare arm stuck on a chest looked "better than before". At double size it jumped out.
 - **Never by comparing with the old version.** Better is not yet good.
-- **Never because a tool passed it.** Our arm check passed a forearm of half the length. Nobody had told it to measure that.
+- **Never because a tool passed it.** Ours passed a forearm of half the length, which nobody had told it to measure.
 - The sheet of a main person is accepted by the client, before the first shot.
 
 Write down who looked, at what size, at which drawings.
 
 ## Exceptions
 
-A fault that stays on purpose: a ghost that glides, an arm of rubber for a joke. **Only the client grants it, with the picture in front of them,** and it is written down with the frames. "Intended" from the artist is none: that is what ours said of somebody who shot up behind a desk like a lift.
-No time left is none either. Cut on the movement, crop, or leave the gesture out, and say so when you hand over.
+A fault that stays on purpose: a ghost that glides, an arm of rubber for a joke. **Only the client grants it, with the picture in front of them,** and it is written down with the frames. "Intended" from the artist is none: ours said it of somebody who shot up behind a desk like a lift.
+No time left is none either. Cut on the movement, crop, or leave the gesture out, and say so.
 
 ## A finding that is wrong
 

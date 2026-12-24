@@ -18,6 +18,19 @@ After a repair call `film` again with the shots you have changed: `cel swarm fil
 
 **Look where a limb comes in and where it goes out.** The poses that are held may all be right, and between two of them a hand still comes into the close-up without an arm. In a film of ours that was the worst fault of 186 people, and the checkers had answered "not in the picture", because they had only been shown the held poses. So `film` also takes, for every arm in every shot, the first and the last picture in which one sees it at the edge of the frame or before the body, and the middle of each of its movements. There it asks one question only: "Follow the arm from this hand to the shoulder. Where does it go?" Into a sleeve, out of the picture, behind something: good. It ends and nothing is there: `FAULT`. "Out of the picture" although the shoulder is in it: `FAULT` too. The hand has a red ring, and all that lies outside the picture is pink, so that a checker sees whether an arm leaves the picture or simply stops. Arms that come in or go out are asked before the poses; what the limit in tokens leaves out is named by kind. Alone: `only=follow`.
 
+**Look where somebody holds a thing that covers their shoulder.** The arm is painted over the sheet of paper, its beginning lies behind it, and each drawing is judged by itself. In a film of ours both arms ended in the open, in the middle of the sheet, in one drawing of four pictures, and it lay between two that the checkers had been shown. So `film` also takes every second drawing in which a thing covers the shoulder or the elbow, each one that stands three pictures or longer, and the drawings on both sides of the moment when a hand takes a thing or lets it go. A fresh checker then named all 8 places and none of 15 good ones, for 24,000 tokens.
+
+**Who else looks for an arm from nowhere.** Four programs do, each for another cause:
+
+| Program | Asks |
+|---|---|
+| `chart.py`, "comes from nowhere" (`lone`) | One sees the hand, but does the body hide its forearm? In every pose of the stage, before anything is printed. People whom your own code draws have no such number |
+| `chart.py`, "falls apart" (`apart`), and `toon/one_piece.py` for people whom your own code draws | Is a hand or a foot painted beside the body, with nothing between? |
+| `night/night.py check`, `arms` | Somebody holds a wide thing before the chest: does the whole arm lie over it, as if it grew out of its middle? |
+| `swarm.py film` | All the rest, by eye and for everybody: where an arm comes into the picture, where it goes out, what happens at a sheet that covers the shoulder |
+
+**Large gloves hide half a forearm.** If the hands of somebody have another number of fingers than four, "half a forearm" counts only when the joints say so too. Of seven names in that shot four were such arms.
+
 **What to do with the list.** `FAULT`: open the chart or the pose and draw the whole person anew from a true pose. Do not move single pieces: an arm that is wrong underneath stays wrong under a clean line. `look`: enlarge it and decide. `one weak sign`: nothing, unless you see it too.
 
 **The stronger reader.** Nobody gets an order on the word of a small checker alone, because it sees one arm and nothing else. What it calls a fault goes to a large model, which sees the whole picture with a frame round the person and the place beside it: it is so, nobody will notice, the checker mistook something plain, it is not there. `judge` writes these pages, `run` asks, `judge` once more counts (in the line it happens by itself). Of 102 faults named in four films it confirmed 47, called 27 small and turned down 28: hands that push, arms that point at us, hands at the edge of the picture. It costs about 2,700 tokens for each. It is also stricter than a hurried eye: 38 names we had waved through on a small sheet, it confirmed 16 of them, and enlarged every one was worth a repair. So enlarge what you want to call good, and write down why.
@@ -50,7 +63,7 @@ The usual words for a film stand in its `about.json`:
 
 ## Necks: measured, and still less sure than the arms
 
-A head that floats over an open collar passed all checkers, because nobody had asked them about necks. First we asked eight questions about each neck. That was not reliable: 15 of 15 faulty ones in one round, 0 of 5 hard ones in the next. Now the necks have a page of their own, a stronger reader (`neck_model=opus neck_effort=low`), and six small drawings of right and wrong necks (`assets/neck-examples.jpg`). The reader says which of them this neck is put together like, and whether the edge of the collar is torn.
+A head that floats over an open collar passed all checkers, because nobody had asked them about necks. First we asked eight questions about each neck. That was not reliable: 15 of 15 faulty ones in one round, 0 of 5 hard ones in the next. Now the necks have a page of their own, a stronger reader (`neck_model=opus neck_effort=low`), and eight small drawings of right and wrong necks (`assets/neck-examples.jpg`). The reader says which of them this neck is put together like, and whether the edge of the collar is torn.
 
 We split the pictures in two halves, one to find the words, the other to judge them. Faulty: necks of one man in one costume, collars like a ring from a second film, faults we planted. Good: thirteen people of the film, repaired necks, right necks from all sides. The numbers are one round each, on the half where the words were found:
 
@@ -63,21 +76,24 @@ We split the pictures in two halves, one to find the words, the other to judge t
 | one large picture, two questions, middle model | 13 | 5 of 20 |
 | the same, large model, low | 12 | 3 of 20 |
 | the same, cut closer round the neck, middle and large model | 10 and 12 | 5 of 19 and 5 of 20 |
-| **one large picture and the six examples, large model, low (today)** | **13** | **0 of 20** |
+| **one large picture and the six examples, large model, low (today there are eight)** | **13** | **0 of 20** |
 | the same, middle model, medium | 9 | 0 of 20 |
 
 Today's way, three rounds in a row on the other half, 21 faulty necks and 45 good ones: **17, 16 and 16 faulty ones named (about 8 of 10), and 3, 2 and 3 good ones.** We wanted 9 of 10. The same four or five necks are missed in every round: the neck looks almost whole, and the collar stands off only a little, with the cape close behind it. The planted faults and the rings were found every time (7 of 7), the man in the costume 9 or 10 times of 14. Two of the good ones that were named have a torn neckline.
 
-**Too long or too thick is measured, not asked.** In a film of ours one man's neck was too long for 87 seconds, and no reader of 147 necks had said so, because the question is how the collar sits. Asked in one word, "normal, too long, too thick?", a strong reader said "normal" to all 17. So `points` also reads where the skin ends below the chin, how wide the neck is, and which neckline it is, and `judge` prints `NECK of ...` as a finding of its own. Skin between chin and cloth, at most: .18 of a head above a closed collar, .45 above a round neckline or an open shirt; wider than .70 of a head is too thick. A head bent by more than 25 degrees passes. In a film of this skill nobody reads these places: `film` measures them on the painted skin of every drawing and takes the neckline from the cast file. What hair, jaw or collar hides stays unknown, in profile mostly both.
+**Two more drawings since then.** With six drawings, 9 of 21 sound necks of a cartoon with a loose roll collar were named, because one looks into the collar as in W1, and loose paint on a chin was only a weak sign. R4 (a loose collar round a whole neck), W4 (a collar like a lid on a body that is too narrow) and a few words about paint repaired that. On 48 necks that nobody had used before, one round each: 19 of 19 faulty ones and 1 of 21 sound ones named; with six drawings 15 of 19 and 9 of 21. (The other 8 can be argued about. Nine of the faults were real, ten were planted.) The pictures of the table were not at hand, so nobody knows whether R4 costs a find among the necks that look almost whole.
+
+**Too long or too thick is measured, not asked.** In a film of ours one man's neck was too long for 87 seconds, and no reader of 147 necks had said so, because the question is how the collar sits. Asked in one word, "normal, too long, too thick?", a strong reader said "normal" to all 17. So `points` also reads where the skin ends below the chin, how wide the neck is, and which neckline it is, and `judge` prints `NECK of ...` as a finding of its own. Skin between chin and cloth, at most: .18 of a head above a closed collar, .45 above a round neckline or an open shirt; wider than .70 of a head is too thick. A head bent by more than 25 degrees passes. In a film of this skill nobody reads these places: `film` measures them on the painted skin of every drawing and takes the neckline from the cast file. What hair, jaw or collar hides stays unknown, in profile mostly both. Of people whom a file of the film draws (Toon.md) only chin and crown are known, so nobody measures their necks.
 
 Tried on those 147 necks: 13 of the 17 pictures of that man, 13 of 16 that looked weak to the eye, and 11 of 70 good ones (most by a wide neckline or a raised head). In the other necks the end of the skin cannot be seen. The limits were set on the same pictures and the kind of neckline was told by hand, so expect less from a new film. Profiles pass although they are wrong: seen from the side the skin below the chin is short. With the page of `points` itself, on eight people: 4 of 4 bad ones, no good one, two could not be measured. The width found nothing and named one good neck: his neck looked thick, but it was as wide as good ones, .45 to .53. The places of `points` alone, without the chin and the end of the skin, are too rough for it: the height of the chin over the shoulders is the same in good and bad necks.
 
 What follows from it:
 
 - **One neck is named: look at all necks of that person in these clothes.** A wrong neck comes from the body or the costume, so it is in every drawing. `judge` says so. This closes most of the gap.
+- **A neck nobody could see is skipped, not passed.** `judge` says how many were looked at, and which ones are covered or not in the picture. Nobody asks about a person who has not entered yet or has left.
 - **Asking again brings little** (one neck more in three rounds). Look at one large picture of each person in each costume yourself.
 - It costs 900 to 1,100 tokens for each neck and round, setup included (measured: 58,500 for 66 necks, 21,500 for 19).
-- Never measured: a neck in a style far from ours (paint, few lines), long hair over a wrong neck, animals. All faulty necks come from two films, and most of them from one costume.
+- Never measured: a neck in a style far from ours (paint, few lines), long hair over a wrong neck, animals. The faulty necks of the table come from two films, and most of them from one costume.
 - A patch on the chest or a second sleeve is no longer asked about here. The arms' pages ask for leftover pieces at the arm.
 
 ## Why it is cheap now

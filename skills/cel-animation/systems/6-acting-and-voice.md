@@ -21,27 +21,27 @@ The drawing stands. Then one thing changes, for a reason, and rests again. The s
 | anything that needs shoulders or hands | a chart (page 4) |
 | the body of whoever talks or listens | `"lives": true` in the row of the person |
 
-Order: eyes, two pictures later the head, then the chest, then the hand. A change begins 6 to 8 pictures before the stressed word and is there ON the word. The listener's face changes shortly after the word that hurts: frame `"hears"`.
+Order: eyes, two pictures later the head, then the chest, then the hand. A change begins 6 to 8 pictures before the stressed word and is there ON the word. The listener's face changes just after the word that hurts (`"hears"`: after the loudest).
 
 Hold the end. A reaction needs 24 pictures to be read, and a face that has just understood something needs no gesture.
 
-**Held is not frozen.** `"lives": true`, or `{"mood": "tired", "beats": [[96, "swallow"]]}`, draws a held drawing anew on a body that breathes, thinks before a sentence, nods with the stress and answers what it hears. Everybody who talks or listens gets it. Example: `assets/example-film/talk.json`; words: `scripts/night/alive.py`.
+**Held is not frozen.** `lives` draws a held drawing anew on a body that breathes, thinks before a sentence, nods with the stress and answers what it hears. `board.py film` sets it by itself. Moods, cost, limits: `references/acting.md`, "Held people".
 
 ![One thing changes: mouth, eyes, lids, brow](pictures/6-one-thing-changes.jpg)
 
 ## Faces
 
-**Whoever is seen large has a mood from the first picture on (`"face"`), and it changes when something happens (`"changes"`).** A chart draws every face neutral.
+**Whoever is seen large has a mood from the first picture on (`"face"`), and it changes when something happens (`"changes"`).** Charts draw neutral faces.
 
-`mouth`, `smile`, `lids`, `squint`, `brow`, `look`, `turn`, `nod`, `listen`: values in `scripts/night/Night.md`, "A face". Thick brows and a bent head look angry: `"brow": "worried"`, or lift the head. Both eyes look at the same thing, where the picture says it is. People blink every 3 to 6 seconds and when they look away. Turn speakers a little to us.
+`mouth`, `smile`, `lids`, `squint`, `brow`, `look`, `turn`, `nod`, `listen`: values in `scripts/night/Night.md`, "A face"; all faces together: `scripts/expressions.py` (`references/voices.md`). Thick brows and a bent head look angry: `"brow": "worried"`, or lift the head. Both eyes look at one thing, where the picture says it is. The program blinks every 3 to 6 seconds. Turn speakers a little to us.
 
 ## Voices
 
-1. **Recording first, drawing after it.** Time belongs to the voices. Put the lines into `sounds/`, and plan the storyboard with their real lengths.
-2. No recording yet? A line without a file gets a mumbling voice of about the right length. On a Mac `say -v NAME -o line.aiff "Text"` gives a scratch voice with words.
-3. **A narrator** is a line whose `who` is nobody in the scene. It may run over a cut.
+1. **Recording first, drawing after it.** Time belongs to the voices. Direct, choose and cut the lines (`references/voices.md`), plan with their lengths; a finished storyboard moves with `scripts/boardtime.py`.
+2. No recording yet? A line without a file gets a mumbling voice. On a Mac `say -v NAME -o line.aiff "Text"` speaks the words.
+3. **A narrator** is a line whose `who` is nobody in the scene. It may run over cuts.
 4. Whose voices, may a paid service be used? Ask the client. Never clone a voice without consent.
-5. In the storyboard: `"lines": [{"who": "ann", "first": 160, "stop": 208, "text": "Was that the last one?", "file": "ann-1.wav"}]`. Mouths follow the recording.
+5. In the storyboard: `"lines": [{"who": "ann", "first": 160, "stop": 208, "text": "Was that the last one?", "file": "ann-1.wav"}]`. Mouths follow the recording in `sounds/`.
 6. **The voice belongs to the body one sees:** its age, its size, no telephone sound for somebody in the picture. Words in CAPITALS in a sentence with "!" are shouted.
 
 ## Sound
@@ -50,13 +50,13 @@ Noises, rooms and music are made by code. Your own recording with the same name 
 
 | What | Where | How it is written |
 |---|---|---|
-| A noise | `sounds` of the scene | `{"sound": "door", "how": "shut, heavy", "at": 36}`. `at`: the picture of the contact; for what passes, the nearest; for what rubs, the beginning. `"at": "feet of ann"` for steps: the program knows when they land. A list also works. What lasts gets `"for": 60` |
+| A noise | `sounds` of the scene | `{"sound": "door", "how": "shut, heavy", "at": 36}`. `at`: the picture of the contact; for what passes, the nearest; for what rubs, the beginning. `"at": "feet of ann"` for steps, `"touch of jump-2"` for a clip's moment, or a list. What lasts gets `"for": 60` |
 | The tone of a place | from the name of the painting, or `about.json` | `"rooms": {"stop": "street night"}`. Without, pauses are dead |
 | A blow | `sounds` | `hit`, `explosion` and the like lie over the voices; others: `"hit": true` |
 | Distance | from the size of the head | off: `"near": true` in the line. Never echo on a voice |
 | Music | `music` of the scene | `{"music": "sad", "from": 330, "to": 560, "hits": [410], "leave": "ring"}`. A strong beat falls on each hit, the last chord on `to`. `[410, "warm"]` changes the mood there, `[410, "hush"]` silences it |
 
-`scripts/night/soundkit.py list` says all names and words. `soundkit.py film FILM` draws every sound over its picture. **`night.py hear FILM`** names dead pauses, weak blows, and what one sees and does not hear. `loud` is 1 as usual; 0.5 is half.
+`scripts/night/soundkit.py list` has all words. `soundkit.py film FILM` mixes without printing, draws every sound over its picture and names noises that others drown. **`night.py hear FILM`** names dead pauses, weak blows, and what one sees and does not hear. `loud` is 1 as usual; 0.5 is half.
 
 You decide:
 
@@ -76,4 +76,4 @@ You decide:
 
 Say in the report who has listened, or that nobody has.
 
-Longer: `references/acting.md`, `references/sound.md`, `references/natural-poses.md`.
+Longer: `references/acting.md`, `references/sound.md`, `references/more-sound.md`, `references/natural-poses.md`.

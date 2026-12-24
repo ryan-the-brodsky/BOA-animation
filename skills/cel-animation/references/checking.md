@@ -2,11 +2,11 @@
 
 For your own film or for somebody else's. You cannot watch at speed. You read frames, you measure, and you ask strangers. Each of the three finds things the others miss.
 
-Contents: [a clip is sent to you](#if-somebody-sends-you-a-clip-is-this-all-right) · [who finds what](#who-finds-what) · [two readers, two kinds of pictures](#two-readers-two-kinds-of-pictures) · [trying a check](#trying-a-check-before-trusting-it) · [the client finds more](#when-the-client-finds-what-no-check-found) · [what has changed](#after-a-round-of-repairs-what-has-changed) · [is the note right?](#before-you-repair-is-the-note-right) · [grading](#grading) · [the form](#the-form)
+Contents: [a clip is sent to you](#if-somebody-sends-you-a-clip-is-this-all-right) · [who finds what](#who-finds-what) · [two readers, two kinds of pictures](#two-readers-two-kinds-of-pictures) · [the first viewer](#the-first-viewer) · [trying a check](#trying-a-check-before-trusting-it) · [the client finds more](#when-the-client-finds-what-no-check-found) · [what has changed](#after-a-round-of-repairs-what-has-changed) · [is the note right?](#before-you-repair-is-the-note-right) · [grading](#grading) · [the form](#the-form)
 
 ## If somebody sends you a clip: "is this all right?"
 
-1. `python scripts/filmcheck.py all FILE look`: runs every check once and fills the folder `look` with the pictures you need and a form, `look/look.md`. (For up to 5 minutes. A longer film goes scene by scene with the single commands: `movie`, `shots`, `joins`, `sheet`, `pops`, `steps`, `slides`, `stiff`, `life`, `flicker`, `holds`.)
+1. `python scripts/filmcheck.py all FILE look`: runs every check but `focus` once and fills the folder `look` with the pictures you need and a form, `look/look.md`. (For up to 5 minutes. A longer film goes scene by scene with the single commands: `movie`, `shots`, `joins`, `sheet`, `pops`, `steps`, `slides`, `stiff`, `life`, `flicker`, `holds`. `focus` you call by itself, on the finished print: it takes about a minute for each minute of film, and a small copy hides soft places or invents them.)
 2. **Fill in the form, line by line, before you write a word of the answer.** One line for every shot, every cut, every hand, every movement. This is the whole trick: in our tests the readers who only looked for "something wrong" walked past a cup that changed hands and a thumb on the wrong side, although both were on their sheets.
 3. For every doubt step through it, large: `… sheet FILE a.jpg w=640 cols=4 1200-1240/2`, and crop hands and eyes with `box=`.
 4. Write it down (form below). Only what you have seen large.
@@ -29,6 +29,7 @@ Do not stop when the programs are content. They find what changes too much or to
 | The gate of the engine | frames that do not draw, holes, jumps, shimmer in held drawings | everything that is drawn cleanly and wrong |
 | Reading all arms from the code | elbows outside the picture, third arms, stubs | thumbs, beauty, meaning |
 | Pops, flicker | one-drawing faults, strobing, unsafe flashes | slow slides, wrong but steady things |
+| Focus (`filmcheck.py focus`) | a background that turns soft for some pictures at every rest, because a near camera enlarges its finished picture | what is soft all the time, and everything that moves |
 | Steps | a cup that vanishes, a pose without a drawing in between | everything that changes while the camera moves; and it names fifty meant places for every fault |
 | Slides, life (`filmcheck.py slides`, `life`) | somebody pushed along like a chess piece; a listener who is one single drawing; one arm that moves on a grey body | everything while the camera moves, and whether somebody ought to move |
 | Stiff (`filmcheck.py stiff`) | somebody who glides, rises, sinks or comes towards us with head, chest and arms as one piece, although the mouth talks and the legs walk; also while the camera moves | a figure smaller than about 5 per cent of the picture, a slide of fewer than three drawings or a very slow one, a figure that slides while the camera follows it exactly |
@@ -78,7 +79,7 @@ It does not replace the measuring: a glide in many small steps has no large one.
 
 Rules for all readers:
 
-- **One question each,** and only pictures. For a story it is another reader and another question: what happens, who wants what, where was I lost? `filmcheck.py blind` makes numbered pictures for that and keeps the key apart.
+- **One question each,** and only pictures. `filmcheck.py blind` makes numbered pictures for that and keeps the key apart. For a story it is another reader and another question: the first viewer, below.
 - **No limit to the number of faults.** "At most three" hides the fourth.
 - They do not go back after they have seen the next picture.
 - Who is who is described by what one sees. A wrong description makes a right shot wrong.
@@ -86,6 +87,27 @@ Rules for all readers:
 - `reading.py` says where it has found cuts. A figure that jumps very far can look like a cut to it, and cuts are not shown. Look at that line, and give it your own list with `--shots` if it is wrong.
 
 **More than two, or a fixed budget?** `reading.py critics` adds the clip and the pairs across every cut, calls several makers at the same time and lets another maker try to refute each finding: `critics.md`. The large drawing, the clip and the cuts together showed 75 of 100 faults that everybody sees; no single reader showed more than 51.
+
+## The first viewer
+
+*When:* as soon as a scene exists as a rough print with its voices. Now a repair costs a cut. After the inking it costs drawings.
+
+```
+captions.py FILM words.csv --shots 12 20
+filmcheck.py first rough.mp4 out/set-1 words=words.csv about="scene 3 of 7 of a short cartoon" ask=mine.txt
+```
+
+The first line is for a film of the film machine. Any other film: `words=FILM.srt`, or no words. You get pages with two pictures a second and the words under them, a page of questions (`out/set-1/ask.md`), and your key (`out/KEEP-AWAY-set-1.md`).
+
+1. **Fill in the key before anybody answers:** three or four points that must have arrived, the wrong story that would be bad, what may be missed. Afterwards one finds in every answer what one meant.
+2. Your own questions stand in `mine.txt`, one in a line, at most four, about what the scene stands or falls with. Ask "What comes out of the drawers?" and not "Do you see that hitting them does not help?"
+3. The reader is somebody who knows nothing: an agent started in an empty folder, a model of another maker, a person. The whole order is one sentence, "Read ask.md and do exactly what it says." An agent inside the project has read its notes; one of ours said so by itself.
+4. Hold the first answer against the key. What has not arrived is a fault of the film. Change the picture, never the question.
+5. After the repair ask somebody new.
+
+*What it found:* on the last evening of a cartoon of five and a half minutes every storyboard had passed its check, and thirty helpers had looked at their own parts. Six readers, one for a scene, a minute each, retold their scenes without the script. They also named what nobody had seen: a man who floats, because his lifted foot kept its dark patch on the ground. A line about "this", spoken one shot before the thing it speaks of, so that the real clip after it seemed to come out of another film. A note, and nobody knew who had written it. Four fingers that have to be counted, and never all four in the picture.
+
+*What it cannot tell:* movement, voices, how long a second feels. In still pictures everything that is thrown "floats". Look before you repair.
 
 ## Trying a check before trusting it
 

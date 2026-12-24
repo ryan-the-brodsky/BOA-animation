@@ -28,6 +28,8 @@ Do you pose in 3D (`bodies-in-3d.md`)? `assets/natural/poses.py` has every gestu
 6. **The head goes only part of the way.** Down to a thing on the table 16 degrees, not 40: the eyes do the rest.
 7. **One arm works, the other rests**: it hangs 13 degrees away from the ribs, a little bent, and never at the same height. Two arms that do the same are a statue.
 8. **Left and right are never alike:** weight on one leg, one foot in front, one hand further in.
+9. **One finger alone goes up with the palm or the edge of the hand towards us.** From the back it reads as the middle finger, above all on a cartoon hand with three fingers and a thumb. No check sees it.
+10. **A hand at the chin needs a face.** Somebody drawn without one seems to hold their own throat. Let that hand rest on the hip or on the table.
 
 ## Order and time
 

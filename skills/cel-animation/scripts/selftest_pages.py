@@ -20,7 +20,7 @@ def main(names):
     pages = [SKILL / "SKILL.md", *sorted((SKILL / "systems").glob("*.md")), *sorted((SKILL / "references").glob("*.md"))]
     old = sorted((SKILL / "references" / "archive").glob("*.md"))      # history: only no names and no paths
     texts = {p.name: p.read_text(encoding="utf-8") for p in pages}
-    others = [*(SKILL / "scripts").glob("*.*"), *(SKILL / "assets").rglob("*.md"), *(SKILL / "assets").rglob("*.txt"), *(SKILL / "assets").rglob("*.py")]
+    others = [*(SKILL / "scripts").glob("*.*"), *(q for q in (SKILL / "scripts").glob("*/*") if q.suffix in (".md", ".py", ".json", ".txt")), *(SKILL / "assets").rglob("*.md"), *(SKILL / "assets").rglob("*.txt"), *(SKILL / "assets").rglob("*.py")]
     there = {str(q.relative_to(SKILL)) for q in SKILL.rglob("*") if q.is_file()}
     anchor = lambda h: re.sub(r"[^\w\- ]", "", h.lower()).strip().replace(" ", "-")
     heads = {n: re.findall(r"^#+ (.+)$", t, re.M) for n, t in texts.items()}

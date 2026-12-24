@@ -1,4 +1,5 @@
 """Effects drawn by code: dust, sparks, rain, snow, leaves, bits, and the small life of a place (airs.py). Flat shapes, a new drawing on every second frame, the same on every print.
+In a film whose places are painted (look.json like "cartoon") dust, bits and gust are painted with the brush: puffs.py.
 
 In the table (or in a place, as EFFECTS): {"effect": "dust", "at": [x, y], "size": 3, "from": 14, "frames": 44, "colour": "fbf6ea"}
 at is a point of the painting, size is counted in heads, from and frames in frames of the shot. Without frames it goes on.
@@ -10,15 +11,19 @@ at is a point of the painting, size is counted in heads, from and frames in fram
     leaves   the same with leaves that rock and turn. amount: how many are in the air
     bits     something small falls from "at" to the ground and stays there: snow brushed off a sleeve, crumbs, petals. "floor": y of the ground, size: how wide the place is they come from, in heads. Dust is a cloud, this is not
     gust     leaves that lie on the ground, lift in the wind of the place, run, turn over and settle. "area": the piece of ground, "like": "paper" for sheets of paper. slant: 1 to the right, -1 to the left
+             "out": [x, y] they blow out of a door that has its threshold there, one every 7 pictures ("every"), and come to lie all over the area
     smoke, steam, flame, fire      at: the mouth of the chimney, the rim of the cup, the wick, the middle of the hearth. size: how high
+    iris     the end of a cartoon: from "from" on the picture closes in a circle round "at", stands for a moment, and after "frames" (36) it is shut and stays black to the end of the shot.
+             size: radius of the hole in which one sees the last thing, in heads. "like": "opens": the other way round, black until "from". On ones, over everything
     birds    a few cross an area of the sky, now and then. size: from wing to wing
 """
+import json
 import math
 
 import numpy as np
 import skia as sk
 
-from . import airs
+from . import airs, by, puffs
 from .acting import hash_of
 from .drawing import filled, outlines
 
@@ -28,9 +33,19 @@ USUAL = dict(dust=dict(size=3., frames=44, colour="fbf6ea", dark="cfc0b4", line=
              snow=dict(size=1., frames=None, colour="eef3fc", dark=None, line=None, amount=90, slant=.1),
              leaves=dict(size=1., frames=None, colour="c8792f", dark="8f4a22", line=None, amount=9, slant=.25),
              bits=dict(size=.7, frames=None, colour="eef3fc", dark="aab6cf", line=None, amount=22, slant=.15), **airs.USUAL)
+OWN = dict(size=1., frames=None, colour="ffffff", dark=None, line=None)      # what a movement of a place has, if the table says nothing
 AREA = ("rain", "snow", "leaves", "birds", "gust")
+_looks = {}
 METRE = 1 / .23                                                # heads. Snow sinks 1.1 m in a second, a leaf 1.3, small bits fall and are braked by the air at 3 m
-FIELDS = {"effect", "at", "off", "area", "size", "from", "frames", "colour", "dark", "line", "amount", "slant", "layer", "seed", "alpha", "floor", *airs.FIELDS}
+FIELDS = {"effect", "at", "off", "area", "size", "from", "frames", "colour", "dark", "line", "amount", "slant", "layer", "seed", "alpha", "floor", "brush", *airs.FIELDS}
+
+
+def painted():
+    """Are the places of this film painted? Its look says it: {"like": "cartoon"} in FILM/look.json."""
+    f = by.HOME[0] / "look.json"
+    if f not in _looks:                                        # not absolute: no film has been opened
+        _looks[f] = f.is_absolute() and f.exists() and json.loads(f.read_text(encoding="utf-8")).get("like") == "cartoon"
+    return _looks[f]
 
 
 def paint(colour, a=1.):
@@ -45,13 +60,14 @@ def _area(p):
 class Effect:
     """One effect of one shot, in points of the painting."""
 
-    def __init__(self, row, head, seed, wind=None):
-        if row.get("effect") not in USUAL:
-            raise ValueError(f"no effect is called {row.get('effect')!r}. There are: {', '.join(USUAL)}")
+    def __init__(self, row, head, seed, wind=None, acts=None):
+        self.act = (acts or {}).get(row.get("effect"))         # a movement of this place alone: its file draws it (acts.py)
+        if row.get("effect") not in USUAL and not self.act:
+            raise ValueError(f"no effect is called {row.get('effect')!r}. There are: {', '.join([*USUAL, *(acts or ())])}")
         needs = "area" if row["effect"] in AREA else "at"
-        if needs not in row:
+        if needs not in row and not self.act:
             raise ValueError(f"{row['effect']}: where? Say " + ('"area": [x0, y0, x1, y1]' if needs == "area" else '"at": [x, y]') + ", in points of the painting")
-        self.name, self.row, self.head = row["effect"], {**USUAL[row["effect"]], **row}, head
+        self.name, self.row, self.head, self.said = row["effect"], {**(OWN if self.act else USUAL[row["effect"]]), **row}, head, row
         self.first = int(row.get("from", 0))
         self.seed = hash_of(f"{seed} {self.name} {row.get('seed', 0)} {row.get('at')}")
         self.wind = wind                                       # the wind of the place (life.py): what flies goes with the trees
@@ -71,14 +87,26 @@ class Effect:
             self._ground = airs.Ground(self)
         return self._ground
 
+    @property
+    def brush(self):
+        """Is it painted with the brush (puffs.py)? In a film whose places are painted, yes: there flat shapes are cut paper."""
+        return self.name in puffs.DRAW and bool(self.row.get("brush", painted()))
+
     def drawing(self, f):
         """The number of the drawing on this frame, or None when there is nothing."""
+        if self.name == "iris":                                # a diaphragm runs on ones. What is shut stays shut, and what opens was shut before
+            i, last = f - self.first, self.row["frames"]
+            return (max(i, 0) if i < last else None) if self.row.get("like") == "opens" else (None if i < 0 else min(i, last))
         n = self.row["frames"]
         return None if f < self.first or n is not None and f >= self.first + n else (f - self.first) // 2
 
     def draw(self, c, f):
         i = self.drawing(f)
-        if i is not None and self.name in airs.DRAW:
+        if i is not None and self.act:
+            self.act(c, i, self)
+        elif i is not None and self.brush:
+            puffs.DRAW[self.name](self, c, i)
+        elif i is not None and self.name in airs.DRAW:
             airs.DRAW[self.name](self, c, i, None)
         elif i is not None:
             getattr(self, "_" + self.name)(c, i, np.random.default_rng(self.seed))

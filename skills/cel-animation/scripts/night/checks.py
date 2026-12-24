@@ -10,16 +10,17 @@ import skia as sk
 
 import heat                                                    # of scripts/, as night.py has set the path
 from .effects import AREA
-from . import gate, sound, takes
-from .film import Alive, Front, Fx, Layer, Person, Taken, Thing
+from . import by, gate, sound, takes
+from .film import Alive, Front, Fx, Layer, Person, Taken, Thing, screens
 
 SMALL = .25                                                    # the pictures for looking are 480 points wide
 KINDS = dict(
     head="a head is cut by the frame so that only part of a face is left",
     chin="the chin is cut in a close-up. Hair may be cut, a chin may not",
     room="the hair touches the upper edge of the picture, or a whole person has no air over the head",
-    scale="a thing or a person has another size than the place says",
+    scale="a thing or a person has another size than the place says, or than before the cut",
     covered="something that stands nearer lies over a face",
+    arms="a wide thing is held before the chest and the arms lie over it, as if they grew out of its middle",
     join="two takes of one person meet in a shot, and the body jumps",
     grows="a single thing behind somebody touches the head, as if it grew out of it",
     hovers="a thing hangs in the air: nothing under it, no hand on it",
@@ -39,7 +40,7 @@ KINDS = dict(
     edge="the painting ends inside the picture",
     empty="nothing is to be seen",
     late="something is ordered for a frame that the shot does not have",
-    missing="a drawing, a place, a thing or a sound is not there: a stand-in is used",
+    missing="a drawing, a place, a thing, a sound or a clip is not there: a stand-in is used",
     stops="this drawing cannot do what is ordered (turn its head, speak, blink): the print would stop here",
     approved="nobody has said yes to a drawing",
     unheard="one sees a step, a hand, a chair, a thing that lands, and hears nothing (only night.py hear asks this)",
@@ -52,7 +53,7 @@ MOVED = .25                # metres. A hand that lies this far from where the la
 
 
 # what costs most in the finished film stands first
-WEIGHT = ("stops", "missing", "jumps", "join", "gone", "posture", "hovers", "head", "chin", "room", "ends", "empty", "edge", "covered", "scale", "grows", "same", "horizon", "still", "body", "hand", "mouth", "quick", "unfinished", "late", "rough", "approved", "unheard")
+WEIGHT = ("stops", "missing", "jumps", "join", "gone", "posture", "hovers", "head", "chin", "room", "ends", "empty", "edge", "covered", "arms", "scale", "grows", "same", "horizon", "still", "body", "hand", "mouth", "quick", "unfinished", "late", "rough", "approved", "unheard")
 
 
 def sorted_out(found, first=5):
@@ -108,7 +109,7 @@ def head_of(shot, p, f):
     m = shot.camera.matrix(p.away, shot.camera.u(f))
     x, y = p.head_now(f) if isinstance(p, Taken) else (p.x, p.y)
     q = m.mapXY(float(x), float(y))
-    return q.x(), q.y(), p.size * m.getScaleX()
+    return q.x(), q.y(), p.size * m.getScaleX() * (by.big(p.told) if isinstance(p, Taken) else 1.)
 
 
 def _top(path):
@@ -125,6 +126,8 @@ def reach(p, f):
     if not isinstance(p, Taken):
         return HAIR, .48
     d = p.told["drawings"][i := p.number(f)]
+    if "rig" in d:                                             # drawn by a file of the film: its own points say where crown and chin are, and its hair is not known
+        return .62, .5
     if "_reach" not in d:
         tops = [_top(d["paths"][o[3]]) for o in d.get("ops", ()) if o[0] in ("hair", "hat", "cap", "face") and o[1] == "fill" and isinstance(o[3], int)]
         middle, chin = takes.middle(p.told, i)[1], d["face"]["points"]["chin"][1]
@@ -154,13 +157,20 @@ def joins(s):
         (u, big, size), (v, large, size2) = body(a, f - 1), body(b, g)
         beside = lambda n: max(float(np.hypot(*(body(a, f - 1)[0][n] - body(a, max(0, f - 3))[0][n]))), float(np.hypot(*(body(b, g)[0][n] - body(b, min(s.n - 1, g + 2))[0][n]))))
         far = {n: float(np.hypot(*(v[n] * size2 / size - u[n]))) for n in u if n in v}
-        bad = {n: q for n, q in far.items() if q > max(JOIN[0] * (2 if "hand" in n else 1), 1.5 * beside(n))}
+        way = lambda n: (u[n] - body(a, max(0, f - 3))[0][n], body(b, min(s.n - 1, g + 2))[0][n] - v[n])       # how it goes before the join, and after it
+
+        def back(n):
+            """As far as one step beside it, but the wrong way: somebody runs to the left and lands to the right of where they were."""
+            return "hand" not in n and far[n] > JOIN[0] and all(np.hypot(*q) > JOIN[0] / 2 and (v[n] * size2 / size - u[n]) @ q < -.7 * far[n] * np.hypot(*q) for q in way(n))
+        bad = {n: q for n, q in far.items() if q > max(JOIN[0] * (2 if "hand" in n else 1), 1.5 * beside(n)) or back(n)}
         wide = lambda q: float(np.hypot(*(q["left shoulder"] - q["right shoulder"]))) if "left shoulder" in q and "right shoulder" in q else 0.
         if bad:
             foot = (u["hips middle"] - v["hips middle"] * size2 / size) * size / s.camera.k if "hips middle" in u and "hips middle" in v else np.zeros(2)
             alike = all(np.hypot(*((v[n] * size2 / size - u[n]) - (v["hips middle"] * size2 / size - u["hips middle"]))) < JOIN[0] for n in bad) if "hips middle" in u and "hips middle" in v else False
+            if "hips middle" in bad and back("hips middle"):   # the next drawing belongs one step farther on
+                foot = foot + way("hips middle")[0] * size / s.camera.k
             stands = b.row.get("stands")
-            out.append((g, f"{a.who}: from {a.row['take']} to {b.row['take']} " + ", ".join(f"the {n} jumps {q:.2f} heads" for n, q in sorted(bad.items(), key=lambda q: -q[1])[:3]) + (f". The whole person stands elsewhere: \"stands\": [{stands[0] + foot[0]:.0f}, {stands[1] + foot[1]:.0f}] for {b.row['take']}" if alike and stands else
+            out.append((g, f"{a.who}: from {a.row['take']} to {b.row['take']} " + ", ".join(f"the {n} jumps {q:.2f} heads{' back, against its own way' if back(n) else ''}" for n, q in sorted(bad.items(), key=lambda q: -q[1])[:3]) + (f". The whole person stands elsewhere: \"stands\": [{stands[0] + foot[0]:.0f}, {stands[1] + foot[1]:.0f}] for {b.row['take']}" if alike and stands else
                         f". Write \"begins\": \"{a.row['take']}\" into the chart {b.row['take']}: then its first drawing is the body as it was")))
         elif abs(large / big - 1) > JOIN[1] or abs(size2 / size - 1) > JOIN[1] or max(wide(u), .5) and abs(wide(v) * size2 / size - wide(u)) > 2 * JOIN[1] * max(1., wide(u)):
             out.append((g, f"{a.who}: from {a.row['take']} to {b.row['take']} head or shoulders change their size: head {size2 * large / size / big:.2f} times, shoulders {wide(u):.2f} to {wide(v) * size2 / size:.2f} heads. The same \"seen\" in both charts, the same \"away\" in both rows"))
@@ -223,9 +233,39 @@ def alpha_of(shot, f, items, out):
     return shot.picture(f, out, items).toarray()[..., 3].astype(float) / 255
 
 
+ARMS = .45                 # heads times heads: more than a hand. So much of an arm over a wide thing is no hand at its edge any more. A guess
+
+
+def arms_over(s, t, f):
+    """Somebody holds a thing before the chest that is wider than their shoulders, and its row says nothing about the arms. How much of the thing do the arms cover, in heads times heads? 0 if there is nothing to ask."""
+    p = t.holder
+    if not isinstance(p, Taken) or "covers" in t.row or t.row.get("over") or not t.seen(f) or not p.there(f) or not p.arms(f):
+        return 0.
+    m, spots = s.camera.matrix(p.away, s.camera.u(f)), [p.at_frame(n, f) for n in ("left shoulder", "right shoulder", "hips middle")]
+    if None in spots:
+        return 0.
+    (ax, ay), (bx, by_), (_, low) = [(q.x() * SMALL, q.y() * SMALL) for q in (m.mapXY(float(v[0][0]), float(v[0][1])) for v in spots)]
+    lies = alpha(s, f, [t]) > .5
+    x, y, across = round((ax + bx) / 2), round(.35 * (ay + by_) + .3 * low), np.flatnonzero(lies.any(0))
+    if not (0 <= y < lies.shape[0] and 0 <= x < lies.shape[1] and lies[y, x]) or np.ptp(across) < max(abs(ax - bx), p.size * m.getScaleX() * SMALL):
+        return 0.
+    arms = [q for q in s.items if isinstance(q, Front) and q.person is p]
+    return float((alpha(s, f, arms) > .5)[lies].sum()) / (p.size * m.getScaleX() * SMALL) ** 2 if arms else 0.
+
+
 def ellipse(shape, x, y, a, b):
     v, u = np.mgrid[:shape[0], :shape[1]]
     return ((u + .5 - x) / max(a, 1e-6)) ** 2 + ((v + .5 - y) / max(b, 1e-6)) ** 2 < 1
+
+
+def clip_of(s):
+    """The real film on a drawn screen: [(first, stop), ...], the pictures on which it runs, and what is wrong with it, or "". Somebody may still be making it."""
+    if "clip" not in s.row:
+        return [], ""
+    try:
+        return screens(s.film.home).runs(s.n, home=s.film.home, **s.row["clip"]), ""
+    except SystemExit as e:
+        return [], str(e)
 
 
 def one_shot(film, s):
@@ -236,6 +276,8 @@ def one_shot(film, s):
     # ---- what is not there
     if s.place.missing:
         say(0, "missing", f"there is no drawing of the place {s.place.name}")
+    if lost := clip_of(s)[1]:
+        say(0, "missing", f"the clip on the drawn screen: {lost}. Until then one sees the painted screen")
     for p in s.persons:
         if isinstance(p, Taken):
             if "wanted" in p.row:
@@ -267,6 +309,8 @@ def one_shot(film, s):
                 done.add(k)
                 face, own = p.now(f)
                 d, reading = p.drawing(own)
+                if isinstance(reading, by.Head):               # painted anew for every face: there is no part that could be missing, and the pictures below try its code
+                    continue
                 for word in deaf(p, d, reading, face, f) - asked:
                     asked.add(word)
                     say(f, "stops", f"{p.who} is told to {word}, but the drawing has no part for it: nothing will happen. " + ("The face is turned too far away: turn the person a little to us (\"looks\" in the chart), or leave the order out" if getattr(p, "whole", None) else "Name the parts (with c.part('face'), 'eye', 'iris', 'brow', 'mouth'), or leave the order out"))
@@ -369,6 +413,10 @@ def one_shot(film, s):
                 corners = max(((q - x) / (.40 * k)) ** 2 + ((r - y) / (.52 * k)) ** 2 for q in (b.left(), b.right()) for r in (b.top(), b.bottom()))
                 if far(.44 * k, .58 * k) < 1 and b.top() < y + .1 * k and corners > 1.3:
                     once((p.who, n), f, "grows", f"the {n} stands behind the head of {p.who} and touches it. Move the camera sideways, or move the {n}")
+    for t in s.things:                                         # a sheet, a sign, a drawing that somebody shows
+        for f in look:
+            if t.holder and arms_over(s, t, f) > ARMS:
+                once((t.name, "arms"), f, "arms", f"the arms of {t.holder.who} lie over the {t.name}, which is wider than their shoulders: they seem to grow out of its middle. \"covers\": true in the row of the {t.name} puts behind it what belongs behind it. Is it right as it is? \"covers\": false")
     for q in s.items or ():
         if getattr(q, "lost", ""):
             say(0, "missing", f"the effect {q.lost}")
@@ -446,12 +494,18 @@ class Seen:
         back = lambda q: ((q[0] - c.w / 2) / c.k + c.x, (q[1] - c.h / 2) / c.k + c.y)
         self.spots = {p.who: ("person", back(p.head_now(s.n - 1)) if isinstance(p, Taken) else p.at, p.away) for p in s.persons if p.there(s.n - 1)}
         self.begin = {p.who: back(p.head_now(0)) if isinstance(p, Taken) else p.at for p in s.persons if p.there(0)}
-        self.comes = {p.who for p in s.persons if not p.there(0)}
-        self.hips = {p.who: (p.hips_high(0), p.hips_high(s.n - 1)) for p in s.persons if isinstance(p, Taken)}
-        self.limbs = {p.who: [p.whole.get("posture", {}).get(p.actor, {}).get(str(p.told["rows"][p.number(f)]), {}) for f in (0, s.n - 1)] for p in s.persons if isinstance(p, Taken) and not p.row.get("mirror")}
+        self.comes = {p.who for p in s.persons if not p.there(0)} - set(self.begin)
+        self.hips, self.limbs, self.times = {}, {}, {}         # times: how many times its natural size a thing has, in the first and in the last picture
+        for i, f in enumerate((0, s.n - 1)):                   # "then" gives one person several takes in a shot: at the cut only the one counts that is to be seen there
+            for p in s.persons:
+                if isinstance(p, Taken) and p.there(f):
+                    self.hips.setdefault(p.who, [None, None])[i] = p.hips_high(f)
+                    if not p.row.get("mirror"):
+                        self.limbs.setdefault(p.who, [{}, {}])[i] = p.whole.get("posture", {}).get(p.actor, {}).get(str(p.told["rows"][p.number(f)]), {})
         for t in s.things:
             for f, where in ((0, self.begin), (s.n - 1, None)):
                 if t.seen(f):
+                    self.times.setdefault(t.name, [None, None])[where is None] = t.size / max(t.true, 1e-6)
                     x, y = t.base(f)
                     if where is None:
                         self.spots[t.name] = "thing", (x, y - .5 * t.size / c.k), t.away
@@ -488,9 +542,13 @@ def between(film, before, s, known, places=None):
         return now, dict(now.spots), out
     if not later and before.main and now.first and before.main[0] == now.first[0] and .8 < now.first[1] / before.main[1] < 1.25:
         say(0, "same", f"{now.first[0]} is {now.first[1] / before.main[1]:.2f} times as large as at the end of shot {before.name}. Do not cut at all: let shot {before.name} go on. Or make the head at least 1.5 times larger or smaller")
+    for t in s.things:                                         # the same thing on both sides of the cut: nobody sees the numbers, everybody sees that it grows
+        a, b = now.times.get(t.name, (None, None))[0], before.times.get(t.name, (None, None))[1]
+        if a and b and t.seen(0) and not 1 / 1.1 < a / b < 1.1:
+            say(0, "scale", f"the {t.name} is {a / b:.2f} times as large as at the end of shot {before.name}, beside the same people. \"size\": {b * t.true:.0f} here gives it the size it had there, or change it there")
     for who, (a, _) in now.hips.items():
         b = before.hips.get(who)
-        if b and abs(a - b[1]) > .8 and who not in elsewhere:
+        if a is not None and b and b[1] is not None and abs(a - b[1]) > .8 and who not in elsewhere:
             say(0, "posture", f"the hips of {who} are {b[1]:.1f} heads over the ground at the end of shot {before.name} and {a:.1f} here. Show how {who} got there: a take, not a cut", not later)
     for who, (a, _) in now.limbs.items() if not later else ():      # a cut must not swallow the beginning of a movement
         b = before.limbs.get(who, ({}, {}))[1]
@@ -629,25 +687,32 @@ def events(s):
             t.spot_of(s.film, q)
             f |= {q.get("from", 0) + r for r in t.told["rows"]}
     f |= {q.get("from", 0) for q in s.row.get("effects", ())}
+    f |= {r[0] for q in s.row.get("effects", ()) if isinstance(q.get("at"), list) for r in q["at"] if isinstance(r, list) and r}      # a door of the place opens (acts.py)
     if "to" in s.row or "follow" in s.row:
         f |= set(range(*map(int, s.row.get("ease", (0, s.n - 1))), 12))
+    f |= {g for a, b in clip_of(s)[0] for g in range(a, b, 12)}      # while a real film runs on a drawn screen, there is something to see
     return sorted(int(x) for x in f if 0 <= x < s.n) + [s.n]
 
 
-def pace(film, large):
-    """Too fast and too dead. Neither is cured by one more cut. large: {shot: {who: height of the head}}"""
+def pace_of(s, large):
+    """Too dead, in one shot. large: {who: height of the head}"""
+    out, fps, film = [], s.film.fps, s.film
+    e = events(s)
+    gap, at = max((b - a, a) for a, b in zip(e, e[1:]))
+    for line, start in film.lines_in(s):                       # who speaks for long moves with head, shoulders and hand, and then rests
+        a, z = max(0, start), min(s.n, start + max(b for _, b in line["parts"]))
+        if z - a > 3.5 * fps and large.get(line["who"], 0) > .12 * film.h and not any(a <= x < z for x in moves_of(s, line["who"])):
+            out.append(Finding(s.name, a, "mouth", f"{line['who']} speaks for {(z - a) / fps:.1f} seconds and only the mouth moves. Give the most important word a movement of head, shoulders or hand"))
+    if gap > heat.of(s.row.get("heat"))["gap"] * fps:
+        out.append(Finding(s.name, at, "still", f"nothing new for {gap / fps:.1f} seconds. Let something happen IN the picture: a look, a hand, a step, somebody who listens. This is no reason to cut"))
+    if s.n < 2 * fps:
+        out.append(Finding(s.name, 0, "quick", f"{s.n / fps:.1f} seconds. Shorter than 2 only for a look, a movement that goes over the cut, or a blow"))
+    return out
+
+
+def crowded(film):
+    """Scenes that are cut too fast."""
     out, fps = [], film.fps
-    for s in film.shots:
-        e = events(s)
-        gap, at = max((b - a, a) for a, b in zip(e, e[1:]))
-        for line, start in film.lines_in(s):                   # who speaks for long moves with head, shoulders and hand, and then rests
-            a, z = max(0, start), min(s.n, start + max(b for _, b in line["parts"]))
-            if z - a > 3.5 * fps and large[s.name].get(line["who"], 0) > .12 * film.h and not any(a <= x < z for x in moves_of(s, line["who"])):
-                out.append(Finding(s.name, a, "mouth", f"{line['who']} speaks for {(z - a) / fps:.1f} seconds and only the mouth moves. Give the most important word a movement of head, shoulders or hand"))
-        if gap > heat.of(s.row.get("heat"))["gap"] * fps:
-            out.append(Finding(s.name, at, "still", f"nothing new for {gap / fps:.1f} seconds. Let something happen IN the picture: a look, a hand, a step, somebody who listens. This is no reason to cut"))
-        if s.n < 2 * fps:
-            out.append(Finding(s.name, 0, "quick", f"{s.n / fps:.1f} seconds. Shorter than 2 only for a look, a movement that goes over the cut, or a blow"))
     scene = []
     for s in film.shots + [None]:                              # shots in one place, one after the other
         if s and (not scene or scene[-1].row["place"] == s.row["place"]):
@@ -660,24 +725,55 @@ def pace(film, large):
     return out
 
 
-def check(film, only=None):
-    """All warnings, and those that the table calls meant."""
-    found, seen, before, known, places = [], [], None, {}, {}
-    for s in film.shots:
-        s.layout(SMALL)                                        # who is where: that is enough for a shot that nobody asked about
-        if only is None or s.name in only:
-            found += one_shot(film, s)
-        before, known, new = between(film, before, s, known, places)
-        remember(places, before, known)
-        seen.append(before)
-        found += new if only is None or s.name in only else []
-        s.forget()
-    found += [q for q in pace(film, {q.name: q.sizes for q in seen}) if only is None or q.shot in only]
+def pace(film, large):
+    """Too fast and too dead, for the whole film at once. Neither is cured by one more cut. large: {shot: {who: height of the head}}"""
+    return [q for s in film.shots for q in pace_of(s, large[s.name])] + crowded(film)
+
+
+def needed(film, only=None):
+    """The shots that have to be laid out for an answer about these: they themselves, and all that their scene has shown before them. What was left in a place is compared with the next look at it."""
+    scene = lambda s: s.name[:-2] if s.name.isdigit() else ""
+    out, todo = set(), [i for i, s in enumerate(film.shots) if not only or s.name in only]
+    while todo:
+        i = todo.pop()
+        if i not in out:
+            out.add(i)
+            s, last = film.shots[i], film.shots[i - 1] if i else None
+            if last and (scene(last) == scene(s) or last.row["place"] == s.row["place"]):
+                todo.append(i - 1)
+    return [film.shots[i] for i in sorted(out)]
+
+
+def follow(film, s, state, asked=True):
+    """One shot after the other: the questions about it, and what the next ones have to know (who was where, and how every place was left)."""
+    before, known, places = state or (None, {}, {})
+    if before is not None and (not s.number or film.shots[s.number - 1].name != before.name):      # another scene, about which nobody asked, lies in between
+        before, known = None, {}
+    s.layout(SMALL)                                            # who is where: that is enough for a shot that nobody asked about
+    out = one_shot(film, s) if asked else []
+    now, known, new = between(film, before, s, known, places)
+    remember(places, now, known)
+    return out + new + pace_of(s, now.sizes) if asked else [], (now, known, places)
+
+
+def sort(film, found, only=None):
+    """All warnings in the order of the film, and those that the table calls meant."""
+    found = found + [q for q in crowded(film) if not only or q.shot in only]
     order = {s.name: i for i, s in enumerate(film.shots)}
-    found.sort(key=lambda q: (order[q.shot], q.frame))
     meant = {s.name: s.row.get("meant", {}) for s in film.shots}
     for n, m in meant.items():
         bad = [k for k in m if k not in KINDS]
-        if bad:
+        if bad and (not only or n in only):
             found.append(Finding(n, 0, "late", f"\"meant\" knows no {', '.join(bad)}. It knows: {', '.join(KINDS)}"))
+    found.sort(key=lambda q: (order[q.shot], q.frame))
     return [q for q in found if q.kind not in meant[q.shot]], [q for q in found if q.kind in meant[q.shot]]
+
+
+def check(film, only=None):
+    """All warnings, and those that the table calls meant. In this program, so it keeps every place that it has painted: for a whole film press.through is the way (night.py check)."""
+    found, state = [], None
+    for s in needed(film, only):
+        new, state = follow(film, s, state, not only or s.name in only)
+        found += new
+        s.forget()
+    return sort(film, found, only)

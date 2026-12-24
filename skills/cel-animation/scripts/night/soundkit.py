@@ -3,10 +3,12 @@
 
     soundkit.py list [NAME]                every noise, room and mood with the words it knows
     soundkit.py sheet OUT.png [NAME ...]   a picture of every noise: loudness (line) and pitch (dark = loud) over time. "rooms" and "music" too
-    soundkit.py film FILM [OUT.png]        the sound of a film without its pictures: a sound file, and a drawing with every noise, line and piece of music
+    soundkit.py score OUT.png MOOD [SECONDS] [HITS] [FILM]   a piece for a cartoon, large: its beats, and what happens when. HITS: 2:pass,4:pass,8:stop,14:flag
+    soundkit.py look OUT.png FILE ...      recordings, or the sound of a film, large, with a scale in Hz
+    soundkit.py film FILM [OUT.png]        the sound of a film without its pictures: a sound file, a drawing with every noise, line and piece of music, and the noises that nobody hears
     soundkit.py write OUT.wav "door, heavy, wood"   one sound as a file, for somebody who can listen. "room kitchen", "music warm 20" too
     soundkit.py tape OUT.wav               everything once, for a person who listens, and a list with the times
-    soundkit.py test                       measures every sound: empty, clipped, too long, late, silent on a phone; steps against doors; planted faults
+    soundkit.py test [NAME ...]            everything (eight minutes), or only these: noises, "rooms", "cartoon" (its orchestra), "megaphone", "players". It measures every sound: empty, clipped, too long, late, silent on a phone; steps against doors; planted faults
 
 In a storyboard: {"sound": "door", "how": "heavy, wood", "at": 36}. Words that fit every noise: soft hard far near high low.
 A noise is never twice the same: its little differences hang on its name, its shot and its picture."""
@@ -43,13 +45,16 @@ OTHER = dict(steps="step", footstep="step", footsteps="step", walk="step", stair
              murmur="crowd murmur", gasp="crowd gasp", cheer="crowd cheer", punch="hit body", slap="hit face", blow="hit body", bang="hit wood", crash="break", smash="break", shatter="break window", thud="fall heavy", crack="beam crack",
              electricity="spark", lamp="switch", telephone="phone", keyboard="typing", typewriter="typing typewriter", tick="clock", alarm="clock alarm", chime="bell", horn="car horn", traffic="car pass", motor="engine", plane="engine plane",
              swish="whoosh", drop="drip", drops="drip", match="fire light", flames="fire", storm="wind gust", breeze="wind breeze", lightning="thunder", birds="bird", crow="bird crow", owl="bird owl", bark="dog", sigh="breath sigh", heartbeat="heart", elevator="lift",
-             camera="shutter", boom="explosion", blast="explosion", pop="comic pop", boing="comic spring", shimmer="magic shimmer", laser="magic beam", letter="paper envelope", newspaper="paper")
+             camera="shutter", boom="explosion", blast="explosion", pop="comic pop", boing="comic boing", plop="comic plop", twang="comic twang",
+             scribble="pencil scribble", pencils="pencil many", sharpener="pencil sharpen", rubberstamp="stamp", gavel="mallet", lid="hubcap fall", placard="sign", pennant="flag", rubber="elastic", eyeshade="elastic", crickets="cricket", spotlights="spotlight row",
+             floodlight="spotlight", letterbox="slot", blackboard="chalk", puppet="mannequin", hammer="workshop hammer", saw="workshop saw", cinema="projector", shimmer="magic shimmer", laser="magic beam", letter="paper envelope", newspaper="paper", carton="cardboard", cutout="cardboard")
 
 
 OWN = {"clock alarm": 14, "clock large": 4, "clock watch": -6, "door latch": -8, "door lock": -7, "door unlock": -7, "door open": -6, "door creak": -8, "door slam": 5, "door fridge": -3, "door cupboard": -3, "chair creak": -7, "chair sit": -3, "cup stir": -6,
        "keys lock": -5, "keys take": -4, "kettle click": -5, "phone beep": -5, "phone hang": -2, "lift run": -8, "lift doors": -4, "fall small": -6, "fall coin": -8, "hit face": -4, "bell church": 2, "bell school": 4, "bell small": -4, "beam crack": 3, "car idle": -5,
        "car door": 0, "train pass": 6, "bus doors": -4, "paper crumple": 2, "paper tear": 2, "crowd cheer": 4, "crowd laugh": 2, "crowd murmur": -5, "crowd gasp": -2, "fire large": 6, "fire light": -5, "splash large": 5, "splash small": -4, "table bump": 0, "table slide": -4,
-       "wind breeze": -6, "thunder far": -8, "explosion far": -10, "bicycle wheel": -8, "engine plane": -5, "comic pop": -2}          # dB more or less than the rest of the same name
+       "wind breeze": -6, "thunder far": -8, "explosion far": -10, "bicycle wheel": -8, "engine plane": -5, "comic pop": -2, "comic rise": -3, "comic iris": -3, "paper slide": 2, "cardboard slide": -4, "cardboard squash": -1, "paper storm": 5, "drawer burst": 3, "pencil many": -6, "pencil sharpen": -1,
+       "scroll floor": -3, "scroll unroll": -2, "sign pushed": -5, "sign down": -1, "flag wave": -6, "elastic stretch": -6, "cricket one": 4, "spotlight off": -4, "slot shut": -2, "chalk wipe": -5, "workshop saw": -2}          # dB more or less than the rest of the same name
 
 
 class Unknown(Exception):

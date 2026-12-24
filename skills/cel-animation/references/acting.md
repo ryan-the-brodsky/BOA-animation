@@ -56,6 +56,16 @@ Eight readers went through every drawing of our finished film. All of them said 
 - The bigger the news, the less they move. Then the camera waits too.
 - But a face that does not change for ten seconds while the person says something frightening is not calm, it is unfinished. One look away and back is enough.
 
+## Held people that live
+
+`"lives": true` in the row of a person, or `{"mood": "tired", "beats": [[96, "swallow"]], "drift": 0.5}`: a held drawing breathes, thinks before a sentence, nods with the stress and answers what it hears. Every line is drawn anew, nothing slides. It works for the people of this skill and for people that a file of the film draws (`"by"`). A picture from another program stays as it is. Example: `assets/example-film/talk.json`.
+
+- **What it brings.** People who only listen had 0 to 7 new drawings a second, with it 10 to 18 (54 people of one film). The feet stay, and so do hands that hold something, touch somebody or lie on a table.
+- **What it costs** at 1920, in computing time. With one person 1.63 instead of 1.19 seconds for a new picture. With three people 1.53 instead of 0.52, and 22 instead of 12 new pictures a second: 34 instead of 6 seconds for one second of film (two shots measured).
+- **When not.** `night.py alive` names whoever has fewer than 8 new drawings a second. With 10 or more and no rest longer than half a second, leave it away: one sees no difference and pays for it. Count on the finished take: we chose on stand-ins with five or six key poses, and seven of 33 rows were needless once the real takes came.
+- **`"drift": 0.5`** where a pause is wanted, or where somebody else in the picture is to be looked at. Breath and answers stay, the small movements in between get half as large.
+- **Moods:** calm, tired, afraid, proud, hurt, angry, eager, cold. They decide how deep somebody breathes, how large the small movements are and how a strong word is taken: with a nod, a sinking, a start, a swallow. All words: the beginning of `scripts/night/alive.py`.
+
 ## Faces
 
 - Brows, lids and the corners of the mouth carry the feeling. The size of the eyes carries the shock.
@@ -71,6 +81,7 @@ Eight readers went through every drawing of our finished film. All of them said 
 - Choose the shape from the loudness and the sound of the voice, on twos, and never the same shape for four drawings running in a loud passage.
 - Closed lips on m, b and p matter more than all the others together.
 - The jaw moves with the mouth, a little.
+- If the lips are drawn by numbers, draw every shape with every face once, large. The smallest shape breaks first. In our film the corners of a pursed mouth (u, w) sank as far as those of a wide one, and one raised brow pulled at them as well: on every "you" the mouth became a fish hook, in 94 of 1089 spoken drawings. How far corners rise, sink or are pulled has to shrink with the width of the mouth.
 
 ## Things
 

@@ -4,6 +4,7 @@ A shape is written as points the pen passes through:   "0,0 40,-10! 80,30 z"    
 Colours are names from style.py. tone('wool', -1) is the dark side of a colour, tone('wool', 1) the light side.
 Every wobble comes from `seed`. Never build a seed from the frame number: the line would boil."""
 import math
+import struct
 from contextlib import contextmanager
 from functools import lru_cache
 import numpy as np
@@ -22,13 +23,17 @@ def hexa(c):
     """A colour name, or a number like 'c23b3b', as six hex digits."""
     c = S.ink if c == "ink" else S.paint.get(c, c)
     if len(c) != 6 or c.strip("0123456789abcdefABCDEF"):
-        raise KeyError(f"no colour called {c!r} in style.py; there are ink, {', '.join(S.paint)}")
+        raise KeyError(f"no colour called {c!r} in the look {S.name!r} (style.py, or look.json of the film); there are ink, {', '.join(S.paint)}")
     return c
 
 
 def mix(a, b, t):
     """The colour a fraction t of the way from a to b."""
-    a, b = hexa(a), hexa(b)
+    return _mixed(hexa(a), hexa(b), float(t))
+
+
+@lru_cache(4096)
+def _mixed(a, b, t):
     return "".join(f"{round(int(a[i:i + 2], 16) * (1 - t) + int(b[i:i + 2], 16) * t):02x}" for i in (0, 2, 4))
 
 
@@ -79,22 +84,34 @@ def shape(v):
     return v if isinstance(v, Shape) else _read(v) if isinstance(v, str) else Shape(v)
 
 
+@lru_cache(64)
+def _bezier(n):
+    """The weights of a curve in n steps."""
+    u = np.linspace(0, 1, n, endpoint=False)[:, None]
+    return u, 1 - u, (1 - u) ** 2, (1 - u) ** 3, u ** 3
+
+
 def smooth(p, corner, closed, n=10):
     """A curve through all points that does not balloon between them."""
     if len(p) < 3:
         return p
-    nx, pv = np.roll(p, -1, 0), np.roll(p, 1, 0)
-    if not closed:
-        nx[-1], pv[0] = 2 * p[-1] - p[-2], 2 * p[0] - p[1]
-    dn, dp = (np.linalg.norm(q, axis=1, keepdims=True) + 1e-6 for q in (nx - p, p - pv))
-    en, ep = (nx - p) / dn, (p - pv) / dp
-    t = (ep * dn + en * dp) / (dn + dp)
-    k = corner[:, None]
-    out, inn = np.where(k, en, t), np.where(k, ep, t)
-    a, b, d, o, i = (p, nx, dn, out, np.roll(inn, -1, 0)) if closed else (p[:-1], p[1:], dn[:-1], out[:-1], inn[1:])
-    u = np.linspace(0, 1, n, endpoint=False)[:, None]
-    q = a[:, None] * (1 - u) ** 3 + (a + o * d / 3)[:, None] * 3 * (1 - u) ** 2 * u + (b - i * d / 3)[:, None] * 3 * (1 - u) * u * u + b[:, None] * u ** 3
-    return np.vstack([q.reshape(-1, 2), p[:1] if closed else p[-1:]])
+    e = np.empty((len(p) + 1, 2))                              # e[i]: the way from the point before to point i, e[i + 1]: from there to the next one
+    e[1:-1] = p[1:] - p[:-1]
+    e[0], e[-1] = (p[0] - p[-1],) * 2 if closed else (p[0] - (2 * p[0] - p[1]), 2 * p[-1] - p[-2] - p[-1])
+    d = np.sqrt(e[:, :1] * e[:, :1] + e[:, 1:] * e[:, 1:]) + 1e-6
+    e /= d
+    dp, dn = d[:-1], d[1:]
+    out = inn = (e[:-1] * dn + e[1:] * dp) / (dn + dp)
+    if corner.any():
+        k = corner[:, None]
+        out, inn = np.where(k, e[1:], out), np.where(k, e[:-1], inn)
+    if closed:
+        a, b, i = p, np.concatenate((p[1:], p[:1])), np.concatenate((inn[1:], inn[:1]))
+    else:
+        a, b, dn, out, i = p[:-1], p[1:], dn[:-1], out[:-1], inn[1:]
+    u, v, v2, v3, u3 = _bezier(n)
+    q = a[:, None] * v3 + (a + out * dn / 3)[:, None] * 3 * v2 * u + (b - i * dn / 3)[:, None] * 3 * v * u * u + b[:, None] * u3
+    return np.concatenate((q.reshape(-1, 2), p[:1] if closed else p[-1:]))
 
 
 BENT = [None]                                                 # while a trunk with a round back is drawn: where the spine takes each point
@@ -120,14 +137,51 @@ def _line(v):
     return BENT[0](p)
 
 
+def _polygons(ps):
+    """Closed polygons as one skia path, read from memory in the form in which skia writes its paths down: 30 microseconds instead of 1400 for a line with 400 points."""
+    verbs = b"".join([b"\0" + b"\1" * (len(p) - 1) + b"\5" for p in ps])
+    p = ps[0] if len(ps) == 1 else np.concatenate(ps)
+    if p.ndim != 2 or p.shape[1] != 2:
+        raise ValueError(f"a shape is an array of points (x, y), not of the form {p.shape}")
+    out = sk.Path()
+    out.readFromMemory(_FORM + struct.pack("<3i", len(p), 0, len(verbs)) + p.astype("<f4").tobytes() + verbs + b"\0" * (-len(verbs) % 4))
+    return out
+
+
+def _added(ps):
+    """The same, point by point. For a skia that writes its paths down in another way."""
+    out = sk.Path()
+    for p in ps:
+        out.addPoly([tuple(q) for q in p.tolist()], True)
+    return out
+
+
+_TRY = [np.array([(0, 0), (3, .1), (1, 2)]), np.array([(5, 5), (7, 5), (6, 8), (5, 7.3)])]
+_FORM = bytes(_added(_TRY).serialize())[:4]
+try:
+    if bytes(_polygons(_TRY).serialize()) != bytes(_added(_TRY).serialize()):
+        _polygons = _added
+except Exception:
+    _polygons = _added
+
+
 def path(*vs):
     """Shapes as one skia path, for filling and clipping."""
-    out = sk.Path()
+    out, ps = sk.Path(), []
     for v in vs:
         if isinstance(v, sk.Path):
+            if ps:
+                out.addPath(_polygons(ps))
+                ps = []
             out.addPath(v)
-        else:
-            out.addPoly([tuple(q) for q in (v if isinstance(v, np.ndarray) else _line(v)).tolist()], True)
+            continue
+        p = v if isinstance(v, np.ndarray) else _line(v)
+        if len(p):
+            ps.append(p)
+    if ps and out.isEmpty():
+        return _polygons(ps)
+    if ps:
+        out.addPath(_polygons(ps))
     return out
 
 
@@ -153,13 +207,25 @@ def box(x, y, w, h, r=0):
 _TABLE = [np.random.default_rng(k).uniform(-1, 1, 4096) for k in (11, 23, 37, 53)]
 
 
+_ROUND = np.array([np.r_[v, v[:1]] for v in _TABLE])           # the end of each table meets its beginning
+
+
 def noise(x, k=0):
     """Smooth noise along a line, the same every time."""
     x = np.asarray(x, float)
-    i = np.floor(x).astype(int)
-    t = x - i
-    t, v = t * t * (3 - 2 * t), _TABLE[k % 4]
-    return v[i % 4096] * (1 - t) + v[(i + 1) % 4096] * t
+    i = np.floor(x)
+    t, i, v = x - i, i.astype(int) & 4095, _ROUND[k % 4]
+    t = t * t * (3 - 2 * t)
+    return v[i] * (1 - t) + v[i + 1] * t
+
+
+def waves(u, long, start, which):
+    """Several rows of noise along one line at once: row j is noise(u / long[j] + start[j], which[j])."""
+    x = u / np.array(long, float)[:, None] + np.array(start, float)[:, None]
+    i = np.floor(x)
+    t, i, v = x - i, (i.astype(int) & 4095) + 4097 * (np.array(which)[:, None] % 4), _ROUND.ravel()
+    t = t * t * (3 - 2 * t)
+    return v[i] * (1 - t) + v[i + 1] * t
 
 
 def rnd(*k):
@@ -172,44 +238,67 @@ def rnd(*k):
     return (h & 0xffffff) / 0x1000000
 
 
+_STEPS = np.arange(900.)
+
+
 def _even(p, step):
-    s = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
+    """Points at even distances along a line: how far along, x, y, and which way is left of it."""
+    d = p[1:] - p[:-1]
+    s = np.empty(len(p))
+    s[0] = 0
+    np.cumsum(np.hypot(d[:, 0], d[:, 1]), out=s[1:])
     n = int(clip(s[-1] / step, 5, 900))
-    u = np.linspace(0, s[-1], n)
-    x, y = np.interp(u, s, p[:, 0]), np.interp(u, s, p[:, 1])
-    tx, ty = np.gradient(x), np.gradient(y)
-    m = np.hypot(tx, ty) + 1e-9
-    return u, x, y, ty / m, -tx / m
+    u = _STEPS[:n] * (s[-1] / (n - 1))
+    u[-1] = s[-1]
+    q, t = np.empty((2, n)), np.empty((2, n))
+    q[0], q[1] = np.interp(u, s, p[:, 0]), np.interp(u, s, p[:, 1])
+    t[:, 1:-1] = (q[:, 2:] - q[:, :-2]) / 2
+    t[:, 0], t[:, -1] = q[:, 1] - q[:, 0], q[:, -1] - q[:, -2]
+    t /= np.hypot(t[0], t[1]) + 1e-9
+    return u, q[0], q[1], t[1], -t[0]
 
 
-def _nib(p, w, seed, a, b, rough):
-    """The outline of one pen stroke. It swells, leans on the side away from the light, and thins out at the ends."""
-    u, x, y, nx, ny = _even(p, max(2.2, w * .7))
-    L, q = u[-1], seed * 7.13 + 3.1
-    r = .5 * w * (.92 + .30 * noise(u / 88 + q, 0) + .12 * noise(u / 19 + q * 1.7, 1)) * (.92 + .22 * np.abs(nx * style.LIGHT[0] + ny * style.LIGHT[1]))
-    for t, d in ((a, u), (b, L - u)):
-        if t:
-            r = r * np.clip(d / (min(w * 9 * t, L * .48) + 1e-6), .06, 1) ** .62
+def _nib(p, w, seed, a, b, rough, out=0, light=(0, 0), fine=1):
+    """The outline of one pen stroke. It swells, and thins out at the ends. out: 0 is a line whose two sides are alike: only its direction gives it weight.
+    1: the outside of the form lies to the left of the way, -1: to the right. Then it is heavy where it looks away from the light, and thin where the light falls. fine: a word of the look."""
+    u, x, y, nx, ny = _even(p, max(2.2, w * .7) / fine)
+    n, L, q = len(u), u[-1], seed * 7.13 + 3.1
+    f = waves(u * fine, (88, 19, 13.5, 11.9, 41), (q, q * 1.7, q * 2.3, q * 3.1, q * .7), (0, 1, 2, 3, 1))
+    r = .5 * w * (.92 + .30 * f[0] + .12 * f[1]) * (1 - .42 * out * (nx * light[0] + ny * light[1]) if out else .92 + .22 * np.abs(nx * style.LIGHT[0] + ny * style.LIGHT[1]))
+    back = L - u
+    if a:                                                      # only the thin end needs the power
+        k = min(w * 9 * a, L * .48) + 1e-6
+        i = int(u.searchsorted(k))
+        r[:i] *= np.maximum(u[:i] / k, .06) ** .62
+    if b:
+        k = min(w * 9 * b, L * .48) + 1e-6
+        i = n - int(back[::-1].searchsorted(k))
+        r[i:] *= np.maximum(back[i:] / k, .06) ** .62
     e = rough * min(1., .35 + w / 7)
-    l, m = (np.maximum(r + e * noise(u / k + q * j, 2 + i), .15) for i, (k, j) in enumerate(((13.5, 2.3), (11.9, 3.1))))
-    d = e * .8 * noise(u / 41 + q * .7, 1) * np.clip(np.minimum(u, L - u) / 18, 0, 1)
-    return np.vstack([np.stack([x + nx * (l + d), y + ny * (l + d)], 1), np.stack([x - nx * (m - d), y - ny * (m - d)], 1)[::-1]])
+    l, m = np.maximum(r + e * f[2], .15), np.maximum(r + e * f[3], .15)
+    d = e * .8 * f[4] * np.minimum(np.minimum(u, back) / 18 * fine, 1)
+    l, m, o = l + d, m - d, np.empty((2 * n, 2))
+    o[:n, 0], o[:n, 1] = x + nx * l, y + ny * l
+    o[n:, 0], o[n:, 1] = (x - nx * m)[::-1], (y - ny * m)[::-1]
+    return o
 
 
 _DRAWN = {}                                                   # strokes that were drawn before. A held drawing costs almost nothing
 
 
-def ink(c, v, w=5., color="ink", seed=0, taper=(1, 1), a=1., second=None):
-    """One pen line. w is its thickness, taper how long the start and the end thin out (0 = blunt). second: strength of the loose second pass."""
+def ink(c, v, w=5., color="ink", seed=0, taper=(1, 1), a=1., second=None, out=0):
+    """One pen line. w is its thickness, taper how long the start and the end thin out (0 = blunt). second: strength of the loose second pass.
+    out, for a piece of a contour: 1 if the outside lies to the left of the way, -1 to the right. It is heavy on the side away from the light then. outline() knows this by itself."""
     p = v if isinstance(v, np.ndarray) else _line(v)
     w = w * S.line
     second = S.second if second is None else second
     second = second if w > 2 else 0
-    key = p.tobytes(), w, seed, taper, S.rough, bool(second)
+    light = tuple(round(z, 2) for z in to_light(c)) if out else (0, 0)
+    key = p.tobytes(), w, seed, taper, S.rough, bool(second), out, light, S.fine
     if key not in _DRAWN:
         if len(_DRAWN) > 8000:
             _DRAWN.clear()
-        _DRAWN[key] = _stroke(p, w, seed, taper, second)
+        _DRAWN[key] = _stroke(p, w, seed, taper, second, out, light)
     main, loose = _DRAWN[key]
     if loose:
         c.drawPath(loose, solid(color, a * second))
@@ -217,49 +306,90 @@ def ink(c, v, w=5., color="ink", seed=0, taper=(1, 1), a=1., second=None):
         c.drawPath(main, solid(color, a))
 
 
-def _stroke(p, w, seed, taper, second):
+def _stroke(p, w, seed, taper, second, out, light):
     """The two passes of the pen as paths."""
-    if len(p) < 2 or np.hypot(*np.diff(p, axis=0).T).sum() < 1.5:
+    d = p[1:] - p[:-1]
+    if len(p) < 2 or np.hypot(d[:, 0], d[:, 1]).sum() < 1.5:
         return None, None
     loose = None
     if second:                                                # the hand wanders off and comes back
-        u, x, y, nx, ny = _even(p, 8)
-        k = w * (.15 + .95 * noise(u / (w * 17) + seed * 3.7, 2))
-        loose = path(_nib(np.stack([x + nx * k, y + ny * k], 1), w * .9, seed + 31, 1, 1, S.rough * 1.5))
-    return path(_nib(p, w, seed, *taper, S.rough)), loose
+        u, x, y, nx, ny = _even(p, 8 / S.fine)
+        k, q = w * (.15 + .95 * noise(u / (w * 17) + seed * 3.7, 2)), np.empty((len(u), 2))
+        q[:, 0], q[:, 1] = x + nx * k, y + ny * k
+        loose = _polygons([_nib(q, w * .9, seed + 31, 1, 1, S.rough * 1.5, fine=S.fine)])
+    return _polygons([_nib(p, w, seed, *taper, S.rough, out, light, S.fine)]), loose
 
 
-def outline(c, v, w=5., color="ink", seed=0, a=1.):
-    """The contour of a closed shape. The pen lifts at each corner."""
+def outline(c, v, w=5., color="ink", seed=0, a=1., lean=None):
+    """The contour of a closed shape. The pen lifts at each corner. lean: how much heavier it is on the side away from the light, 0 to 1 (usual: what the look says)."""
     v = shape(v)
     p, k = _line(v), np.flatnonzero(v.corner) * 10
+    out = S.lean if lean is None else lean
+    if out:                                                    # drawn clockwise, the outside lies to the left of the way
+        out *= float(np.sign(p[:-1, 0] @ p[1:, 1] - p[1:, 0] @ p[:-1, 1])) if v.closed else 0
     if not v.closed:
         ink(c, p, w, color, seed, (.5, .5), a)
     elif not len(k):
         o = len(p) // 8
-        ink(c, np.vstack([p[o:-1], p[:o + 6]]), w, color, seed, (.3, .3), a)
+        ink(c, np.vstack([p[o:-1], p[:o + 6]]), w, color, seed, (.3, .3), a, out=out)
     else:
         ring = p[:-1]
         for j, s in enumerate(k):
             e = k[(j + 1) % len(k)]
-            ink(c, ring[np.arange(s, (e if e > s else e + len(ring)) + 1) % len(ring)], w, color, seed + 3 * j, (.15, .15), a)
+            ink(c, ring[s:e + 1] if s < e < len(ring) else ring[np.arange(s, (e if e > s else e + len(ring)) + 1) % len(ring)], w, color, seed + 3 * j, (.15, .15), a, out=out)
 
 
 # ------------------------------------------------------------------ the paint
-@lru_cache(1)
-def _tooth():
+def _kept(make, *a):
+    """What make(*a) gives: a large sheet that is the same every time and takes seconds. The first program makes it and leaves it among the temporary files of this user, all others read it.
+    The files may be deleted at any time. STAGE_KEEP=no: nothing is kept, as with the bodies of the stage."""
+    import hashlib
+    import os
+    import platform
+    import tempfile
+    import cv2
+    recipe = lambda c: (c.co_code, c.co_names, [recipe(q) if hasattr(q, "co_code") else q for q in c.co_consts])
+    how = repr((recipe(make.__code__), a, np.__version__, cv2.__version__, platform.machine()))      # another recipe, another file
+    me, keep = os.getuid() if hasattr(os, "getuid") else 0, os.environ.get("STAGE_KEEP") != "no"
+    f = os.path.join(tempfile.gettempdir(), f"pen{make.__name__.removeprefix('_make')}-{me}-{hashlib.sha1(how.encode()).hexdigest()[:12]}.npy")
+    try:
+        if keep and os.stat(f).st_uid == me:
+            return np.load(f)
+    except (OSError, ValueError, EOFError):                    # not there yet, or half a file
+        pass
+    v = make(*a)
+    if keep:
+        part = f"{f}.{os.getpid()}"
+        try:
+            with open(part, "wb") as q:
+                np.save(q, v)
+            os.replace(part, f)                                # at once: nobody ever reads half of it
+        except OSError:                                        # no room, or not allowed: then every program makes its own
+            if os.path.exists(part):
+                os.remove(part)
+    return v
+
+
+def _make_tooth():
     """A sheet of cloudy watercolour that repeats without a seam."""
     import cv2
     r, n = np.random.default_rng(5), 768
 
     def soft(sx, sy=None):
-        k = cv2.GaussianBlur(np.tile(r.normal(0, 1, (n, n)).astype("f4"), (3, 3)), (0, 0), sigmaX=sx, sigmaY=sy or sx)[n:2 * n, n:2 * n]
+        sy = sy or sx
+        a, b = (min(n, math.ceil(4 * s) + 2) for s in (sy, sx))      # as much of the neighbouring sheets as the blur reaches, and no more
+        k = cv2.GaussianBlur(np.pad(r.normal(0, 1, (n, n)).astype("f4"), ((a, a), (b, b)), "wrap"), (0, 0), sigmaX=sx, sigmaY=sy)[a:a + n, b:b + n]
         return k / k.std()
     cloud = .62 * soft(46) + .46 * soft(19) + .4 * soft(8.5) + .22 * soft(3.6)
     rim = np.exp(-((cloud / cloud.std() + .35) / .1) ** 2) * np.clip(soft(40), 0, 1.4)
     weave = .62 * soft(7.5, .72) + .62 * soft(.72, 7.5) + .3 * soft(2.1)
     light = 6.4 * cloud / cloud.std() + 1.75 * weave / weave.std() + 1.7 * soft(.7) - 4.2 * rim
-    return light, .7 * soft(60) + .5 * soft(15)
+    return np.stack([light, .7 * soft(60) + .5 * soft(15)])
+
+
+@lru_cache(1)
+def _tooth():
+    return tuple(_kept(_make_tooth))
 
 
 @lru_cache(600)
@@ -268,7 +398,10 @@ def _pigment(color, look):
     base = np.array([int(color[i:i + 2], 16) for i in (0, 2, 4)], "f4")
     k = S.wash * (.55 + .45 * base.mean() / 160)
     im = np.full(light.shape + (4,), 255, "u1")
-    im[..., :3] = np.clip(base + light[..., None] * k + drift[..., None] * np.array([1.7, .3, -1.9], "f4") * S.wash, 0, 255)
+    a, b = np.empty((2, *light.shape), "f4")
+    for i, warm in enumerate(np.array([1.7, .3, -1.9], "f4")):       # base + light * k + drift * warm * wash, in the same two sheets all the time: fresh memory for every step takes longer than the sums
+        np.multiply(light, k, a), np.add(base[i], a, a), np.multiply(drift, warm, b), np.multiply(b, S.wash, b)
+        im[..., i] = np.clip(np.add(a, b, a), 0, 255, a)
     return sk.Image.fromarray(im, colorType=sk.ColorType.kRGBA_8888_ColorType).withDefaultMipmaps()
 
 
@@ -430,8 +563,7 @@ def plate(c, name, draw, w=W, h=H, k=1.):
         c.drawImage(PLATES[key], 0, 0, LINEAR)
 
 
-@lru_cache(4)
-def _sheet(w, h):
+def _make_sheet(w, h, W, H):
     """The tooth of the paper, the same for every frame."""
     import cv2
     r = np.random.default_rng(11)
@@ -439,7 +571,12 @@ def _sheet(w, h):
     for s, k in ((.75, .8), (1.25, 2.2), (2, 2.4), (3.2, 1.2), (6, 1.2), (14, 1.5), (34, 1.6)):
         g = cv2.GaussianBlur(r.normal(0, 1, (H, W)).astype("f4"), (0, 0), s)
         v += k * g / g.std()
-    return v if w == W else cv2.resize(v, (w, h), interpolation=cv2.INTER_AREA)
+    return v if (w, h) == (W, H) else cv2.resize(v, (w, h), interpolation=cv2.INTER_AREA)
+
+
+@lru_cache(4)
+def _sheet(w, h):
+    return _kept(_make_sheet, w, h, W, H)
 
 
 def develop(rgb):

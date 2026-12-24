@@ -54,6 +54,24 @@ def floor(clean, home):
     q = said(True, ("ann", 1905, 1), ("ben", 1905, 2)); ok("found: somebody far away with the feet of somebody near", len(q) == 1 and "ben stands" in q[0] and "lower" in q[0], q)
     for how in ("sits", "kneels", "stands on the stairs", "flies"): ok(f"who {how} is not asked", not said(True, ("ann", 1905, 1), ("ben", 1205, 1), ben=how), said(True, ("ann", 1905, 1), ("ben", 1205, 1), ben=how))
     ok("who stands on the floor is asked", len(said(True, ("ann", 1905, 1), ("ben", 1205, 1), ben="stands on the floor")) == 1)
+    ok("a hand that comes in from below: nobody asks where its owner stands", not said(True, ("ann", 1905, 1), ("ben", 4300, 1)) and len(said(True, ("ann", 1905, 1), ("ben", 3000, 1))) == 1, (said(True, ("ann", 1905, 1), ("ben", 4300, 1)), said(True, ("ann", 1905, 1), ("ben", 3000, 1))))
+
+
+def upright(folder):
+    """A head that the upper edge cuts, known from the height in the cast file before anybody is drawn."""
+    home = Path(folder) / "upright"; (home / "cast").mkdir(parents=True); (home / "boards").mkdir()
+    (home / "cast" / "ben.json").write_text(json.dumps({"body": {"who": "man", "height": 1.8}}), encoding="utf-8")
+    b = json.loads((FILM / "boards" / "1-stop.json").read_text(encoding="utf-8")); u = b["setups"]["A"]; x, y = next(q["stands"] for q in u["people"] if q["who"] == "ben")
+    crown = y - 1800; u["camera"] = [x, crown + 115 + 3600 * 9 / 32, 3600]; said = words(b, home / "boards"); ok("found: the upper edge cuts half a head", "upper edge cuts 50 % of the head of ben" in said, said)
+    up = float(said.split("Camera ")[1].split(" points")[0]) if "Camera " in said else 0
+    u["camera"][1] -= up; ok("the camera that the program proposes shows the whole head", up and "upper edge" not in words(b, home / "boards"))
+    u["camera"][1] += up; b["states"]["start"]["ben"]["posture"] = "sits"; ok("whoever sits is not measured like somebody who stands", "upper edge" not in words(b, home / "boards"))
+    b["states"]["start"]["ben"]["posture"] = "stands"; (home / "cast" / "ben.json").write_text(json.dumps({"body": {"who": "man"}}), encoding="utf-8"); ok("without a height in the cast file it says nothing", "upper edge" not in words(b, home / "boards"))
+    (home / "cast" / "ben.json").write_text(json.dumps({"body": {"who": "man", "height": 1.8}}), encoding="utf-8"); before = words(b, home / "boards"); (home / "takes").mkdir(); (home / "takes" / f"{next(q['take'] for q in u['people'] if q['who'] == 'ben')}.json.gz").write_bytes(b""); some = words(b, home / "boards")
+    [(home / "takes" / f"{q['take']}.json.gz").write_bytes(b"") for s in b["shots"] for q in board.rows_of(b["setups"][s["setup"]], s, "people", "who")]; said = words(b, home / "boards")
+    (home / "people").mkdir(); (home / "people" / "own.py").write_text("def head(:", encoding="utf-8"); (home / "cast" / "ann.json").write_text('{"by": "own"}', encoding="utf-8"); broken = words(b, home / "boards")
+    ok("a figure at whose own file somebody is at work just now: one sentence, and it names the file", "REFUSED ann cannot be measured, people/own.py" in broken and "Traceback" not in broken, broken)
+    ok("once a take is there its drawing is measured, and the plan asks only where nobody has drawn yet", before.count("upper edge") > some.count("upper edge") > said.count("upper edge") == 0, before + some + said)
 
 
 def boards(folder):
@@ -102,6 +120,7 @@ def boards(folder):
     low = copy.deepcopy(b); low["setups"]["A"].update(camera=[float(x) for x in number.split(",")]); ok("the camera that the program proposes shows the shoes", "edge cuts" in said and "edge cuts" not in words(low, folder), said)
     b["meant"] = {"edge cuts the feet": "the puddle he stands in is seen in the next picture"}; said = words(b, folder); ok("an exception of the scene with a reason is no fault, and is printed", "MEANT" in said and "FAULT" not in said and "puddle" in said, said)
     b["meant"] = {"edge cuts the feet": "fine"}; ok("\"fine\" is no reason", "REFUSED" in words(b, folder))
+    another_hat(clean, Path(folder) / "hat" / "boards")
     # nobody talks himself past the check: an empty word, one letter, a word that is in every message, an event without words
     spoilt = copy.deepcopy(clean); S(spoilt, 1).update(because="", reason="VARIETY"); S(spoilt, 2).update(stop=330); S(spoilt, 3).update(first=330)
     for key in ("", "a", "the", " .  "):
@@ -121,9 +140,24 @@ def boards(folder):
     b = copy.deepcopy(clean); b.update(meant={"ping-pong": "they really play a game of tennis"}); ok("found: a reason for something that is not there", "Take the row away" in words(b, folder))
     b = copy.deepcopy(clean); f = 3 * [0]
     b["shots"][-1]["stop"] += 24 * 60; b["shots"][-1]["alive"] = [[k, f"she takes step {k}"] for k in range(500, 640 + 24 * 60, 72)]; said = words(b, folder); ok("long pictures in which something happens are no fault", "average shot" in said and not any("average shot" in l and "FAULT" in l for l in said.splitlines()), said)
+    b = copy.deepcopy(clean); S(b, 3)["effects"] = [{"effect": "irris", "at": [1, 2]}, {"at": [1, 2]}]; said = words(b, folder); ok("found: a misspelt effect, and one without a name", "did you mean 'iris'?" in said and "needs its name" in said, said)
+    ok("every effect of the film machine is known", {"dust", "rain", "iris", "gust", "birds"} <= board.effect_names(), board.effect_names())
+    with tempfile.TemporaryDirectory() as own:
+        (Path(own) / "places").mkdir(); (Path(own) / "places" / "hall.py").write_text("ACTS = {'door': door, **{f'drawer {i}': drawer for i in range(3)}}\n", encoding="utf-8"); ask = lambda name: board.nameless({"setups": {}, "shots": [{"effects": [{"effect": name}]}]}, Path(own) / "boards" / "b.json")
+        ok("what a place draws by itself has a name too", not ask("door") and not ask("drawer 2") and ask("doors") and ask("lamp 2"), (ask("door"), ask("drawer 2"), ask("doors"), ask("lamp 2")))
+    with tempfile.TemporaryDirectory() as own:
+        home = Path(own); (home / "boards").mkdir(); files = [home / "boards" / n for n in ("1-ball.json", "2-later.json", "2-other.json", "10-end.json")]; [f.write_text("{}", encoding="utf-8") for f in files]; every = sorted(files)
+        ok("check FILM: every scene, and the film as a whole", board.chosen([own]) == (every, [own]), board.chosen([own]))
+        ok("check FILM 1, check FILM 10-end 1: only these", board.chosen([own, "1"]) == ([files[0]], []) and board.chosen([own, "10-end", "1"]) == ([files[3], files[0]], []) and board.chosen([str(files[1])]) == ([str(files[1])], []), board.chosen([own, "1"]))
+        for name, how in (("2", "more than one scene"), ("7-nobody", "no scene")):
+            try: said = str(board.chosen([own, name]))
+            except board.Wrong as e: said = str(e)
+            ok(f"refused: check FILM {name}, with the names there are", how in said and "1-ball" in said, said)
+    b = copy.deepcopy(clean); b["people"] = 0; ok("a scene without people is no empty field", "'people' is empty" not in words(b, folder)); b.pop("people"); ok("found: nobody has said how many people", "'people' is empty" in words(b, folder))
     b = copy.deepcopy(clean); S(b, 3).update(camera={"kind": "follow", "first": 480, "stop": 560, "to": [1, 2, 3]}); ok("found: \"to\" inside the camera", "beside it" in words(b, folder), words(b, folder))
     S(b, 3).update(camera={"kind": "follow", "first": 480, "stop": 560}); ok("found: a camera that follows nobody", "whom does the camera follow" in words(b, folder))
     r = {"who": "ann", "take": "a", "stands": [1, 2], "leaves": 200, "then": [[90, "c"], [40, "b"]]}; ok("takes that follow each other in one shot", [(q["take"], q.get("from"), q.get("enters"), q.get("leaves")) for q in board.rows_of({"people": [r]}, {}, "people", "who")] == [("a", None, None, 40), ("b", 40, 40, 90), ("c", 90, 90, 200)], board.rows_of({"people": [r]}, {}, "people", "who"))
+    r["then"][0].append({"stands": [7, 8]}); ok("a take that follows can have a place of its own, and the person stays there", [q["stands"] for q in board.one_after_the_other({**r, "then": [*r["then"], [120, "d"]]})] == [[1, 2], [1, 2], [7, 8], [7, 8]], board.one_after_the_other(r))
     from types import SimpleNamespace as N
     run = lambda on, to=1: board.trembles(N(row={"to": to and [1, 2, 3]}, n=60), N(who="leo", row={"take": "leo-runs"}, size=80., there=lambda f: True, head_now=lambda f: (12. * (f // on * on), 0.)))
     ok("found: the camera follows a runner on twos; on ones, and with a camera that stands, nothing", run(2) and "ones" in run(2) and not run(1) and not run(2, 0), (run(2), run(1), run(2, 0)))
@@ -131,6 +165,43 @@ def boards(folder):
     two["states"]["start"]["ann"]["posture"] = "lies"
     before = board.ledger(clean)[1](1e9)
     ok("found: she stands at the end of one scene and lies at the start of the next", any("scene before" in x for x in board.ledger(two, before)[0]))
+
+
+def another_hat(clean, folder):
+    """What somebody wears on the head must not be another thing after a cut, and nobody has seen it change."""
+    folder.mkdir(parents=True); said = lambda b: [x for _, x in board.over_the_cuts(folder / "2-later.json", b)]
+    b = copy.deepcopy(clean); S = b["shots"]; wide, near = (b["setups"][k]["people"][0] for k in "AB")
+    wide["state"], near["state"] = {"hat": "red", "wet": False, "tired": .2}, {"hat": "red", "tired": .6}; q = said(b); ok("a hat that stays on, and more of something, are no question", not q, q)
+    near["state"] = {"hat": "blue"}; q = said(b); ok("found: another hat after the cut, and the old one again after the next", len(q) == 2 and 'ann, "hat", is "blue" here and was "red" at the end of shot 1,' in q[0] and 'is "red" here and was "blue" at the end of shot 3,' in q[1], q)
+    S[2]["people"][0]["changes"] = [[0, {"hat": "red"}], [40, {"hat": "blue"}], [90, {"hat": "red"}]]; q = said(b); ok("a hat that is changed before our eyes is no question", not q, q)
+    wide["state"] = {"hat": "red", "wet": True}; q = said(b); ok("found: she is dry after the cut", len(q) == 2 and '"wet", is nothing here and was true at the end of shot 1' in q[0], q)
+    ok("whoever it is and whatever has changed: for \"meant\" it is one kind of message", len({board.kind_of(x, {"ann", "ben"}) for x in [*q, q[0].replace("ann", "ben").replace("true", '"red"')]}) == 1, [board.kind_of(x, {"ann", "ben"}) for x in q])
+    (folder / "2-later.json").write_text("{}", encoding="utf-8"); first = copy.deepcopy(clean); first["setups"]["A"]["people"][0]["state"] = {"hat": "green"}; (folder / "1-stop.json").write_text(json.dumps(first), encoding="utf-8")
+    wide["state"] = near["state"] = {"hat": "red"}; S[2]["people"][0].pop("changes"); b["states"]["meanwhile"] = "an hour has passed"; q = said(b); ok("found: another hat in the next scene, and \"meanwhile\" is no answer", len(q) == 1 and 'is "red" here and was "green" at the end of shot 4 of the scene before' in q[0], q)
+    b["setups"]["A"]["place"] = b["setups"]["B"]["place"] = "home"; q = said(b); ok("in another place she may wear another hat", not q, q)
+    (folder / "1-stop.json").write_text("{", encoding="utf-8"); q = said(b); ok("a scene before that cannot be read stops nothing", not q, q)
+
+
+def a_list_of_changes(folder):
+    """Two people repair one storyboard. Each hands in what stood there and what shall stand there."""
+    home = Path(folder) / "two"; (home / "boards").mkdir(parents=True); f = home / "boards" / "1-stop.json"; f.write_text((FILM / "boards" / "1-stop.json").read_text(encoding="utf-8"), encoding="utf-8")
+    old, now = json.loads(f.read_text(encoding="utf-8")), lambda: json.loads(f.read_text(encoding="utf-8"))
+    def hand_in(*rows, write=True):
+        (home / "changes.json").write_text(json.dumps(rows), encoding="utf-8"); out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            try: code = board.main(["set", str(home), str(home / "changes.json"), *["write"] * write])
+            except board.Wrong as e: code = 2; print(e)
+        return code, out.getvalue()
+    ben = dict(board="1-stop", setup="A", path=["people", {"who": "ben"}, "stands"], old=[2633, 1905], new=[2600, 1905]); note = dict(board="1-stop", shot=2, path=["note"], old=None, new="rain")
+    q = hand_in(ben, note, write=False); ok("a list of changes: without \"write\" it only says what it would do", q[0] == 0 and "would set" in q[1] and now() == old, q)
+    q = hand_in(ben, note); b = copy.deepcopy(old); b["setups"]["A"]["people"][1]["stands"] = [2600, 1905]; b["shots"][1]["note"] = "rain"; ok("with it these two values are new, and nothing else", q[0] == 0 and now() == b, q)
+    q = hand_in(ben, note); ok("handed in twice: already so", q[0] == 0 and q[1].count("already so") == 2 and now() == b, q)
+    q = hand_in({**note, "old": "rain", "new": "snow"}, {**ben, "new": [2700, 1905]}); ok("refused: somebody else has changed it since then, and of this list nothing is written", q[0] == 1 and "OTHER VALUE" in q[1] and "[2600, 1905]" in q[1] and now() == b, q)
+    q = hand_in({**ben, "path": ["people", {"who": "cleo"}, "stands"]}, {**note, "shot": 9}, {**note, "board": "2-nobody"}, {k: v for k, v in note.items() if k != "old"})
+    ok("refused: a person, a shot and a scene that are not there, and a change that does not say what was there", q[0] == 1 and q[1].count("NOT FOUND") == 3 and "There are: 1-stop" in q[1] and "old missing" in q[1], q)
+    q = hand_in({**note, "path": ["zoom"], "new": 2}); ok("refused: a field that nobody knows", q[0] == 2 and "no field is called 'zoom'" in q[1] and now() == b, q)
+    cleo = {"who": "cleo", "take": "cleo-waves", "stands": [900, 1905]}; q = hand_in({**note, "old": "rain", "new": None}, dict(board="1-stop", setup="A", path=["people", {"who": "cleo"}], old=None, new=cleo))
+    b["setups"]["A"]["people"].append(cleo); b["shots"][1].pop("note"); ok("null takes a field away, and a person who was not there comes in", q[0] == 0 and now() == b, q)
 
 
 def even(c):
@@ -271,6 +342,9 @@ def kept(folder):
     two = [begin(word="b"), begin(word="b")]
     d, e = (p.communicate()[0] for p in two)
     ok("two programs share the drawings", count(d) + count(e) == 12 and min(count(d), count(e)) > 0 and d.count("whole True") + e.count("whole True") == 2, d + e)
+    sys.path.insert(0, str(HERE / "stage")); import dressed
+    q, there = dressed.Kept(folder), list(Path(folder).iterdir()); q.folder = type("Seen", (), {"iterdir": lambda self: [*there, Path(folder) / "gone.lock"]})(); q.tidy()
+    ok("tidying up, a lock that another run takes away in this moment stops nobody", there and all(p.exists() for p in there), there)
 
 
 def right_python_():
@@ -703,6 +777,11 @@ def broken_stays_broken(folder):
         b = copy.deepcopy(clean); b["states"]["marks"] = [m]; ok(f"refused: {name}", want in text(marks(b)), text(marks(b)))
     marks(clean); after = copy.deepcopy(clean); after["states"]["marks"] = []; after["shots"] = [shot(0, "A")]; q = marks(after, "2-later.json")
     ok("found: the next scene in the same place has forgotten it", "bag is back in the picture, but it is gone since shot 2 of 1-ball" in text(q) and "window broken since shot 2 of 1-ball" in text(q, "SEE"), q)
+    back = copy.deepcopy(after); back["states"]["before"] = "1-ball"; q = marks(back, "2-later.json"); ok("a scene that goes back in time, before the ball, asks for nothing", not q, q)
+    back["states"]["marks"] = [{"what": "crate", "is": "burnt", "from": 1, "because": "a lamp"}]; marks(back, "2-later.json"); q = marks(clean)
+    ok("found: what happened back then is missing in the scene that was shown first", "1: crate is drawn as before, but it is burnt since shot 1 of 2-later" in text(q), q)
+    q = marks(after, "3-last.json"); ok("and then the story goes on: both hold", all(x in text(q, "SEE") for x in ("bag gone since shot 2 of 1-ball", "crate burnt since shot 1 of 2-later")), q); (home / "boards" / "3-last.json").unlink()
+    back["states"]["before"] = "9-nobody"; q = text(marks(back, "2-later.json")); ok("refused: back before a scene that nobody has seen", "is no scene that the film has shown by then. There are: 1-ball" in q, q)
     t = io.StringIO()
     with contextlib.redirect_stdout(t): board.check(home / "boards" / "1-ball.json")
     ok("board.py check prints it", "must be seen in 3 A: " in t.getvalue() and "QUESTION" not in t.getvalue() and "LOOK   marks" in t.getvalue(), t.getvalue())
@@ -713,13 +792,48 @@ def broken_stays_broken(folder):
     import cv2
     i = cv2.imread(str(home / "out" / "marks" / "stop.jpg"))
     ok("board.py marks: all shots of the place on one sheet, and the question", code == 0 and i is not None and i.shape[1] > 2300 and (home / "out" / "marks" / "hall.jpg").exists() and board.QUESTION in t.getvalue(), t.getvalue()[-300:])
+    import numpy as np
+    w = cv2.VideoWriter(str(home / "x.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), 24, (320, 180))      # a printed film: every shot one colour
+    for n in range(360): w.write(np.full((180, 320, 3), (40 * (n // 72) + 30, 90, 200), np.uint8))
+    w.release()
+    with contextlib.redirect_stdout(t): code = board.main(["marks", str(home), "stop", f"movie={home / 'x.mp4'}"])
+    i = cv2.imread(str(home / "out" / "marks" / "stop.jpg")); blue = [int(i[180, 10 + 610 * k + 300, 0]) for k in range(4)]
+    ok("movie=: the pictures come out of the printed film, each shot its own", code == 0 and all(abs(b - 40 * k - 30) < 9 for k, b in enumerate(blue)), blue)
+    sheet = home / "out" / "marks" / "stop.jpg"; sheet.unlink(); sheet.mkdir()                     # a place where nothing can be written, as on a full disk
+    try: board.marks(home, ["stop"]); said = "it said nothing"
+    except board.Wrong as e: said = str(e)
+    ok("refused: a sheet that could not be saved is not called finished", "could not be saved" in said, said); sheet.rmdir()
+    try: board.marks(home, movie=FILM.parent / "templates" / "critic.md"); said = ""
+    except board.Wrong as e: said = str(e)
+    ok("refused: a film that is not this storyboard", "pictures, the storyboard 360" in said, said)
     asks = [FILM.parent / "templates" / n for n in ("first-viewer.md", "task-cuts.txt", "critic.md")]
     ok("the first viewer and the critics are asked the same", all("whole again that was broken" in f.read_text(encoding="utf-8") for f in asks))
     if len(sys.argv) > 2: shutil.copy(home / "out" / "marks" / "stop.jpg", sys.argv[2])
 
 
+def newer(folder):
+    """The film machine says once in a run that film.json was made from other storyboards (board.outdated). A storyboard that somebody is writing just now stops nobody."""
+    home = Path(folder) / "newer"; shutil.copytree(FILM, home, ignore=shutil.ignore_patterns("*.mp4", "kept", "out")); b, t, a = home / "boards" / "1-stop.json", home / "film.json", home / "about.json"
+    from night import film as machine
+    put = lambda f, v, **how: f.write_text(json.dumps(v, **how), encoding="utf-8"); q = json.loads(b.read_text(encoding="utf-8")); about = json.loads(a.read_text(encoding="utf-8"))
+    def said():
+        machine._late.clear(); out = io.StringIO()
+        with contextlib.redirect_stderr(out): machine.Film(home); machine.Film(home)
+        return out.getvalue()
+    put(t, {**json.loads(t.read_text(encoding="utf-8")), "made_of": board.stamps(home)}); ok("a table that was made from these storyboards: the film machine says nothing", said() == "", said())
+    put(b, q, indent=3); put(a, {**about, "mode": "sketch"}); ok("other spaces are no change, nor is a setting for those who work on the film", board.outdated(home) == {}, board.outdated(home))
+    q["shots"][0]["because"] += " And a dog."; put(b, q); s = said(); ok("found: the storyboard has changed. The film machine says it once, with what to do", s.count("1-stop") == 1 and "board.py film" in s and "has changed" in board.outdated(home)["1-stop"], s)
+    b.write_text("{", encoding="utf-8"); s = said(); ok("a storyboard that cannot be read just now is named and stops nobody", "1-stop" in s and board.outdated(home) == {"1-stop": "its storyboard cannot be read"}, (s, board.outdated(home)))
+    b.unlink(); put(home / "boards" / "2-stop.json", q); r = board.outdated(home); ok("found: one scene is gone, and one has come", "1-stop" in str(r.values()) or "does not know" in str(r), r)
+    put(a, {**about, "title": "Another"}); put(home / "boards" / "2-stop.json", q); put(t, {**json.loads(t.read_text(encoding="utf-8")), "made_of": {**board.stamps(home), "about.json": "-"}}); ok("found: the title is another", "about.json" in str(board.outdated(home)), board.outdated(home))
+    shutil.rmtree(home / "boards"); ok("a film that was sent without its storyboards is asked nothing", said() == "", said())
+
+
 with tempfile.TemporaryDirectory() as t:
     boards(t)
+    newer(t)
+    a_list_of_changes(t)
+    upright(t)
     broken_stays_broken(t)
     charts()
     in_a_row()

@@ -1,8 +1,11 @@
 """board.py check for every scene, and what one scene hands over to the next. Limits: systems/1-cut.md and scripts/heat.py."""
+import os
+
 import board
 
 
 def look(m, P):
+    os.environ.setdefault("TOON_NOW", "1")                     # like board.py check: it reads what people look like and paints nothing, so it waits for nobody (toon/_kit.py)
     out, before, S = {}, None, {}
     for f, b in m.boards():
         try:

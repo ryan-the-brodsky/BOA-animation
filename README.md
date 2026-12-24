@@ -79,6 +79,7 @@ These programs exist nowhere else, which is why they are in here. Anything you c
 - **An ink renderer** (`stage`): turns that body into one drawn figure with an even line, clothes that hang and swing, and hands with five fingers.
 - **A seam pass** (`soft`): fingers, hand and cuff, or sleeve and shoulder, drawn as separate parts come out as one shape with one outline and one shadow. It brings a second renderer with it, softer, as if painted on paper.
 - **A painter for places** (`places`): a floor plan in metres becomes a room or street, seen by any camera at any hour.
+- **A cartoon look** (`toon`): your own code draws the people with a brush, on the same bones, with large heads and three fingers if you like. With it come gouache for places, strokes for things, painted letters, and a way to lay a real clip into a drawn television. Storyboards, charts, camera and speech stay as they are.
 - **A film machine** (`night`): storyboards become a film with sound; only what has changed is drawn again.
 - **Measuring tools** for any film file: stiff bodies, popping things, pumping light, jumping grain, and 37 numbers beside seven professional films.
 - **A swarm for arms, hands and necks** (`swarm`): every arm, hand and neck of every person is cut out and shown to small checkers who did not draw it. They answer narrow questions with letters (left or right? palm or back? does the hand sit at the end of the sleeve?), and a program judges. In a dinner scene with four people it found 27 of the 30 arms that had to be drawn again. Its makers had let all of them pass.
@@ -114,7 +115,7 @@ Three modes set this and more with one word: `sketch` for a grey draft with voic
 
 Everything is in `skills/cel-animation`: `SKILL.md` is the front page for the agent, `systems/` the seven pages it works by, `references/` what it reads when needed, `scripts/` the programs, `assets/` examples and forms. [scripts/README.md](skills/cel-animation/scripts/README.md) explains every command. `evals/` holds five tests of the whole skill.
 
-After a change, run `selftest.py`, `selftest_boards.py`, `selftest_night.py` and `selftest_modes.py` in `scripts/`. Every push reaches people with their next update. A new kind of fault should become a test in one of the seven systems, not another entry in a list.
+After a change, run `selftest.py`, `selftest_boards.py`, `selftest_night.py`, `selftest_press.py` and `selftest_modes.py` in `scripts/`. Every push reaches people with their next update. A new kind of fault should become a test in one of the seven systems, not another entry in a list.
 
 ## Whose work is in it
 

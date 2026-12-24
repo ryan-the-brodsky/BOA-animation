@@ -3,8 +3,16 @@
 A piece is cut to the picture: between its beginning, every hit and its end lie whole beats, so the first beat of a bar falls exactly on each of these pictures
 (the speed gives way a little). A hit is an arrival: the harmony comes home there, and the instruments change. While somebody speaks the melody holds back.
 
-All tunes are written in C or A minor, as note:beats, and moved to the key of the mood. The last bar of a tune is always the arrival."""
+All tunes are written in C or A minor, as note:beats, and moved to the key of the mood. The last bar of a tune is always the arrival.
+
+Twelve moods more are for a cartoon (CARTOON): a small orchestra that acts with the picture, all of them with ONE tune, the film's own (FILM/sounds/theme.json) or the kit's. They live in cartoon.py, their players in orchestra.py.
+
+All of this is computed, and one hears it. For the film itself let real instruments play (players.py), or an orchestra: what lies as FILM/sounds/music/NAME.wav is asked for by its name, like a mood."""
+import hashlib
+import json
+import os
 import re
+from pathlib import Path
 
 import numpy as np
 
@@ -54,7 +62,11 @@ MOODS = dict(
         ("Am7 | Em7 | F | C | Am7 | D7 | F G7 | C",
          "-:1 A4:.5 C5:.5 E5:1 A5:1 | G5:2 E5:2 | -:1 F5:.5 E5:.5 C5:1 A4:1 | G4:3 -:1 | -:1 A4:.5 C5:.5 E5:1 G5:1 | F#5:1.5 E5:.5 D5:2 | C5:1 A4:1 B4:1 D5:1 | C5:4")]),
 )
-SAME = dict(happy="warm", tender="warm", love="warm", calm="warm", mystery="curious", sneaky="curious", secret="curious", question="curious", danger="tense", suspense="tense", fear="tense", dark="tense", grief="sad", farewell="sad", melancholy="sad", funny="comic",
+# the orchestra of cartoon.py: how loud beside the voices when nobody speaks (dB); what the numbers in "hits" may be called there
+CARTOON = dict(fanfare=2, stroll=-4, shabby=-6, scribble=-2, shock=2, gallop=-2, puzzle=-9, clockwork=-6, grand=1, thoughtful=-7, startup=1, iris=1)
+MOODS.update({k: dict(level=v) for k, v in CARTOON.items()})
+CALLS = "hush stop go hit pass flag".split()
+SAME = dict(sting="shock", stab="shock", factory="clockwork", swing="stroll", happy="warm", tender="warm", love="warm", calm="warm", mystery="curious", sneaky="curious", secret="curious", question="curious", danger="tense", suspense="tense", fear="tense", dark="tense", grief="sad", farewell="sad", melancholy="sad", funny="comic",
             joke="comic", silly="comic", action="chase", run="chase", fight="chase", magic="wonder", space="wonder", snow="wonder", dream="wonder", end="titles", credits="titles", song="titles", opening="titles")
 WORDS = dict(radio="from a small loudspeaker, heard in the place", alone="one instrument", thin="no drums, no pad", slow="slower", quick="quicker", second="begins with the other tune", high="higher", low="lower")
 
@@ -63,12 +75,55 @@ class Unknown(Exception):
     """A mood or a word that the kit does not have."""
 
 
-def mood_of(name):
+def own(home, name):
+    """A piece that somebody has played for this film: FILM/sounds/music/NAME.wav, or None. Beside it may lie NAME-under.wav, the same without its tune, for under a voice. players.py writes both, and a recording by somebody else takes the same place."""
+    f = Path(home or "/nowhere") / "sounds" / "music" / f"{name}.wav"
+    return f if f.is_file() else None
+
+
+def misfit(home, name, sec, hits=(), frame=1 / 24):
+    """Does the recording still fit its row in the storyboard? None, or a sentence. Only players.py writes down for which length and which hits it has played."""
+    f = own(home, name)
+    note = f and f.with_suffix(".json")
+    if not note or not note.exists():
+        return None
+    q = json.loads(note.read_text(encoding="utf-8"))
+    here = [round(float(h[0] if isinstance(h, (list, tuple)) else h), 2) for h in hits]
+    if abs(q.get("sec", sec) - sec) < 1.6 * frame and (len(here) == len(q.get("hits", here)) and all(abs(a - b) < 1.1 * frame for a, b in zip(here, q.get("hits", here)))):
+        return None
+    return f"{name} was played for {q['sec']:.2f} s with the hits {[round(h, 2) for h in q.get('hits', ())]}, the storyboard now wants {sec:.2f} s and {here}: players.py fit FILM {name}"
+
+
+def level_of(name, home=None):
+    """How loud a piece is beside the voices when nobody speaks (dB). A recording is as loud as its file."""
+    return 0 if own(home, name) else MOODS[mood_of(name)]["level"]
+
+
+def mood_of(name, home=None):
+    """The name of a mood, or of a recording of the film."""
+    if own(home, name):
+        return str(name)
     q = str(name).lower().replace("end titles", "titles")
     q = q if q in MOODS else SAME.get(q)
     if not q:
-        raise Unknown(f"there is no music {name!r}. There are: {', '.join(MOODS)}")
+        raise Unknown(f"there is no music {name!r}. There are: {', '.join(MOODS)}. A piece of the film's own is a file FILM/sounds/music/{name}.wav (players.py)")
     return q
+
+
+def hit_of(name, what, home=None):
+    """What begins on a hit, checked: nothing (None), "hush", or another mood; for a mood of the cartoon one of CALLS. In a recording everything has been played already."""
+    if own(home, name):
+        return what
+    mood = mood_of(name)
+    if mood in CARTOON:
+        if what not in (None, "", *CALLS):
+            raise Unknown(f"{mood} does not know the hit {what!r}. It knows: {', '.join(CALLS)}. Another mood gets a music row of its own")
+        return what
+    if what in (None, "hush"):
+        return what
+    if mood_of(what) in CARTOON:
+        raise Unknown(f"{what} is played by the orchestra of the cartoon and cannot begin in the middle of {mood}: give it a music row of its own")
+    return mood_of(what)
 
 
 # -------------------------------------------------------------------- notes
@@ -319,15 +374,20 @@ def said_of(how, leave="ring"):
     return said
 
 
-def compose(name, sec, hits=(), leave="ring", how="", speech=(), number=0):
-    """A piece of music: (sound in two columns, seconds). It may ring on after its end.
+def compose(name, sec, hits=(), leave="ring", how="", speech=(), number=0, home=None):
+    """A piece of music: a sound in two columns, -20 LUFS. It may ring on after its end.
 
     sec: its length. hits: seconds of an arrival, or (second, what): what is a mood that begins there, or "hush": silence from there to the next hit or the end.
-    leave: "ring": the last chord falls on the end and dies away; "fade": quiet at the end; "stop": it breaks off on the end. speech: [(from, to)] in seconds."""
+    leave: "ring": the last chord falls on the end and dies away; "fade": quiet at the end; "stop": it breaks off on the end. speech: [(from, to)] in seconds.
+    home: the folder of the film, for its own tune and for its own recordings."""
+    if own(home, name):
+        return _recorded(home, name, sec, leave, said_of(how, leave), speech)
     mood, said = mood_of(name), said_of(how, leave)
     marks = sorted((float(h[0]), h[1]) if isinstance(h, (list, tuple)) else (float(h), None) for h in hits)
-    marks = [(a, w if w in (None, "hush") else mood_of(w)) for a, w in marks if .3 < a < sec - .1]
+    marks = [(a, hit_of(mood, w)) for a, w in marks if .3 < a < sec - .1]
     tail = 5. if leave == "ring" else .05
+    if mood in CARTOON:
+        return _cartoon(mood, sec, marks, leave, said, speech, number, home)
     s = Score(sec + tail, (name, number))
     edges = [(0., mood)] + marks + [(sec, None)]
     now, full, last_tune = mood, 0 if len(marks) or sec > 24 else 1, 1 if "second" in said else 0
@@ -345,10 +405,75 @@ def compose(name, sec, hits=(), leave="ring", how="", speech=(), number=0):
         if arrives and final:
             _last_chord(s, MOODS[now], now, b, said, full)
         full = min(2, full + 1)
-    y = s.out
+    return _leave(s.out, mood, said, sec, leave, tail)
+
+
+def _radio(y):
+    """Out of a small loudspeaker."""
+    y = np.repeat(band(np.tanh(1.6 * y.mean(1) / (np.abs(y).max() + 1e-9)), 380, 3000, 2)[:, None], 2, 1)
+    return echo(y, .5, .35, 2200)[:len(y)]
+
+
+def _recorded(home, name, sec, leave, said, speech):
+    """What somebody has played, as loud as the file is. Under a voice the players of the tune hold their breath, if there is a version without them."""
+    from . import sound
+    y, low = sound.own(home, f"music/{name}.wav"), sound.own(home, f"music/{name}-under.wav") if own(home, f"{name}-under") else None
+    t = np.arange(len(y)) / RATE
+    if low is not None and len(speech):
+        up = np.ones(len(y))
+        for a, b in speech:
+            up = np.minimum(up, 1 - np.clip((t - a + .35) / .35, 0, 1) * np.clip((b + .5 - t) / .5, 0, 1))
+        low = np.pad(low[:len(y)], ((0, max(0, len(y) - len(low))), (0, 0)))
+        y = y * up[:, None] + low * (1 - up[:, None])
+    if leave == "fade":
+        y = y * np.clip((sec - t) / min(3., sec / 3), 0, 1)[:, None] ** 1.5
+    elif leave == "stop":
+        y = y * np.clip((sec + .24 - t) / .12, 0, 1)[:, None]
+    return (_radio(y) if "radio" in said else y).astype(F)
+
+
+def _cartoon(mood, sec, marks, leave, said, speech, number, home):
+    """A piece for the orchestra of cartoon.py. It ends with a blow ON the end: "ring": the hall answers; "stop": it is short and dry; "fade": it was quiet long before."""
+    from . import cartoon
+    m, thin = cartoon.MOODS[mood], "thin" in said or "alone" in said
+    beat = m["beat"] * (1.16 if "slow" in said else .87 if "quick" in said else 1)
+    y = _kept(home, cartoon, (mood, sec, marks, speech, beat, number), "under" if thin else "full")
+    n, t = size(sec), np.arange(len(y)) / RATE
+    y = y * db(-lufs(energy(y[:n], n)) - 20 if thin else -m["level"])      # -20 LUFS where nobody speaks
+    if leave == "fade":
+        y = y * np.clip((sec - t) / min(3., sec / 3), 0, 1)[:, None] ** 1.5
+    elif leave == "stop":
+        y = y * np.clip((sec + .24 - t) / .12, 0, 1)[:, None]
+    y = _radio(y) if "radio" in said else y
+    return (y * min(1., .9 / np.abs(y).max())).astype(F)
+
+
+def _kept(home, cartoon, order, which):
+    """An orchestra takes its time (half a second for each second of music), and the film machine asks for the same piece at every print: what was played once lies in FILM/out/music. At most 60 pieces."""
+    place = Path(home or "/nowhere") / "out"
+    if not place.is_dir():
+        return cartoon.compose(order[0], order[1], order[2], order[3], home, order[4], order[5])[which]
+    code = "".join(Path(cartoon.__file__).with_name(f).read_text(encoding="utf-8") for f in ("cartoon.py", "orchestra.py"))
+    key = hashlib.sha1(repr((order, which, cartoon.theme_of(home), code)).encode()).hexdigest()[:20]
+    file = place / "music" / f"{key}.npy"
+    if file.exists():
+        os.utime(file)
+        return np.load(file).astype(F) / 32767
+    y = cartoon.compose(order[0], order[1], order[2], order[3], home, order[4], order[5])[which]
+    file.parent.mkdir(exist_ok=True)
+    half = file.with_suffix(f".{os.getpid()}.half")            # two prints at once: the file is there when it is whole
+    with open(half, "wb") as f:
+        np.save(f, np.round(np.clip(y, -1, 1) * 32767).astype("<i2"))
+    os.replace(half, file)
+    for old in sorted(file.parent.glob("*.npy"), key=lambda f: f.stat().st_mtime)[:-60]:
+        old.unlink(missing_ok=True)
+    return y
+
+
+def _leave(y, mood, said, sec, leave, tail):
+    """The room, how the piece ends, and its loudness."""
     if "radio" in said:
-        y = np.repeat(band(np.tanh(1.6 * y.mean(1) / (np.abs(y).max() + 1e-9)), 380, 3000, 2)[:, None], 2, 1)
-        y = echo(y, .5, .35, 2200)[:len(y)]
+        y = _radio(y)
     else:
         y = echo(y, dict(tense=2.4, wonder=2.6, sad=2., chase=1.1, comic=.9).get(mood, 1.6), dict(wonder=.34, tense=.32, sad=.28, chase=.14, comic=.12).get(mood, .2), 3800)[:len(y)]
     y = band(y, 38, 0) if len(y) < 60 * RATE else y

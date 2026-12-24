@@ -12,6 +12,7 @@ MORE = {("top", "sleeve"): ["long", "short", "none"], ("top", "neck"): ["round",
 HOLDS = "cup glass phone folder book tray".split()
 FIELDS = "body skin eyes hair top bottom shoes belt coat tie beard glasses hat face sock watch holds apron legs drawn".split()
 FREE = ("name", "note", "voice", "about")                      # may stand there, nobody draws them
+OWN = ("by", "body", "state", "rubber")                        # somebody whom a file of the film draws has only these
 
 
 def _near(word, known):
@@ -22,6 +23,12 @@ def wrong(look, name="this person"):
     """[sentence, ...]: every word of the file that the wardrobe does not know."""
     if not isinstance(look, dict): return [f"{name}: the file must be {{...}} with {', '.join(FIELDS)}"]
     out = []
+    if "by" in look:                                           # a file of the film draws this person (scripts/toon/Toon.md): the wardrobe is not asked
+        for k in sorted(set(look) - set(OWN) - set(FREE)): out.append(f"{name}: {k!r} is a word of the wardrobe, but people/{look['by']}.py draws this person. Say it with \"state\", if that file knows it. There are: {', '.join(OWN)}, {', '.join(FREE)}")
+        if not isinstance(look["by"], str): out.append(f"{name}, by: the name of a file in people/, without .py")
+        if (v := look.get("rubber", 0)) is None or isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 1: out.append(f"{name}, rubber: {v!r} is no number from 0 (off) to 1 (a body of rubber)")
+        if not isinstance(look.get("state", {}), dict): out.append(f"{name}, state: {{word: value}}, the words of people/{look['by']}.py")
+        return out
     for k in sorted(set(look) - set(FIELDS) - set(FREE)): out.append(f"{name}: nobody knows a field {k!r}.{_near(k, FIELDS)} There are: {', '.join(FIELDS)}")
     for (field, word), known in MORE.items():
         q = look.get(field)

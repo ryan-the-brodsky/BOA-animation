@@ -18,11 +18,13 @@ What the canvas knows beyond skia:
     c.grip(x, y)                   where a hand holds this thing, or where this person's hand holds something
     c.zoom                         points of the picture for one unit of the drawing. For lines that stay equally thin: 3 / c.zoom ** .6
 """
+import ast
 import importlib.util
 import json
 import math
 import sys
 from contextlib import contextmanager
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -213,7 +215,7 @@ class Canvas:
         self.ops[-1].path.transform(m)
 
     def __getattr__(self, name):
-        raise AttributeError(name if name.startswith("_") else f"this canvas does not know {name}(). Draw with drawPath, drawCircle, drawOval, drawRect, "
+        raise AttributeError(name if name.startswith("_") else f"this canvas does not know {name}(). Move it with translate, scale, rotate, concat. Draw with drawPath, drawCircle, drawOval, drawRect, "
                              "drawRoundRect, drawLine, drawImage, drawString; cut with clipPath, clipRect; saveLayer for see-through groups")
 
 
@@ -380,9 +382,9 @@ def sheet_for(box, room, k):
     return x0, y0, math.ceil(b.right() * k) - x0, math.ceil(b.bottom() * k) - y0
 
 
-def plate(ops, matrix, room, k):
-    """The steps of a drawing as a plate. matrix: from the drawing to the frame. room: the part of the frame that is needed."""
-    box = extent(ops)
+def plate(ops, matrix, room, k, box=None):
+    """The steps of a drawing as a plate. matrix: from the drawing to the frame. room: the part of the frame that is needed. box: how large it is, if one of the steps cannot say it (a head that acts)."""
+    box = extent(ops) if box is None else box
     s = sheet_for(matrix.mapRect(box), room, k) if box is not None else None
     if s is None:
         return None
@@ -395,9 +397,9 @@ def plate(ops, matrix, room, k):
     return Plate(f.makeImageSnapshot(), s[0] / k, s[1] / k, k)
 
 
-def visible(ops, parts, matrix, room, k):
-    """Of a whole drawing only what one sees of these parts: everything that is painted over them later takes its piece away."""
-    box = extent(ops)
+def visible(ops, parts, matrix, room, k, box=None):
+    """Of a whole drawing only what one sees of these parts: everything that is painted over them later takes its piece away. box: as for plate."""
+    box = extent(ops) if box is None else box
     s = sheet_for(matrix.mapRect(box), room, k) if box is not None else None
     if s is None:
         return None
@@ -477,7 +479,12 @@ def over_the_hand(ops, arms, matrix, room, k):
     while deep > 0 and last + 1 < len(ops):
         last += 1
         deep += {"layer": 1, "end": -1}.get(getattr(ops[last], "kind", None), 0)
-    return plate(ops[last + 1:], matrix, room, k)
+    ops, box = ops[last + 1:], None
+    if any(map(callable, ops)):                                # a head that acts: it may be anywhere in the room
+        back = sk.Matrix()
+        matrix.invert(back)
+        box = back.mapRect(room)
+    return plate(ops, matrix, room, k, box)
 
 
 # -------------------------------------------------------------------- files
@@ -511,19 +518,52 @@ def find(home, kind, name):
     return next((f for f in (Path(home) / kind / f"{name}.py", Path(home) / kind / f"{name}.png") if f.exists()), None)
 
 
+@lru_cache(maxsize=512)
+def _names(f, changed):
+    """What a file imports: [(how many folders up, or 0, [parts of the name]), ...]."""
+    out = []
+    for q in ast.walk(ast.parse(Path(f).read_text(encoding="utf-8"))):
+        if isinstance(q, ast.Import):
+            out += [(0, n.name.split(".")) for n in q.names]
+        elif isinstance(q, ast.ImportFrom):
+            base = q.module.split(".") if q.module else []
+            out += [(q.level, base)] * bool(base) + [(q.level, [*base, n.name]) for n in q.names]
+    return out
+
+
+def _imported(home, f):
+    """The files that a file of the film imports out of packages ("from toon import hands"): in the film, beside the file itself, or in the scripts of the skill. Not what is installed on the computer."""
+    real, out = f.resolve(), []
+    roots = [Path(home), real.parents[1], Path(__file__).resolve().parents[1]]
+    for up, parts in _names(str(f), f.stat().st_mtime_ns):
+        if up:                                                 # "from . import pen": beside this file, or in a folder of the same name that belongs to the same package
+            own = real.parents[up - 1]
+            where = [own, *(r / own.name for r in roots)]
+        else:
+            where = roots
+            if len(parts) < 2 and not any((r / parts[0] / "__init__.py").exists() for r in where):      # single files are found by files_of
+                continue
+        out += [p for p in (next((p for w in where for p in (w.joinpath(*parts).with_suffix(".py"), w.joinpath(*parts) / "__init__.py") if p.exists()), None),) if p]
+    return out
+
+
+@lru_cache(4096)
+def _needs(home, f, changed):
+    """The files that this one needs at first hand. Looked up once for each saved version of it: for a long film the disk was asked 400 000 times."""
+    if f.suffix == ".py":
+        words = f.read_text(encoding="utf-8").replace(",", " ").split()
+        return [p for p in Path(home).glob("*.py") if p.stem in words] + _imported(home, f)
+    return [p for p in f.parent.glob(f.stem.split(".")[0] + ".*") if p.suffix in (".png", ".webp", ".json")]
+
+
 def files_of(home, file):
     """The file, and every file of the film that it needs. A drawing has changed when one of these has changed."""
-    out, todo = [], [Path(file)]
+    out, todo = set(), [Path(file)]
     while todo:
         f = todo.pop()
-        if f in out:
-            continue
-        out.append(f)
-        if f.suffix == ".py":
-            words = f.read_text(encoding="utf-8").replace(",", " ").split()
-            todo += [p for p in Path(home).glob("*.py") if p.stem in words]
-        else:
-            todo += [p for p in f.parent.glob(f.stem.split(".")[0] + ".*") if p.suffix in (".png", ".webp", ".json")]
+        if f not in out:
+            out.add(f)
+            todo += _needs(home, f, f.stat().st_mtime_ns)
     return sorted(out)
 
 
@@ -565,6 +605,9 @@ class Drawing:
             h = self.places["head"]
             self.head = float((h["chin"] - h["crown"]) @ h["down"])
             self.middle = h["crown"] + h["down"] * self.head / 2
+
+    bare = property(lambda self: self.ops)                     # what the film machine keeps of a person, and the box its light goes by. night/by.py has its own
+    about = property(lambda self: self.box)
 
     def _from_picture(self, c, state):
         side = self.file.with_suffix(".json")

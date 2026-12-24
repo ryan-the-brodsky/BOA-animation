@@ -15,7 +15,7 @@ BUSY = .6, 2.5                 # GUESS: a listener whose body moves for more tha
 
 def _whose(q):
     """The station that can repair a finding (weight, kind, picture, words)."""
-    return "sound" if "how it sounds" in q[3] else BACK.get(q[1], "plan")
+    return "sound" if "how it sounds" in q[3] else "plan" if q[1] == "missing" and q[3].startswith(("the clip on", "the effect ")) else BACK.get(q[1], "plan")      # both stand in the storyboard
 
 
 def _result(M, gate, key, found, pictures):

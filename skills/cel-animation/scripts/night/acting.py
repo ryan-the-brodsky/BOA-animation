@@ -10,7 +10,7 @@ from .face import CHANGES, MOUTHS, mix, numbers
 
 # letters to mouths. Not a phonetic truth, but the eye asks for three things only: shut lips on m b p, a round mouth on o and u, an open one on loud vowels
 LETTERS = [("sh|ch|s|z|c|x|j", "teeth", 1.), ("ph|f|v", "fv", 1.), ("m|b|p", "seal", 1.), ("th|l", "tongue", 1.), ("oo|ou|ow|qu|u|w", "purse", 1.4), ("oa|o", "round", 1.6),
-           ("ee|ea|y", "teeth", 1.4), ("ai|ay|au|a", "wide", 1.7), ("i", "open", 1.4), ("e", "small", 1.2), ("[a-z]", "small", .8), (r"[.!?;:]", "rest", 2.6), (",", "rest", 1.6), (r"\s+", None, .3)]
+           ("ee|ea|y", "teeth", 1.4), ("ai|ay|au|a|\x01", "wide", 1.7), ("i", "open", 1.4), ("e", "small", 1.2), ("[a-z]", "small", .8), (r"[.!?;:]", "rest", 2.6), (",", "rest", 1.6), (r"\s+", None, .3)]
 FIRST = "seal shout yell wide open round fv purse teeth small tongue rest".split()      # when two sounds fall into one drawing, the one named first is drawn
 CRY = {-6: -2., -4: -3.5, -2: -4., 0: 4., 2: 6., 4: 5., 6: 3.5, 8: 2., 10: 1.}      # degrees the head goes back before a shout, and forward with it
 SHOUT = dict(round="shout", wide="yell", open="yell", small="open")      # what a mouth becomes in a word that is shouted
@@ -27,11 +27,9 @@ def shouted(text):
     return out
 
 
-def mouths(text, stretches, loud, n, lead=1):
-    """One mouth for every frame of a line. stretches: the parts of the line in which there is a voice, as frames. loud(f): 0 ... 1. Back: {frame: (mouth, strength)}."""
-    parts = []
-    rest = text.lower().strip()
-    cries = shouted(text.strip())
+def sounds(text, cries):
+    """The mouths of a text, one after the other, and how long each of them lasts beside the others. A pause at the end does not count."""
+    parts, rest = [], re.sub(r"\b([^\W\daeiouy]{1,3})y(?=[^\W\daeiouy]?e?\b)", "\\1\x01", text.lower())      # my, by, why, type: this y is a wide one, not the ee of "every"
     while rest:
         for letters, mouth, long in LETTERS:
             m = re.match(letters, rest)
@@ -43,6 +41,35 @@ def mouths(text, stretches, loud, n, lead=1):
             rest = rest[1:]                                    # quotation marks and the like
     while parts and parts[-1][0] in ("rest", None):
         parts.pop()
+    return parts
+
+
+def mouths(text, stretches, loud, n, lead=1, words=None):
+    """One mouth for every frame of a line. stretches: the parts of the line in which there is a voice, as frames. loud(f): 0 ... 1. Back: {frame: (mouth, strength)}.
+    words: [(word, first frame, last frame), ...] of a recorded line, if somebody has measured them. Then every word has its own time, and with the last one the mouth is still."""
+    found = {}
+
+    def say(mouth, a, b):
+        for i, slot in enumerate(range(int(a) // 2 * 2, max(int(np.ceil(b)), int(a) + 1), 2)):
+            if mouth and 0 <= slot < n and (slot not in found or FIRST.index(mouth) < FIRST.index(found[slot][0])):
+                k = 1. if mouth in ("seal", "rest", "teeth", "fv") else .85 + .2 * loud(slot + lead) if mouth in ("shout", "yell") else .55 + .5 * loud(slot + lead)
+                if i > 1 and mouth not in ("seal", "rest"):    # a long sound is not one frozen mouth: it closes a little with every drawing
+                    k *= max(.3, .87 ** (i - 1))
+                found[slot] = mouth, round(min(k, 1.05), 2)
+    if words:
+        whole, cries, i = text.strip().lower(), shouted(text.strip()), 0
+        for j, (word, a, b) in enumerate(words):
+            c = whole.find(word.lower(), i)                    # the line says what is shouted. A list from a transcript may have small letters only
+            i = c + len(word) if c >= 0 else i
+            parts, at = sounds(word, cries[c:i] if c >= 0 else shouted(word)), a - lead
+            for mouth, long in parts:
+                z = at + (b - a) * long / sum(k for _, k in parts)
+                say(mouth, at, z)
+                at = z
+            if j + 1 < len(words) and words[j + 1][1] - b >= 2:      # a pause: the mouth closes. After a quarter of a second it is the face of this moment again
+                say("rest", b - lead, min(words[j + 1][1], b + 6) - lead)
+        return {f: m for f, m in found.items() if f < words[-1][2] - lead}
+    parts = sounds(text.strip(), shouted(text.strip()))
     total, room = sum(k for _, k in parts), sum(b - a for a, b in stretches)
     if not parts or room <= 0:
         return {}
@@ -54,16 +81,10 @@ def mouths(text, stretches, loud, n, lead=1):
                 return a + x
             x -= b - a
         return stretches[-1][1]
-    at, found = 0., {}
+    at = 0.
     for mouth, long in parts:
-        a, b = when(at) - lead, when(at + long) - lead
+        say(mouth, when(at) - lead, when(at + long) - lead)
         at += long
-        for i, slot in enumerate(range(int(a) // 2 * 2, max(int(np.ceil(b)), int(a) + 1), 2)):
-            if mouth and 0 <= slot < n and (slot not in found or FIRST.index(mouth) < FIRST.index(found[slot][0])):
-                k = 1. if mouth in ("seal", "rest", "teeth", "fv") else .85 + .2 * loud(slot + lead) if mouth in ("shout", "yell") else .55 + .5 * loud(slot + lead)
-                if i > 1 and mouth not in ("seal", "rest"):    # a long sound is not one frozen mouth: it closes a little with every drawing
-                    k *= max(.3, .87 ** (i - 1))
-                found[slot] = mouth, round(min(k, 1.05), 2)
     return found
 
 
@@ -99,13 +120,14 @@ def play(row, n, face, talk, seed, hears=None):
     """The faces of one person in one shot. row: the person's line in the table. talk: {frame: (mouth, strength)}.
     Back: for every second frame (face in numbers, own states of the drawing)."""
     words, own = split({**row.get("state", {}), **row.get("face", {})})
-    steps = [(-9, dict(words), dict(own))]
+    steps, brought = [(-9, dict(words), dict(own))], []
     for when, change in sorted(((hears if q[0] == "hears" else q[0], q[1]) for q in row.get("changes", ()) if q[0] != "hears" or hears is not None), key=lambda q: q[0]):
         a, b = split(change)
         if "listen" in a:                                      # a new way to listen replaces what brows, lids and corners did before
             words = {k: v for k, v in words.items() if k not in ("brow", "lids", "squint", "smile")}
         words, own = {**words, **a}, {**own, **b}
         steps.append((int(when), dict(words), dict(own)))
+        brought += [int(when)] * ("mouth" in a)
     faces = [numbers(w, face) for _, w, _ in steps]
     told = row.get("blinks", True)
     if told is True:
@@ -123,7 +145,9 @@ def play(row, n, face, talk, seed, hears=None):
                 now = {**now, "lids": max(now["lids"], .55)}
         if f in talk:
             m, k = talk[f]
-            now = {**now, "mouth": {**mix(MOUTHS["rest"], MOUTHS[m], k), "blunt": MOUTHS[m]["blunt"], "full": MOUTHS[m]["full"]}}
+            since = max((w for w in brought if w <= f), default=n)      # a mouth that a face brings in a pause of the line is wanted: teeth, a breath. The rest of the pause does not take it away
+            if m != "rest" or since > f or any(talk.get(g, ("rest",))[0] != "rest" for g in range(since // 2 * 2, f, 2)):
+                now = {**now, "mouth": {**mix(MOUTHS["rest"], MOUTHS[m], k), "blunt": MOUTHS[m]["blunt"], "full": MOUTHS[m]["full"]}}
         if f in shut:
             now = {**now, "lids": max(now["lids"], shut[f])}
         if f in beat:

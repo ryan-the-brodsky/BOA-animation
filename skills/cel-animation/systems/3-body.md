@@ -2,7 +2,7 @@
 
 **Guarantees:** true proportions, whole arms, real hands, one outline, the same person in every drawing. **Form:** one file for each person, and poses by aims. **Program:** the stage refuses joints that cannot do it; `chart.py` prints what is too far; the hand form finds wrong hands.
 
-Bodies are never drawn from memory. A 3D figure with fixed bones is posed, dressed and then drawn.
+Bodies are never drawn from memory. A 3D figure with fixed bones is posed, dressed and then drawn. **A painted cartoon:** your own code draws it on the same bones (`"by"`). First read `scripts/toon/Toon.md`, then here "A pose".
 
 ## A person: `cast/ann.json`
 
@@ -31,23 +31,23 @@ Choose one or two face words that differ from everybody else in the film.
 
 **Not yet seen in a whole walk:** coat, skirt, dress. Try it first.
 
-Colours are one value; the shade is made from it. **Make a sheet first:** `chart.py new pose ann-sheet ann FILM`, then `chart.py make` and `chart.py large` (person, head, both hands). Look, repair, and get the client's yes before a shot is drawn. Two people of one film differ in height, outline and main colour, so that one knows them as black shapes.
+Colours are one value; the shade is made from it. **Make a sheet first:** `chart.py new pose ann-sheet ann FILM`, then `chart.py make` and `chart.py large`. Look, repair, and get the client's yes before a shot is drawn. Two people of one film differ in height, outline and main colour, so that one knows them as black shapes.
 
 ![Six people made from cast files](pictures/3-six-people.jpg)
 
 ## Drawn, not traced
 
-A 3D model lies under every person, and nobody may see it. Arms like tubes, cloth like a skin, thin slivers of shade and folds that start nowhere give it away. So the stage draws an arm with its muscle and a corner at the elbow, sleeves that hang, a third of the person in a few large pieces of shade, folds from where cloth pulls. How strongly: `"drawn"` in the person file, from 0 (the bare model) to 1 (usual). `chart.py large` measures it and warns: LOOKS TRACED.
+A 3D model lies under every person, and nobody may see it. Arms like tubes, cloth like a skin, thin slivers of shade and folds that start nowhere give it away. So the stage draws an arm with its muscle and a corner at the elbow, sleeves that hang, a third of the person in a few large pieces of shade, folds from where cloth pulls. `"drawn"` in the person file says how strongly, 0 (bare model) to 1 (usual). `chart.py large` warns: LOOKS TRACED.
 
-![Three people, each twice: the bare model with a line round it, and drawn](pictures/3-drawn-not-traced.jpg)
+![Three people: the bare model with a line round it, and drawn](pictures/3-drawn-not-traced.jpg)
 
 ## A pose
 
 A held pose in a shot is a chart of its own (`chart.py new pose ben-waits ben FILM`). `"seen": {"looks": -50}`: to which side of the screen the person looks, minus is left.
 
-**Rest must look like rest.** Take a pose from the shelf by its name and change what you need: `{"pose": "sits, one hand on the seat", "head": {"turn": 26}}`. There are: sits, hands on the thighs; sits, one hand on the seat; sits, hands between the knees; sits, leans back; stands, weight on one leg; stands, one hand on the hip; stands, hands folded in front. Both hands should be seen, the arms not parallel.
+**Rest must look like rest.** Take a pose from the shelf by its name and change what you need: `{"pose": "sits, one hand on the seat", "head": {"turn": 26}}`. Seven are for everybody. Four, in thought or with the chin on a hand, are for heads as large as `scripts/toon/rig.py` draws them. `python scripts/stage/stage.py names` lists all of them. Both hands should be seen, the arms not parallel.
 
-![People at rest, all from the shelf](pictures/3-rests.jpg)
+![Rest, from the shelf](pictures/3-rests.jpg)
 
 Say what the body DOES, not its angles: this hand lies there, the eyes look there, the weight is on that leg.
 
@@ -56,7 +56,7 @@ Say what the body DOES, not its angles: this hand lies there, the eyes look ther
  "left hand": {"to": "left knee", "off": [0, 0.1, 0.02]}, "right arm": {"front": 4, "out": 8, "bend": 18}}
 ```
 
-`pose` is one of: stand, contrapposto, walk, sit, kneel, crouch, all fours, lie on the back, lie on the side, lean back, lean side. Hands: relaxed, flat, spread, fist, point, pinch, cup, claw, or `hold` with a diameter. All words: `scripts/stage/Stage.md`; `python scripts/stage/stage.py names` lists them. Left and right are always the person's own.
+`pose` is one of: stand, contrapposto, walk, sit, kneel, crouch, all fours, lie on the back, lie on the side, lean back, lean side. Hands: relaxed, flat, spread, fist, point, pinch, cup, claw, or `hold` with a diameter. All words: `scripts/stage/Stage.md`, or `stage.py names`. Left and right are always the person's own.
 
 - The whole person makes a gesture. The trunk helps, one shoulder is higher, the weight is on one leg.
 - A hand does not reach? Then the person leans, steps or sits nearer. Bones never stretch.

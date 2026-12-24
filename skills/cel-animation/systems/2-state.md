@@ -22,14 +22,14 @@ These faults lie between two shots. Each picture is right, so nobody who looks a
 - **Every change** says from what to what, on which picture of the scene, and because of what. A cause is something the viewer sees or hears.
 - `meanwhile`: what happened between two scenes, if somebody begins differently from how the last scene ended.
 
-**What breaks stays broken.** A window is smashed, and four shots later it is whole again. Nobody names it, because every picture is good by itself. So everything that breaks, vanishes, is moved, gets wet, torn, dirty, burnt, or bleeds gets a mark, with the number of the shot from which on it holds:
+**What breaks stays broken.** A window is smashed, and four shots later it is whole again. Everything that breaks, vanishes, is moved, gets wet, torn, dirty, burnt, or bleeds gets a mark, with the shot from which it holds:
 
 ```json
 "marks": [{"what": "window", "is": "broken", "from": 5, "because": "the ball"},
           {"what": "ann", "is": "bleeding", "how": "lip", "from": 7, "because": "she falls"}]
 ```
 
-It holds in every later shot of this place, on a person everywhere, also in the next scenes, until a mark says `"is": "whole"`, with the reason. `board.py check` prints what each shot must show, and names one that shows the old drawing, the old painting, or a thing that is gone. What it cannot know it asks. Then **`board.py marks FILM`**: all shots of one place side by side, the marks under each. Look, and give them to a stranger with one question: "What is whole again that was broken, or back again that was gone?"
+It holds in every later shot of this place, on a person everywhere, also in the next scenes, until a mark says `"is": "whole"`. A scene that goes back in time says `"before": "1-ball"` in `states`. `board.py check` prints what each shot must show, and names one that shows the old drawing or painting, or a thing that is gone. What it cannot know it asks. Then **`board.py marks FILM`**: all shots of one place side by side, the marks under each. Give them to a stranger with one question: "What is whole again that was broken, or back again that was gone?"
 
 ![Both sides of a cut, and what has changed since](pictures/2-both-sides-of-a-cut.jpg)
 
@@ -44,7 +44,7 @@ It holds in every later shot of this place, on a person everywhere, also in the 
 | What broke is still broken, what is gone does not come back | `board.py check`, `marks` |
 | One thing is not in two people's hands | `board.py check` |
 | Everybody in a picture has a state | `board.py check` |
-| Somebody is there who was not in the last picture of the whole place, or something changed while nobody saw it | `board.py check` |
+| Somebody is there who was not in the last picture of the whole place; something changed while nobody saw it; a word in somebody's `state` (hat, badge) jumps at a cut | `board.py check` |
 | The next scene begins as the last one ended, or `meanwhile` says why | `board.py film` |
 | Posture in the ledger = height of the hips in the drawing | `board.py film` |
 | A person or thing is gone, or stands somewhere else, after a cut | `night.py check`: `gone`, `jumps` |

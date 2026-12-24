@@ -135,6 +135,17 @@ def about(f, flip=True):
 CUTS = [0, 40, 88, 130, 168]                                   # four shots
 
 
+def wall(f, soft=()):
+    """A wall full of fine lines, and somebody who waves before its right half. In the pictures `soft` the left half is out of focus, as when a finished picture of a layer is enlarged."""
+    a = ROOMS[1].copy()
+    for y in range(6, H, 9):
+        cv2.line(a, (0, y), (W, y + 5), (30, 24, 26), 1, cv2.LINE_AA)
+    if f in soft:
+        a[:, :300] = cv2.GaussianBlur(a, (0, 0), .8)[:, :300]
+    person(a, 470, arm=.9 * np.sin(f // 2 / 3))
+    return a
+
+
 def film(f, fault=None, still=False, numbered=True):
     """Frame f of the test film: a person walks, waves on twos, a disc crosses, the camera slides in shot 3."""
     k = max(i for i, c in enumerate(CUTS[:-1]) if c <= f)
@@ -226,6 +237,8 @@ def main(d):
                 twos=lambda: movie(d / "twos.mp4", (on_twos(f) for f in range(60))),
                 tremble=lambda: movie(d / "tremble.mp4", (film(40 + f % 48, "tremble") for f in range(72))),
                 calm=lambda: movie(d / "calm.mp4", (film(40 + f % 48, "calm lines") for f in range(72))),
+                blinks=lambda: movie(d / "blinks.mp4", (wall(f, (20, 21, 44, 45, 46, 47)) for f in range(72))),
+                pull=lambda: movie(d / "pull.mp4", (wall(f, range(30, 72)) for f in range(72))),
                 strobe=lambda: movie(d / "strobe.mp4", (film(f, "strobe") for f in F)),
                 flashes=lambda: movie(d / "flashes.mp4", (film(f, "flashes") for f in F)),
                 frozen=lambda: movie(d / "frozen.mp4", (film(f if f < 50 else 50 if f < 110 else f - 60, numbered=False) for f in range(n + 60))),
@@ -285,6 +298,18 @@ def main(d):
     check("drawings: shows only the changed stretch, with half a second after it", c == 0 and re.search(r"1[5-9] drawings in 38 frames", s), s)
     c, s = ask("changed", clean, d / "lost.mp4", d / "ch2.csv", d / "ch2.jpg")
     check("changed: says when the versions are not equally long", c == 1 and "168 pictures, the new one 167" in s, s)
+
+    # one shot after a repair
+    speck = lambda f: cv2.circle(table(f), (300, 100), 4, (30, 30, 240), -1) if 20 <= f < 23 else table(f)
+    movie(d / "before.mp4", (table(f) for f in range(48))), movie(d / "after.mp4", (speck(f) for f in range(48)))
+    c, s = ask("changed", d / "before.mp4", d / "after.mp4", d / "near.csv", d / "near.jpg", "near=yes")
+    r = [{q: int(v) for q, v in x.items()} for x in csv.DictReader(open(d / "near.csv"))]; im = cv2.imread(str(d / "near.jpg"))
+    check("changed near=yes: finds a dot of eight pixels on three pictures, and where", c == 1 and "3 of 48 pictures differ: 20-22" in s and all(abs(q["left"] - 296) < 5 and abs(q["top"] - 96) < 5 and q["width"] < 16 for q in r), s)
+    check("changed near=yes: cuts it out, large, each drawing once", im is not None and im.shape[1] == 2 * 464, im is not None and im.shape)
+    c, s = ask("changed", d / "before.mp4", d / "before.mp4", d / "near.csv", d / "near.jpg", "near=yes")
+    check("changed near=yes: content with the same shot, and the old sheet is gone", c == 0 and "all look the same" in s and not (d / "near.jpg").exists(), s)
+    c, s = ask("changed", d / "before.mp4", d / "after.mp4", d / "ch1.csv", d / "near.jpg", "near=yes")
+    check("changed near=yes: does not write over a list of another kind", c == 2 and "not overwritten" in s, s)
 
     # cuts
     c, s = ask("shots", clean, d / "shots.csv")
@@ -381,6 +406,22 @@ def main(d):
     c, s = ask("flicker", d / "flashes.mp4")
     check("flicker: finds more than three flashes a second", c == 1 and "UNSAFE" in s, s)
 
+    # soft for a moment
+    c, s = ask("focus", d / "blinks.mp4", d / "focus.csv", d / "focus.jpg")
+    r = list(csv.DictReader(open(d / "focus.csv")))
+    check("focus: finds the half of a wall that turns soft twice, its pictures and the place", c == 1 and [[q[k] for k in ("softer_or_sharper", "first", "last")] for q in r] == [["softer", "20", "21"], ["softer", "44", "47"]]
+          and int(r[0]["x"]) == 0 and 240 <= int(r[0]["width"]) <= 320 and int(r[0]["height"]) > 300 and (d / "focus.jpg").exists(), s)
+    c, s = ask("flicker", d / "blinks.mp4")
+    check("flicker: does not see it, which is why there is a command of its own", c == 0, s)
+    c, s = ask("focus", d / "blinks.mp4", d / "focus.csv", d / "focus.jpg", "box=340,0,300,360")
+    check("focus box=: content with the other half, and the old sheet is gone", c == 0 and "only inside the box" in s and not (d / "focus.jpg").exists(), s)
+    c, s = ask("focus", d / "blinks.mp4", d / "focus.csv", d / "focus.jpg", "from=30", "to=60")
+    check("focus from= to=: finds the one in this part, under its own numbers", c == 1 and "1 time: frames 44-47 " in s and "counted from the start of the part" in s, s)
+    c, s = ask("focus", d / "pull.mp4", d / "focus.csv", d / "focus.jpg")
+    check("focus: content with a wall that turns soft and stays soft, which may be meant", c == 0, s)
+    c, s = ask("focus", clean, d / "focus.csv", d / "focus.jpg")
+    check("focus: content with the clean film", c == 0, s)
+
     # stillness
     c, s = ask("holds", clean)
     check("holds: content when something always moves", c == 0, s)
@@ -439,6 +480,30 @@ def main(d):
     check("blind: refuses a folder name that gives something away", c == 2, s)
     c, s = ask("blind", clean, d / "set-2", 5, f"key={d / 'set-2/key.csv'}")
     check("blind: refuses to put the key next to the pictures", c == 2, s)
+    # the film for somebody who has never seen it
+    (d / "said.csv").write_text("first,stop,text\n0,6,Hello\n20,28,again\n40,43,Zoë\n")
+    (d / "mine.txt").write_text("1. Who is that?\n\n- Where do they go?\n")
+    c, s = ask("first", d / "films/picnic.mp4", d / "set-5", f"words={d / 'said.csv'}", "to=59", "cols=2", "rows=2", "w=320", "about=scene 3 of 7.", f"ask={d / 'mine.txt'}")
+    page, key = (d / "set-5/ask.md").read_text(), (d / "KEEP-AWAY-set-5.md").read_text()
+    names = sorted(p.name for p in (d / "set-5").iterdir())
+    check("first: two pictures a second on pages, one page of questions, the key outside", c == 0 and names == ["ask.md", "page-1.jpg", "page-2.jpg"] and all(str(d.resolve() / "set-5" / x) in page for x in names[1:]), s + str(names))
+    check("first: your own questions stand between the story and the four that are always asked", [x[:12] for x in re.findall(r"^\d\. (.*)$", page, re.M)] == ["What happens", "Who is that?", "Where do the", "Every moment", "The best mom", "Stretches wh", "Anything tha"] and "It is scene 3 of 7. Read" in page, page)
+    check("first: the key says which picture is what, and has to be filled in before", "| 1 to 4 | 0 to 36 | 0:00.0 | page-1.jpg |" in key and "| 5 to 5 | 48 to 48 | 0:02.0 | page-2.jpg |" in key and "before you read an answer" in key, key)
+    sheet = cv2.imread(str(d / "set-5/page-1.jpg")).astype(int)
+    cell = lambda i: sheet[(i // 2) * 214:(i // 2) * 214 + 210, (i % 2) * 324:(i % 2) * 324 + 320]
+    lit = [int((cell(i)[180:, 98:].max(2) > 150).sum()) for i in range(4)]                    # letters in the strip below the picture
+    check("first: a word stands once, under the picture on which it begins", lit[0] > 40 and lit[1] > 40 and lit[2] == 0 and lit[3] > 30, lit)
+    check("first: the pictures are the right ones", [read_number(np.uint8(cell(i)[:180])) for i in range(4)] == [0, 12, 24, 36], [read_number(np.uint8(cell(i)[:180])) for i in range(4)])
+    (d / "said.srt").write_text("1\n00:00:01,000 --> 00:00:02,000\n<i>One two</i>\nthree\n")
+    H = fc.heard(str(d / "said.srt"), fc.Source(clean))
+    check("first: the words of a caption are spread over it by their length", [x for *_, x in H] == ["One", "two", "three"] and abs(H[0][0] - 24) < .1 and abs(H[2][0] - (24 + 24 * 8 / 14)) < .1 and abs(H[2][1] - 48) < .1, H)
+    c, s = ask("first", clean, d / "whodunit")
+    check("first: refuses a folder name that gives something away", c == 2 and "set-1" in s, s)
+    c, s = ask("first", d / "films/picnic.mp4", d / "out/picnic/set-6", "to=30")
+    check("first: notices that the path to the folder names the film", c == 1 and "'picnic'" in s and "without any words" in s, s)
+    (d / "mine.txt").write_text("a?\nb?\nc?\nd?\ne?\n")
+    c, s = ask("first", clean, d / "set-7", f"ask={d / 'mine.txt'}")
+    check("first: more than four questions of your own tell too much", c == 2 and "At most four" in s and not (d / "set-7").exists(), s)
     # the page
     (d / "film.json").write_text(json.dumps(dict(title="Pic <nic> & more", chapters=[dict(at=0, name="One"), dict(at="f88", name="Two")], changes=[dict(at=["0:01.5", "f100"], text="A </script> hand")], unsure=["Is it clear?"])))
     (d / "c.srt").write_text("1\n00:00:01,000 --> 00:00:04,500\nHello\n")

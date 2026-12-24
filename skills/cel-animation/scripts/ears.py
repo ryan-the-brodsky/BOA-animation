@@ -29,7 +29,7 @@ def load(file):
 def syllables(text):
     """How many syllables an English sentence has, about. A number counts as the word for each digit; words in [brackets] are not spoken."""
     n = 0
-    for w in re.findall(r"[a-z']+|\d", re.sub(r"\[[^\]]*\]", " ", text.lower())):
+    for w in re.findall(r"[a-z']+|\d", re.sub(r"\[[^\]]*\]", " ", text.lower()).replace("some", "sum").replace("every", "evry")):
         k = len(re.findall(r"[aeiouy]+", w))
         if w.endswith("e") and not w.endswith(("le", "ee", "ye")) and k > 1 or re.search(r"[^aeiouytd]ed$", w) and k > 1:
             k -= 1

@@ -174,7 +174,7 @@ def main():
         write("characters/cy/body.json", {"sex": "m", "age": 40, "height": 1.86, "kg": 80})
         write("characters/bo/card.md", "# Bo | tall\nwho: a neighbour, 1.86 m\nmoves: " + "very " * 90 + "\n" + "face: x\n" * 25 + "a line without a key\n")
         write("characters/dee/card.md", "# Dee | short\nalso: Ann\nwants: rest\n")
-        write("characters/dee/body.json", {"sex": "f", "age": 30, "height": 1.6, "arm": .7})
+        write("characters/dee/body.json", {"sex": "f", "age": 30, "height": 1.6, "arm": .7, "drawn_from": 1.3})
         write("voices.csv", "who,voice,record\nZed,deep,sk-" + "a1B2" * 5 + "\n")
         cv2.imwrite(str(b / "characters/bo/good/extra.jpg"), noise)
         with open(b / "characters/ann/good/notes.csv", "a") as fh:
@@ -182,7 +182,7 @@ def main():
         (deep.parent / "people.py").write_text("PEOPLE = dict(ann=dict(sex='f', age=60, height=1.65, kg=75))\n")
         c, o = run("lint", at=deep)
         for what, w in (("a length in a card", "stands in the card"), ("a card that is too long", "at most 25"), ("a line nobody reads", "without a key"), ("a line that would be cut", "too long to be printed"), ("one name for two people", "also belongs to"),
-                        ("two equal bodies", "typed twice"), ("a length that cannot be chosen", "cannot be chosen"), ("a missing who", "does not say: who"), ("a voice without a card", "has a voice and no card"), ("something like a key", "looks like a key"),
+                        ("two equal bodies", "typed twice"), ("a length that cannot be chosen, and nothing against the proportions of a smaller person", "body.json: arm cannot be chosen"), ("a missing who", "does not say: who"), ("a voice without a card", "has a voice and no card"), ("something like a key", "looks like a key"),
                         ("a picture without a reason", "has no reason"), ("a picture that is too heavy", "KB, at most"), ("a line without its picture", "which is not there"), ("a yes from nobody known", "client, director or nobody yet"), ("bodies typed in another file, and where they differ", "height 1.65 there, 1.6 here")):
             ok("lint sees " + what, w in o, o)
         ok("lint never prints the key itself", "a1B2a1B2" not in o)

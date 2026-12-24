@@ -6,6 +6,7 @@ from functools import lru_cache
 
 import numpy as np
 
+from . import by, rubber
 from .drawing import KIT, Canvas, Drawing, Wrong
 
 
@@ -29,7 +30,7 @@ def or_stand_in(home, row):
 @lru_cache(maxsize=24)
 def _open(path, changed):
     with gzip.open(path, "rt", encoding="utf-8") as f:
-        return json.load(f)
+        return rubber.on(json.load(f), path.parent.parent, path.name.removesuffix(".json.gz"))
 
 
 def take(home, name):
@@ -53,13 +54,17 @@ def number(rows, f):
 
 
 def play_one(c, person, i, zoom=1., front=()):
-    """Draws drawing i with the pen of the kit, on a canvas of the machine or on any other."""
+    """Draws drawing i with the pen of the kit, on a canvas of the machine or on any other. Who is drawn "by" somebody else is painted by that file."""
+    if "rig" in person["drawings"][i]:
+        return by.play(c, person["drawings"][i], person["look"], front=front)
     figure().draw(c if isinstance(c, Canvas) else _Plain(c, zoom), person["drawings"][i], person["look"], front)
 
 
 def furniture(c, take, front, zoom=1.):
     """The things of a take that stand behind the people, or in front of them."""
-    figure().furniture(c if isinstance(c, Canvas) else _Plain(c, zoom), [t for t in take.get("things", ()) if t["front"] == front])
+    things = [t for t in take.get("things", ()) if t["front"] == front]
+    if things and not by.furniture(c, take, things):
+        figure().furniture(c if isinstance(c, Canvas) else _Plain(c, zoom), things)
 
 
 class _Plain:

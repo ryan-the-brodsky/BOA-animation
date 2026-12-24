@@ -12,11 +12,18 @@ SHAPES = {
     'resting': dict(f=[(10, 18, 9), (14, 20, 10), (16, 22, 11), (16, 22, 11)], fan=(3, 0, -2, -5), t=((.78, .62, .10), 6, 4, 0)),
     'flat': dict(f=[(2, 4, 3), (2, 4, 3), (3, 5, 3), (4, 6, 4)], fan=(0, 0, -1, -3), t=((.78, .62, .10), 6, 4, 0)),
     'spread': dict(f=[(-6, 8, 5), (-4, 8, 5), (-2, 9, 5), (-2, 10, 6)], fan=(13, 2, -10, -24), t=((.42, .88, .14), 2, -4, 0)),
+    'spread, first finger bent': dict(f=[(29, 22, 12), (-4, 8, 5), (-2, 9, 5), (-2, 10, 6)], fan=(11, 2, -10, -24), t=((.42, .88, .14), 2, -4, 0)),     # one finger of an open hand dips when it is touched
+    'spread, middle finger bent': dict(f=[(-6, 8, 5), (31, 22, 12), (6, 12, 6), (-2, 10, 6)], fan=(13, 2, -10, -24), t=((.42, .88, .14), 2, -4, 0)),
+    'spread, ring finger bent': dict(f=[(-6, 8, 5), (4, 12, 6), (33, 22, 12), (6, 12, 6)], fan=(13, 2, -10, -24), t=((.42, .88, .14), 2, -4, 0)),
+    'spread, little finger bent': dict(f=[(-6, 8, 5), (-4, 8, 5), (4, 12, 6), (33, 24, 12)], fan=(13, 2, -10, -22), t=((.42, .88, .14), 2, -4, 0)),
+    'spread, thumb bent': dict(f=[(-6, 8, 5), (-4, 8, 5), (-2, 9, 5), (-2, 10, 6)], fan=(13, 2, -10, -24), t=((.6, .62, .5), 12, 18, 10)),
     'fist': dict(f=[(76, 100, 58), (82, 102, 62), (86, 102, 62), (90, 98, 60)], fan=(-3, -1, 2, 6), t=((.80, .22, .56), 40, 46, 38)),
+    'thumb up': dict(f=[(78, 100, 58), (82, 102, 62), (86, 102, 62), (90, 98, 60)], fan=(-3, -1, 2, 6), t=((.18, .98, .02), 2, -4, 0)),     # a fist, the thumb stands away from it
     'point': dict(f=[(4, 6, 3), (80, 100, 60), (86, 100, 60), (88, 96, 60)], fan=(0, -1, 2, 5), t=((.80, .22, .56), 38, 44, 38)),
     'point thumb along': dict(f=[(4, 6, 3), (80, 100, 60), (86, 100, 60), (88, 96, 60)], fan=(0, -1, 2, 5), t=((.97, .16, .22), -4, 20, 30)),     # the thumb on the upper edge, up to the root of the index finger
     'pinch': dict(f=[(48, 48, 22), (40, 44, 22), (34, 40, 20), (28, 36, 18)], fan=(0, 0, -2, -6), t=((.66, .30, .69), 14, 18, 40)),
     'cup': dict(f=[(24, 34, 18), (28, 36, 18), (30, 36, 18), (30, 34, 18)], fan=(5, 1, -3, -8), t=((.62, .55, .56), 12, 14, 22)),
+    'on the chin': dict(f=[(26, 40, 20), (46, 60, 32), (52, 62, 32), (54, 58, 30)], fan=(7, 0, -1, -2), t=((.44, .86, .24), 6, 4, 6)),     # a loose fist: the first finger lies along the chin, the thumb stands off under the jaw
     'claw': dict(f=[(4, 58, 40), (4, 60, 42), (6, 60, 42), (10, 56, 40)], fan=(9, 2, -7, -16), t=((.52, .72, .46), 14, 30, 18)),
 }
 LIMITS = {'elbow': (0, 150), 'knee': (-3, 158), 'hand bent to the palm': 80, 'hand bent back': 72, 'hand bent to the thumb': 24, 'hand bent to the little finger': 38,
@@ -267,7 +274,9 @@ class Person:
             if p[0] not in ('own', 'own size'): raise SystemExit('"%s" is no place. Use (x, y, z), ("own", left, forward, up), a place on the body, or (NAME, place).' % p[0])
             q = self.at + self.R @ (np.array([p[1], -p[2], p[3] if len(p) > 3 else 0]) * (self.k if p[0] == 'own size' else 1)) + [0, 0, self.floor]
         else: q = np.array(list(p) + [self.floor] * (3 - len(p)), float)
-        if off is not None: q = q + self.R @ np.array([off[0], -off[1], off[2]], float)      # to the person's left, forward, up
+        if off is not None:                                           # to the person's left, forward, up; "own size" first: metres of a person of 1.80 m, they grow with the body
+            if isinstance(off[0], str): off = self.k * np.array(off[1:], float)
+            q = q + self.R @ np.array([off[0], -off[1], off[2]], float)
         return (q, n) if normal else q
 
     def touch(self, name):
@@ -339,7 +348,7 @@ class Person:
             else:
                 M0 = R0 if k.get('own') else self.R @ Z(s['hips'].get('turn', 0)); fr, out, turn = k.get('front', 0), k.get('out', 4) * q, k.get('turn', 6) * q
                 B = M0 @ X(-fr) @ Y(-out) @ Z(turn); d = B @ [0, 0, -1.]; fwd = B @ [0, -1., 0]; sh = B @ X(k.get('bend', 5)) @ [0, 0, -1.]; ft = k.get('foot', 0)
-                A = H + d * l['L1'] + sh * l['L2']; front = unit(cross(cross(sh, fwd), sh))
+                A = H + d * l['L1'] + sh * l['L2']; front = B @ X(k.get('bend', 5)) @ [0, -1., 0]      # the front of the shin itself. Taken from the front of the thigh it turned round at 90 degrees, and the foot with it
                 S = np.stack([unit(cross(sh, front)) * 1., -front, -sh], 1); S[:, 0] = cross(S[:, 1], S[:, 2])
                 if ft == 'tucked':
                     back = unit((sh * [1, 1, 0])); Rf = np.stack([cross(back, UP) * 1., back, UP], 1); M = Rf @ X(68); toes = Rf

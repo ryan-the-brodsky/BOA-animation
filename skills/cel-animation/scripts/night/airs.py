@@ -12,9 +12,10 @@ USUAL = dict(smoke=dict(size=11., frames=None, colour="e4e6e6", dark="c3c8cd", l
              flame=dict(size=.17, frames=None, colour="fff0b4", dark="ff9f38", line=None, slant=0., alpha=1.),
              fire=dict(size=1.7, frames=None, colour="ffe394", dark="c9482a", line=None, slant=0., alpha=1.),
              birds=dict(size=1., frames=None, colour="4a5563", dark=None, line=None, amount=5, alpha=.8),
+             iris=dict(size=1.3, frames=36, colour="0b090c", dark=None, line=None, alpha=1.),
              tick=dict(size=.5, frames=None, colour="9c3a2c", dark=None, line=None, alpha=1.),
              gust=dict(size=1., frames=None, colour="c8792f", dark="8f4a22", line=None, amount=26, slant=1., alpha=1.))
-FIELDS = {"like", "hand", "eye", "high", "shade", "deep"}
+FIELDS = {"like", "hand", "eye", "high", "shade", "deep", "out", "every"}
 SPARE = 2.5                                                    # metres on both sides of the ground of a gust: what runs in and what has run out
 
 
@@ -239,7 +240,24 @@ class Ground:
         self.d = np.clip(self.d, 1, self.last)
         self.states.append(self.now())
 
+    def blown(self, i):
+        """"out": [x, y], the threshold of a door. They come out of it one after the other, "every" so many pictures, fly over the ground of the area and lie down in it. No wind is needed for that."""
+        q, r, n = self.e.row, np.random.default_rng(self.e.seed + 5), len(self.x)
+        (x, y), (ax, ay, bx, by) = q["out"], q["area"]
+        d0 = self.near / max(y - self.eye, 1.)
+        x0 = (x - self.mid) / (self.near / d0 / self.high)
+        t = (i / 12 - np.arange(n) * q.get("every", 7) / 24) / r.uniform(1.3, 2., n)
+        u = np.clip(t, 0, 1)
+        go, over = 1 - (1 - u) ** 2.2, r.uniform(.5, 1.3, n) * np.sin(math.pi * u) ** .8 * (1 + .18 * np.sin(9 * u + self.spin[:, 0] * 6))
+        d1 = self.near / np.maximum(ay + (by - ay) * r.uniform(.12, .8, n) - self.eye, 1.)
+        goal = ax + (bx - ax) * (r.permutation(n) + r.uniform(.25, .75, n)) / n      # all over the area, no two on one spot
+        x1 = (goal - self.mid) / (self.near / d1 / self.high)
+        turn = np.stack([self.turn[:, 0] + 5 * self.spin[:, 0] * go, 9 * self.spin[:, 1] * (1 - go), 7 * self.spin[:, 2] * (1 - go)], 1)
+        return x0 + (x1 - x0) * go, np.where(t >= 0, d0 * (d1 / d0) ** go, np.inf), np.maximum(over, 0), turn, 0 * u
+
     def at(self, i):
+        if self.e.row.get("out"):
+            return self.blown(i)
         while len(self.states) <= i:
             self.step(len(self.states) / 12)
         return self.states[i]
@@ -290,4 +308,28 @@ def gust(e, c, i, r):
     c.restore()
 
 
-DRAW = dict(smoke=smoke, steam=steam, flame=flame, fire=fire, birds=birds, tick=tick, gust=gust)
+def hole(u, small, far):
+    """The radius of the iris, u from 0 to 1: it runs shut and slows down, stands round the last thing one has to see, breathes out a little, and is shut."""
+    if u < .42:
+        return small + (far - small) * (1 - u / .42) ** 2.4
+    k = (u - .80) / .20
+    return small if k <= 0 else small * (1 + .14 * math.sin(math.pi * k / .4)) if k < .4 else small * max(0., 1 - (k - .4) / .6)
+
+
+def iris(e, c, i, r):
+    """The old end of a cartoon: the picture closes in a circle. The edge is cut by hand, so it is not quite round, and it stays the same shape all the time, or it would boil."""
+    q, (x, y) = e.row, e.row["at"]
+    u = min(1., i / max(int(q["frames"]) - 1, 1))
+    far = 1.03 * q.get("deep", 20 * e.head)
+    R = hole(1 - u if q.get("like") == "opens" else u, q["size"] * e.head, far)
+    p = sk.Path()
+    p.setFillType(sk.PathFillType.kEvenOdd)
+    p.addRect(sk.Rect.MakeLTRB(x - 3 * far, y - 3 * far, x + 3 * far, y + 3 * far))
+    if R > 1:
+        a = np.linspace(0, 2 * math.pi, 96, endpoint=False)
+        d = R * (1 + .014 * np.sin(3 * a + e.seed % 7) + .009 * np.sin(5 * a + e.seed % 11))
+        p.addPoly([sk.Point(float(x + k * math.cos(w)), float(y + k * math.sin(w))) for k, w in zip(d, a)], True)
+    c.drawPath(p, ink(q["colour"], q["alpha"]))
+
+
+DRAW = dict(iris=iris, smoke=smoke, steam=steam, flame=flame, fire=fire, birds=birds, tick=tick, gust=gust)

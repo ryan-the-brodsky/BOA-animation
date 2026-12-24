@@ -6,7 +6,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE)); sys.dont_write_bytecode = True
 if __name__ == '__main__': sys.path.append(str(HERE.parent)); import right_python; right_python.go()     # little memory, and the Python that has the packages
 import turn
-if __name__ == '__main__' and not {'-h', '--help'} & set(sys.argv): turn.take()     # one at a time on this computer, before anything large is loaded
+if __name__ == '__main__' and not {'-h', '--help', 'names'} & set(sys.argv): turn.take()     # one at a time on this computer, before anything large is loaded. A list of words does not wait
 try: import cv2, numpy as np
 except ImportError: raise SystemExit('The stage needs numpy and opencv: python -m pip install numpy opencv-python')
 import blend, bodies, body as B, fast, limits, plain as R, vocabulary
@@ -527,7 +527,7 @@ def beyond(sc, slack=1.5):
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); a.add_argument('scene', nargs='+'); a.add_argument('--out'); a.add_argument('--people'); a.add_argument('--only', help='of a file with several scenes only those with this in the name'); a.add_argument('--plain', action='store_true', help='without Blender'); a.add_argument('--nearest', action='store_true', help='draw the nearest possible pose when a joint cannot do what is asked'); a.add_argument('--quick', action='store_true', help='half as fine, faster'); a.add_argument('--numbers', action='store_true', help='only NAME.json, no picture and no shadows: for programs, every drawing of a movement in a tenth of a second'); q = a.parse_args(); cast = known(q.people, q.scene[0])
     if q.scene == ['names']:
-        print('people: ' + ', '.join(list(cast) + list(bodies.TYPES))); print('poses: stand, contrapposto, walk, sit, kneel, crouch, all fours, lie on the back, lie on the side, lean back, lean side'); print('hands: ' + ', '.join(SHAPES) + ', hold=DIAMETER'); print('places on the body (most with left or right): ' + ', '.join(sorted({plain(k).replace('left ', '').replace('right ', '') for k in B.Body().marks}))); return
+        print('people: ' + ', '.join(list(cast) + list(bodies.TYPES))); print('poses: stand, contrapposto, walk, sit, kneel, crouch, all fours, lie on the back, lie on the side, lean back, lean side'); print('resting poses for a chart, "pose": "NAME": ' + '; '.join(json.loads((HERE / 'rests.json').read_text(encoding='utf-8')))); print('hands: ' + '; '.join(SHAPES) + '; hold=DIAMETER'); print('places on the body (most with left or right): ' + ', '.join(sorted({plain(k).replace('left ', '').replace('right ', '') for k in B.Body().marks}))); return
     exe = None if q.plain else blend.find()
     if not exe and not q.plain: print(blend.HINT)
     for s in q.scene:

@@ -2,6 +2,7 @@
 import re
 import sys
 import time
+from pathlib import Path
 
 import numpy as np
 
@@ -90,6 +91,85 @@ def sheet(file, *names):
     return 0
 
 
+def large(cells, file, wide=1500, tall=230, lo=50, hi=14000):
+    """Sounds one under the other, large, with a scale in Hz: [(name, words, sound, marks)]. marks: [(second, words)], red with words, blue without."""
+    import skia as sk
+
+    from .drawing import font, surface
+    s = surface(wide + 60, len(cells) * (tall + 50) + 8)
+    c = s.getCanvas()
+    c.clear(0xfff7f5f0)
+    letters, small = font(14), font(11)
+    ink, red, blue, orange = (sk.Paint(AntiAlias=True, Color=q) for q in (0xff222222, 0xffc00030, 0x553050c0, 0xffe25c14))
+    orange.setStyle(sk.Paint.kStroke_Style), orange.setStrokeWidth(1.3)
+    for i, (name, words, y, marks) in enumerate(cells):
+        x0, y0, m, sec = 46, 8 + i * (tall + 50), stereo(y).mean(1).astype(float), len(y) / RATE
+        rows, k = np.zeros((tall, wide)), np.geomspace(hi, lo, tall + 1)
+        at = np.linspace(0, len(m) - 1, wide).astype(int)
+        for n, a, b in ((8192, 0, 300), (4096, 300, 1200), (1536, 1200, 1e9)):       # long windows for low tones, short ones for high
+            z = np.pad(m, (n // 2, n))
+            f = np.concatenate([np.abs(np.fft.rfft(np.stack([z[j:j + n] for j in part]) * np.hanning(n))) for part in np.array_split(at, 1 + wide // 200)]) / n
+            for row in range(tall):
+                if a <= np.sqrt(k[row] * k[row + 1]) < b:
+                    p, q = k[row + 1] * n / RATE, k[row] * n / RATE
+                    rows[row] = f[:, max(1, int(p)):max(int(p) + 1, int(np.ceil(q))) + 1].max(1)
+        v = 20 * np.log10(rows / (rows.max() + 1e-12) + 1e-9)
+        grey = (252 - 225 * np.clip((v + 70) / 70, 0, 1) ** 1.15).astype("u1")
+        c.drawImage(sk.Image.fromarray(np.dstack([grey, grey, grey, np.full(grey.shape, 255, "u1")]).copy(order="C"), sk.kRGBA_8888_ColorType), x0, y0 + 32)
+        c.drawString(name, x0, y0 + 13, letters, ink)
+        c.drawString(words, x0 + letters.measureText(name) + 8, y0 + 13, small, ink)
+        for f in (100, 200, 500, 1000, 2000, 5000, 10000):
+            q = y0 + 32 + tall * np.log(hi / f) / np.log(hi / lo)
+            c.drawLine(x0 - 5, q, x0, q, ink)
+            c.drawString(f"{f} Hz", 2, q + 4, small, ink)
+        edge = np.linspace(0, len(m), wide + 1).astype(int)
+        e = np.r_[0, np.cumsum(m ** 2)]
+        e = 10 * np.log10((e[np.maximum(edge[1:], edge[:-1] + 1).clip(max=len(m))] - e[edge[:-1]]) / np.maximum(1, np.diff(edge)) + 1e-12)
+        way = sk.Path()
+        for x, h in enumerate(np.clip((e - e.max()) / 60 + 1, 0, 1)):
+            (way.lineTo if x else way.moveTo)(x0 + x, y0 + 32 + (1 - h) * (tall - 3))
+        c.drawPath(way, orange)
+        last = -99
+        for t, text in marks:
+            x = x0 + t / sec * wide
+            c.drawLine(x, y0 + 32, x, y0 + 32 + tall, red if text else blue)
+            if text and x > last:
+                c.drawString(text, x + 1, y0 + 28, small, red)
+                last = x + small.measureText(text) + 5
+        c.drawString(f"{sec:.2f} s", x0 + wide - 40, y0 + 32 + tall + 11, small, ink)
+    s.makeImageSnapshot().save(str(file), sk.kPNG if str(file).endswith("png") else sk.kJPEG, 90)
+    print(f"{file}: {len(cells)} sounds")
+
+
+def look(file, *names):
+    """Recordings, or the sound of a film, large."""
+    import subprocess
+
+    from .sound import tool
+    cells = []
+    for f in names:
+        raw = subprocess.run([tool("ffmpeg"), "-v", "error", "-i", f, "-f", "f32le", "-ac", "2", "-ar", str(RATE), "-"], capture_output=True)
+        if raw.returncode or not raw.stdout:
+            raise ValueError(f"{f} cannot be heard: {raw.stderr.decode()[-200:]}")
+        y = np.frombuffer(raw.stdout, "<f4").reshape(-1, 2)
+        cells.append((f.split("/")[-1], f"{lufs(energy(y, len(y))):.1f} LUFS, its loudest moment {strong(y):.1f}", y, []))
+    large(cells, file)
+    return 0
+
+
+def score(file, mood, sec=None, hits="", home=None):
+    """A piece for a cartoon, large, with its beats (blue) and what happens when (red). For whoever times a movement to it."""
+    from . import cartoon
+    hits = [(float(a), w or None) for a, _, w in (q.partition(":") for q in hits.split(",") if q)]
+    y = cartoon.compose(music.mood_of(mood), float(sec) if sec else None, hits, home=home)["full"]
+    j = cartoon.last
+    large([(f"{mood} {j['sec']:g} s", f"a beat every {np.median(np.diff(j['beats'])) * 24:.1f} pictures of 24 in a second", y, [(t, "") for t in j["beats"]] + [(t, f"{w} ({round(t * 24)})") for t, w in j["events"]])], file)
+    for t, w in j["events"]:
+        print(f"  {t:7.2f} s  picture {round(t * 24):4}  {w}")
+    print("  beats on the pictures", *(f"{t * 24:.0f}" for t in j["beats"]))
+    return 0
+
+
 # -------------------------------------------------------------------- words
 def listing(name=None):
     if name:
@@ -104,7 +184,9 @@ def listing(name=None):
         print(f"  {q:10s} {c['what']}\n  {'':10s}   " + " | ".join(c["groups"].values()))
     print(f"  Every noise knows: {' '.join(soundkit.EVERY)}. Other names are understood: {' '.join(sorted(q for q in soundkit.OTHER if q not in NOISES))}")
     print('\nROOMS   about.json: "rooms": {PLACE: ROOM}\n  ' + ", ".join(rooms.ROOMS))
-    print('\nMUSIC   {"music": MOOD, "from": PICTURE, "to": PICTURE, "hits": [PICTURE], "leave": "ring" | "fade" | "stop"}\n  ' + ", ".join(music.MOODS) + "\n  how: " + ", ".join(f"{k} ({v})" for k, v in music.WORDS.items()))
+    from . import cartoon
+    print('\nMUSIC   {"music": MOOD, "from": PICTURE, "to": PICTURE, "hits": [PICTURE], "leave": "ring" | "fade" | "stop"}\n  ' + ", ".join(m for m in music.MOODS if m not in music.CARTOON) + "\n  how: " + ", ".join(f"{k} ({v})" for k, v in music.WORDS.items()))
+    print('\n  For a cartoon, with an orchestra and ONE tune for the whole film (sounds/theme.json, or the kit\'s own). A hit may have a word: [PICTURE, "stop"]\n' + cartoon.__doc__.split("\n\n")[2])
     return 0
 
 
@@ -168,7 +250,7 @@ def share(y, lo, hi):
     return float(f[(k >= lo) & (k < hi)].sum() / (f.sum() + 1e-20))
 
 
-BEGINS = "creak|open|scrape|up|slide|stir|eat|rustle|zip|page|doors|run|horn|whistle|wheel|brake|far|growl"       # with these words a sound begins on the picture, it has no blow
+BEGINS = "creak|open|scrape|up|slide|stir|eat|rustle|zip|page|doors|run|horn|whistle|wheel|brake|far|growl|wave|stretch|rise|pushed"       # with these words a sound begins on the picture, it has no blow
 
 
 def has_blow(name, how, moment):
@@ -301,6 +383,10 @@ def film(home, file=None):
     page.makeImageSnapshot().save(str(file), sk.kPNG)
     sound.write(file.with_suffix(".wav"), y)
     print(f"{file}: voices blue, noises orange, music green, rooms grey, from -10 down to -60 dB\n{file.with_suffix('.wav')}\n{sound.heard()}")
+    lost = d.covered()
+    if lost:
+        print(f"{len(lost)} of {len(d.names)} noises are covered: nobody hears them. A rustle under a word may stay so. What must be heard: louder, some pictures away, or softer what covers it")
+        print("\n".join(f'   shot {s}, picture {at}: {name}, under {by}. One hears it from "loud": {need} on' for s, at, name, _, by, need in lost))
     said = [f"shot {a}, picture {b}: {t}" for a, b, t in d.said] + late
     said += [t for s in f.shots for at, _, words in sound.ask(f, s) if (t := f"shot {s.name}, picture {at}: {words}") not in said]
     print("\n".join(["LOOK  " + t for t in said]) or f"OK: {sum(len(s.sounds) for s in f.shots)} noises, those with a blow lie on their picture")
@@ -351,10 +437,18 @@ def planted():
     say("a sound nobody knows", any("gloop" in t for *_, t in d.said))
     d, _ = run({**good, "sounds": [dict(sound="door", how="purple", at=12)]})
     say("a word the sound does not know", any("purple" in t for *_, t in d.said))
+    (d, y1), (_, y2) = (run({**good, "music": [], "sounds": [dict(sound="step", how="wood", at=100)] * n}) for n in (2, 1))
+    say("the same noise twice on the same picture is told, and heard once", len([t for *_, t in d.said if "twice" in t]) == 1 and np.array_equal(y1, y2), str(d.said))
     d, _ = run({**good, "music": [{"music": "warm", "at": 0, "for": 500}]})
     say("music that runs over the end of the film", any("over the end" in t for *_, t in d.said))
     d, _ = run({**good, "sounds": [{"sound": "engine", "at": 0, "for": 230, "loud": 12}]})
     say("a loud noise over speech", any("dB over the rest" in t for *_, t in d.said), str(d.told["over"]))
+    soft = lambda loud, at=12: run({**good, "sounds": [dict(sound="cup", at=at, loud=loud), dict(sound="cup", at=170)]})[0].covered()
+    lost = soft(.02)
+    say("a noise that lies under the music is told, a second one that is loud enough is not", [q[1] for q in lost] == [12] and lost[0][4] == "the music", str(lost))
+    say("  with the loudness that is named there one hears it", bool(lost) and not soft(lost[0][5]))
+    lost = soft(.05, 50)
+    say("  under a line it is the voice that covers it", [q[1] for q in lost] == [50] and lost[0][4] == "a voice", str(lost))
     d, _ = run({**good, "lines": [line(.02)], "music": [], "sounds": []})
     say("a recording that is much too quiet is brought to -20 LUFS", abs(voice(d) + 20) < 1, sound.heard(d))
     d, _ = run({**good, "lines": [], "music": [], "sounds": []})
@@ -379,9 +473,231 @@ def planted():
     return out
 
 
-def test():
+def orchestra_():
+    """The players of orchestra.py, one note each: in tune, on time, brighter when louder. And the pieces of cartoon.py: written out without sound for many lengths, two of them with it."""
+    from . import cartoon as C, orchestra as O
+    out, off, late, dull = [], [], [], []
+    for who, p in O.MIDDLE.items():
+        ys = [np.asarray(O.sing(who, [O.N(.1, .95, p, k, "v")], 1.2), float) for k in (.35, .9)]
+        f0 = float(O.hz(p))
+        x = ys[0][int(.4 * RATE):int(.9 * RATE)] * np.hanning(int(.5 * RATE))
+        n = 1 << 18
+        z, hz = np.abs(np.fft.rfft(x, n)), np.fft.rfftfreq(n, 1 / RATE)
+        at = [hz[a:b][z[a:b].argmax()] / h for h in (1, 2, 3) for a, b in [np.searchsorted(hz, (h * f0 * .97, h * f0 * 1.03))] if z[a:b].max() > .1 * z.max()]
+        cents = 1200 * np.log2(np.median(at) / f0) if at else 99
+        if abs(cents) > 14:
+            off.append(f"{who} {cents:+.0f} cents")
+        if not .085 < begin(ys[1], .1) < .15:
+            late.append(f"{who} {1000 * (begin(ys[1], .1) - .1):+.0f} ms")
+        high = [share(y, 2.6 * f0, 20000) for y in ys]
+        if high[1] < high[0]:
+            dull.append(who)
+    out.append(("every player is in tune", not off, ", ".join(off)))
+    out.append(("  begins with the beat", not late, ", ".join(late)))
+    out.append(("  and is brighter when loud", not dull, ", ".join(dull)))
+    odd = []
+    for mute in (None, "plunger", "cup"):                      # a line whose notes all come after the end of the piece, or a line without notes
+        for row in ([], [O.N(2., 2.5, O.MIDDLE["trumpet"], .5, "w")]):
+            try:
+                if np.abs(np.asarray(O.sing("trumpet", row, 1.2, mute=mute), float)).max(initial=0) > 1e-6:
+                    odd.append(f"{mute}: not silent")
+            except Exception as e:
+                odd.append(f"{mute}: {type(e).__name__} {e}")
+    out.append(("  a line without a note is silent, whatever is in the bell", not odd, "; ".join(odd)))
+    bad, count = [], 0
+    for mood in C.PIECES:
+        for sec in (1.5, 2.9, 5., 8.4, 12.3, 20., 47.):
+            for hits in ((), (sec * .31, sec * .44, sec * .83), ((sec * .4, "stop"), sec * .6)):
+                count += 1
+                try:
+                    q = C.Order(mood, sec, hits, (), None, None, 0)
+                    s = C.PIECES[mood](q)
+                except Exception as e:                         # whatever happens in a piece is a fault of the piece
+                    bad.append(f"{mood} {sec} {hits}: {type(e).__name__} {e}")
+                    continue
+                notes = [(who, n) for who, row in s.parts.items() for n in row]
+                far = [f"{t:.2f}" for t, b in s.marks.items() if abs(s.at(b) - t) > .003] if hits else []
+                if far:
+                    bad.append(f"{mood} {sec}: the hits at {far} are missed")
+                if any(n.on < -.001 or n.on > sec + 4 for _, n in notes) or len(notes) < 3:
+                    bad.append(f"{mood} {sec}: a note lies outside the piece")
+                if any(who in C.COMPASS and not C.COMPASS[who][0] <= n.p <= C.COMPASS[who][1] for who, n in notes):
+                    bad.append(f"{mood} {sec}: a note that its instrument does not have")
+                if abs(s.at(s.end) - sec) > .05:
+                    bad.append(f"{mood} {sec}: it ends at {s.at(s.end):.2f}")
+    out.append((f"{count} pieces for a cartoon written out: every hit on its picture, every note on its instrument", not bad, "; ".join(bad[:4])))
+    y = music.compose("iris", 1.5)
+    m = band(np.asarray(y, float).mean(1), 60, 0) ** 2
+    rise = 10 * np.log10(m[int(1.505 * RATE):int(1.6 * RATE)].mean() / m[int(1.4 * RATE):int(1.495 * RATE)].mean())
+    out.append(("  its last note lies on its end", rise > 2, f"{rise:.0f} dB louder than just before"))
+    y = music.compose("shock", 3.5, [1.2], "stop")
+    out.append(('  "leave": "stop" is silent after its end', np.abs(y[int(3.76 * RATE):]).max(initial=0) < 1e-3 and abs(begin(y[int(.9 * RATE):], .5) - .3) < .03, f"the stab comes at {begin(y[int(.9 * RATE):], .5) + .9:.3f} s, ordered at 1.200"))
+    for what, name, hit in (("a hit with a word that a mood does not know", "stroll", "chase"), ("a mood of the cartoon in the middle of another", "warm", "stroll")):
+        try:
+            music.compose(name, 8, [(4, hit)])
+            out.append((what, False, "is not refused"))
+        except music.Unknown:
+            out.append((what + " is refused", True, ""))
+    return out
+
+
+def megaphone_():
+    """The ways of megaphone.py, tried on a voice made of a buzz, two throats and a hiss: the line stays as long and as loud, the chest goes, what carries the words stays."""
+    from . import megaphone as M
+    t = np.arange(int(2.4 * RATE)) / RATE
+    f0 = 118 + 14 * np.sin(2.1 * t)
+    buzz = sum(np.sin(2 * np.pi * h * np.cumsum(f0) / RATE) / h for h in range(1, 40))
+    open_ = np.clip(np.sin(2 * np.pi * 1.9 * t - .6) * 3, 0, 1)                    # syllables
+    voice = (.5 * band(buzz, 80, 900, 1) + band(buzz, 1000, 2600, 1)) * open_ + .02 * band(chance("voice").standard_normal(len(t)), 3000, 9000) * (1 - open_)
+    voice = stereo(voice * db(-20 - lufs(energy(stereo(voice), len(voice)))))
+    out, bad = [], []
+    for how in M.WAYS:
+        v = M.through(voice, how)
+        more = lufs(energy(v, len(v))) - lufs(energy(voice, len(voice)))
+        low, words = (10 * np.log10(share(v, *q) / share(voice, *q)) for q in ((80, 300), (900, 3200)))
+        if len(v) != len(voice) or abs(more) > .6 or np.abs(v).max() > .9 or np.abs(np.nan_to_num(v, nan=9)).max() > 1:
+            bad.append(f"{how}: {len(v) / RATE:.2f} s instead of {len(voice) / RATE:.2f}, {more:+.1f} dB")
+        chest = dict(cone=(-13, -5), radio=(-8, -3), electric=(-19, -8), telephone=(-25, -12), wall=(-99, 99))[how]     # a person stays a person. This buzz has more chest than people have: 13 dB less of it are 8 dB less of a real voice
+        if not chest[0] < low < chest[1] or (words > -8 if how == "wall" else words < -.5):
+            bad.append(f"{how}: the chest (80 to 300 Hz) {low:+.0f} dB, allowed {chest[0]} to {chest[1]}; the words {words:+.0f} dB")
+    out.append((f"a voice through {', '.join(M.WAYS)}: as long, as loud, less chest, the words stay (behind a wall they go)", not bad, "; ".join(bad)))
+    out.append(("  the same line twice gives the same sound, and an echo makes it longer", np.array_equal(M.through(voice, "radio"), M.through(voice, "radio")) and len(M.through(voice, "cone", hall=.8)) > len(voice) + .7 * RATE, ""))
+    out.append(("  a small room makes it longer by its tail, as loud as before", len(v := M.through(voice, "cone", room=.3)) == len(voice) + int(.3 * RATE) and abs(lufs(energy(v, len(v))) - lufs(energy(voice, len(voice)))) < .6, ""))
+    out.append(("  half of it leaves half of the chest", share(M.through(voice, "cone"), 60, 250) < share(M.through(voice, "cone", .5), 60, 250) < share(voice, 60, 250), ""))
+    try:
+        M.through(voice, "bucket")
+        out.append(("  a way that does not exist", False, "is not refused"))
+    except ValueError:
+        out.append(("  a way that does not exist is refused", True, ""))
+    return out
+
+
+def read_midi(raw):
+    """A MIDI file, read back: {name of the track: [(second, second, half tone)]}. Only for the test, only what players.py writes."""
+    tracks, at = [], 14
+    while at < len(raw):
+        n = int.from_bytes(raw[at + 4:at + 8], "big")
+        tracks.append(raw[at + 8:at + 8 + n])
+        at += 8 + n
+    per, speeds, out = int.from_bytes(raw[12:14], "big"), [], {}
+    for d in tracks:
+        i, tick, name, on, notes = 0, 0, "", {}, []
+
+        def number():
+            nonlocal i
+            v = 0
+            while True:
+                b, i = d[i], i + 1
+                v = v * 128 + (b & 127)
+                if b < 128:
+                    return v
+        while i < len(d):
+            tick += number()
+            kind = d[i]
+            i += 1
+            if kind == 255:
+                what, i = d[i], i + 1
+                n = number()
+                said, i = d[i:i + n], i + n
+                name = said.decode() if what == 3 else name
+                if what == 81:
+                    speeds.append((tick, int.from_bytes(said, "big") / 1e6))
+            elif kind >> 4 == 12:
+                i += 1
+            else:
+                if kind >> 4 == 9:
+                    on[d[i]] = tick
+                elif d[i] in on:
+                    notes.append((on.pop(d[i]), tick, d[i]))
+                i += 2
+        out[name] = notes
+    b, s = [0.], [0.]
+    for (x, v), (y, _) in zip(speeds, speeds[1:] + [(speeds[-1][0] + 100 * per, 0)]):
+        b, s = b + [y], s + [s[-1] + (y - x) / per * v]
+    return {k: [(np.interp(a, b, s), np.interp(z, b, s), q) for a, z, q in v] for k, v in out.items()}
+
+
+def players_():
+    """players.py: the MIDI file says what the score says; a cue moves with its storyboard; a recording takes the place of a mood; and if this computer has a sound font, every player is in tune and on time."""
+    import tempfile
+    from . import cartoon as C, players as P
+    out, bad = [], []
+    with tempfile.TemporaryDirectory() as box:
+        box = Path(box)
+        for mood, sec, hits in (("stroll", 12., [6.1]), ("gallop", 9., [4., 6.2, 7.5])):
+            s = P.score(mood, sec, hits)
+            P.midi(s, box / "a.mid")
+            back = read_midi((box / "a.mid").read_bytes())
+            for who, row in s.parts.items():
+                if who in ("kit", "small", "pulse"):
+                    continue
+                a, b = sorted((n.on, int(round(n.p))) for n in row), sorted((x, q) for x, _, q in back.get(who, ()))
+                if len(a) != len(b) or any(abs(x - y) > .004 for (x, _), (y, _) in zip(a, b)) or sorted(q for _, q in a) != sorted(q for _, q in b):
+                    bad.append(f"{mood}, {who}: {len(a)} notes, {len(b)} came back")
+        out.append(("a score comes back out of its MIDI file, every note on its second, also when the speed changes", not bad, "; ".join(bad[:4])))
+
+        def cue(first=100, stop=200, hits=(150,), door=125, many=(140, 160)):
+            pass
+        got = P.moved(cue, 300, 420, [340])
+        out.append(("a cue moves with its row, and what the row does not name stays between its neighbours", got == dict(first=300, stop=420, hits=(340,), door=320, many=(332, 356)), str(got)))
+        try:
+            P.moved(cue, 300, 420, [340, 350])
+            out.append(("  a hit too many", False, "is not refused"))
+        except ValueError:
+            out.append(("  a hit too many is refused", True, ""))
+        s = C.Score(4., C.Clock([(0, 0.), (8, 4.)]))
+        s.write("flute", 0, "C5:4 C5:4"), s.write("oboe", 0, "E4:4 C#5:4")
+        out.append(("two notes that rub are told, a third is not", [q[1:5] for q in P.rubs(s)] == [(4., 1.84, "C5", "C#5")], str(P.rubs(s))))
+        (box / "sounds" / "music").mkdir(parents=True)
+        x = np.sin(2 * np.pi * 440 * np.arange(6 * RATE) / RATE)[:, None] * np.ones((1, 2))
+        for name, k in (("ours", .2), ("ours-under", .02)):
+            P.write(box / "sounds" / "music" / f"{name}.wav", x * k)
+        (box / "sounds" / "music" / "ours.json").write_text('{"sec": 5.0, "hits": [2.0]}')
+        y = music.compose("ours", 5., [2.], speech=[(2.5, 3.5)], home=box)
+        part = lambda a, b: float(np.abs(y[int(a * RATE):int(b * RATE)]).max())
+        out.append(("a recording of the film is played as it is, and without its tune under a voice", abs(part(1, 2) - .2) < .003 and abs(part(2.6, 3.4) - .02) < .003 and abs(part(4.2, 5) - .2) < .003, f"{part(1, 2):.3f}, {part(2.6, 3.4):.3f}, {part(4.2, 5):.3f}"))
+        out.append(("  and it is told when the storyboard has moved away from it", music.misfit(box, "ours", 5., [2.]) is None and bool(music.misfit(box, "ours", 5.5, [2.])) and bool(music.misfit(box, "ours", 5., [2.2])) and music.misfit(box, "warm", 9.) is None, ""))
+    try:
+        P.lib()
+        have = P.fonts()
+        if not have:
+            raise P.Missing("no sound font on this computer")
+    except P.Missing as e:
+        return out + [(f"the players themselves were not tried: {e}", True, "")]
+    off, late, n = [], [], 1 << 18
+    for who, b in P.BAND.items():
+        p = P.MIDDLE[b["seat"]]
+        s = C.Score(1.3, C.Clock([(0, 0.), (2, 1.3)]))
+        s.parts[who] = [C.N(.1, .95, p, .6, "")]
+        y = next(P.stems(s, 1.3))[1][0]
+        z, hz, f0 = np.abs(np.fft.rfft(y[int(.3 * RATE):int(.8 * RATE)] * np.hanning(int(.5 * RATE)), n)), np.fft.rfftfreq(n, 1 / RATE), float(P.O.hz(p))
+        at = [hz[a:b_][z[a:b_].argmax()] / h for h in (1, 2, 3) for a, b_ in [np.searchsorted(hz, (h * f0 * .96, h * f0 * 1.04))] if z[a:b_].max() > .1 * z.max()]
+        cents = 1200 * np.log2(np.median(at) / f0) if at else 99
+        if abs(cents) > 22 and who not in ("timpani", "xylophone"):         # these two have no plain overtones
+            off.append(f"{who} {cents:+.0f} cents")
+        if not .08 < begin(y, .1) < .19:
+            late.append(f"{who} {1000 * (begin(y, .1) - .1):+.0f} ms")
+    s = C.Score(1.5, C.Clock([(0, 0.), (2, 1.5)]))
+    s.write("flute", 0, "f C6:2"), s.write("cellos", 0, "mf A2:2_")      # C6 is no overtone of A2
+    s.tail, there = .3, []
+    for s.under in (None, -7):
+        y = P.perform(s)["under"]
+        there.append(share(y, 1025, 1068) / share(y, 60, 400))
+    out.append(("under a voice the tune is silent, or goes on softer if the score says so", there[1] > 8 * there[0], f"{there[0]:.4f}, {there[1]:.4f}"))
+    out.append((f"{len(P.BAND)} players of {have[0].name} are in tune", not off, ", ".join(off)))
+    out.append(("  and begin with the beat", not late, ", ".join(late)))
+    return out
+
+
+def test(*only):
+    """Everything (eight minutes), or only what is named: noises by their names, rooms, planted, cartoon, megaphone, players."""
+    parts = dict(planted=planted, cartoon=orchestra_, megaphone=megaphone_, players=players_)
+    wrong = [q for q in only if q not in NOISES and q not in parts and q != "rooms"]
+    if wrong:
+        raise ValueError(f"there is nothing called {', '.join(wrong)} to test. There are the noises, rooms, {', '.join(parts)}")
     start, bad, count = time.time(), 0, 0
-    for name in NOISES:
+    names = [q for q in NOISES if not only or q in only]
+    for name in names:
         for how in ways(name):
             y, moment = soundkit.make(name, how)
             count += 1
@@ -392,13 +708,15 @@ def test():
         if NOISES[name]["what"] and len(a) == len(b) and np.allclose(a, b, atol=1e-4) and name not in ("beep", "phone"):                             # small machines always say the same
             bad += 1
             print(f"FAULT  {name}: two of them are the same")
-    print(f"noises: {len(NOISES)} names, {count} kinds, measured one by one")
+    if names:
+        print(f"noises: {len(names)} names, {count} kinds, measured one by one")
     kinds = [("step", f"{on}, {who}", n) for on in ("wood", "tile", "carpet", "stone", "street", "wet") for who in ("man", "woman", "boots") for n in range(3)] + \
             [("door", how, n) for how in ("wood", "slam", "glass", "metal", "garden", "wood soft") for n in range(9)]
-    right = sum(step_or_door(soundkit.make(q, h, f"blind {n}")[0]) == q for q, h, n in kinds)
-    print(f"steps against doors, told by measuring only: {right} of {len(kinds)} right")
-    bad += right < .9 * len(kinds)
-    for r in list(rooms.ROOMS)[:-1]:
+    if not only or {"step", "door"} & set(only):
+        right = sum(step_or_door(soundkit.make(q, h, f"blind {n}")[0]) == q for q, h, n in kinds)
+        print(f"steps against doors, told by measuring only: {right} of {len(kinds)} right")
+        bad += right < .9 * len(kinds)
+    for r in list(rooms.ROOMS)[:-1] if not only or "rooms" in only else ():
         for loop in rooms.room(r):
             j = np.abs(np.diff(np.r_[loop[-200:], loop[:200]].mean(1)))
             if j[199] > 6 * np.median(j) + 1e-5:
@@ -410,15 +728,16 @@ def test():
         if not aim - 4 < half < aim + 1 or k > aim + 1:
             bad += 1
             print(f"FAULT  room {r}: {k:.1f} LUFS, its loudest half second {half:.1f}, wanted are {aim:g}")
-    print(f"rooms: {len(rooms.ROOMS) - 1}, seam and loudness measured")
-    for what, ok, more in planted():
+    if not only or "rooms" in only:
+        print(f"rooms: {len(rooms.ROOMS) - 1}, seam and loudness measured")
+    for what, ok, more in (q for k, part in parts.items() if not only or k in only for q in part()):
         bad += not ok
         print(("ok     " if ok else "FAULT  ") + what + (f"  [{more}]" if more and (not ok or "its loudness" in what) else ""))
     print(f"{'OK' if not bad else f'{bad} FAULTS'}, {time.time() - start:.0f} s. This measures. It does not know whether a sound is pleasant: a person must listen once")
     return int(bool(bad))
 
 
-COMMANDS = {"list": listing, "sheet": sheet, "write": write, "tape": tape, "film": film, "test": test}
+COMMANDS = {"list": listing, "sheet": sheet, "score": score, "look": look, "write": write, "tape": tape, "film": film, "test": test}
 
 
 def main(a, page):

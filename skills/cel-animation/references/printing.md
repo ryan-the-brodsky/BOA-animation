@@ -11,11 +11,12 @@ This is what makes a whole film possible in one night. In ours a repair of four 
 
 - Strips are named after what they show (`kitchen.reach-0000-0096`), never after their place in the film. A new shot in front of them changes nothing.
 - The signature goes down to single functions. If it counts whole files, one added line spoils a whole scene.
-- Shared files (pens, arms, light) count as a whole, on purpose, because nearly everything uses them. **Freeze them before the big print.**
+- Shared files (pens, arms, light) count as a whole, on purpose, because nearly everything uses them. **Freeze them before the big print.** If one has to be repaired later all the same, every strip is old, also where the repair changes nothing. Print the shots that show it (`night.py print FILM 08 12`) and join with `--anyway "only 08 and 12 show the collar"`: the others keep their strips, and the reason stands in the report.
+- The signature sees files and nothing else. A repair that is switched on from outside, by an environment variable or a patch in memory, makes no strip old: one of our shots kept its old pictures that way. Put it into a file that the shot reads, or print with `--again`.
 - Pictures that a shot reads from the disk count too: name, size and date of each one that the strip shows. We had left them out. A scene was drawn again, its code was the same, and the print would have kept the old pictures without a word.
 - A strip that lies next to a scene change shows the shot on the other side as well, so the code of both shots counts.
 - Every strip gets a fresh process. A program that has printed for ten minutes carries caches along, and after some ten strips ours no longer recognised its own paints. It failed loudly, which was luck.
-- `assets/kit/press.py` does all this for films made with the kit. For another engine, copy the idea: about 300 lines.
+- `night.py print` does this for the film machine, with a whole shot as a strip (`scripts/night/press.py`), and `assets/kit/press.py` for films made with the kit. For another engine, copy the idea: about 300 lines.
 
 ## Before the first strip
 
@@ -38,7 +39,7 @@ This is what makes a whole film possible in one night. In ours a repair of four 
 - A PNG at 1080p with paper grain is 3 to 5 MB. A 20-minute film as pictures is over 100 GB. Strips as good H.264 (quality 12 to 14) are 1 to 2 GB. Keep pictures only for strips you are working on.
 - **Look at the free room before every round of drawing and before the print** (`df -h`). Once ours was full, in the middle of the night. Programs could not start, one drawing job died, and nobody could trust a file written in that minute. What helped: one person cleans up, removes only what this job had made, writes down what, and then opens every picture and program file written at that time to see whether it is whole.
 - Leave two cores to the person who owns the computer. Lower the priority of the print (`nice`).
-- Do not let two programs print at once. Drawings for the artists go through the same limited queue.
+- **Two shots at once are twice as fast, as long as there is memory** (`--hands 2`). One night on a laptop with four cores and 8 GB, with other programs at work and not always the same shots: one print program painted 33 pictures a minute, two together 65, and three together 78, but that only for six minutes. Each held between 0.3 and 1.7 GB: count that first. Drawings for the artists go through the same limited queue.
 - Never delete or stop anything you did not start yourself. If room gets short, delete your own test pictures first, and ask about the rest.
 
 ## Joining
@@ -60,7 +61,7 @@ On the file itself, not on the parts:
 | Colour marks, size, frame rate, two channels, loudness, peak | the same |
 | Shows the pictures it was made from | `filmcheck.py same`: compare one frame of every strip, and the first and last frame of every shot |
 | No black, white or single-coloured frame that is not planned | the same |
-| Captions: none overlap, all inside the film, each one under its line | read the file, compare with the table of lines |
+| Captions: none overlap, all inside the film, each one under its line | `captions.py` makes them so from the table of the film. Run it again after every change of time, and read them once |
 | Chapters start on the first frame of their scene | open the frames |
 | Joins | one picture with the last and first frame of every shot (`filmcheck.py joins`) |
 
