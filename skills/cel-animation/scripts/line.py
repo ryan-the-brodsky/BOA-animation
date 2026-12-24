@@ -273,6 +273,9 @@ def checkers(M, G, shots, W):
         swarm.run(d, s)
     if (d / "asked.json").exists() and read(d / "asked.json"):
         swarm.judge(d)
+        if any(read(d / "answers" / f"{f.stem}.json") is None for f in (d / "tasks").glob("claims-*.md")):      # what they named goes to the stronger reader first
+            swarm.run(d, s)
+            swarm.judge(d)
     R.update(swarm.told(d, todo, g["back"]))
     keep = {p.key for p in pieces(M, g)}
     write(M.out / "gates" / "swarm.json", {k: r for k, r in R.items() if k in keep}, indent=0)

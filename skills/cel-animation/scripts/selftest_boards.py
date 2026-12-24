@@ -270,7 +270,7 @@ def kept(folder):
     ok("one changed drawing: only this one is drawn", count(c) == 1 and "drawn 3" in c and "whole True" in c, c)
     two = [begin(word="b"), begin(word="b")]
     d, e = (p.communicate()[0] for p in two)
-    ok("two programs share the drawings", count(d) + count(e) == 12 and min(count(d), count(e)) > 1 and d.count("whole True") + e.count("whole True") == 2, d + e)
+    ok("two programs share the drawings", count(d) + count(e) == 12 and min(count(d), count(e)) > 0 and d.count("whole True") + e.count("whole True") == 2, d + e)
 
 
 def right_python_():

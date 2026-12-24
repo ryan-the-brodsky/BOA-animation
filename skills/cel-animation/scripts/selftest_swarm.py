@@ -165,6 +165,25 @@ def main(d):
     check("a left hand on the left arm is right", ("one", "ben", "left") not in r, r)
     check("what was named lies on a sheet, large", (f / "faults-1.jpg").exists() and not (f / "faults-2.jpg").exists())
 
+    # the stronger reader: no fault becomes an order before somebody has seen the whole picture
+    q = d / "court"
+    shutil.copytree(f, q)
+    K = json.loads((q / "court.json").read_text())
+    page = (q / "tasks" / "claims-r1-j1.md").read_text()
+    check("what two signs call a fault goes to a stronger reader first, with the whole picture beside the place", r[("one", "ann", "right")]["judge"] == "waits" and "2 of the faults wait" in said and len(K) == 2 and page.count("- claim-") == 2 and "red frame" in page
+          and all(cv2.imread(str(f / "cuts" / f"{k['id']}.jpg")).shape[1] > 900 for k in K.values()), (said, page[-600:]))
+    (q / "answers" / "claims-r1-j1.json").write_text(json.dumps({K["one ann right"]["id"]: ["the hand sits on the elbow", "A"], K["one ann neck"]["id"]: ["the collar covers it", "C"]}))
+    code, said = ask("judge", q)
+    r2 = result(q)
+    check("it is so: a fault, with the reader's words. It is not so: nobody hears of it again", r2[("one", "ann", "right")]["state"] == "FAULT" and r2[("one", "ann", "right")]["judge"] == "the hand sits on the elbow" and ("one", "ann", "neck") not in r2 and "turned down 1" in said, (r2, said))
+    code, said = ask("judge", q)
+    check("what was judged is not asked again", len(list((q / "tasks").glob("claims-*"))) == 1 and "wait for the stronger" not in said, said)
+    B = json.loads((q / "answers" / "r1a-ann.json").read_text())
+    B["ann-one-right-arm"][-1] = "A"
+    (q / "answers" / "r1a-ann.json").write_text(json.dumps(B))
+    ask("judge", q)
+    check("another claim about the same arm is a new question", [x["said"] for k, x in json.loads((q / "court.json").read_text()).items() if k == "one ann right"] in ([""], ["A"]))
+
     # a hand on the wrong arm; a repair; two rounds
     new = picture(f / "pictures" / "two.png", ("ann", 230, red, dict(right=((-90, 90), (-60, 20), (-40, -20)))), ("ben", 640, blue, dict(right=((-80, 120), (-140, 190), (-170, 220)))))
     J["two"] = new

@@ -38,6 +38,7 @@ Ends with 0 = OK, 1 = LOOK (something was named, or answers are missing), 2 = CA
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()
 import csv
+import hashlib
 import json
 import re
 import shutil
@@ -621,7 +622,7 @@ def pieces(big, a, follow=None):
             m = max(1.15 * far(E[0], E[-1]), .085 * H) + 0
             if -m < c[0] < big.shape[1] + m and -m < c[1] < H + m:
                 b = 400
-                yield "hand", s, cut(cv2.copyMakeBorder(big, b, b, b, b, cv2.BORDER_REPLICATE), (*(c + b - m), *(c + b + m)), SIZE["hand"])[0], None
+                yield "hand", s, cut(cv2.copyMakeBorder(big, b, b, b, b, cv2.BORDER_CONSTANT, value=OUTSIDE), (*(c + b - m), *(c + b + m)), SIZE["hand"])[0], None      # (the last row of the picture drawn on and on made a stump of every hand at the edge)
         if follow is not None and P and (s in follow or E and not ({"elbow", "shoulder"} <= P.keys())):      # asked at the pictures between, and wherever nobody could say where the arm of a hand is
             c = sum(E) / len(E) if E else None                 # a hand outside the picture asks nothing
             if E and -.03 * H < c[1] < 1.03 * H and -.03 * H < c[0] < big.shape[1] + .03 * H:
@@ -630,7 +631,7 @@ def pieces(big, a, follow=None):
         yield "neck", "neck", i, None
 
 
-OUTSIDE = (214, 120, 232)                                      # what lies outside the picture, for the question where an arm goes: a colour nobody paints with
+OUTSIDE = (214, 120, 232)                                      # what lies outside the picture: a colour nobody paints with
 
 
 def _follow(big, a, P, E):
@@ -961,13 +962,17 @@ def judge(d):
                         signs=" | ".join(dict.fromkeys(f"{kind}: {text}" for _, _, kind, text in sorted(L, key=lambda x: -x[0]))), also=" ".join(x for x in seen.get((n, w, s), []) if x != n)))
     (d / "missing.json").write_text(json.dumps(sorted({m.split(": ", 1)[1] for m in missing})), encoding="utf-8")
     out.sort(key=lambda r: (LOOKS[r["state"]], r["person"], r["picture"], r["side"]))
+    out, waits, cleared = court(d, out, book, {(r["picture"], r["person"]): r for r in R})
+    out.sort(key=lambda r: (LOOKS[r["state"]], r["person"], r["picture"], r["side"]))
     with open(d / "faults.csv", "w", encoding="utf-8", newline="") as h:
-        c = csv.DictWriter(h, ["state", "picture", "person", "side", "checkers", "signs", "also"])
+        c = csv.DictWriter(h, ["state", "picture", "person", "side", "checkers", "signs", "also", "judge"])
         c.writeheader()
         c.writerows(out)
     C, n = Counter(r["state"] for r in out), sheets(d, book, [r for r in out if r["state"] != "one weak sign"])
     bad = C["FAULT"] + C["look"]
-    print(f"{'LOOK' if bad or missing else 'OK'} {2 * len(R)} arms and {len(R)} necks of {len(R)} people: {C['FAULT']} faults, {C['look']} to look at, {C['one weak sign']} with one weak sign: {d / 'faults.csv'}")
+    print(f"{'LOOK' if bad or missing else 'OK'} {2 * len(R)} arms and {len(R)} necks of {len(R)} people: {C['FAULT']} faults, {C['look']} to look at, {C['one weak sign']} with one weak sign: {d / 'faults.csv'}" + (f". The stronger reader has turned down {cleared}" if cleared else ""))
+    if waits:
+        print(f"   {waits} of the faults wait for the stronger reader, who sees the whole picture: run, then judge once more. Nobody repairs anything before")
     for w in people(R):
         if q := Counter(r["state"] for r in out if r["person"] == w):
             print(f"   {w}: " + ", ".join(f"{q[k]} {k}" for k in LOOKS if q[k]))
@@ -983,8 +988,87 @@ def judge(d):
     if odd:
         print(f"{len(odd)} letters are not in the list: " + "; ".join(odd[:5]))
     if n:
-        print(f"Now look at {d / 'faults-1.jpg'}" + (f" to faults-{n}.jpg" if n > 1 else "") + " yourself, large. About one name in ten is a good drawing. If you want to call a named drawing good, enlarge it first and write down why")
+        print(f"Now look at {d / 'faults-1.jpg'}" + (f" to faults-{n}.jpg" if n > 1 else "") + " yourself, large. If you want to call a named drawing good, enlarge it first and write down why")
     return 1 if bad or missing else 0
+
+
+COURT = [("it is so, and somebody who watches the film will see that something is wrong with this arm, hand or neck", "FAULT"), ("something is a little off, but nobody will notice it while the film runs", "look"),
+         ("the drawing is right, the checker mistook something that is plain in the picture: the arm goes behind somebody, points at us and looks short, the hand pushes or rests instead of holding, the edge of the picture or a thing cuts it off, the sleeve is wide, everybody in this film has hands of this kind", ""),
+         ("what is claimed is not there", ""), ("nobody can tell from this picture", "look")]
+CLAIMS = 8                                                     # on one page
+
+
+def court(d, out, book, R):
+    """The last look before somebody gets an order. A small checker sees one arm and nothing else, so it stumbles over every hand that pushes and every sleeve at the edge of the picture. A stronger reader sees the whole picture and the place
+    beside it, and says whether the claim is right. -> (what is left, how many wait for that look, how many it has turned down). Measured: references/joint-swarm.md"""
+    K, left, waits, cleared = read(d / "court.json", {}), [], [], 0
+    for k, q in K.items():
+        if q.get("page") and (d / "answers" / f"{q['page']}.json").exists():
+            a = (read(d / "answers" / f"{q['page']}.json") or {}).get(q["id"])
+            if isinstance(a, list) and len(a) > 1 and str(a[1]).strip()[:1].upper() in "ABCDE":
+                q.update(why=str(a[0])[:160], said=str(a[1]).strip()[:1].upper())
+            q["page"] = ""
+    for r in out:
+        if r["state"] != "FAULT":
+            left.append(r)
+            continue
+        k = f"{r['picture']} {r['person']} {r['side']}"
+        of = hashlib.sha1(r["signs"].encode()).hexdigest()[:10]
+        q = K.get(k)
+        if not q or q["of"] != of:
+            q = K[k] = {"id": f"claim-{hashlib.sha1(k.encode()).hexdigest()[:6]}", "of": of, "said": "", "why": "", "page": ""}
+        if q["said"]:
+            state = COURT[ord(q["said"]) - 65][1]
+            if not state:
+                cleared += 1
+                continue
+            left.append({**r, "state": state, "judge": q["why"]})
+        else:
+            left.append({**r, "judge": "waits"})
+            waits.append((k, r, q))
+    todo = [w for w in waits if not w[2]["page"]]
+    number = 1 + max([int(f.stem.split("-r")[1].split("-")[0]) for f in (d / "tasks").glob("claims-r*-j*.md")] or [0])
+    todo = [(k, r, q, f) for k, r, q in todo if (f := _whole(d, r, q["id"], book, R))]
+    for n in range(0, len(todo), CLAIMS):
+        name = f"claims-r{number}-j{n // CLAIMS + 1}"
+        T = ["# Is it really so?", "", "Checkers who saw nothing but one arm, hand or neck claim that something is wrong with it, in a drawing of an animated film. Each knew one question. Some claims are right, many are not. You decide, one by one.", "",
+             "Each picture shows on the left the whole picture of the film, with a red frame round the person, and beside it the place itself, large. Look for exactly what is claimed. Follow the arm from the shoulder over the elbow to the wrist, "
+             "or the neck from the jaw into the collar, and ask whether a living body could look like that from here. Then ask what somebody would say who pays for this film and sees it on a large screen: badly drawn, or not?", "", *RULES,
+             "## The question, the same for every picture", "1. Is the claim right?", *(f"   {chr(65 + i)} {a}" for i, (a, _) in enumerate(COURT)), "", 'For every picture: ["what you see there that decides it, at most 12 words", "A"], with the letter of your answer in the second place.', "",
+             "## What to write", '{"NAME": ["...", "C"], ...}, one line for each picture, with the names as in the list.', f"Write this one JSON object with the Write tool into {d / 'answers' / (name + '.json')}. Then reply with one line: how many pictures.", "", "## Pictures"]
+        for k, r, q, f in todo[n:n + CLAIMS]:
+            q["page"] = name
+            place = "neck" if r["side"] == "neck" else f"{r['side']} arm and hand (the person's own {r['side']})"
+            T += [f"- {q['id']}: {f}", f"   The claim about the {place}: {' | '.join(r['signs'].split(' | ')[:3])}"]
+        (d / "tasks" / f"{name}.md").write_text("\n".join(T) + "\n", encoding="utf-8")
+    (d / "court.json").write_text(json.dumps(K), encoding="utf-8")
+    return left, len(waits), cleared
+
+
+def _whole(d, r, name, book, R, high=640):
+    """One picture for the stronger reader: the whole picture of the film with a frame round the person, and beside it what the checkers saw."""
+    whole = cv2.imread(str(d / "pictures" / f"{r['picture']}.png"))
+    parts = []
+    for kind in ("neck",) if r["side"] == "neck" else ("arm", "hand"):
+        b = next((b for b in reversed(book) if (b["person"], b["kind"], b["side"]) == (r["person"], kind, r["side"]) and r["picture"] in (b["picture"], *b["also"])), None)
+        i = cv2.imread(str(d / "cuts" / b["file"])) if b else None
+        if i is not None:
+            parts.append(i)
+    if whole is None and not parts:
+        return ""
+    if whole is not None and (r["picture"], r["person"]) in R:
+        x0, y0, x1, y1 = (int(v) for v in R[r["picture"], r["person"]]["box"])
+        t = max(2, whole.shape[1] // 400)
+        cv2.rectangle(whole, (max(x0, t), max(y0, t)), (min(x1, whole.shape[1] - t), min(y1, whole.shape[0] - t)), (30, 30, 230), t)
+        parts = [whole, *parts]
+    cells = []
+    for i in parts:
+        k = min(high / i.shape[0], 900 / i.shape[1])
+        i = cv2.resize(i, None, fx=k, fy=k, interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC)
+        cells.append(cv2.copyMakeBorder(i, 0, high - i.shape[0], 0, 10, cv2.BORDER_CONSTANT, value=(255, 255, 255)))
+    f = d / "cuts" / f"{name}.jpg"
+    cv2.imwrite(str(f), np.hstack(cells), [cv2.IMWRITE_JPEG_QUALITY, 90])
+    return str(f)
 
 
 def told(d, pieces, back):
@@ -999,12 +1083,14 @@ def told(d, pieces, back):
     for p in pieces:
         k = p.shots[0], p.about["who"]
         mine = [r for r in F if r["person"] == k[1] and r["state"] in ("FAULT", "look") and any(n.rpartition("_")[0] == k[0] for n in (r["picture"], *r["also"].split()))]
+        wait = any(r.get("judge") == "waits" for r in mine)     # nobody gets an order before the stronger reader has said that it is so
+        mine = [r for r in mine if r.get("judge") != "waits"]
         mine.sort(key=lambda r: LOOKS[r["state"]])
-        say = "; ".join(f"{'neck' if r['side'] == 'neck' else r['side'] + ' arm and hand'} on picture {next(n for n in (r['picture'], *r['also'].split()) if n.rpartition('_')[0] == k[0]).rpartition('_')[2]}: {r['signs']}" for r in mine[:6])
+        say = "; ".join(f"{'neck' if r['side'] == 'neck' else r['side'] + ' arm and hand'} on picture {next(n for n in (r['picture'], *r['also'].split()) if n.rpartition('_')[0] == k[0]).rpartition('_')[2]}: {r['signs']}" + (f" [the judge: {r['judge']}]" if r.get("judge") else "") for r in mine[:6])
         pic = next((str(f) for r in mine for b in book if (b["person"], b["side"], b["picture"]) == (r["person"], r["side"], r["picture"]) if (f := d / "cuts" / b["file"]).exists()), "")
         out[p.key] = {"weight": 2 if mine and mine[0]["state"] == "FAULT" else 1 if mine else 0, "say": f"{k[1]}: {say}" if mine else "", "numbers": {"faults": sum(r["state"] == "FAULT" for r in mine), "looks": sum(r["state"] == "look" for r in mine)},
                       "picture": pic, "back": back, "print": p.print, "shots": p.shots, "by": f"checkers ({len({g for b in book if b['person'] == k[1] for g in b['pages']})} pages)" if k in asked else "nobody: neither arm, hand nor neck is to be seen",
-                      "open": k in waits or k in seen and k not in asked}
+                      "open": wait or k in waits or k in seen and k not in asked}
     return out
 
 
