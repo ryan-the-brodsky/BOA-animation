@@ -12,7 +12,7 @@ MOST = 14                                                      # so many shots b
 
 def tells(m, s, scene=None, i=None):
     """What happens in a shot, as the audience will get it: who is there, what happens, what is said."""
-    who = ", ".join(w.capitalize() for w in s["people"]) or "nobody"
+    who = ", ".join(w.capitalize() for w in dict.fromkeys(s["people"])) or "nobody"
     E = [(e[0] - s["alive0"], str(e[1])) for e in s["alive"]] if s["alive"] else []
     E += [(q["at"] + .5, f"{q['who'].capitalize()} says \"{q['says']}\"") for q in s["says"]]
     if scene is not None:
@@ -20,7 +20,8 @@ def tells(m, s, scene=None, i=None):
         E += [(c["at"] - a, f"{c['who'].capitalize()}, {c['what']}: now \"{c['to']}\"") for c in (scene.b.get("states") or {}).get("changes", ()) if a <= c.get("at", -1) < z and c.get("what") not in ("posture",)]
     if not E and s["because"] and not m.made:
         E = [(0, s["because"])]
-    return f"Place: {s['place'] or '?'}. In the picture: {who}. " + "; ".join(t for _, t in sorted(E, key=lambda q: q[0])) + ".", bool(E)
+    place = scene.setup(i).get("place") if scene is not None else s["place"]      # the place itself, not its painted side
+    return f"Place: {place or '?'}. In the picture: {who}. " + "; ".join(t for _, t in sorted(E, key=lambda q: q[0])) + ".", bool(E)
 
 
 def sheet(file, before, now):

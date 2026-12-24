@@ -1,6 +1,6 @@
 {"id": "retell", "title": "What happens here?", "station": "scene", "per": "scene", "class": "i", "back": "plan", "needs": ["takes", "table"], "many": 12,
  "finds": "a shot that does not tell what the planner meant",
- "about": "Each file shows a piece of a drawn film: small pictures of what came before, if anything did, and under them one shot in a red frame, its beginning and its end. The spoken words stand under the pictures. You know nothing else about this film.",
+ "about": "Each file shows a piece of a drawn film: small pictures of what came before, if anything did, and under them one shot in a red frame, its beginning, its middle and its end. The spoken words stand under the pictures. You know nothing else about this film.",
  "ask": [
   {"id": "what", "ask": "Which sentence tells what happens in the shot in the red frame? Only what you see or read counts. If none of the sentences can be seen there, take the last answer.", "choices": true, "wrong": 2, "cannot": 2}],
  "measured": {"found": "8 of 8", "wolf": "0 of 10", "model": "sonnet medium", "on": "2026-12-23"}}

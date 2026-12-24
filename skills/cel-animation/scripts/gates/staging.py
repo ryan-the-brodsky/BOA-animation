@@ -7,7 +7,7 @@ import pictures as Q
 from material import card
 
 LARGE = .33                                                    # height of the person as a part of the picture: whoever is smaller is part of the place
-WHEN = (.12, .5, .88)
+WHEN = (.04, .5, .92)
 
 
 def one(file, P, boxes):
