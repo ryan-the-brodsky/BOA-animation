@@ -49,6 +49,35 @@ old = {**SUIT, "body": {"who": "old man"}, "coat": {"kind": "uniform", "colour":
 p = [q for q in parts(necks.shown(old, 180, {}, size=520)[0], *WHITE) if q[2] > 290]
 ok("no window in the back of the uniform where the neck bends forward", not p, p)
 
+print("A bent arm before a jumper of one colour")
+import ink, pose
+
+JUMPER = {"body": {"who": "man"}, "top": {"kind": "pullover", "colour": "d9a52f"}, "bottom": LOW}
+
+
+def edges(az, **arms):
+    """How long the edges of forearms on their own upper arms are, in heads."""
+    found, was = [], wardrobe.crook
+
+    def spy(S, *a):
+        out = was(S, *a)
+        found.extend(np.linalg.norm(np.diff(q, axis=0), axis=1).sum() / wardrobe.tall(S) for q in out)
+        return out
+    wardrobe.crook = spy
+    o, k = wardrobe.person(JUMPER)
+    p = pose.Person(o.b, {"pose": "stand", **arms})
+    a = np.radians(az)
+    fwd, right = np.array([-np.sin(a), np.cos(a), 0.]), np.array([np.cos(a), np.sin(a), 0.])
+    wardrobe.draw(k, wardrobe.still(o, p), ink.View(p.P["spine01"] - fwd * 5, right, (0, 0, 1.), fwd, 2400, 500, 500), 1000, 1000, 2)
+    wardrobe.crook = was
+    return [round(float(q), 2) for q in found]
+
+
+holds = {"left hand": {"to": [.06, -.30, 1.22], "shape": "relaxed", "elbow": "out down"}}
+e = [edges(az, **holds) for az in (-30, 0, 30)]
+ok("the forearm has its edge on the upper arm too, from the cuff to the crook of the elbow", max(map(sum, e)) > .25, e)
+ok("an arm that hangs has none", not edges(0, **{"left arm": {"front": 2, "out": 9, "bend": 10}, "right arm": {"front": 2, "out": 9, "bend": 10}}))
+
 print("A shape that cannot be cut")
 import skia
 import cutsafe

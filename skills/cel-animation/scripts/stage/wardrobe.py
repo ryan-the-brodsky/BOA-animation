@@ -1716,6 +1716,22 @@ def on_cloth(S, p, g, st, do, path, w, u):
             if s.get('line', 1): do('clipline', path, a, w * s.get('w', .9))
 
 
+def crook(S, p, net, m, u):
+    """A bent arm lies before itself: the edge of the forearm on its own upper arm, from the cuff to the crook of the elbow, where it fades. Wool touches wool there, so no step in depth tells it; the place along
+    the arm does: the wrist lies beside the upper arm. Without this line, on a jumper of one colour, a hand came out of a round hole in the chest."""
+    lower(net); t = np.where(p.mask, net.along[m][p.tid.clip(0)], np.nan).astype('f4'); k3 = np.ones((3, 3), 'u1'); hi, lo = cv2.dilate(np.where(p.mask, t, -9).astype('f4'), k3), cv2.erode(np.where(p.mask, t, 9).astype('f4'), k3)
+    jump = cv2.dilate(((hi - lo > .42) & (hi < 5) & (lo > -5) & p.mask).astype('u1'), k3) > 0; fore = (p.mask & (np.nan_to_num(t) > 1.02)).astype('u1'); out = []
+    if not (jump & (fore > 0)).any(): return out
+    for c in cv2.findContours(fore, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]:
+        if cv2.contourArea(c) < 60 * u * u: continue
+        q = ink.even(c[:, 0].astype(float) + .5, 1., True); at = q.astype(int); x, y = at[:, 0].clip(0, fore.shape[1] - 1), at[:, 1].clip(0, fore.shape[0] - 1); ok = jump[y, x] & ~by_cuff(S, p.name, q + p.off, 1.2 * u); ok = cv2.morphologyEx(np.r_[ok, ok, ok].astype('u1')[None], cv2.MORPH_CLOSE, np.ones((1, 2 * int(3 * u) + 1), 'u1'))[0][len(q):2 * len(q)] > 0
+        if not ok.any(): continue
+        j = int(np.argmin(ok)); q, ok, h = np.roll(q, -j, 0), np.roll(ok, -j), np.roll(cv2.dilate(np.where(p.mask, t, -9).astype('f4'), np.ones((5, 5), 'u1'))[y, x], -j)
+        for a, z in runs(ok, int(.09 * tall(S))):
+            g = ink.soft(q[a:z], max(1.5, .02 * tall(S)), False); out.append((g if h[a:a + 9].mean() > h[z - 9:z].mean() else g[::-1]) + p.off)      # from the cuff to the elbow
+    return out
+
+
 def inner(S, p, g, st, o, skin, do, path, w, u, away=None):
     n = p.name
     if 'inside' in n: return
@@ -1725,8 +1741,10 @@ def inner(S, p, g, st, o, skin, do, path, w, u, away=None):
             if k in ('neck', 'cuff') and n in getattr(S, 'cuff', {}): continue      # it lies beside the curve of the opening already
             for r in net.lines.get(k, ()): row_line(S, p, X, r, do, w * .85, u)
         folds(S, p, net, X, g['folds'].get(n, ()), do, path, w, u) if not getattr(net, 'drapes', None) else creased(S, p, net, X, do, path, w, u)
-        if n.startswith(('sleeve', 'low')):
-            for c in S.creases(p, .035 * o.g, None, 12):
+        if n.startswith(('sleeve', 'low', 'armc')):
+            over = crook(S, p, net, dict(g['pieces'])[n], u) if n.startswith(SLEEVES) and calm(S) and getattr(net, 't_of', None) else []; [do('clip', path, ink.brush(q, w * .95, w * .4, 1.6), ink.INK) for q in over]; over = np.concatenate(over) if over else None
+            for c in S.creases(p, .035 * o.g, None, 12) if not n.startswith('armc') else ():
+                if len(c) and over is not None and np.median([((over - x) ** 2).sum(1).min() for b in c for x in (b[0], b[3])]) < (8 * u) ** 2: continue      # that edge is drawn
                 if len(c) and (away is None or np.median([((away - x) ** 2).sum(1).min() for b in c for x in (b[0], b[3])]) > (7 * u) ** 2): do('clipline', path, ink.path_of(c, False), w * .9)      # not the edge of the open end, where the cloth goes on in the next piece
     elif n.startswith('arm'):
         if getattr(p, 'hand', None): [do('clip', path, ink.brush(l, w * a, w * b, 1.4), ink.INK) for l, a, b in p.hand['lines']]; hand = skin.hand[skin.T[n]]; [len(c) and do('clipline', path, ink.path_of(c, False), w * .85) for c in S.creases(p, .022, None, max(9, 1.8 * p.hand['fw'] / u), ~hand)]; return
