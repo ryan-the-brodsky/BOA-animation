@@ -49,7 +49,7 @@ def table():
         raise Wrong(f"a table in {TABLES} is missing or cannot be read")
     S, G = [s for t in T for s in t.get("stations", ())], {g["id"]: {"kind": "program", **g} for t in T for g in t.get("gates", ())}
     for n, q in cards.forms().items():
-        G[n] = {"id": n, "kind": "narrow", "station": q["station"], "per": q["per"], "class": q.get("class", ""), "finds": q["finds"], "back": q.get("back", q["station"]), "from": q.get("from", "normal"), "needs": q.get("needs", [])}
+        G[n] = {"id": n, "kind": "narrow", "station": q["station"], "per": q["per"], "class": q.get("class", ""), "finds": q["finds"], "back": q.get("back", q["station"]), "from": q.get("from", "normal"), "needs": q.get("needs", []), "ear": q.get("ear", False)}
     order = [s["id"] for s in S]
     for g in G.values():
         for k in "station", "back":
@@ -154,10 +154,13 @@ def questions(M, G, shots, W):
     ready = [s["shot"] for s in M.shots() if s["shot"] not in stopped and (not shots or s["shot"] in shots)]
     if not ready:
         return print("   no question to the checkers yet: every shot is stopped at a program")
+    before = None
     for turn in range(3):
         cards.make(M.home, [f"only={','.join(mine)}", *W, *ready], M)
-        if not any(read(cards.folder(M.home) / "answers" / f"{f.stem}.json") is None for f in (cards.folder(M.home) / "tasks").glob("*.md")):
+        ears = [x for x, _ in cards.ears(M.home)]
+        if not any(read(cards.folder(M.home) / "answers" / f"{f.stem}.json") is None for f in (cards.folder(M.home) / "tasks").glob("*.md")) and ears in ([], before):
             break
+        before = ears
         if cards.run(M.home, W) == 2:
             break
         cards.judge(M.home, quiet=True)
@@ -180,6 +183,8 @@ def questions(M, G, shots, W):
         for p in M.pieces(G[n]["per"], ready) if n in book else ():      # its program found nothing in this piece that one could ask about: that is an answer, not an open question
             if p.key not in asked and there(M, G[n], p):
                 R[p.key].update(print=p.print, shots=p.shots, back=G[n]["back"], by="nothing to ask")
+            elif G[n].get("ear") and p.key not in R and p.key in asked:
+                R[p.key].update(print=p.print, shots=p.shots, back=G[n]["back"], by="nobody", open=f"waits for somebody who can hear: {cards.folder(M.home) / 'listen.html'}")
         write(M.out / "gates" / f"{n}.json", {**{k: v for k, v in results(M, n).items() if k in prints[n]}, **R}, indent=0)
 
 
