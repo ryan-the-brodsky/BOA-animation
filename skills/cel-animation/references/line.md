@@ -70,6 +70,11 @@ Never answer a remark with a longer list for the drawer to remember.
 
 What a round may cost stands in `about.json`, `"checkers"`; what stands longest goes first, the rest waits. `free`: only programs. In `high-res` three checkers see every card.
 
+## Viewers without a list
+
+Every gate asks what somebody has thought of before. The last look before a film goes to the client, and the first at somebody else's, asks nothing: `cel viewers make FILM`, `run FILM`, `list FILM`. Each viewer sees two to three minutes on contact sheets with the words and says what threw them out of the story. On a film of 344 shots nine of them made 87 claims for 1.6 million tokens, about 180,000 each; of the 74 that were new about 60 were right, and half were of a kind that no gate asks for: a plan told backwards, a last line said to the wrong person. The round never calls them, you do.
+Look at each claim large, then `cel line verdict FILM viewers KEY yes|no|small`. Until then it is a remark; after a yes a fault with an order. The report says who has watched, when, and what has changed since. `make FILM again` sends other viewers: how much both find says how much is still unseen.
+
 ## What it does not do
 
 It does not find everything. Blind, on an old version of a film that nobody had opened while the gates were built, it named 7 of the client's 15 complaints by itself, and 22 of 42 on the one it was built with. It missed a face that changes slowly, a collar that does not fuse with the neck, shoulders that sway. In a film drawn with this skill most of that cannot arise, because chart and storyboard refuse it. So look yourself, once, from beginning to end, before you hand over.

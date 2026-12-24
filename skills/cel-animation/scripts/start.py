@@ -31,12 +31,12 @@ name=${1:-help}
 file="$skill/$name.py"
 for place in night stage places soft toon; do [ -f "$file" ] || file="$skill/$place/$name.py"; done
 if [ ! -f "$file" ]; then
-  echo "cel PROGRAM ...: board, chart, night, swarm, start, mode, highres, movement, filmcheck, natural, faults, places, soundkit, wait_turn ... (all: $skill/README.md)"
+  echo "cel PROGRAM ...: board, chart, night, swarm, start, mode, highres, movement, filmcheck, natural, faults, places, soundkit, viewers, wait_turn ... (all: $skill/README.md)"
   exit 2
 fi
 exec "$python" -B "$file" "$@"
 """
-CHECKERS = {"level": "light", "tokens": 300000, "effort": "medium", "model": "sonnet", "neck_effort": "low", "neck_model": "opus", "judge_effort": "medium", "judge_model": "opus", "at_once": 5}      # how much the swarm may use (swarm.py, references/joint-swarm.md); the client decides
+CHECKERS = {"level": "light", "tokens": 300000, "effort": "medium", "model": "sonnet", "neck_effort": "low", "neck_model": "opus", "judge_effort": "medium", "judge_model": "opus", "viewer_effort": "high", "viewer_model": "opus", "at_once": 5}      # how much the swarm may use (swarm.py, references/joint-swarm.md); the client decides
 FOLDERS = ("boards", "cast", "charts", "stage", "takes", "places", "things", "people", "sounds")
 
 
