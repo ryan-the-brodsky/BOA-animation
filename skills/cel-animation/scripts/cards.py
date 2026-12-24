@@ -14,7 +14,7 @@ The usual words stand in about.json, "checkers", as for the swarm.
 A question is assets/forms/NAME.json: {"id", "finds": one line, "class", "about": what the checker is told, "per", "many": cards on a page, "ask": [{"id", "ask", "answers": [["healthy answer", 0],
 ["the fault", 2, "sentence for the repair"], ...]}]}. Instead of "answers": "choices": true and "wrong": 2, if every card brings its own answers: one is right, the program knows which, the checker does not.
 The program that makes its cards is gates/NAME.py: cards(material, pieces, folder) -> [{"key", "shot", "file", "say": what the checker may know, "seconds", "choices": {question: [answers]},
-"right": {question: number}}], and planted(folder) -> [(card, {question: numbers of the answers that are right, given that the fault is there})] for the exam.
+"right": {question: number}}], and planted(folder) -> [(card, {question: numbers of the answers that are right, given that the fault is there, or "either": then this answer does not count})] for the exam.
 Weights: 0 healthy, 1 look, 2 fault, 3 serious. Ends with 0 = OK, 1 = LOOK, 2 = CANNOT RUN."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()
@@ -127,6 +127,7 @@ def make(home, W=(), M=None, book=None, stock=None):
         print("OK the checkers are off in this film: nobody but you looks. Say so in the report")
         return 0
     fresh, again, skipped = defaultdict(list), defaultdict(list), []
+    none = read(d / "none.json") or {}                         # {form: {piece: print}}: pieces in which there is nothing to ask about. Else they would stay open for ever
     for name, form in F.items():
         if stock is None:
             M = M or Material(home)
@@ -134,6 +135,8 @@ def make(home, W=(), M=None, book=None, stock=None):
             old, open_ = B.get(name, {}), []
             for p in P:                                        # a card that was looked at stays looked at, until its piece changes
                 known = [c for c in old.values() if c["piece"] == p.key]
+                if none.get(name, {}).get(p.key) == p.print:
+                    continue
                 if not known or any(c["print"] != p.print for c in known) or not all(Path(c["file"]).exists() or c["seen"] for c in known):
                     open_.append(p)
             made = program(name).cards(M, open_, d / "cuts") if open_ else []
@@ -143,6 +146,8 @@ def make(home, W=(), M=None, book=None, stock=None):
             for c in made:
                 c.setdefault("piece", c["key"])
                 c.update(print=prints.get(c["piece"], ""), hash=sha(Path(c["file"]).read_bytes(), c.get("say"), c.get("choices")))
+            have = {c["piece"] for c in made}
+            none[name] = {**{k: v for k, v in none.get(name, {}).items() if k not in have}, **{k: prints[k] for k in gone - have}}
         else:
             made, B[name] = stock.get(name, []), {}
             for c in made:
@@ -189,6 +194,7 @@ def make(home, W=(), M=None, book=None, stock=None):
             c.setdefault("pages", []).append(n)
             c["asked"] = True
     write(d / "book.json", B)
+    write(d / "none.json", none)
     many = sum(len({c["key"] for _, n, m in names if n in todo for c in m if f == _}) for f in F for _ in [f])
     print(f"OK {len(todo)} pages with {many} cards" + (": " + ", ".join(f"{k} {len({c['key'] for q, n, m in names if q == k and n in todo for c in m})}" for k in F if any(q == k and n in todo for q, n, _ in names)) if todo else "")
           + f". About {spent:,} tokens" + (f". {waits} more cards wait, they do not fit into tokens={s['tokens']}" if waits else ""))
@@ -281,6 +287,8 @@ def exam(name, W=()):
                 A, want = answers_of(form, c, q), truth[k].get(q["id"])
                 i = ord(x) - 65 if x else 99
                 named = 0 <= i < len(A) and A[i][1] >= 2
+                if want == "either":                           # the planted fault touches this question too: no answer to it is wrong
+                    continue
                 if want:                                       # a fault was planted for this question
                     (hit if named else miss).append((k, A[i][0] if 0 <= i < len(A) else x, v["sees"]))
                 elif named:

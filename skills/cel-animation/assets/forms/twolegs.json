@@ -1,0 +1,66 @@
+{
+ "id": "twolegs",
+ "station": "drawing",
+ "per": "person",
+ "class": "b",
+ "from": "normal",
+ "needs": [
+  "takes"
+ ],
+ "many": 16,
+ "title": "Two legs that carry somebody",
+ "finds": "a leg that is missing or too many, a leg in pieces or not joined to the hip",
+ "about": "Each picture shows the lower half of one drawn person. Start at each shoe and go up along the leg.",
+ "ask": [
+  {
+   "id": "count",
+   "ask": "How many legs does this person have?",
+   "answers": [
+    [
+     "two, or one of them is partly or wholly hidden behind the other, behind clothes or a thing",
+     0
+    ],
+    [
+     "only one, and nothing is there that could hide the other",
+     2,
+     "one leg is missing, and nothing hides it: draw both legs, one a little in front of the other"
+    ],
+    [
+     "more than two, or a piece of leg or a shoe that belongs to nobody",
+     2,
+     "there is a piece of a leg or a shoe too many: take it away"
+    ],
+    [
+     "cannot tell",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "joined",
+   "ask": "Go up each leg from the shoe to the hip. Is it one leg all the way?",
+   "answers": [
+    [
+     "yes, or clothes, the other leg or a thing cover a part of it",
+     0
+    ],
+    [
+     "no: there is a gap, a step, or the lower part lies beside the upper part",
+     2,
+     "a leg is in pieces: the lower part does not go on where the upper part ends. Draw it through from the hip to the shoe"
+    ],
+    [
+     "cannot tell",
+     0
+    ]
+   ]
+  }
+ ],
+ "measured": {
+  "found": "15 of 15",
+  "wolf": "0 of 25",
+  "model": "sonnet medium",
+  "on": "2026-12-23",
+  "note": "asked together with a third question, which way the knee bends. That one found only 2 of 6 and was taken out: the stage refuses such a knee before it is drawn"
+ }
+}
