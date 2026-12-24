@@ -391,6 +391,56 @@ def closing_circle():
     ok("iris that opens: black before it begins, then it lets everything free and is gone", black(o, 0)[0] == 1 and black(o, 10)[0] == 1 and black(o, 45)[0] < .001 and o.drawing(46) is None, [black(o, f)[0] for f in (0, 10, 45)])
 
 
+# -------------------------------------------------------------------- what moves inside a place
+OFFICE = """from pen import *
+from night.acts import between, hold, pulse, sway, swings
+SIZE, HEAD, EYE = (3840, 2160), 230, 600
+LAYERS = [("wall", 1.4)]
+EFFECTS = [{"effect": "lamp", "layer": "wall"}]
+def wall(c, state): wash(c, box(-900, -900, 5700, 4000), "e8dcc0")
+def door(c, i, e): wash(c, box(400, 400, 10 + 1000 * between(e, i), 1200), "d02020")
+def lamp(c, i, e): wash(c, box(2400, 100, 200, 200), ("3050c0", "30c050")[hold(i, 3, (2, 4))])
+ACTS = {"door": door, "lamp": lamp}
+"""
+
+
+def acts_of_a_place(home):
+    """A door that opens in a shot, a lamp that always lives there. Drawn by the file of the place."""
+    from types import SimpleNamespace as Some
+
+    from night import acts
+    home = home / "acts"
+    (home / "places").mkdir(parents=True)
+    (home / "places" / "office.py").write_text(OFFICE)
+    shot = lambda **more: film.Film(home, {"title": "acts", "shots": [{"shot": "1", "place": "office", "frames": 40, "camera": [1920, 1080, 3840], **more}]}).shots[0]
+    s = shot(effects=[{"effect": "door", "layer": "wall", "at": [[0, 0], [10, 0], [20, 1]]}])
+    im = [picture(s, f) for f in range(0, 40, 2)]
+    wide = [8 * int(((q[125, :, 0] > 150) & (q[125, :, 2] < 90)).sum()) for q in im]
+    ok("a door of the place opens on the pictures that the shot names", max(wide[:6]) < 40 and 350 < wide[7] < 460 and min(wide[10:]) > 960 and wide == sorted(wide), wide)
+    blue = [bool(q[25, 312, 2] > 150) for q in im]
+    ok("what always lives there needs no word in the shot, and does not go in a beat", {True, False} == set(blue) and not any((shot().picture(0, .25).toarray()[125, :, 0] > 150) & (shot().picture(0, .25).toarray()[125, :, 2] < 90)), blue)
+    still = [bool(picture(shot(still=True), f)[25, 312, 2] > 150) for f in range(0, 40, 4)]
+    ok("in a shot that is told to be still it keeps its first drawing", len(set(still)) == 1, still)
+
+    def says(**more):
+        try:
+            picture(shot(**more), 0)
+        except film.Wrong as e:
+            return str(e)
+        return ""
+    q = says(effects=[{"effect": "gate", "layer": "wall"}])
+    ok("refused: a movement nobody has drawn. The place's own ones are named", "no effect is called 'gate'" in q and "door, lamp" in q, q)
+    (home / "places" / "office.py").write_text(OFFICE.replace('{"door": door', '{"dust": door'))
+    drawing._modules.clear()
+    q = says()
+    ok("refused: a name that the machine has already", "dust is an effect of the film machine already" in q, q)
+    e = Some(first=0, row={"at": [[10, 1.]]})
+    far = [abs(acts.swings(e, i)) for i in range(60)]
+    ok("what was knocked swings and comes to rest", max(far[:5]) == 0 and max(far[5:12]) > .6 and max(far[50:]) < .1 and max(far[20:30]) < max(far[5:12]), [round(q, 2) for q in far[::4]])
+    light = [acts.pulse(i, 3) for i in range(200)]
+    ok("a lamp that is not quite steady: bright most of the time, dark now and then, the same on every print", sum(q > .85 for q in light) > 140 and min(light) < .6 and light == [acts.pulse(i, 3) for i in range(200)], round(min(light), 2))
+
+
 # -------------------------------------------------------------------- hands, things and a counter
 SHOP = """from pen import *
 SIZE, HEAD, EYE = (3840, 2160), 230, 600
@@ -665,6 +715,7 @@ def main():
         words(home)
         weather()
         closing_circle()
+        acts_of_a_place(home)
         own_program()
         life(home)
         things_in_hands(home)

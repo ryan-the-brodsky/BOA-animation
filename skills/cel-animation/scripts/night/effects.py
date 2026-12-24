@@ -33,6 +33,7 @@ USUAL = dict(dust=dict(size=3., frames=44, colour="fbf6ea", dark="cfc0b4", line=
              snow=dict(size=1., frames=None, colour="eef3fc", dark=None, line=None, amount=90, slant=.1),
              leaves=dict(size=1., frames=None, colour="c8792f", dark="8f4a22", line=None, amount=9, slant=.25),
              bits=dict(size=.7, frames=None, colour="eef3fc", dark="aab6cf", line=None, amount=22, slant=.15), **airs.USUAL)
+OWN = dict(size=1., frames=None, colour="ffffff", dark=None, line=None)      # what a movement of a place has, if the table says nothing
 AREA = ("rain", "snow", "leaves", "birds", "gust")
 _looks = {}
 METRE = 1 / .23                                                # heads. Snow sinks 1.1 m in a second, a leaf 1.3, small bits fall and are braked by the air at 3 m
@@ -59,13 +60,14 @@ def _area(p):
 class Effect:
     """One effect of one shot, in points of the painting."""
 
-    def __init__(self, row, head, seed, wind=None):
-        if row.get("effect") not in USUAL:
-            raise ValueError(f"no effect is called {row.get('effect')!r}. There are: {', '.join(USUAL)}")
+    def __init__(self, row, head, seed, wind=None, acts=None):
+        self.act = (acts or {}).get(row.get("effect"))         # a movement of this place alone: its file draws it (acts.py)
+        if row.get("effect") not in USUAL and not self.act:
+            raise ValueError(f"no effect is called {row.get('effect')!r}. There are: {', '.join([*USUAL, *(acts or ())])}")
         needs = "area" if row["effect"] in AREA else "at"
-        if needs not in row:
+        if needs not in row and not self.act:
             raise ValueError(f"{row['effect']}: where? Say " + ('"area": [x0, y0, x1, y1]' if needs == "area" else '"at": [x, y]') + ", in points of the painting")
-        self.name, self.row, self.head, self.said = row["effect"], {**USUAL[row["effect"]], **row}, head, row
+        self.name, self.row, self.head, self.said = row["effect"], {**(OWN if self.act else USUAL[row["effect"]]), **row}, head, row
         self.first = int(row.get("from", 0))
         self.seed = hash_of(f"{seed} {self.name} {row.get('seed', 0)} {row.get('at')}")
         self.wind = wind                                       # the wind of the place (life.py): what flies goes with the trees
@@ -100,7 +102,9 @@ class Effect:
 
     def draw(self, c, f):
         i = self.drawing(f)
-        if i is not None and self.brush:
+        if i is not None and self.act:
+            self.act(c, i, self)
+        elif i is not None and self.brush:
             puffs.DRAW[self.name](self, c, i)
         elif i is not None and self.name in airs.DRAW:
             airs.DRAW[self.name](self, c, i, None)

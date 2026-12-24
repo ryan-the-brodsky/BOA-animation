@@ -232,7 +232,7 @@ def draw(c, state):
     c.drawRoundRect([-40, -90, 40, 0], 12, 12, sk.Paint(AntiAlias=True, Color=0xffe8e2d4))
 ```
 
-Also possible in a place: `SINGLES = {"lamp": ["wall", x0, y0, x1, y1]}` for single things that could grow out of a head, `EYE = 600` (the line of the horizon, then `check` compares it with the takes), `EFFECTS = [{"effect": "rain", "layer": "street", ...}]`, `BLUR`. The JSON for painted layers has the same names in small letters, and the pictures are called `kitchen.wall.png`, `kitchen.table.png`.
+Also possible in a place: `SINGLES = {"lamp": ["wall", x0, y0, x1, y1]}` for single things that could grow out of a head, `EYE = 600` (the line of the horizon, then `check` compares it with the takes), `EFFECTS = [{"effect": "rain", "layer": "street", ...}]`, `BLUR`. **What moves inside a place** (a door, a lamp that flickers, a sign on a nail) is a function of the same file: `ACTS = {"door": door}` with `door(c, i, e)`, and a shot asks for it like for every effect: `{"effect": "door", "layer": "wall", "at": [[0, 0], [54, 0], [58, 1]]}`. An example, and what helps to draw it: the top of `night/acts.py`. The JSON for painted layers has the same names in small letters, and the pictures are called `kitchen.wall.png`, `kitchen.table.png`.
 
 ## The checks
 

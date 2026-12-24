@@ -20,7 +20,7 @@ import skia as sk
 from . import acting, airs, alive, by, life, rubber, sound, takes
 from .drawing import KIT, Canvas, Plate, Wrong, extent, files_of, find, open_code, open_picture, plate, play, recorded, sheet_for, surface, visible
 from .effects import FIELDS as EFFECT_FIELDS
-from .effects import Effect, paint
+from .effects import USUAL, Effect, paint
 from .face import Face
 
 FILM = {"title", "frame", "fps", "voices", "marks", "beds", "rooms", "loudness", "paper", "shots", "note"}
@@ -61,14 +61,16 @@ class Place:
         self.name, self.home = name, home
         self.file = next((f for f in (Path(home) / "places" / f"{name}.py", Path(home) / "places" / f"{name}.json") if f.exists()), None)
         self.missing = self.file is None
-        told = {}
+        told, self.acts = {}, {}
         if self.missing:
             told = dict(size=(3840, 2160), head=230, eye=600, layers=[["room", 1.]], ledges=dict(floor=["room", [0, 3840], [1850, 2100]], table=["room", [0, 3840], [1190, 1230]]))
             self.draw = {"room": _room}
         elif self.file.suffix == ".py":
             m = open_code(self.file, home)
             told = {k: getattr(m, k.upper()) for k in ("size", "head", "layers", "ledges", "light", "singles", "effects", "blur", "eye") if hasattr(m, k.upper())}
-            self.draw = {n: getattr(m, n) for n, _ in told.get("layers", ())}
+            self.draw, self.acts = {n: getattr(m, n) for n, _ in told.get("layers", ())}, dict(getattr(m, "ACTS", {}))      # acts: what moves inside it (acts.py)
+            if twice := sorted(set(self.acts) & set(USUAL)):
+                raise Wrong(f"place {name}, ACTS: {', '.join(twice)} is an effect of the film machine already. Give yours another name")
         else:
             told = json.loads(self.file.read_text(encoding="utf-8"))
             self.draw = {n: self._picture(n, told) for n, _ in told["layers"]}
@@ -1125,7 +1127,7 @@ class Fx(Item):
                 shot.camera.paint().invert(back)
                 b, (x, y) = back.mapRect(sk.Rect.MakeWH(shot.film.w, shot.film.h)), row["at"]
                 row = {**row, "deep": max(math.hypot(u - x, v - y) for u in (b.left(), b.right()) for v in (b.top(), b.bottom()))}
-            self.effect = Effect(row, shot.place.head / away, seed, shot.wind)
+            self.effect = Effect(row, shot.place.head / away, seed, shot.wind, shot.place.acts)
         except ValueError as e:
             raise Wrong(f"shot {shot.name}, {e}") from None
 
@@ -1363,7 +1365,7 @@ class Shot:
         for i, q in enumerate(place.effects):
             if q["effect"] == "birds" and not self.lives:       # no bird hangs in the sky
                 continue
-            items.append(Fx(self, q, level[q.get("layer", place.layers[0][0])] + 1 + i * .01, place.away[q.get("layer", place.layers[0][0])], f"{place.name} {i}", not self.lives and q["effect"] in airs.DRAW))
+            items.append(Fx(self, q, level[q.get("layer", place.layers[0][0])] + 1 + i * .01, place.away[q.get("layer", place.layers[0][0])], f"{place.name} {i}", not self.lives and (q["effect"] in airs.DRAW or q["effect"] in place.acts)))
         for i, q in enumerate(self.row.get("effects", ())):
             layer = q.get("layer")
             if layer is not None and layer not in level:
