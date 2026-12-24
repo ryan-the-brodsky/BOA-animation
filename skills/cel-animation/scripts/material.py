@@ -6,7 +6,7 @@
     m.pieces("shot")                 film, scene, shot, cut (two shots), person (one in one shot), take, cast (one person in the whole film) or place -> [Piece]: key, shots, print, seconds, about
     m.shot("102")                    what the storyboard and the table say about it: scene, first (in the whole film), n, reason, because, sentence, says, people, posture; "every": [(who, take)], all of them, also those that follow one another in one shot
     m.pictures([("102", 12), ...])   -> {("102", 12): picture as BGR}, wide= pixels
-    m.people("102", 12)              -> {"ann": {"box": [x0, y0, x1, y1], "joints": {...}, "wears": "..."}} in pixels of a picture 1920 wide; of a foreign film only what stands in its joints.json
+    m.people("102", 12)              -> {"ann": {"box": [x0, y0, x1, y1], "joints": {...}, "wears": "..."}} in pixels of a picture 1920 wide; of a foreign film what who.py has read into its joints.json
     card(FILE, [picture, ...])       pictures side by side in one file for a checker
 
 material.py FILM   prints the pieces. Pictures and fingerprints of a foreign film come out of the file itself."""
@@ -228,7 +228,12 @@ class Material:
             if want:
                 return [p for p in out if want & {p.about["from"], p.about["to"]}]
         elif per == "person":
+            J = {} if self.made else self.joints()
             for s in S:
+                known = {k: v for k, v in J.items() if k.rpartition("_")[0] == s["shot"]}
+                if known:                                      # a foreign film in which somebody has read where everybody is
+                    out += [Piece(f"{s['shot']}-{w}", [s["shot"]], sha(self._shot_print(s), known), s["n"] / self.fps, {"who": w}) for w in dict.fromkeys(w for v in known.values() for w in v)]
+                    continue
                 for who in dict.fromkeys(s["people"]):
                     row, mine = [p for p in s["row"].get("people", ()) if p.get("who") == who], [t for w, t in s["every"] if w == who]
                     out.append(Piece(f"{s['shot']}-{who}", [s["shot"]], sha(row, [self._content(self.take_file(t)) for t in mine] or self._shot_print(s)), s["n"] / self.fps, {"who": who, "takes": mine}))
@@ -288,10 +293,16 @@ class Material:
                 out[k] = out[min(near, key=lambda q: abs(q[1] - k[1]))]
         return out
 
+    def joints(self):
+        """joints.json of a foreign film: who.py writes it, or a program of your own."""
+        if "_joints" not in self.__dict__:
+            self._joints = read(self.home / "joints.json") or {}
+        return self._joints
+
     def people(self, shot, f):
         if not self.made:
-            J = self.__dict__.setdefault("_joints", read(self.home / "joints.json") or {})
-            return {w: {"joints": j, "box": j.get("box"), "wears": j.get("wears", w)} for w, j in J.get(f"{shot}_{int(f):03d}", {}).items()}
+            import who
+            return {w: {"joints": j, "box": j.get("box"), "wears": j.get("wears", w)} for w, j in who.follow(self, str(shot), int(f)).items()}
         import swarm
         from night import film
         s, out = self.machine.shot(shot), {}
