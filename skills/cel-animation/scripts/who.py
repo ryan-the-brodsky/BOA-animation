@@ -89,17 +89,18 @@ def make(m, shots=(), at=(.5,), tokens=300000):
     return 0
 
 
-def person(q, k):
+def person(q, k, e=swarm.EDGE):
     """One line of the checker -> what joints.json keeps. None if it cannot be a person."""
     try:
         w, x0, y0, x1, y1, chin, seen, whole = (list(q) + [None] * 8)[:8]
-        x0, y0, x1, y1 = (float(v) * k for v in (x0, y0, x1, y1))
+        x0, y0, x1, y1 = ((float(v) - e) * k for v in (x0, y0, x1, y1))
     except (TypeError, ValueError):
         return None
+    x0, y0 = max(x0, 0.), max(y0, 0.)
     if x1 - x0 < 8 or y1 - y0 < 8:
         return None
     r = lambda v: round(v, 1)
-    chin = float(chin) * k if isinstance(chin, (int, float)) and y0 < chin * k < y1 else None
+    chin = (chin - e) * k if isinstance(chin, (int, float)) and y0 < (chin - e) * k < y1 else None
     x = (x0 + x1) / 2
     return {"box": [r(v) for v in (x0, y0, x1, y1)], "hair_top": [r(x), r(y0)], "chin": [r(x), r(chin)] if chin else None, "right": None, "left": None, "wears": str(w)[:80], "seen": seen if seen in ("front", "side", "back") else "front",
             "whole": whole == "feet"}
