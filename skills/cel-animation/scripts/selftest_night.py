@@ -432,6 +432,23 @@ def things_in_hands(home):
             ok(f"told: {what}", word in str(e), e)
 
 
+def hand_over_the_thing():
+    """Only the hand goes over what it holds. The upper sleeve behind it cut a wedge out of a matchbox."""
+    import skia as sk
+    from night import drawing
+    rect = lambda *v: (lambda p: (p.addRect(sk.Rect.MakeLTRB(*v)), p)[1])(sk.Path())
+    op = lambda part, colour, *v: drawing.Op("fill", part, 0, (), sk.Paint(Color=int(f"ff{colour}", 16)), rect(*v))
+    ops = [op("body", "dca937", 0, 0, 200, 200), op("armL", "aa7829", 100, 0, 200, 200), op("armL", "e8c4a4", 60, 60, 120, 120), op("head", "e8c4a4", 0, 0, 200, 20)]      # trunk, sleeve, hand, and a head of the same colour
+    m, room = sk.Matrix(), sk.Rect.MakeWH(200, 200)
+    whole = drawing.visible(ops, {"armL"}, m, room, 1.)
+    hand = drawing.cut_to(whole, *drawing.skin_of(ops, "armL", "e8c4a4"), m)
+    see = lambda p, x, y: int(p.image.toarray()[int(y - p.y), int(x - p.x), 3])
+    ok("the hand goes over the thing, the sleeve behind it does not", (see(whole, 160, 90), see(hand, 90, 90), see(hand, 160, 90)) == (255, 255, 0), (see(whole, 160, 90), see(hand, 90, 90), see(hand, 160, 90)))
+    ok("an arm without skin of that colour, in a glove, goes over it as a whole", drawing.skin_of(ops, "armL", "123456") is None)
+    two = drawing.together([hand, drawing.Plate(whole.image, 300, 40, 1.)])
+    ok("two hands, one plate", (two.x, two.y, two.image.width(), two.image.height()) == (0, 0, 500, 240) and see(two, 90, 90) == see(two, 450, 130) == 255 and see(two, 250, 90) == 0, (two.x, two.y, two.image.width(), two.image.height()))
+
+
 def finished_drawings(home):
     """What only the real drawings can tell: is a head whole, do two takes of one person fit together, does a body move at all, does the camera go as fast as the one it follows?"""
     home = home / "shop"
@@ -569,6 +586,7 @@ def main():
         recordings(home)
         words(home)
         weather()
+        hand_over_the_thing()
         life(home)
         things_in_hands(home)
         finished_drawings(home)

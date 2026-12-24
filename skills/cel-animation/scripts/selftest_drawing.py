@@ -51,6 +51,7 @@ A, right = doing.six(doing.BY["telephone"][1], "telephone", at(), "a")
 ok("the words say telephone, both arms hang: what the body really does stands on the card", doing.BY["waits"][1] in A and right == 0 and len(A) == 6, A)
 A, _ = doing.six(doing.BY["waits"][1], "waits", at(), "a")
 ok("the words fit the body: nothing else on the card is true as well", not any(doing.fits(n, at()) and (doing.BY[n][3] or doing.BY[n][4]) for n in doing.BY if doing.BY[n][1] in A[1:]), A)
+ok("a match that goes out is nobody who walks out of the room", doing.shelf("the first match goes out") != doing.shelf("he goes out of the room") == doing.shelf("he walks to the door"), [doing.shelf(q) for q in ("the first match goes out", "he goes out of the room", "he walks to the door")])
 ok("a card names nobody", doing.plain("Ann looks at Ben's hand", {"ann", "ben"}) == "looks at somebody's hand", doing.plain("Ann looks at Ben's hand", {"ann", "ben"}))
 
 print("The programs")

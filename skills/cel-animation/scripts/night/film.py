@@ -14,7 +14,7 @@ import numpy as np
 import skia as sk
 
 from . import acting, airs, alive, life, sound, takes
-from .drawing import KIT, Canvas, Plate, Wrong, extent, files_of, find, open_code, open_picture, over_the_hand, plate, play, recorded, sheet_for, surface, visible
+from .drawing import KIT, Canvas, Plate, Wrong, cut_to, extent, files_of, find, open_code, open_picture, over_the_hand, plate, play, recorded, sheet_for, skin_of, surface, together, visible
 from .effects import FIELDS as EFFECT_FIELDS
 from .effects import Effect, paint
 from .face import Face
@@ -481,16 +481,18 @@ class Taken(Person):
 
     def now(self, f):
         face, own = super().now(f)
-        return face, {**own, "_d": self.number(f), "_a": self.arms(f)}
+        only = self.arms(f, hands=True)
+        return face, {**own, "_d": self.number(f), "_a": self.arms(f), **({"_h": only} if only else {})}
 
-    def arms(self, f):
-        """Whose arm is painted once more over what lies in front of the body: those named in "arms_over", those that hold something, and every hand that is over the table and not behind it."""
+    def arms(self, f, hands=False):
+        """Whose arm is painted once more over what lies in front of the body: those named in "arms_over", those that hold something, and every hand that is over the table and not behind it.
+        hands: only those that are there because they hold something. Of them the hand alone goes over the thing: the upper sleeve lies behind it, and it cut a wedge out of a matchbox."""
         told = self.row.get("arms_over")
         out = set(told or ())
-        for a, z, sides in self.holds:
-            out |= set(sides) if a <= f < z else set()
         if told is None and self.counter:
             out |= {w for w in ("left", "right") if self.high(f, w)}
+        hold = {w for a, z, sides in self.holds if a <= f < z for w in sides}
+        out = hold - out if hands else out | hold
         return "".join(w[0].upper() for w in ("left", "right") if w in out)
 
     def high(self, f, which):
@@ -511,8 +513,14 @@ class Taken(Person):
 
     def over(self, d, own, m, room, big):
         """The arms as one sees them, and only what one sees of them: an arm behind the chest stays behind the chest."""
-        arms = {f"arm{e}" for e in own.get("_a", "")}
-        return visible(d.ops, arms, m, room, big) if arms else None
+        arms, only, skin = own.get("_a", ""), own.get("_h", ""), (self.told.get("look") or {}).get("skin")
+        whole = {f"arm{e}" for e in arms if not (skin and e in only)}
+        plates = [visible(d.ops, whole, m, room, big)] if whole else []
+        for e in only if skin else "":
+            p, hand = visible(d.ops, {f"arm{e}"}, m, room, big), skin_of(d.ops, f"arm{e}", skin)
+            plates.append(cut_to(p, *hand, m) if p and hand else p)
+        plates = [p for p in plates if p]
+        return together(plates) if len(plates) > 1 else plates[0] if plates else None
 
     def head_now(self, f):
         """The middle of the head on frame f, in points of the first picture."""

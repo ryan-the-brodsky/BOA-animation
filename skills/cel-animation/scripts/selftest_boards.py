@@ -554,6 +554,34 @@ def before_the_body(folder):
         d = json.loads(gzip.decompress((home / "takes" / f"{name}.json.gz").read_bytes()))["people"]["boy"]["drawings"][0]
         what = {"far": "the hand of the far arm lies before the chest", "wool": "a hand is one thing: never the fingers alone through the wool", "back": "a hand on the back, seen from the side, is not before the body", "through": "found: a forearm that goes through the body"}[name]
         ok(what, good(d.get("hands", {})) and (word in out.getvalue()), (d.get("hands"), out.getvalue()))
+    # the end of a sleeve that points at us is one calm curve: the wool bit ragged wedges out of the wrist, and the loop of the cuff ended nowhere
+    import types
+    import numpy as np
+    import dressed
+    import wardrobe
+    seen, keep = [], dressed.Wearer.keep
+    dressed.Wearer.keep = lambda self, paint, *a: (seen.append(paint), keep(self, paint, *a))[1]
+    try:
+        (home / "charts" / "cuff.json").write_text(json.dumps({"who": "boy", "kind": "pose", "seen": {"looks": -35, "high": 1.35}, "drawings": [{"at": 0, "is": "rest", "pose": {"pose": "stand", "spine": {"bend": 12}, "right hand": own(-.10, .30, 1.22, "down back"), "left hand": own(.08, .24, 1.12, "down")}}]}))
+        with contextlib.redirect_stdout(io.StringIO()):
+            chart.make(home / "charts" / "cuff.json")
+    finally:
+        dressed.Wearer.keep = keep
+    sheet = seen[-1].sheet if seen else types.SimpleNamespace(cuff={}, p=[])
+    ok("a sleeve that points at us ends in a curve", bool(sheet.cuff), sorted(getattr(sheet, "cuff", {})))
+    for n, c in sheet.cuff.items():
+        p = next(q for q in sheet.p if q.name == n)
+        t = np.diff(np.vstack([c.curve, c.curve[:1]]), axis=0)
+        turn = np.degrees(np.abs(np.diff(np.unwrap(np.arctan2(t[:, 1], t[:, 0]))))).sum()
+        ok(f"the curve of {n} is an oval without a dent", turn < 450, round(float(turn)))
+        ok(f"no wool of {n} in its own opening, and none before the hand", (p.mask & c.hole).sum() < .02 * c.hole.sum(), (int((p.mask & c.hole).sum()), int(c.hole.sum())))
+    ok("the round neck of a pullover is one curve, with the seam of its band beside it", "top" in sheet.cuff and 2 <= len(sheet.cuff["top"].lines) <= 5, {n: len(c.lines) for n, c in sheet.cuff.items()})
+    # a hand whose forearm lies behind the back
+    row = lambda share: {"apart": [], "hands": {"right": [1.0, "top", .09, .01, False, share]}}
+    said = chart.covered([0, 2, 4], [row(.0), row(.1), row(.9)], {})
+    ok("found: a hand from nowhere, its forearm is hidden by the body", len(said) == 1 and "comes from nowhere on 2 drawings (0, 2)" in said[0] and chart.note_of(said[0]) == "lone" and not chart.covered([0, 2], [row(.0), row(.1)], {"without": {"lone": "he hides a flower"}}), said)
+    d = json.loads(gzip.decompress((home / "takes" / "far.json.gz").read_bytes()))["people"]["boy"]["drawings"][0]
+    ok("a forearm before the chest is seen in its whole length", d["hands"]["right"][5] > .8, d["hands"])
     # a fast arm: from the mouth down to a table in ten pictures. The sleeve goes with it, and the person stays one shape
     fast = [{"at": 0, "is": "start", "name": "at the mouth", "pose": {"pose": "stand", "right hand": own(-.05, .22, 1.50, "down forward")}}, {"at": 2, "is": "between", "share": .15}, {"at": 4, "is": "breakdown", "share": .42, "name": "the elbow is ahead"},
             {"at": 6, "is": "between", "share": .7}, {"at": 8, "is": "between", "share": .9}, {"at": 10, "is": "contact", "name": "down", "pose": {"pose": "stand", "spine": {"bend": 24}, "right hand": own(-.10, .52, .85, "down")}},
