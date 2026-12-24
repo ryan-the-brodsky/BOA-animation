@@ -25,6 +25,13 @@ def queue():
         os.nice(4)                                             # like wait_turn.py: what a person does on this computer goes first
 
 
+def next_please():
+    """Between two drawings: a program that has been at work for some minutes lets others go first, if somebody waits."""
+    turn = sys.modules.get("turn")
+    if hasattr(turn, "next_please"):
+        turn.next_please()
+
+
 queue()
 sys.path += [p for p in (str(SCRIPTS), str(KIT)) if p not in sys.path]      # at the end, as the film machine does it: a film's own files win
 

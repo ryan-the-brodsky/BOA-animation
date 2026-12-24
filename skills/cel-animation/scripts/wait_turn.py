@@ -6,7 +6,8 @@
 
 It waits until a place is free, runs the program, gives the place back (also after a crash) and hands on the exit code. Start it in the background, for waiting may take minutes. It says how many are before it.
 STAGE_FIRST=1 in front of the command goes to the head of the queue. That is for the one or two pieces that hold everybody up, never for all.
-How many places: the number in scripts/stage/.turns, else 3. Half the number of processor cores is right; the file may be changed at any time.
+A script with ten programs in it holds one place for all ten: put this in front of each of them instead. A long program of your own calls turn.next_please() (scripts/stage/turn.py) between two pieces of its work.
+How many places: the number in scripts/stage/.turns, else 3. Half the number of processor cores is right; the file may be changed at any time. All copies of this skill on a computer stand in one line.
 Why: one night 25 programs of several helpers drew at once on 8 cores. The memory was swapped to the disk, and every one of them took four times as long.
 The clock: one shot, one helper, 45 minutes. A helper does not notice time passing. The clock of a name starts with its first use, waiting counts, and a name that nobody has used for three hours starts anew.
 Two films at once? Put the film into the name: --job=harbour-03."""
@@ -42,9 +43,16 @@ if __name__ == "__main__":
     if job: clock(job)                                         # it starts now, before the waiting
     sys.path.insert(0, str(Path(__file__).resolve().parent / "stage"))
     import turn                                                # the queue that the stage has already. Programs started from here do not queue again
-    turn.take("a place on the computer")
+    PLACE = "a place on the computer"
+    mine = {turn.MINE: f"{os.getpid()}@{turn.FILE.name}"} if turn.take(PLACE) and turn.FILE else {}
     try:
-        code = subprocess.call(args, preexec_fn=(lambda: os.nice(4)) if hasattr(os, "nice") else None)
+        with subprocess.Popen(args, env={**os.environ, **mine}, preexec_fn=(lambda: os.nice(4)) if hasattr(os, "nice") else None) as p:
+            try:
+                while p.poll() is None:
+                    try: p.wait(1)
+                    except subprocess.TimeoutExpired: turn.asked(PLACE)      # a long program lets others go first between two pieces of its work: turn.next_please()
+            except BaseException: p.kill(); raise
+        code = p.returncode
     except FileNotFoundError:
         code = f"CANNOT RUN: there is no program {args[0]}"
     if job: print(clock(job), file=sys.stderr, flush=True)

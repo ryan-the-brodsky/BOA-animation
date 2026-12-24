@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import skia as sk
 
-from . import pen
+from . import _kit, pen
 
 BACK = "8fae9c"                                                # a calm middle green: white, skin and dark lines are all seen on it
 
@@ -27,6 +27,7 @@ def sheet(out, cells, w=640, h=760, cols=4, back=BACK, paper=True, big=1.):
     c.scale(big, big)
     pen.wash(c, pen.box(-20, -20, w * cols + 40, h * rows + 40), back)
     for i, (label, draw) in enumerate(cells):
+        _kit.next_please()                                     # a large sheet does not hold its place on the computer for a quarter of an hour
         c.save()
         c.translate(i % cols * w, i // cols * h)
         c.clipRect(sk.Rect.MakeWH(w, h))

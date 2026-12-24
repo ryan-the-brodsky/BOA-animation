@@ -4,6 +4,7 @@ __pycache__/
 .venv/
 .uv/
 skills/cel-animation/scripts/stage/fast-*
+skills/cel-animation/scripts/stage/.turn*
 skills/cel-animation/scripts/soft/soft-*
 skills/cel-animation/scripts/places/places-*
 out/strips/

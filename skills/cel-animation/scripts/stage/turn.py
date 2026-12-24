@@ -1,64 +1,83 @@
-"""A few at a time: a queue for programs that need much memory. The stage and the hand tool share it. How many: the number in the file .turns beside this one, else 3.
+"""A few at a time: a queue for programs that need much memory. All copies of this skill on a computer stand in one line. How many work at once: the number in the file .turns beside this one, else 3.
 
     import turn; turn.take()            before numpy and the body are loaded; it is given back when the program ends, however it ends
     with turn.held(): ...               only for a piece of the work
+    turn.next_please()                  between two pieces of a long job: whoever waits may go first. Costs nothing in the first three minutes
 A program started by the one that has the turn may go on at once. Needs nothing but Python."""
 import contextlib, os, sys, tempfile, time
 from pathlib import Path
 FILE = None
+SINCE = time.time()                                                   # from here on this program has been at work
+LONG = 180                                                            # so many seconds nobody asks a program to let others go first
 MINE = 'STAGE_TURN'                                                   # tells programs started from here that the turn is already taken
 EXPRESS = 'STAGE_FIRST'                                               # STAGE_FIRST=1 before a command: it goes to the head of the queue. Only for the one piece everybody waits for
+LINE = 'STAGE_LINE'                                                   # STAGE_LINE=FOLDER: a line of its own, for tests
 
 
-def take(what='the stage'):
-    """Waits until nobody else is at work. True if the turn was taken now, False if this program had it already."""
-    global FILE
+def place():
+    """The files of the queue. Not beside this file, if there is another way: an installed skill and a working copy of it were two queues once, and twice as many drew as the memory could hold."""
+    me = os.getuid(); own = os.environ.get(LINE)
+    for d in [Path(own)] if own else [Path('/tmp') / f'cel-{me}', Path(tempfile.gettempdir()) / f'cel-{me}', Path(__file__).resolve().parent]:
+        try:
+            d.mkdir(mode=0o700, exist_ok=True)
+            if d.stat().st_uid == me: (d / '.turn').touch(); return d / '.turn'
+        except OSError: pass
+
+
+def take(what='the stage', again=False):
+    """Waits until nobody else is at work. True if the turn was taken now, False if this program had it already. again: a long job goes on, after as many others as there are places."""
+    global FILE, SINCE
     if FILE or os.environ.get(MINE): return False
     try: import fcntl
     except ImportError: return False                                  # Windows: no queue
-    for place in (Path(__file__).resolve().with_name('.turn'), Path(tempfile.gettempdir()) / 'stage.turn'):
-        try: seats = [open(place if not i else place.with_name('%s%d' % (place.name, i)), 'a') for i in range(many())]; break
-        except OSError: seats = None
-    if not seats: return False
-    said = None; when = 0; mine = place.with_name('%s-%017.6f-%d' % (place.name, time.time() - 1e6 * bool(os.environ.get(EXPRESS)), os.getpid()))
+    p = place()
+    if not p: return False
+    seats = [open(p if not i else p.with_name(f'.turn{i}'), 'a') for i in range(many(p))]
+    at = time.time() - 1e6 * bool(os.environ.get(EXPRESS))
+    if again and len(T := waiting(p)) >= len(seats): at = min(at, when(T[len(seats) - 1]) + 1e-6)
+    said = None; last = 0; mine = p.with_name('.turn-%017.6f-%d' % (at, os.getpid()))
     try: mine.touch()                                                 # a ticket: who came first goes first
     except OSError: pass
     try:
         while True:
-            f = None; n = before(place, mine)
+            f = None; n = sum(t.name < mine.name for t in waiting(p))
             if not n:
                 for s in seats:
                     try: fcntl.flock(s, fcntl.LOCK_EX | fcntl.LOCK_NB); f = s; break
                     except OSError: pass
             if f: break
-            if n != said and time.time() - when > 60:                 # at once, then whenever the number has changed, but not more than once a minute
-                print((f'{n} before me' if n else 'next in line') + (', waiting for ' + what if said is None else ''), flush=True); said = n; when = time.time()
+            if n != said and time.time() - last > 60:                 # at once, then whenever the number has changed, but not more than once a minute
+                print((f'{n} before me' if n else 'next in line') + (', waiting for ' + what if said is None else ''), flush=True); said = n; last = time.time()
             time.sleep(.2)
     finally: mine.unlink(missing_ok=True)
     for s in seats:
         if s is not f: s.close()
-    FILE = f; os.environ[MINE] = str(os.getpid()); return True
+    FILE = f; SINCE = time.time(); os.environ[MINE] = str(os.getpid()); return True
 
 
-def many():
-    try: return max(1, int(Path(__file__).resolve().with_name('.turns').read_text()))
-    except (OSError, ValueError): return 3
+def many(p):
+    for f in (Path(__file__).resolve().with_name('.turns'), p.with_name('.turns')):
+        try: return max(1, int(f.read_text()))
+        except (OSError, ValueError): pass
+    return 3
 
 
-def alive(ticket):
-    try: os.kill(int(ticket.name.rsplit('-', 1)[1]), 0); return True
+def alive(pid):
+    try: os.kill(int(pid), 0); return True
     except PermissionError: return True
     except (ProcessLookupError, ValueError): return False
 
 
-def before(place, mine):
-    """How many wait with an older ticket. A ticket whose program is gone is thrown away."""
-    n = 0
-    for t in sorted(place.parent.glob(place.name + '-*')):
-        if t.name >= mine.name: break
-        if alive(t): n += 1
+def when(ticket): return float(ticket.name.split('-')[1])
+
+
+def waiting(p):
+    """The tickets of all who wait, the first one first. A ticket whose program is gone is thrown away."""
+    T = []
+    for t in sorted(p.parent.glob('.turn-*')):
+        if alive(t.name.rsplit('-', 1)[1]): T.append(t)
         else: t.unlink(missing_ok=True)
-    return n
+    return T
 
 
 def give_back():
@@ -67,8 +86,22 @@ def give_back():
 
 
 def next_please():
-    """Between two pieces of work: whoever waits may go first."""
-    if FILE and any(alive(t) for t in Path(FILE.name).parent.glob('*.turn-*')): give_back(); time.sleep(.6); take()
+    """Between two pieces of a long job. After wait_turn.py that program has the place: it is asked to give it back and to take another one."""
+    global SINCE
+    who, _, p = os.environ.get(MINE, '').partition('@'); mp = sys.modules.get('multiprocessing')
+    if time.time() - SINCE < LONG or not (FILE or p) or mp and mp.parent_process(): return      # a worker does not decide this
+    if FILE and waiting(Path(FILE.name)): give_back(); take(again=True)
+    elif p and waiting(Path(p)):
+        ask = Path(p).with_name(f'.turn.{who}'); ask.touch()
+        while ask.exists() and alive(who): time.sleep(.2)
+        ask.unlink(missing_ok=True)
+    SINCE = time.time()
+
+
+def asked(what):
+    """wait_turn.py looks here once a second: has its program called next_please()?"""
+    ask = Path(FILE.name).with_name(f'.turn.{os.getpid()}') if FILE else None
+    if ask and ask.exists(): give_back(); take(what, again=True); ask.unlink(missing_ok=True)
 
 
 @contextlib.contextmanager

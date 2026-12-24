@@ -90,14 +90,18 @@ def paint(stub=True):
     if stub:                                                   # nobody waits in the real queue for this test
         t = sys.modules["turn"] = types.ModuleType("turn")
         t.take = lambda what="": print("in line", end=", ", flush=True)
+        t.next_please = lambda: print("others first", end=", ", flush=True)
     from toon import pen, style, timing
     print("painting", end="", flush=True)
+    if sys.argv[1] == "sheet":
+        from toon.sheet import sheet
+        sheet({str(Path(d, "s.png"))!r}, [("a", lambda c: None), ("b", lambda c: None)], 60, 60, 2)
 if __name__ == "__main__":
     if sys.argv[1] == "worker":
         p = multiprocessing.get_context("spawn").Process(target=paint)
         p.start(), p.join()
     else:
-        paint(sys.argv[1] == "stub")
+        paint(sys.argv[1] in ("stub", "sheet"))
 """, encoding="utf-8")
 
         def run(how, **more):
@@ -106,6 +110,7 @@ if __name__ == "__main__":
         a, b, w = run("stub"), run("stub", TOON_NOW="1"), run("worker")
         check("whoever loads the pen waits in line, once. TOON_NOW=1 and a worker go past", (a, b, w) == ("in line, painting", "painting", "painting"), (a, b, w))
         check("after wait_turn.py nobody waits a second time", (r := run("real", STAGE_TURN="1")) == "painting", r)
+        check("a sheet lets others go first between two drawings", (r := run("sheet")).startswith("in line, paintingothers first, others first, "), r)
 
 
 # ------------------------------------------------------------------ the bones as points of the picture
