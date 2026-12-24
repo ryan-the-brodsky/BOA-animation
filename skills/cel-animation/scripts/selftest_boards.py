@@ -257,6 +257,9 @@ def kept(folder):
     two = [begin(word="b"), begin(word="b")]
     d, e = (p.communicate()[0] for p in two)
     ok("two programs share the drawings", count(d) + count(e) == 12 and min(count(d), count(e)) > 1 and d.count("whole True") + e.count("whole True") == 2, d + e)
+    sys.path.insert(0, str(HERE / "stage")); import dressed
+    q, there = dressed.Kept(folder), list(Path(folder).iterdir()); q.folder = type("Seen", (), {"iterdir": lambda self: [*there, Path(folder) / "gone.lock"]})(); q.tidy()
+    ok("tidying up, a lock that another run takes away in this moment stops nobody", there and all(p.exists() for p in there), there)
 
 
 def right_python_():

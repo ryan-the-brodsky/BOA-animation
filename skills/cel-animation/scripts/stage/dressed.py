@@ -207,7 +207,11 @@ class Kept:
 
     def tidy(self, days=30):
         for p in self.folder.iterdir():
-            if time.time() - p.stat().st_mtime > days * 86400:
+            try:
+                old = time.time() - p.stat().st_mtime > days * 86400
+            except FileNotFoundError:                          # another run has just finished with it
+                continue
+            if old:
                 p.unlink(missing_ok=True)
 
 
