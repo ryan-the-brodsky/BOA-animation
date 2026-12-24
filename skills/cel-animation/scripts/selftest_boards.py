@@ -537,6 +537,25 @@ def drawn_not_traced(folder):
     ok("a patch of light that one drawing has goes, one that stays stays", gone == 1 and [len(q["paths"]) for q in row] == [2, 3] + [2] * 6 and row[1]["paths"][2].count("M") == 1, [q["paths"][q["ops"][1][3]] for q in row])
 
 
+def before_the_body(folder):
+    """The pile of the clothes has one order for whole pieces. The hand of the far arm, held before the chest, was painted over by the shirt: a flame hung in the air without a hand."""
+    import gzip
+    home = Path(folder) / "before"
+    for d in ("cast", "charts"):
+        (home / d).mkdir(parents=True)
+    (home / "cast" / "boy.json").write_text(json.dumps({"body": {"who": "slim man"}, "skin": "e8c4a4", "eyes": "33231c", "hair": {"style": "short", "colour": "3d2e27"}, "top": {"kind": "pullover", "colour": "dca937", "sleeve": "long", "loose": 1.3},
+                                                       "bottom": {"kind": "trousers", "colour": "373d4e"}, "shoes": {"kind": "shoe", "colour": "4a362a"}}))
+    own = lambda side, ahead, up, elbow, **k: {"to": ["own", side, ahead, up], "elbow": elbow, **k}
+    for name, looks, pose, good, word in (("far", -40, {"right hand": own(-.02, .24, 1.28, "down")}, lambda h: h["right"][0] > .9 and h["right"][4], ""), ("wool", -40, {"right hand": own(-.02, .18, 1.15, "down")}, lambda h: h["right"][0] > .9 or h["right"][0] < .1, ""),
+                                          ("back", -88, {"left hand": own(.04, -.20, 1.0, "back")}, lambda h: "left" not in h or not h["left"][4], ""), ("through", -40, {"right hand": own(.10, .20, 1.15, "back")}, lambda h: True, "goes through the body")):
+        (home / "charts" / f"{name}.json").write_text(json.dumps({"who": "boy", "kind": "pose", "seen": {"looks": looks}, "drawings": [{"at": 0, "is": "rest", "pose": {"pose": "stand", **pose}}]}))
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            chart.make(home / "charts" / f"{name}.json")
+        d = json.loads(gzip.decompress((home / "takes" / f"{name}.json.gz").read_bytes()))["people"]["boy"]["drawings"][0]
+        what = {"far": "the hand of the far arm lies before the chest", "wool": "a hand is one thing: never the fingers alone through the wool", "back": "a hand on the back, seen from the side, is not before the body", "through": "found: a forearm that goes through the body"}[name]
+        ok(what, good(d.get("hands", {})) and (word in out.getvalue()), (d.get("hands"), out.getvalue()))
+
+
 def giving(folder):
     """From hand to hand: he finds the bag in her hand, takes it at another place than she, his hand comes up and does not swing through below, and nobody floats when the weight changes."""
     import numpy as np
@@ -661,5 +680,6 @@ with tempfile.TemporaryDirectory() as t:
         goals(t)
         giving(t)
         drawn_not_traced(t)
+        before_the_body(t)
 print(f"{len(bad)} FAULTS: {'; '.join(bad)}" if bad else "ALL GOOD")
 sys.exit(bool(bad))

@@ -144,7 +144,7 @@ def check(c, made=None):
             return [str(e)]
         if made and "still" in made and any(0 <= q["drawings"][-1]["at"] - made["still"][0] <= 16 for q in parts[:-1]):
             made = {k: v for k, v in made.items() if k not in ("still", "after")}      # the pause after it is meant
-        only = {k: v for k, v in (made or {}).items() if k not in ("still", "after", "largest", "trunk", "card", "hang", "sunk")} or None      # these are measured once, over the whole
+        only = {k: v for k, v in (made or {}).items() if k not in ("still", "after", "largest", "trunk", "card", "hang", "sunk", "pierced")} or None      # these are measured once, over the whole
         return list(dict.fromkeys(b if b.startswith(("'because'", "'leaves'", "no field", "\"seen\"")) else f"{q['kind']}: {b}" for i, q in enumerate(parts) for b in check(q, only if i else made)))
     bad = []
     say = bad.append
@@ -178,6 +178,11 @@ def check(c, made=None):
         if deep and not str((c.get("without") or {}).get("sunk", "")).strip():
             t, _, share = max(deep, key=lambda q: q[2])
             say(f"the {side} hand is inside the body on {len(deep)} drawings, on picture {t} {share * 100:.0f} percent of it. Bring it further out: \"off\": [side, forward, up] in metres")
+        deep = [q for q in (made or {}).get("pierced", ()) if q[1] == side]
+        if deep and not str((c.get("without") or {}).get("sunk", "")).strip():
+            t, _, far = max(deep, key=lambda q: q[2])
+            say(f"the {side} forearm goes through the body on {len(deep)} drawings ({', '.join(str(q[0]) for q in deep[:8])}{' ...' if len(deep) > 8 else ''}), on picture {t} {far * 100:.0f} cm beside the edge: the elbow is behind the back and the hand in front. "
+                "Take \"back\" out of \"elbow\" (\"down\" or \"out\") in the poses before and after it, bring the hand nearer to its own side, or turn the trunk along with it (\"twist\")")
         scoop = (made or {}).get("scoop", {}).get(side, 0)
         if scoop > scoop_.SCOOP["pictures"] and not str((c.get("without") or {}).get("scoop", "")).strip():
             say(f"the {side} arm, {scoop} pictures long: {scoop_.OUT}. Is it meant (coins are counted into it)? \"without\": {{\"scoop\": \"...\"}}")
@@ -544,7 +549,7 @@ def walked(c, home):
     return out
 
 
-NOTES = {"sunk": "hand is inside the body", "short": "forearm points at us", "scoop": "scoops before the belly", "still": "dead stop: in the 16", "after": "arrives and is dead", "largest": "one jump:", "trunk": "the trunk stands still",
+NOTES = {"sunk": "hand is inside the body", "covered": "sinks into the clothes", "pierced": "forearm goes through the body", "short": "forearm points at us", "scoop": "scoops before the belly", "still": "dead stop: in the 16", "after": "arrives and is dead", "largest": "one jump:", "trunk": "the trunk stands still",
          "card": "a paper figure that is pushed", "hang": "nobody stands", "jump": " jumps ", "slip": " but moves ", "thrown": "thrown down", "joint": "Nobody can do that"}      # what is measured on the drawn body, by words of its message
 
 
@@ -740,6 +745,8 @@ def make(file, quick=False, only=False):
                 q["head"], q["floor"] = scale23, [[round(float(z), 1) for z in here(np.array(x) * [1, 1, 0])[:2]] for x, on in down if on]
                 out["people"][w]["rows"].append(t)
                 out["people"][w]["drawings"].append(q)
+        for w, q, c_ in zip(who, out["people"].values(), all_):
+            said[w] += covered(q["rows"], q["drawings"], c_)
         import freehand
         for w, q in out["people"].items():                     # no piece of shade comes for a moment and goes again
             if looks[w].get("drawn", 1) and len(every) > 2:
@@ -1195,10 +1202,11 @@ def _sunk(p, np):
     from body import PARTS
     from pose import closest
     b, V, out = p.b, p.mesh(), []
-    if "_trunk" not in b.__dict__:
+    if "_lower" not in b.__dict__:                             # (the last of the three: a body kept from an older version may have the others)
         solid = [PARTS.index(k) for k in ("torso", "hips", "head", "neck", "thigh.L", "thigh.R", "shin.L", "shin.R")]
         b._trunk = b.faces[np.isin(b.face_part, solid)]
         b._hands = [(k, np.unique(b.faces[np.isin(b.face_part, [PARTS.index(q + e) for q in ("hand", "thumb", "index", "middle", "ring", "little")])])[::3]) for k, e in (("left", ".L"), ("right", ".R"))]
+        b._lower = [(k, np.unique(b.faces[b.face_part == PARTS.index("forearm" + e)])[::4]) for k, e in (("left", ".L"), ("right", ".R"))]
     C = V[b._trunk]
     mid, n = C.mean(1), np.cross(C[:, 2] - C[:, 0], C[:, 3] - C[:, 1])
     n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-12
@@ -1211,6 +1219,53 @@ def _sunk(p, np):
         share = float((deep > 0).mean())
         if share > limits_()["sunk"]:
             out.append((side, share))
+    return out
+
+
+def _pierced(p, np):
+    """Forearms that go through the trunk: (side, how many centimetres beside the edge of the body they come through). The elbow stands behind the back and the hand before the belly, and the line between them passes the middle of the body
+    where the body is. In the drawing a hand without an arm comes out of the chest."""
+    P, V, out = p.P, p.mesh(), []
+    trunk = V[np.unique(p.b._trunk)]
+    side = np.array(P["upperarm01.L"], float) - P["upperarm01.R"]
+    side /= np.linalg.norm(side) + 1e-9
+    spine = [np.array(P[k], float) for k in ("spine05", "spine04", "spine03", "spine02", "spine01") if k in P]
+    up = spine[-1] - spine[0]
+    up /= np.linalg.norm(up) + 1e-9
+    front = np.cross(up, side)
+    front = front * (1 if front @ (trunk.mean(0) - spine[len(spine) // 2]) > 0 else -1)      # a spine runs behind the middle of the trunk
+    for x, which in ((".L", "left"), (".R", "right")):
+        E, W = np.array(P["lowerarm01" + x], float), np.array(P["wrist" + x], float)
+        S = min(spine, key=lambda q: abs((q - (E + W) / 2) @ up)) + .03 * front
+        e, w = (E - S) @ front, (W - S) @ front
+        if e > -.01 or w < .03:
+            continue
+        C = E + (W - E) * (e / (e - w))
+        here = trunk[np.abs((trunk - C) @ up) < .03]
+        if len(here) < 6:
+            continue
+        c = (C - S) @ side
+        lo, hi = np.percentile((here - S) @ side, (4, 96))
+        inside = float(min(c - lo, hi - c))
+        if inside > limits_()["pierced"]:
+            out.append((which, inside))
+    return out
+
+
+CLOTH = ("top", "low", "coat", "skirt", "apron", "collar", "belt", "head", "neck", "cap")
+
+
+def covered(rows, drawings, c):
+    """Hands that are held in front of the body, and the clothes swallow them: the 3D hand is free of the skin, but not of the pullover that hangs before the belly. Known only once it is drawn."""
+    out = []
+    if str((c.get("without") or {}).get("sunk", "")).strip():
+        return out
+    for side in ("left", "right"):
+        bad = [(t, *d["hands"][side]) for t, d in zip(rows, drawings) if side in d.get("hands", {}) and d["hands"][side][0] < limits_()["covered"] and d["hands"][side][1].startswith(CLOTH) and d["hands"][side][4]]
+        if bad:
+            t, share, by, back, *_ = min(bad, key=lambda q: q[1])
+            out.append(f"the {side} hand is held in front of the body, but it sinks into the clothes ({by}) on {len(bad)} drawings ({', '.join(str(q[0]) for q in bad[:8])}{' ...' if len(bad) > 8 else ''}), on picture {t} one sees {share * 100:.0f} percent of it. "
+                       f"Bring its goal {max(q[3] for q in bad) * 100 + 5:.0f} cm nearer to us (the third number of a spot, or \"off\"), in the poses before and after it. A hand in a pocket? \"without\": {{\"sunk\": \"...\"}}")
     return out
 
 
@@ -1257,7 +1312,7 @@ def _alive(people, at, late, head, here, np, eye):
         if far > .2 and np.abs(way - way.mean(0)).max() < lim:
             card.append((t, u, far))
     low = [(t, float(p.mesh()[:, 2].min())) for t, p in zip(at, people)]
-    out = dict(trunk=trunk, card=card, hang=[(t, z) for t, z in low if z > limits_()["hang"]], sunk=[(t, *q) for t, p in zip(at, people) for q in _sunk(p, np)],
+    out = dict(trunk=trunk, card=card, hang=[(t, z) for t, z in low if z > limits_()["hang"]], sunk=[(t, *q) for t, p in zip(at, people) for q in _sunk(p, np)], pierced=[(t, *q) for t, p in zip(at, people) for q in _pierced(p, np)],
                short=[(t, *q) for t, p in zip(at, people) for q in _short(p, here, eye, np)], scoop=_scoop(at, people))
     if len(people) > 4:                                        # the same two numbers as in movement.py, from the joints and not from the picture
         go = np.array([np.linalg.norm(b - a, axis=1).mean() for a, b in zip(seen, seen[1:])])

@@ -18,4 +18,6 @@ thrown,0.6,physics,"how much faster than a free fall a body may come down (0 = a
 joint,15,ours,"degrees. A joint this much further than a person can (scripts/stage/limits.py: tables of medicine) is refused; less is only said"
 hang,0.015,ours,"metres. If the lowest point of the body is higher than this over the ground, and nothing says that it flies or sits, the person hangs in the air"
 sunk,0.45,ours,"share of a hand. If more of it lies more than 8 mm inside the own body, the hand has gone through the skin"
+covered,0.55,ours,"share of a hand that is held in front of the body. If one sees less of it, and it is the own clothes that cover the rest, the hand has sunk into them"
+pierced,0.015,ours,"metres. A forearm whose elbow is behind the back and whose hand is before the body passes the middle of the body at least so far inside its edge: the arm goes through the body"
 short,0.33,"measured, few cases","lengths of the upper arm. A forearm that points at the camera and shows less than this reads as if the hand sat on the elbow. Independent checkers named four of four arms below it, and two of six between it and 0.5"

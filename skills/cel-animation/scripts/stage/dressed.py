@@ -126,7 +126,33 @@ class Wearer:
                 if white is None or i < white or i > iris[-1]:
                     ops[i][0] = "face"
         lo_, hi_ = np.array(lo, float), np.array(lo) + np.array([paint.sheet.W, paint.sheet.H]) / k
-        return dict(paths=texts, ops=ops, shade=shade, box=[round(float(v), 1) for v in (*lo_, *hi_)])
+        return dict(paths=texts, ops=ops, shade=shade, box=[round(float(v), 1) for v in (*lo_, *hi_)], hands=hands(paint.sheet, self.skin))
+
+
+def hands(sheet, skin):
+    """What one sees of each hand: {"right": [share, the piece that covers most of the rest, metres from that piece back to the hand, metres the wrist is nearer to us than the spine, is it held on our side of the body]}.
+    The bare body cannot tell: a pullover hangs several centimetres in front of the belly, and a hand that is free of the skin is still inside the wool."""
+    out = {}
+    for x, side in (("L", "left"), ("R", "right")):
+        i = next((i for i, p in enumerate(sheet.p) if p.name == "arm" + x), None)
+        if i is None:
+            continue
+        p = sheet.p[i]
+        ys, xs = np.nonzero(p.mask & (p.tid >= 0) & skin.hand[skin.T[p.name]].reshape(len(p.T), -1).all(1)[p.tid.clip(0)])
+        X, Y = xs + p.box[0], ys + p.box[1]
+        on = (X >= 0) & (Y >= 0) & (X < sheet.W) & (Y < sheet.H)
+        if on.sum() < 60:
+            continue
+        ys, xs, X, Y = ys[on], xs[on], X[on], Y[on]
+        top = np.where(sheet.again[p.name][ys, xs], i, sheet.top[Y, X]) if p.name in sheet.again else sheet.top[Y, X]
+        by, many = np.unique(top[(top != i) & (top >= 0)], return_counts=True)
+        q, back = None, 0.
+        if len(by):
+            q, m = sheet.p[int(by[many.argmax()])], top == by[many.argmax()]
+            d = p.far[ys[m], xs[m]] - q.far[Y[m] - q.box[1], X[m] - q.box[0]]
+            back = float(np.median(d[np.isfinite(d)])) if np.isfinite(d).any() else 0.
+        out[side] = [round(float((top == i).mean()), 2), q.name if q is not None else "", round(back, 3), round(sheet.deep[x] - sheet.deep["wrist." + x], 3), x in sheet.ours]
+    return out
 
 
 _engine = []
