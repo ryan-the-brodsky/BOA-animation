@@ -4,6 +4,7 @@
   line.py FILM                         where everything stands: one row for each shot, one letter for each station, and what is open
   line.py round FILM [SHOT ...] [WORDS]    one whole round: the programs measure what is new or changed, small checkers answer one narrow question each, what one of them doubts is asked again, then the orders
   line.py orders FILM                  one page of work for one helper each, for the first station at which a piece is stopped. Give each to a helper of its own with nothing but "Read PAGE and do exactly what it says."
+  line.py back FILM NAME "WORDS"       a helper has handed in the order NAME: measures their shots, keeps their words, writes what comes next at once
   line.py gate FILM SHOT ... [station=NAME] [until=NAME] [only=GATE]    the programs alone, for these shots: for the drawer, before handing in. Costs nothing
   line.py done FILM                    may it be handed over? Refuses while a gate is open or a fault stands, and writes what was checked and by whom: FILM/out/line/report.md
   line.py missed FILM SHOT "WORDS"     the client found something that no gate had named: what did each gate say about this shot? Keeps the words, so that a gate can be made of them (references/line.md)
@@ -373,13 +374,25 @@ def show(M, S, G, most=14):
 
 
 # -------------------------------------------------------------------- the work
+GRACE = 15                                                     # minutes after its time in which an order still counts as out: then it is written anew for somebody else
+
+
+def out_now(M):
+    """{name: order} of what somebody is working on: written, not handed in, and not much older than its time."""
+    d = M.out / "orders"
+    return {n: o for n, o in (read(d / "given.json") or {}).items() if not o.get("back") and (d / f"{n}.md").exists() and time.time() - o["since"] < (o["minutes"] + GRACE) * 60}
+
+
 def orders(M, S, G):
-    """One page for each piece of work. A piece goes back to the first station that has to do with its faults: what is drawn again there passes all later gates anew by itself."""
+    """One page for each piece of work. A piece goes back to the first station that has to do with its faults: what is drawn again there passes all later gates anew by itself.
+    What somebody is working on stays with them until they hand in (line.py back)."""
     _, faults, _ = standing(M, S, G)
     d = M.out / "orders"
     d.mkdir(parents=True, exist_ok=True)
+    given, busy = read(d / "given.json") or {}, out_now(M)
     for f in d.glob("*.md"):
-        f.unlink()
+        if f.stem not in busy:
+            f.unlink()
     st, first = {s["id"]: i for i, s in enumerate(S)}, {}
     for w, n, k, r in faults:
         if w > 1 and not G[n].get("beside"):
@@ -403,15 +416,57 @@ def orders(M, S, G):
             work[i, unit, u].append((w, n, k, r))
     helpers = mode.of(M.home)[1]["helpers"] if M.made else {}
     made = []
-    for number, ((i, unit, u), F) in enumerate(sorted(work.items(), key=lambda q: (q[0][0], str(q[0][2]))), 1):
-        f = d / f"{number:03d}-{S[i]['id']}-{str(u).replace('/', '-')}.md"
-        f.write_text(order(M, S, G, S[i], unit, u, F, helpers), encoding="utf-8")
-        made.append((f, S[i]["who"], u, len(F)))
+    for (i, unit, u), F in sorted(work.items(), key=lambda q: (q[0][0], str(q[0][2]))):
+        name = f"{S[i]['id']}-{str(u).replace('/', '-').replace(' ', '-')}"
+        if name in busy:
+            continue
+        text, minutes = order(M, S, G, S[i], unit, u, F, helpers)
+        (d / f"{name}.md").write_text(text, encoding="utf-8")
+        shots = [s["shot"] for s in M.shots() if any(s["shot"] in r["shots"] for *_, r in F)]
+        given[name] = {"since": time.time(), "minutes": minutes, "who": S[i]["who"], "station": S[i]["id"], "shots": shots, "faults": len(F), "times": given.get(name, {}).get("times", 0) + 1}
+        made.append((d / f"{name}.md", S[i]["who"], u, len(F)))
+    write(d / "given.json", given, indent=0)
+    for n, o in busy.items():
+        print(f"  in work: {n}, since {(time.time() - o['since']) / 60:.0f} of {o['minutes']} minutes")
     if made:
-        print(f"{len(made)} orders in {d}. " + ", ".join(f"{n} for the {who}" for who, n in Counter(q[1] for q in made).items()) + '. Each to a helper of its own, with nothing but: "Read PAGE and do exactly what it says."')
+        print(f"{len(made)} new orders in {d}. " + ", ".join(f"{n} for the {who}" for who, n in Counter(q[1] for q in made).items()) + '. Each to a helper of its own, with nothing but: "Read PAGE and do exactly what it says."')
         for f, who, u, n in made[:20]:
-            print(f"  {f.name:44} {who}, {n} {'fault' if n == 1 else 'faults'}")
+            again = given[f.stem]["times"]
+            print(f"  {f.name:34} {who}, {n} {'fault' if n == 1 else 'faults'}" + (f", for the {again}{'nd' if again == 2 else 'rd' if again == 3 else 'th'} time: another way, or another staging" if again > 2 else ""))
+        print(f'Whoever hands in: line.py back {M.home.name} NAME "what they said"')
     return made
+
+
+def back(home, name, said=""):
+    """A helper has handed in: their shots are measured, their words are kept, and what comes next is written at once. Nobody waits for the others."""
+    M = Material(home)
+    f = M.out / "orders" / "given.json"
+    given = read(f) or {}
+    name = name.removesuffix(".md")
+    if name not in given:
+        raise Wrong(f"there is no order {name}. Out now: {', '.join(out_now(M)) or 'none'}")
+    o = given[name]
+    o["back"] = time.time()
+    write(f, given, indent=0)
+    t, new = M.out / "hands.csv", not (M.out / "hands.csv").exists()
+    with open(t, "a", encoding="utf-8", newline="") as h:
+        c = csv.writer(h)
+        if new:
+            c.writerow(["when", "order", "who", "minutes", "faults it had", "said"])
+        c.writerow([time.strftime("%Y-%m-%d %H:%M"), name, o["who"], round((time.time() - o["since"]) / 60), o["faults"], said])
+    S, G = table()
+    G = wanted(M, G, words([])[0])
+    P = {n: g for n, g in G.items() if g["kind"] == "program"}
+    programs(M, P, [s for s in o["shots"] if any(s == x["shot"] for x in M.shots())])
+    M = Material(home)
+    refresh(M, G)
+    _, faults, open_ = standing(M, S, G)
+    mine = [q for q in faults if set(o["shots"]) & set(q[3]["shots"]) or not o["shots"]]
+    print(f"{name}, {(o['back'] - o['since']) / 60:.0f} minutes. Their shots now: {sum(q[0] > 1 for q in mine)} faults, {sum(q[0] == 1 for q in mine)} to look at")
+    for w, n, k, r in mine[:8]:
+        print(f"  {'FAULT' if w > 1 else 'look '} {G[n]['station']}/{n} {k}: {r['say'][:200]}")
+    orders(M, S, G)
+    return 0
 
 
 def units(M, unit, s, r, key):
@@ -459,6 +514,8 @@ def order(M, S, G, st, unit, u, F, helpers):
         T.append(f"{n}. {'' if w > 1 else '(only a remark) '}{r['say'] or G[g]['finds']}  [{g} {k}]" + (f"\n   Look at it: {r['picture']}" if r.get("picture") else ""))
     T += ["", "## What the film wants here"] + ([] if mine or (M.home / "bible" / "film.md").exists() else [f"Nothing is written about it yet. The film is called \"{M.about.get('title', M.home.name)}\". Its scenes so far: {', '.join(dict.fromkeys(s['scene'] for s in M.shots())) or 'none'}. "
                                                                f"What the client wants stands in {M.home}: about.json, and the folder bible if there is one."])
+    if unit == "place":
+        T.append("The rooms are painted by others at the same time: touch nothing in places." if u == "things" else "Touch nothing in things: what people hold, set down or walk past is drawn by somebody else at the same time. Paint what belongs to the room.")
     if len(sides) > 1:
         T.append(f"One room with {len(sides)} painted sides: {', '.join(sides)}. Build it once and look at it from each side: the same walls, windows, things and light in all of them.")
     for s in mine[:12]:
@@ -479,13 +536,13 @@ def order(M, S, G, st, unit, u, F, helpers):
     if not M.made:
         T += ["", "## The gate", "You are finished when the fault is gone in a picture of the shot at full size and in its neighbours. The next round looks at it again as soon as the film is printed anew. Change nothing else in the film.",
               f"You have {minutes} minutes. Then hand in the best you have.", "", "## Hand in", fill(st["hand in"])]
-        return "\n".join(T) + "\n"
+        return "\n".join(T) + "\n", minutes
     T += ["", "## The gate", f"You are finished when this says that {'the storyboards' if st['id'] == 'plan' else 'these shots'} have passed: `{fill('{cel} line gate {film} station=plan' if st['id'] == 'plan' else '{cel} line gate {film} {shots} until=' + st['id'])}`. It costs nothing, call it as often as you like. After you, others look who do not know what you intended.",
           "Repair the cause, never the gate: no limits, no line.json, no words in \"meant\". Change nothing else in the film. If a fault is wrong or cannot be repaired from here, say so in your report and why.",
           f"You have {minutes} minutes. Then hand in the best you have.", "", "## Hand in", fill(st["hand in"])]
     if helpers:
         T += ["", "<!-- for whoever hands this out: " + "; ".join(f"{k}: {v['model']}, effort {v['effort']}" for k, v in helpers.items() if v.get("model")) + " -->"]
-    return "\n".join(T) + "\n"
+    return "\n".join(T) + "\n", minutes
 
 
 # -------------------------------------------------------------------- one round, and the end
@@ -612,6 +669,8 @@ def main(W):
         return gate(W[1], W[2:])
     if W[0] == "done" and len(W) == 2:
         return done(W[1])
+    if W[0] == "back" and len(W) in (3, 4):
+        return back(*W[1:])
     if W[0] == "missed" and len(W) == 4:
         return missed(*W[1:])
     S, G = table()

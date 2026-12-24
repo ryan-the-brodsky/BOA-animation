@@ -23,7 +23,7 @@
    "hand in": "At most ten lines: what moves now, on how many drawings, and where the eye rests."},
   {"id": "place", "title": "Place, light and things", "who": "drawer", "unit": "place", "minutes": 45,
    "does": "The room in which it happens, its light, and the things that stay where the last picture left them.",
-   "do": ["Read {skill}/systems/5-place-and-light.md.", "Change only these files: in {film}/places the painted sides ({sides}) and their plan, in {film}/things what is asked for here. {cel} places shelf has floor plans; one plan gives every direction of the camera. Things: a function that draws it in ink, see the table of things in {skill}/scripts/night/Night.md.", "{cel} night sheet {film}: the same room, the same hour, on all pictures that show it?"],
+   "do": ["Read {skill}/systems/5-place-and-light.md.", "Change only what is asked for here: a room is {film}/places with its painted sides ({sides}) and their plan, a thing is {film}/things/NAME.py. {cel} places shelf has floor plans; one plan gives every direction of the camera. Things: a function that draws it in ink, see the table of things in {skill}/scripts/night/Night.md.", "{cel} night sheet {film}: the same room, the same hour, on all pictures that show it?"],
    "hand in": "At most ten lines: what is new in the place, and which shots you looked at."},
   {"id": "shot", "title": "The shot between its neighbours", "who": "planner", "unit": "shot", "minutes": 30,
    "does": "Everything is drawn; now it has to fit together: the size of a head, who stands where, what was broken, what is in a hand.",

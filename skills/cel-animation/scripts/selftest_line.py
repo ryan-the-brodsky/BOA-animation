@@ -146,6 +146,17 @@ stopped = {s for s in ("101", "102", "103", "104") if ("ann", "ann-turns") in ma
 ok("nobody is asked about a shot that a program has stopped", not any(k.split("-")[0] in stopped for k, _ in asked), asked)
 ok("the end refuses while a fault stands", line.done(film) == 1)
 ok("a remark of the client is kept, and the report asks which gate finds it now", line.missed(film, "101", "her arm comes from nowhere") == 0 and line.done(film) == 1 and "NO GATE FINDS IT YET" in (film / "out/line/report.md").read_text())
+O = lambda: {f.stem: f.stat().st_mtime_ns for f in (film / "out/line/orders").glob("*.md")}
+before = O()
+line.round_(film, [])
+ok("what somebody is working on is not handed out twice", O() == before and len(line.out_now(material.Material(film))) == len(before), (before, O()))
+name = sorted(before)[0]
+line.back(film, name, "I have made it longer")
+ok("who hands in is measured, the words are kept, and the next order is written at once", "I have made it longer" in (film / "out/line/hands.csv").read_text() and O()[name] != before[name] and json.loads((film / "out/line/orders/given.json").read_text())[name]["times"] == 2, O())
+(film / "short").unlink()
+touch("ann-turns")
+line.back(film, name, "now it is long enough")
+ok("and when the fault is gone, no order speaks of it any more", not any("too short" in f.read_text() for f in (film / "out/line/orders").glob("*.md")), O())
 print("ALL GOOD" if not bad else f"{bad} BAD")
 shutil.rmtree(work)
 sys.exit(bool(bad))

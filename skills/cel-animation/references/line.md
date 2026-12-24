@@ -6,6 +6,7 @@ A film gets good when every piece of it is looked at by somebody who did not mak
 
 ```
 cel line round FILM          measures what is new or changed, asks the checkers, writes the orders
+cel line back FILM NAME "…"  a helper has handed in: what comes next for these shots
 cel line FILM                where everything stands
 cel line done FILM           may it be handed over? And the report of what was checked, by whom
 ```
@@ -13,7 +14,8 @@ cel line done FILM           may it be handed over? And the report of what was c
 1. `cel line round FILM`. The programs look first; they cost nothing. A shot that a program stops is shown to no checker. The others are cut into cards, and small checkers answer one narrow question each. What only one checker names goes to another one, among healthy cards, before anybody has to repair it.
 2. It writes **orders**: one page for one helper, for the first station at which a piece is stopped, with the pictures of the fault, what the film wants there, what to read, and the gate to pass.
 3. Give every order to a helper of its own with nothing but *"Read PAGE and do exactly what it says."* In Claude Code: the agents `drawer`, `planner`, `sound-maker` of this plugin, several at once. Elsewhere: any model with a shell; which one, says `cel mode FILM`. Alone: do the pages yourself, one after the other.
-4. Then the next round. What was drawn anew opens its gates by itself, everything else keeps its result and is not paid for twice.
+4. Whoever hands in: `cel line back FILM NAME "what they said"`. Their shots are measured, and what comes next for them is written at once. Nobody waits for the others, and what is out with somebody is not handed out twice. Hands in and says that a gate is wrong? Look, they are often right.
+5. When nobody is out any more, the next round. What was drawn anew opens its gates by itself, everything else keeps its result and is not paid for twice.
 
 Go on until `cel line done` says OK. An empty film works too: the first orders are then the storyboards, then the grey movements, the drawings, the places, the sound.
 
