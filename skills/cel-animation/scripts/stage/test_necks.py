@@ -23,8 +23,14 @@ def below_chin(im, q, H):
 
 
 def step(im, q, H):
-    """The largest jump of the outline at the back of the neck from one row of the picture to the next, in heads."""
-    ground = np.abs(im.astype(int) - im[2, 2].astype(int)).sum(-1) > 40; y1 = int(max(q['neck_l'][1], q['neck_r'][1])) - 4; rows = [np.nonzero(ground[y])[0].max() for y in range(int(q['chin'][1] - .30 * H), y1)]; return np.abs(np.diff(rows)).max() / H
+    """The largest jump of the outline at the back of the neck from one row of the picture to the next, in heads. Only as far down as the outline is skin: a collar that hugs the neck is as thick as cloth, and that is no step."""
+    ground = np.abs(im.astype(int) - im[2, 2].astype(int)).sum(-1) > 40; y0, y1 = int(q['chin'][1] - .30 * H), int(max(q['neck_l'][1], q['neck_r'][1])) - 4; rows = np.array([np.nonzero(ground[y])[0].max() for y in range(y0, y1)])
+    bare = [k for k, x in enumerate(rows) if skin(im[y0 + k, x - 8:x - 4]).all()]; return np.abs(np.diff(rows[:bare[-1] + 1])).max() / H if bare else 1.
+
+
+def pushed(im, q, H, by=9):
+    """The same picture with the old fault in it: from the middle of the neck down everything stands further back."""
+    y = int(q['chin'][1] - .15 * H); out = im.copy(); out[y:] = np.roll(im[y:], by, 1); return out
 
 
 wide = {}
@@ -34,7 +40,7 @@ for name, look, line in (('man', necks.PEOPLE[1][1], 'round'), ('woman', {**neck
         if view == 'profile': ok(f'{name}, profile: narrower than from the front', w < .9 * wide[name, 'front'], f'{w:.2f}'); continue
         long = below_chin(im, q, H); said = swarm.neck_size({**{k: list(v) for k, v in q.items()}, 'cloth': [q['chin'][0], q['chin'][1] + long * H], 'neckline': line})
         ok(f'{name}, {view}: neither too long nor too thick for swarm.py', not said and .36 < w < .62, f'{long:.2f} heads of skin, {w:.2f} wide {said or ""}')
-        if view == 'three quarters' and name != 'woman': j = step(im, q, H); ok(f'{name}, {view}: no step where the neck comes out behind the ear', j < .035, f'{j:.3f}')
+        if view == 'three quarters' and name != 'woman': j = step(im, q, H); ok(f'{name}, {view}: no step where the neck comes out behind the ear', j < .035, f'{j:.3f}'); j = step(pushed(im, q, H), q, H); ok(f'{name}, {view}: a neck that is set back is found', j > .035, f'{j:.3f}')
 def lean():
     """Degrees by which the drawn column leans forward, seen from the side."""
     o, k = wardrobe.person(necks.PEOPLE[1][1]); st = wardrobe.still(o, pose.Person(o.b, {'pose': 'stand'}), 1); view = ink.View(st['P']['neck01'] + [5, 0, 0], np.array([0., 1, 0]), (0, 0, 1.), np.array([-1., 0, 0]), 2000, 300, 300); q = necks.plan(o, st, view); d = (q['a'] + q['b'] - q['a_'] - q['b_']) / 2; return float(np.degrees(np.arctan2(-d[0], -d[1])))
