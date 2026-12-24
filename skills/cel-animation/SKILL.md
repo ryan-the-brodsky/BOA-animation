@@ -7,7 +7,7 @@ description: "Make, direct, repair and check hand-drawn 2D cel animation that is
 
 Every picture is a drawing made by a program: ink line, flat paint, held until something changes. A film goes through **one line of stations**, and at each of them it is looked at by somebody who did not make it:
 
-**plan → pose → drawing → motion → place → shot → sound → scene**
+**plan → people → pose → drawing → motion → place → shot → sound → scene**
 
 Most faults are decided before anything is drawn, and there they cost a minute.
 

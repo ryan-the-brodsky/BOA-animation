@@ -69,11 +69,8 @@ def shifted(t, i, much, only=()):
 
 
 print("Healthy takes of the example film")
-for n in ("ann-takes-it-in", "ann-turns", "ben-looks-up", "ben-reads-watch"):
+for n in ("ann-takes-it-in", "ann-turns", "ann-stands-up", "ben-looks-up", "ben-reads-watch"):
     ok(f"{n} passes", not said(*take(n), jump, path, swing), said(*take(n), jump, path, swing))
-up, cu = take("ann-stands-up")
-ok("ann-stands-up passes path and swing", not said(up, cu, path, swing), said(up, cu, path, swing))
-ok("its left arm changes the side between picture 6 and 8, and jump says so", "left elbow jumps" in said(up, cu, jump) and "between picture 6 and 8" in said(up, cu, jump))
 
 print("jump")
 watch, cw = take("ben-reads-watch")

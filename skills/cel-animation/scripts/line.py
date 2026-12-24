@@ -12,6 +12,7 @@
 WORDS   those of cards.py (tokens=300000, light, normal, full, model=, effort=, at_once=), only=GATE,GATE   station=NAME   until=NAME: up to this station   free: only the programs, no checkers
 Letters  + passed   x fault   ? somebody has to look   o open: new or changed since it was looked at   . not made yet   - left out, with a reason
 A gate that is wrong about one piece: FILM/line.json {"waive": {"GATE KEY": "why, in at least four words"}, "off": {"GATE": "why"}}. Every one of them is printed in the report.
+A film with a machine of its own says there also how a repair goes: "how": {"drawing": ["first ...", "then ..."], "all": [...]}. These steps stand in the orders instead of ours; {film} {shots} {unit} {skill} are filled in.
 The stations and gates are assets/stations/*.json; a program gate is gates/NAME.py: look(material, pieces), or "run": "gates/FILE.py:FUNCTION" -> {key: {"weight": 0 to 3, "say": "one sentence", "numbers": {}, "picture": file}}.
 Words of a gate in the table: "looks at": ["charts/{key}.json"] files that open it again when they change; "quick": it takes no time, so it is measured whenever somebody asks; "empty": it also looks
 at a film without a shot; "beside": its work need not wait for the drawings. A result may say "units": ["2-kitchen"], the pieces of work it is about, one order for each.
@@ -424,14 +425,21 @@ def order(M, S, G, st, unit, u, F, helpers):
     for s in mine[:12]:
         i = M.shots().index(s)
         before, after = M.shots()[i - 1] if i else None, M.shots()[i + 1] if i + 1 < len(M.shots()) else None
-        T.append(f"- Shot {s['shot']}, {s['n'] / M.fps:.1f} s, scene \"{s['scene']}\"" + (f" ({s['sentence']})" if s["sentence"] else "") + f". {s['what']}. {s['because']}" + (f". Seen: {', '.join(s['people'])}" if s["people"] else ""))
+        T.append(f"- Shot {s['shot']}, {s['n'] / M.fps:.1f} s, scene \"{s['scene']}\"" + (f" ({s['sentence']})" if s["sentence"] else "") + "".join(f". {x}" for x in dict.fromkeys((s["what"].rstrip("."), s["because"].rstrip("."), f"Seen: {', '.join(s['people'])}" if s["people"] else "")) if x))
         T += [f"  {q['who']} says on picture {q['at']}: \"{q['says']}\"" for q in s["says"]]
         T += [f"  Picture {a[0]}: {a[1]}" for a in s["alive"] if isinstance(a, (list, tuple)) and len(a) > 1]
         for who, q in s["begins"].items():
             if who in s["people"] and q:
                 T.append(f"  {who} {q}" + (f", and {s['ends'][who]} at the end" if s["ends"].get(who) not in (None, q) else ""))
-        T += [f"  Before it: shot {before['shot']}, {before['what'] or before['because']}" for _ in [0] if before] + [f"  After it: shot {after['shot']}, {after['what'] or after['because']}" for _ in [0] if after]
-    T += ["", "## How"] + [f"{n}. {fill(x)}" for n, x in enumerate(st["do"], 1)]
+        T += [f"  {word} it: shot {q['shot']}" + (f", {q['what'] or q['because']}" if q["what"] or q["because"] else "") for word, q in (("Before", before), ("After", after)) if q]
+    how = (read(M.home / "line.json", {}) or {}).get("how", {})
+    do = how.get(st["id"]) or how.get("all") or (st["do"] if M.made else [f"This film was not made with this skill, so no program knows where its drawings come from. Find the source of the shot and repair it there, never in the finished picture. "
+                                                                          f"Write down once how that goes, for the next one: {M.home / 'line.json'}, \"how\": {{\"{st['id']}\": [\"first ...\", \"then ...\"]}}", "Read {skill}/references/remake.md."])
+    T += ["", "## How"] + [f"{n}. {fill(x)}" for n, x in enumerate(do, 1)]
+    if not M.made:
+        T += ["", "## The gate", "You are finished when the fault is gone in a picture of the shot at full size and in its neighbours. The next round looks at it again as soon as the film is printed anew. Change nothing else in the film.",
+              f"You have {st.get('minutes', 45)} minutes. Then hand in the best you have.", "", "## Hand in", fill(st["hand in"])]
+        return "\n".join(T) + "\n"
     T += ["", "## The gate", f"You are finished when this says that {'the storyboards' if st['id'] == 'plan' else 'these shots'} have passed: `{fill('{cel} line gate {film} station=plan' if st['id'] == 'plan' else '{cel} line gate {film} {shots} until=' + st['id'])}`. It costs nothing, call it as often as you like. After you, others look who do not know what you intended.",
           "Repair the cause, never the gate: no limits, no line.json, no words in \"meant\". Change nothing else in the film. If a fault is wrong or cannot be repaired from here, say so in your report and why.",
           f"You have {st.get('minutes', 45)} minutes. Then hand in the best you have.", "", "## Hand in", fill(st["hand in"])]

@@ -292,7 +292,7 @@ NEAR = (8, 20)                                                 # pictures before
 
 def kept(s, told, r):
     """Events that the storyboard promises in "alive" and nobody acts: [(picture of the shot, words, why)]. A line, a sound or an effect at that time is an event too. told: material.shot()."""
-    out, first = [], told.get("begins at", 0)
+    out, first = [], 0                                         # material.py counts events in the pictures of the shot
     people = {p.who for p in s.persons}
     for e in told["alive"]:
         a = int(e[0]) - first

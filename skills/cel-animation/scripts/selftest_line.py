@@ -79,6 +79,9 @@ def checker(d, s):
 
 swarm.run = checker
 print("The studio line")
+other = {p.stem for d in (HERE, HERE / "stage", HERE / "night", HERE / "soft", HERE / "places", HERE.parent / "assets" / "kit") for p in d.glob("*.py")}
+twice = sorted({p.stem for p in (HERE / "gates").glob("*.py")} & other)
+ok("no gate has the name of another program: Python would take the wrong one", not twice, twice)
 line.round_(film, [])
 M = material.Material(film)
 P = {p.key for p in M.pieces("person")}
