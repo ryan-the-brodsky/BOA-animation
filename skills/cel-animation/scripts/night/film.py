@@ -958,6 +958,10 @@ class Fx(Item):
         except ValueError as e:
             raise Wrong(f"shot {shot.name}, {e}") from None
         self.goes_with, self.last = row["at"] if isinstance(row.get("at"), str) else None, None
+        if self.goes_with:
+            named = {str(t.get(k)) for t in shot.row.get("things", ()) for k in ("name", "thing")} | {f"{p['who']} {w}" for p in shot.people_rows for w in ("left", "right")}
+            if self.goes_with not in named:
+                raise Wrong(f"shot {shot.name}, {self.effect.name}: \"at\": {self.goes_with!r} is neither a hand (\"ann right\") nor a thing of this shot. There are: {', '.join(sorted(named - {'None'})) or 'none'}")
 
     def _spot(self, f):
         """Where it is when it goes with a hand ("at": "ann right") or with a thing ("at": "match": at the end farthest from the hand that holds it). "off": [x, y] beside that, in points of the painting."""
@@ -972,23 +976,25 @@ class Fx(Item):
             q = q.x(), q.y()
         elif p:
             q = p.at_frame("grip", f, side)[0]
-        elif self.last:
+        else:                                                  # not there on this picture, or a check has taken the thing out: where it was, or nowhere
             return self.last
-        else:
-            raise Wrong(f"shot {s.name}, {self.effect.name}: \"at\": {at!r} is neither a hand (\"ann right\") nor a thing that is seen on picture {f}. Things here: {', '.join(t.name for t in s.things) or 'none'}")
         dx, dy = self.effect.row.get("off", (0, 0))
         self.last = (q[0] - cam.w / 2) / cam.k + cam.x + dx, (q[1] - cam.h / 2) / cam.k + cam.y + dy
         return self.last
 
     def key(self, f):
         d = self.effect.drawing(0 if self.frozen else f)
-        return (d, *(round(v, 1) for v in self._spot(f))) if self.goes_with and d is not None and d is not False else d
+        if not self.goes_with or d is None or d is False:
+            return d
+        at = self._spot(f)
+        return at and (d, *(round(v, 1) for v in at))
 
     def paint(self, c, f):
         if self.goes_with:
-            if self.effect.drawing(f) in (None, False):
+            at = self.effect.drawing(f) not in (None, False) and self._spot(f)
+            if not at:
                 return
-            self.effect.row["at"] = self._spot(f)
+            self.effect.row["at"] = at
         c.save()
         c.concat(self.shot.camera.paint())
         self.effect.draw(c, 0 if self.frozen else f)
