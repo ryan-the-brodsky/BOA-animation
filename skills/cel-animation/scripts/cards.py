@@ -10,6 +10,7 @@
 
 WORDS   only=pose,seam     these questions alone          tokens=300000   at most so many at a time, what is worst and stands longest first
         light normal full  one, two or three checkers for every card, none of whom knows the others        model=sonnet  effort=medium  at_once=5
+        all                everything at once. Without it a question with more than 90 new cards shows the 60 that stand longest first, and rests for this film if a judge keeps fewer than two of them
 The usual words stand in about.json, "checkers", as for the swarm.
 
 A question is assets/forms/NAME.json: {"id", "finds": one line, "class", "about": what the checker is told, "per", "many": cards on a page, "ask": [{"id", "ask", "answers": [["healthy answer", 0],
@@ -21,6 +22,7 @@ The program that makes its cards is gates/NAME.py: cards(material, pieces, folde
 Weights: 0 healthy, 1 look, 2 fault, 3 serious. Ends with 0 = OK, 1 = LOOK, 2 = CANNOT RUN."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()
+import csv
 import hashlib
 import html
 import importlib
@@ -38,6 +40,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
+import mode
 import swarm
 from material import Material, Wrong, read, sha, write
 
@@ -49,6 +52,7 @@ RULES = ["## How to work", "- First this page, then ALL pictures in one single t
 HEARD = ["## How to work", "- Listen to each file twice, from beginning to end. Every file is a question of its own.", "- Say what you hear, not what is probably meant. Nobody told you which ones are good: there may be many faults, or none.",
          "- Cannot tell? There is an answer for that. Do not guess.", ""]
 WRONG, NAMED = 2, "somebody who knew nothing said"
+MANY, SAMPLE, ENOUGH = 90, 60, 2                               # more new cards than this: a sample first, of so many, and so many of them have to be right. One question had 628 cards, and of the 120 we asked a judge kept 2
 
 
 def forms(only=()):
@@ -87,7 +91,7 @@ def program(name):
 
 def words(home, W):
     only = [x for w in W if w.startswith("only=") for x in w[5:].split(",")]
-    s, rest = swarm.settings(Path(home).resolve(), [w for w in W if not w.startswith("only=")])
+    s, rest = swarm.settings(Path(home).resolve(), [w for w in W if not w.startswith("only=") and w != "all"])
     return s, rest, only
 
 
@@ -247,6 +251,119 @@ def cut(M, name, P, folder_):
         return [c for q in ex.map(_cut, jobs) for c in q]
 
 
+# -------------------------------------------------------------------- does the question earn its price?
+def last(form):
+    """How far a claim has to go before it counts: 3, a judge has kept it. Where no judge looks (sounds, a question that was never examined) 2, a second checker has."""
+    return 2 if form.get("ear") or not form.get("measured", {}).get("found") else 3
+
+
+def went(form, c):
+    """How far a card has come: 0 healthy, 1 named by one checker, 2 by a second one too, 3 kept by the judge."""
+    votes = defaultdict(list)
+    for v in c["seen"]:
+        for q, x in zip(form["ask"], v["said"]):
+            A, i = answers_of(form, c, q), ord(x) - 65 if x else 99
+            votes[q["id"]].append(0 <= i < len(A) and A[i][1] >= 2)
+    if q := c.get("court"):
+        return 3 if q["said"] and COURT[ord(q["said"]) - 65][1] > 1 else 2
+    return 2 if any(sum(V) >= 2 and sum(V) * 2 > len(V) for V in votes.values()) and not c.get("ok") else int(any(map(any, votes.values())))
+
+
+def history(d, B):
+    """{form: {"KEY HASH": [piece, print, how far it went, is that the last word]}} of every card that anybody has looked at in this film. The book forgets a card as soon as its piece is drawn anew. Then every fault that was found AND repaired
+    would be gone, and the best questions would look as if they had never been right."""
+    H, F = read(d / "history.json") or {}, forms()
+    for name in set(B) & set(F):
+        for c in B[name].values():
+            if c["seen"]:
+                k, R = f"{c['key']} {c['hash']}", H.setdefault(name, {})
+                R[k] = [c["piece"], R[k][1] if k in R else c["print"], went(F[name], c), not (c.get("asked") or c.get("doubt") or c.get("court") and not c["court"]["said"])]
+    return H
+
+
+def remember(d, B):
+    H = history(d, B)
+    write(d / "history.json", H, indent=0)
+    return H
+
+
+def verdicts(home):
+    """What somebody has said who looked at a claim large (line.py verdict): all rows, the newest last."""
+    f = Path(home) / "out" / "line" / "verdicts.csv"
+    if not f.exists():
+        return []
+    with open(f, encoding="utf-8", newline="") as h:
+        return list(csv.DictReader(h))
+
+
+def sample(book):
+    """The cards that stand longest, whole pieces only: half a piece would count as looked at."""
+    by, out, whole = defaultdict(list), [], []
+    for c in sorted(book, key=lambda c: -c.get("seconds", 0)):
+        by[c["piece"]].append(c["key"])
+    for p, K in by.items():
+        if len(out) + len(K) > SAMPLE:
+            break
+        out += K
+        whole.append(p)
+    return {"of": len(book), "cards": out or next(iter(by.values()))[:SAMPLE], "pieces": whole}      # one piece with more cards than that, the whole film for example: its first ones
+
+
+def earns(name, form, book, H, Z, V):
+    """-> ("on" ask everything, "sample" the first ones are not through yet, or "rests"; the sentence for it). Asked anew every time, so that a verdict of today counts today."""
+    if not Z or Z.get("all"):
+        return "on", ""
+    mine, far = set(Z["cards"]), {}
+    for k, (piece, _, n, over) in H.items():
+        if over and (key := k.rpartition(" ")[0]) in mine:
+            far[key] = max(far.get(key, (0, ""))[0], n), piece
+    if any(k in book and k not in far for k in mine):          # a card that has gone with its piece before anybody saw it holds up nobody
+        return "sample", ""
+    said = {v["key"]: v["verdict"] for v in V if v["gate"] == name}
+    kept = [p for n, p in far.values() if n >= last(form)]
+    no = sum(said.get(p) == "no" for p in kept)
+    if "yes" in said.values() or len(kept) - no >= ENOUGH:
+        return "on", ""
+    return "rests", (f"{name} rests: {len(mine)} of {Z['of']} cards, {'the judge' if last(form) == 3 else 'a second checker'} kept {len(kept)}" + (f", and whoever looked turned down {no} of them" if no else "")
+                     + f". All the same: cards.py make FILM only={name} all")
+
+
+def asked_anyway(form, H, Z):
+    """The pieces that are looked at again when they change, also while the question rests: those of the sample, and every one in which a fault was found. Otherwise a repair would be the one thing that nobody checks."""
+    return {*Z["pieces"], *(piece for piece, _, n, _ in H.values() if n >= last(form))}
+
+
+def resting(M):
+    """{question: (the sentence, the pieces that are asked about all the same)}"""
+    d = M.home / "out" / "line" / "ask"
+    samples = read(d / "sample.json") or {}
+    if not samples or M.made and mode.of(M.home)[0] == "high-res":
+        return {}
+    B, F, V, out = read(d / "book.json") or {}, forms(), verdicts(M.home), {}
+    H = history(d, B)
+    for name in set(samples) & set(F):
+        state, say = earns(name, F[name], B.get(name, {}), H.get(name, {}), samples[name], V)
+        if state == "rests":
+            out[name] = say, asked_anyway(F[name], H.get(name, {}), samples[name])
+    return out
+
+
+def leaves(part, size, dice):
+    """Pages of so many cards, what stands longest on the first one, so that what does not fit into the budget is the shortest. Only on its page every card lies anywhere: the second checker sees them in another order.
+    The same two things in the other order (twin) never lie on one page if there are two."""
+    part = list(part)
+    dice.shuffle(part)                                         # equally long ones, and all of an exam: in any order
+    part.sort(key=lambda c: -c.get("seconds", 0))
+    first, other, known = [], [], set()
+    for c in part:
+        (other if c.get("twin") in known else first).append(c)
+        known.add(c["key"])
+    out = [q[k:k + size] for q in (first, other) for k in range(0, len(q), size)]
+    for q in out:
+        dice.shuffle(q)
+    return sorted(out, key=lambda q: -max(c.get("seconds", 0) for c in q))
+
+
 def make(home, W=(), M=None, book=None, stock=None):
     """stock: {form name: [cards]} from an exam; otherwise the programs in gates make them out of the film."""
     s, shots, only = words(home, list(W))
@@ -255,7 +372,8 @@ def make(home, W=(), M=None, book=None, stock=None):
     if not rounds:
         print("OK the checkers are off in this film: nobody but you looks. Say so in the report")
         return 0
-    fresh, again, skipped = defaultdict(list), defaultdict(list), []
+    fresh, again, held, rested = defaultdict(list), defaultdict(list), 0, 0
+    H, V, samples = remember(d, B), verdicts(home), read(d / "sample.json") or {}      # before a card of a piece that has changed is thrown away: what it found was found
     none = read(d / "none.json") or {}                         # {form: {piece: print}}: pieces in which there is nothing to ask about. Else they would stay open for ever
     for name, form in F.items():
         if stock is None:
@@ -292,17 +410,30 @@ def make(home, W=(), M=None, book=None, stock=None):
                 fresh[name].append(c)
             elif c.get("doubt") and not c.get("asked"):
                 again[name].append(c)
+    high = stock is None and M.made and mode.of(M.home)[0] == "high-res"
+    for name, form in F.items() if stock is None and not high else ():
+        new, Z = [c for c in fresh[name] if not c["seen"]], samples.get(name)
+        if "all" in W and (Z or len(new) > MANY):
+            Z = samples[name] = {**(Z or {}), "all": True}     # said once, it holds for this film: what does not fit into the tokens of today comes tomorrow
+        elif not Z and len(new) > MANY:
+            Z = samples[name] = sample(B[name].values())
+            print(f"   {name}: {len(new)} cards that nobody has seen. First the {len(Z['cards'])} that stand longest. What a judge keeps of them decides about the others")
+        state, say = earns(name, form, B[name], H.get(name, {}), Z, V)
+        if state == "on":
+            continue
+        still = asked_anyway(form, H.get(name, {}), Z)
+        fresh[name] = [c for c in fresh[name] if c["seen"] or c["key"] in Z["cards"] or c["piece"] in still]
+        n = len(new) - sum(not c["seen"] for c in fresh[name])
+        if state == "rests":
+            rested += n
+            print(f"   {say}")
+        else:
+            held += n
+    write(d / "sample.json", samples)
     number = 1 + max([int(f.stem.rsplit("-r", 1)[1].split("-")[0]) for x in ("tasks", "ears") for f in (d / x).glob("*-r*.md")] or [0])
     names, spent, waits = [], 0, 0
     for name, form in F.items():
         size = form.get("many", 24)
-        turns = [sorted(fresh[name], key=lambda c: -c.get("seconds", 0))] if fresh[name] else []
-        for t, todo in enumerate(turns):
-            for r in range(max(rounds - min(len(c["seen"]) for c in todo), 1)):
-                part = [c for c in todo if len(c["seen"]) + r < rounds]
-                random.Random(number * 31 + r).shuffle(part)      # the second one sees them in another order
-                for k in range(0, len(part), size):
-                    names.append((name, f"{name}-r{number}-{'abc'[r]}{k // size + 1}", part[k:k + size]))
         if again[name]:                                        # doubtful ones among healthy ones, so that nobody can guess why he is asked
             healthy = [c for c in B[name].values() if c["seen"] and not c.get("doubt") and c.get("ok") and Path(c["file"]).exists()]
             random.Random(number).shuffle(healthy)
@@ -310,18 +441,25 @@ def make(home, W=(), M=None, book=None, stock=None):
             random.Random(number + 1).shuffle(part)
             for k in range(0, len(part), size):
                 names.append((name, f"{name}-r{number}-x{k // size + 1}", part[k:k + size]))
+        for r in range(max([rounds - len(c["seen"]) for c in fresh[name]], default=0)):
+            for k, mine in enumerate(leaves([c for c in fresh[name] if len(c["seen"]) + r < rounds], size, random.Random(number * 31 + r))):
+                names.append((name, f"{name}-r{number}-{'abc'[r]}{k + 1}", mine))
     court = [c for name in F for c in B[name].values() if c.get("court") and not c["court"]["said"] and not c["court"]["page"] and Path(c["file"]).exists()]
     if court and stock is None:
         M = M or Material(home)
         court.sort(key=lambda c: (next((i for i, q in enumerate(M.shots()) if q["shot"] == c["shot"]), 0), c["id"]))
     names = [("", f"claims-r{number}-j{k // CLAIMS + 1}", court[k:k + CLAIMS]) for k in range(0, len(court), CLAIMS)] + names
-    todo = []
+    todo, full = [], set()
     for form, n, mine in names:
+        if form in full:                                       # a longer piece of this question waits already: a short one does not overtake it because its page is cheap
+            waits += len(mine)
+            continue
         claims_page(d, n, mine, M) if not form else page(d, n, F[form], mine)
         price = cost(d, [n])
         if todo and spent + price > s["tokens"]:
             (d / ("ears" if form and F[form].get("ear") else "tasks") / f"{n}.md").unlink()
             waits += len(mine)
+            full |= {form} - {""}
             continue
         spent += price
         todo.append(n)
@@ -335,7 +473,8 @@ def make(home, W=(), M=None, book=None, stock=None):
     write(d / "none.json", none)
     many = sum(len({c["key"] for _, n, m in names if n in todo for c in m if f == _}) for f in F for _ in [f])
     print(f"OK {len(todo)} pages with {many} cards" + (": " + ", ".join(f"{k} {len({c['key'] for q, n, m in names if q == k and n in todo for c in m})}" for k in F if any(q == k and n in todo for q, n, _ in names)) if todo else "")
-          + (f". {len(court)} claims go to a stronger reader" if court else "") + f". About {spent:,} tokens" + (f". {waits} more cards wait, they do not fit into tokens={s['tokens']}" if waits else ""))
+          + (f". {len(court)} claims go to a stronger reader" if court else "") + f". About {spent:,} tokens" + (f". {waits} more cards wait, they do not fit into tokens={s['tokens']}" if waits else "")
+          + (f". {held} cards wait until the first ones have been judged" if held else "") + (f". {rested} cards rest" if rested else ""))
     return 0
 
 
@@ -466,6 +605,7 @@ def judge(home, quiet=False):
                 r.update(weight=0, ok=True if t in R else None, say="")
                 B[name][k].update(doubt=False, ok=True)
     write(d / "book.json", B)
+    remember(d, B)
     if not quiet:
         R = [(n, k, r) for n, q in out.items() for k, r in q.items()]
         for n, k, r in sorted(R, key=lambda x: -x[2]["weight"]):

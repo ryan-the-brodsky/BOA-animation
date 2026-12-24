@@ -265,6 +265,8 @@ def main(d):
     L = asked()
     check("one small checker for each page, with the model and the effort of the words, two tools, in this folder", code == 0 and sorted(x[0] for x in L) == ["r1a-ann", "r1a-ben", "r1a-necks"] and all(x[1:4] == ["sonnet" if "necks" not in x[0] else "opus", "high" if "necks" in x[0] else "low", "Read,Write"] and Path(x[4]).resolve() == f.resolve() for x in L), (said, L))
     check("it says what they have really used", "Used: 3,150 tokens, 150 of them written; 15,000 more were read again" in said and "0.03 dollars" in said, said)
+    paid = json.loads((f / "spent.json").read_text())
+    check("and keeps it for every page, with the model", set(paid) == {p.stem for p in (f / "tasks").glob("*.md")} and sum(p["tokens"] for p in paid.values()) == 3150 and all(p["model"] for p in paid.values()), paid)
     code, said = ask("run", f)
     check("what is answered is not asked again", code == 0 and len(asked()) == 3, said)
     code, said = ask("judge", f)

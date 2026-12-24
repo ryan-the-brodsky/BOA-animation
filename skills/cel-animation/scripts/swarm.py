@@ -50,6 +50,7 @@ import time
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Lock
 
 import cv2
 import numpy as np
@@ -905,6 +906,14 @@ AGENT = {"drawing-checker": {
               "call for each. Then write the one file the page asks for, and reply with the one line it asks for."}}
 
 
+def paid(d, name, u, model):
+    """Keeps what a page has cost, new and written, in spent.json. At once and for every page, also for one that got no answer: it was paid all the same, and whoever stops in the middle has paid for the first half. worth.py divides it."""
+    if n := sum(u.get(k, 0) for k in ("input_tokens", "cache_creation_input_tokens", "output_tokens")):
+        S = read(d / "spent.json") or {}
+        S[name] = {"tokens": S.get(name, {}).get("tokens", 0) + n, "model": model}
+        (d / "spent.json").write_text(json.dumps(S, indent=0), encoding="utf-8")
+
+
 def run(d, s):
     """One small checker for each page without an answer: a session of its own with nothing in it, no tools but two, no skills, no settings. That is why it is cheap."""
     left = [f.stem for f in sorted((d / "tasks").glob("*.md")) if read(d / "answers" / f"{f.stem}.json") is None]
@@ -914,7 +923,7 @@ def run(d, s):
     tool = shutil.which("claude")
     if not tool:
         raise Wrong('the command "claude" is not here. Give each page to a helper of your own with nothing but: "Read PAGE and do exactly what it says."\n' + "\n".join(str(d / "tasks" / f"{n}.md") for n in left))
-    began = time.time()
+    began, book = time.time(), Lock()
 
     def one(n):
         k = "neck_" if re.search(r"-necks(-\d+)?$", n) else "judge_" if n.startswith("claims-") else ""
@@ -925,6 +934,8 @@ def run(d, s):
             a = json.loads(r.stdout)
         except ValueError:
             a = {"is_error": True, "result": (r.stderr or r.stdout).strip()[-300:]}
+        with book:
+            paid(d, n, a.get("usage") or {}, s[k + "model"])
         good = not a.get("is_error") and read(d / "answers" / f"{n}.json") is not None
         print(f"   {n}: " + ("answered" if good else f"NO ANSWER. {str(a.get('result'))[:200]}"), flush=True)
         return a if good else None

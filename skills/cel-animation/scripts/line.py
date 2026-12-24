@@ -8,9 +8,11 @@
   line.py gate FILM SHOT ... [station=NAME] [until=NAME] [only=GATE]    the programs alone, for these shots: for the drawer, before handing in. Costs nothing
   line.py done FILM                    may it be handed over? Refuses while a gate is open or a fault stands, and writes what was checked and by whom: FILM/out/line/report.md
   line.py missed FILM SHOT "WORDS"     the client found something that no gate had named: what did each gate say about this shot? Keeps the words, so that a gate can be made of them (references/line.md)
+  line.py verdict FILM GATE KEY yes|no|small ["WHY"]    you have looked at this claim large: is it right? "no" takes it off the list as long as the piece does not change, "small" makes a remark of it. Many at once: verdict FILM FILE.csv with the columns gate,key,verdict,why
+  line.py worth FILM [FILM2 ...]       which gate was right how often, and what did it cost? Best first, several films added up. Kept in FILM/accounts.json (worth.py)
   line.py list                         every station and every gate, what it finds and who looks
 
-WORDS   those of cards.py (tokens=300000, light, normal, full, model=, effort=, at_once=), only=GATE,GATE   station=NAME   until=NAME: up to this station   free: only the programs, no checkers
+WORDS   those of cards.py (tokens=300000, light, normal, full, all, model=, effort=, at_once=), only=GATE,GATE   station=NAME   until=NAME: up to this station   free: only the programs, no checkers
 Letters  + passed   x fault   ? somebody has to look   o open: new or changed since it was looked at   . not made yet   - left out, with a reason
 A gate that is wrong about one piece: FILM/line.json {"waive": {"GATE KEY": "why, in at least four words"}, "off": {"GATE": "why"}}. Every one of them is printed in the report.
 A film with a machine of its own says there also how a repair goes: "how": {"drawing": ["first ...", "then ..."], "all": [...]}. These steps stand in the orders instead of ours; {film} {shots} {unit} {skill} are filled in.
@@ -23,6 +25,7 @@ if __name__ == "__main__":                                     # the Python that
 import csv
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -37,6 +40,7 @@ if str(HERE) not in sys.path:
 import cards
 import mode
 import swarm
+import worth
 from material import Material, Piece, Wrong, read, sha, write
 
 TABLES, MODES = HERE.parent / "assets" / "stations", ("sketch", "normal", "high-res")
@@ -78,7 +82,8 @@ def words(W):
             out["by"] = "kind"
         else:
             rest.append(w)
-    return out, [w for w in rest if "=" in w or w in swarm.ROUNDS], [w for w in rest if "=" not in w and w not in swarm.ROUNDS]
+    theirs = lambda x: "=" in x or x == "all" or x in swarm.ROUNDS      # words for the checkers
+    return out, [x for x in rest if theirs(x)], [x for x in rest if not theirs(x)]
 
 
 def own(M):
@@ -196,6 +201,23 @@ def results(M, n):
     return read(M.out / "gates" / f"{n}.json") or {}
 
 
+def heard(M, n, g):
+    """The results of a gate after somebody has looked at them (verdict): a "no" is no fault any more, a "small" only a remark. For this piece as it was then. What the checkers say must be the same too: a second claim about the same piece has not
+    been looked at by anybody. A program may say its sentence with another number because another shot has changed."""
+    R, V = results(M, n), {v["key"]: v for v in cards.verdicts(M.home) if v["gate"] == n}      # the last word about a piece counts
+    now = {p.key: p.print for p in pieces(M, g)} if V else {}
+    for k, v in V.items():
+        if v["verdict"] != "yes" and (r := R.get(k)) and now.get(k) == v["print"] and (g["kind"] == "program" or r["say"] == v["claim"]):
+            R = {**R, k: {**r, "weight": 0 if v["verdict"] == "no" else min(1, r["weight"])}}
+    return R
+
+
+def named_before(old, new):
+    """How often this piece was named and then changed. Without it a gate whose faults were all repaired would look as if it had never found one (worth.py)."""
+    n = old.get("was", 0) + (old.get("weight", 0) > 0 and old.get("say") != new.get("say"))
+    return {"was": n} if n else {}
+
+
 def one(home, name, shots):
     """One program gate, in a process of its own: what has changed since it looked is measured again."""
     M = Material(home)
@@ -214,7 +236,7 @@ def look(M, name, g, shots=()):
         got = getattr(cards.program(file.removesuffix(".py").split("/")[-1]), what or "look")(M, todo)
         for p in todo:
             q = got.get(p.key) or {}
-            R[p.key] = {"weight": int(q.get("weight", 0)), "say": q.get("say", ""), "numbers": q.get("numbers", {}), "picture": str(q.get("picture") or ""), "back": q.get("back", g["back"]), "print": mark(M, g, p),
+            R[p.key] = {**named_before(R.get(p.key, {}), q), "weight": int(q.get("weight", 0)), "say": q.get("say", ""), "numbers": q.get("numbers", {}), "picture": str(q.get("picture") or ""), "back": q.get("back", g["back"]), "print": mark(M, g, p),
                         "shots": q.get("shots", p.shots), "by": "program", **{x: q[x] for x in ("units", "open") if x in q}}
     return todo, R
 
@@ -248,7 +270,7 @@ def stops(M):
     S, G = table()
     last = max([i for i, s in enumerate(S) if s.get("unit") == "take"], default=len(S))
     early = {s["id"] for s in S[:last + 1]}
-    return {s for n, g in G.items() for r in results(M, n).values() if r["weight"] > 2 and r["say"] and (r.get("back") or g["back"]) in early for s in r.get("shots", ())}
+    return {s for n, g in G.items() for r in heard(M, n, g).values() if r["weight"] > 2 and r["say"] and (r.get("back") or g["back"]) in early for s in r.get("shots", ())}
 
 
 def checkers(M, G, shots, W):
@@ -339,9 +361,9 @@ def enter(M, G, mine, ready):
 def standing(M, S, G):
     """-> {shot: {station: letter}}, [(weight, gate, key, result)] of what stands, [(gate, key, why)] of what is open"""
     waive, rows, faults, open_ = own(M)[0], {s["shot"]: {x["id"]: " " for x in S} for s in M.shots()}, [], []
-    rank, used = " -+.o?x", set()
+    rank, used, rest = " -+.o?x", set(), cards.resting(M)
     for n, g in G.items():
-        R = results(M, n)
+        R = heard(M, n, g)
         for p in pieces(M, g):
             r, name, now = R.get(p.key), f"{n} {p.key}", mark(M, g, p)
             if name in waive:
@@ -350,6 +372,8 @@ def standing(M, S, G):
             elif not there(M, g, p):
                 c = "."
                 open_.append((n, p.key, "waits for the print, or the print is older than the drawings (night.py print)" if "print" in g.get("needs", ()) else "waits for what is not made yet"))
+            elif n in rest and p.key not in rest[n][1] and (r is None or r.get("print") != now or str(r.get("open")).startswith(EARS)):
+                c = "-"                                        # the question rests: its sample found next to nothing (cards.earns)
             elif r is None or r.get("print") != now or r.get("open"):
                 c = "o"
                 open_.append((n, p.key, "new or changed" if not r or r.get("print") != now else r["open"] if isinstance(r["open"], str) else "nobody has looked everywhere yet" if n == "swarm" else "one checker doubts it"))
@@ -382,6 +406,9 @@ def show(M, S, G, most=14):
         print(f"  ... {len(faults) - most} more: line.py orders {M.home.name}")
     for n, q in Counter((n, why) for n, _, why in open_).most_common(8):
         print(f"  open {n[0]}: {q} pieces, {n[1]}")
+    for n, (say, _) in cards.resting(M).items():
+        if n in G:
+            print(f"  {say}")
     return rows, faults, open_
 
 
@@ -563,7 +590,7 @@ def order(M, S, G, st, unit, u, F, helpers):
               f"You have {minutes} minutes. Then hand in the best you have.", "", "## Hand in", fill(st["hand in"])]
         return "\n".join(T) + "\n", minutes
     T += ["", "## The gate", f"You are finished when this says that {'the storyboards' if st['id'] == 'plan' else 'these shots'} have passed: `{fill('{cel} line gate {film} station=plan' if st['id'] == 'plan' else '{cel} line gate {film} {shots} until=' + st['id'])}`. It costs nothing, call it as often as you like. After you, others look who do not know what you intended.",
-          "Repair the cause, never the gate: no limits, no line.json, no words in \"meant\". Change nothing else in the film. If a fault is wrong or cannot be repaired from here, say so in your report and why.",
+          "Repair the cause, never the gate: no limits, no line.json, no verdict, no words in \"meant\". Change nothing else in the film. If a fault is wrong or cannot be repaired from here, say so in your report and why.",
           f"You have {minutes} minutes. Then hand in the best you have.", "", "## Hand in", fill(st["hand in"])]
     if helpers:
         T += ["", "<!-- for whoever hands this out: " + "; ".join(f"{k}: {v['model']}, effort {v['effort']}" for k, v in helpers.items() if v.get("model")) + " -->"]
@@ -622,9 +649,11 @@ def done(home):
     T = [f"# What was checked: {M.about.get('title', M.home.name)}", "", f"{len(rows)} shots. {'Everything has passed.' if not faults and not open_ else 'NOT finished: ' + str(sum(q[0] > 1 for q in faults)) + ' faults, ' + str(len(open_)) + ' pieces open.'}", "",
          "| Station | Gate | What it finds | Who looked | Pieces | Faults now |", "|---|---|---|---|---|---|"]
     for n, g in G.items():
-        R = results(M, n)
+        R = heard(M, n, g)
         T.append(f"| {g['station']} | {n} | {g['finds']} | {next((r['by'] for r in R.values()), 'nobody')} | {len(R)} | {sum(r['weight'] > 1 for r in R.values())} |")
     T += ["", "## Let through by hand"] + ([f"- {k}: {v}" for k, v in {**waive, **off}.items()] or ["- nothing"])
+    T += ["", "## Turned down by whoever looked at them large"] + ([f"- {v['gate']} {v['key']}: {v['claim'][:200]}" + (f". {v['why']}" if v["why"] else "") for v in {(v["gate"], v["key"]): v for v in cards.verdicts(M.home)}.values() if v["verdict"] == "no"] or ["- nothing"])
+    T += ["", "## Questions that rest"] + ([f"- {say}" for n, (say, _) in cards.resting(M).items() if n in G] or ["- none"])
     T += ["", "## Still standing"] + ([f"- {n} {k}: {r['say']}" for w, n, k, r in faults] or ["- nothing"])
     if (M.home / "missed.csv").exists():
         with open(M.home / "missed.csv", encoding="utf-8", newline="") as h:
@@ -634,9 +663,85 @@ def done(home):
     if (M.out / "rounds.csv").exists():
         T += ["", "## The rounds", "", *(f"    {x}" for x in (M.out / "rounds.csv").read_text(encoding="utf-8").splitlines())]
     (M.out / "report.md").write_text("\n".join(T) + "\n", encoding="utf-8")
+    accounts(M)
     stop = bool(open_) or any(q[0] > 1 for q in faults)
     print(f"{'LOOK: not finished' if stop else 'OK: every gate has passed'}. {M.out / 'report.md'}")
     return int(stop)
+
+
+# -------------------------------------------------------------------- was the check right, and what is it worth?
+def verdict(home, W):
+    """Somebody has looked at a claim large. All rows of a file are read before the first one counts, so that a slip of the pen leaves nothing half done."""
+    M = Material(home)
+    G, rows = table()[1], [dict(zip(("gate", "key", "verdict", "why"), W))]
+    if len(W) == 1:
+        with open(W[0], encoding="utf-8-sig", newline="") as h:
+            rows = list(csv.DictReader(h))
+        if not rows or not {"gate", "key", "verdict"} <= set(rows[0]):
+            raise Wrong(f"{W[0]} needs the columns gate,key,verdict,why and at least one row")
+    new = []
+    for q in rows:
+        n, k, said = (str(q[x] or "").strip() for x in ("gate", "key", "verdict"))
+        n = n.rpartition("/")[2]                               # as the list prints it: motion/pops
+        if n not in G:
+            raise Wrong(f"there is no gate {n!r}. line.py list")
+        if said not in ("yes", "no", "small"):
+            raise Wrong(f"{n} {k}: the verdict is yes, no or small, not {said!r}")
+        if G[n].get("quick") and n not in M.__dict__.get("fresh", {}):
+            refresh(M, {n: G[n]})
+        p, r = next((p for p in pieces(M, G[n]) if p.key == k), None), results(M, n).get(k)
+        if p is None or r is None or r.get("print") != mark(M, G[n], p) or not r["weight"]:
+            raise Wrong(f"{n} claims nothing about {k!r}" + (" as it is now" if r else "") + f". What stands, with its names: line.py {M.home.name}")
+        new.append([time.strftime("%Y-%m-%d %H:%M"), n, k, p.print, said, str(q.get("why") or "").strip(), r["weight"], r["say"]])
+    f = M.out / "verdicts.csv"
+    first = not f.exists()
+    with open(f, "a", encoding="utf-8", newline="") as h:
+        c = csv.writer(h)
+        c.writerows(([["when", "gate", "key", "print", "verdict", "why", "weight", "claim"]] if first else []) + new)
+    print(f"OK {len(new)} kept: " + ", ".join(f"{x} {w}" for w, x in Counter(r[4] for r in new).items()) + f". {f}")
+    for _, n, k, _, said, *_ in new:
+        if said != "yes":
+            strike(M, n, k, said == "small")
+    print(f"What is still to do: line.py orders {M.home.name}")
+    return 0
+
+
+def strike(M, n, k, small):
+    """The orders are written before anybody has looked, so a claim that was turned down comes off the page again. A page without a fault on it is thrown away."""
+    for name in out_now(M):
+        f = M.out / "orders" / f"{name}.md"
+        head, mid, tail = f.read_text(encoding="utf-8").partition("## What the film wants here")
+        less, found = re.subn(rf"^(\d+\. )(?:\(only a remark\) )?(.*  \[{re.escape(f'{n} {k}')}\]\n(?:   Look at it: .*\n)?)", (lambda m: f"{m[1]}(only a remark) {m[2]}") if small else "", head, flags=re.M)
+        if not found:
+            continue
+        if re.search(r"^\d+\. (?!\(only a remark\))", less, re.M):
+            f.write_text(less + mid + tail, encoding="utf-8")
+            print(f"   {n} {k} is {'only a remark now' if small else 'taken'} {'on' if small else 'off'} the order {name}")
+        else:
+            f.unlink()
+            print(f"   the order {name} is gone: no fault is left on it. Has a helper got it already? Call them back")
+
+
+def accounts(M):
+    A = worth.account(M, table()[1], lambda n: results(M, n))
+    write(M.home / "accounts.json", {"title": M.about.get("title", M.home.name), "when": time.strftime("%Y-%m-%d %H:%M"), "gates": A}, indent=1)
+    return A
+
+
+def worth_(films):
+    A = []
+    for home in map(Path, films):
+        if (home / "out" / "line").exists():
+            M = Material(home)
+            refresh(M, table()[1])
+            A.append(accounts(M))
+        elif old := read(home / "accounts.json"):              # a film that was put away: its sums are enough
+            A.append(old["gates"])
+        else:
+            raise Wrong(f"nothing was checked in {home} yet, and there is no accounts.json")
+    print("\n".join(worth.table(worth.add(A))))
+    print("pieces: as often as they were looked at. first, second, judge: how many of them one checker named, a second one too, and the judge kept. yes, small, no: line.py verdict. each: tokens for one fault that turned out right")
+    return 0
 
 
 def missed(home, shot, said):
@@ -696,6 +801,10 @@ def main(W):
         return done(W[1])
     if W[0] == "back" and len(W) in (3, 4):
         return back(*W[1:])
+    if W[0] == "verdict" and len(W) in (3, 5, 6):
+        return verdict(W[1], W[2:])
+    if W[0] == "worth" and len(W) > 1:
+        return worth_(W[1:])
     if W[0] == "missed" and len(W) == 4:
         return missed(*W[1:])
     S, G = table()

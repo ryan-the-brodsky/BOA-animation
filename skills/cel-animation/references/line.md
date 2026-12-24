@@ -6,20 +6,22 @@ A film gets good when every piece of it is looked at by somebody who did not mak
 
 ```
 cel line round FILM          measures what is new or changed, asks the checkers, writes the orders
-cel line back FILM NAME "…"  a helper has handed in: what comes next for these shots
+cel line verdict FILM GATE KEY yes|no|small   you have looked at a claim large: is it right?
+cel line back FILM NAME "…"  a helper has handed in: what comes next
 cel line FILM                where everything stands
 cel line done FILM           may it be handed over? And the report of what was checked, by whom
 ```
 
-1. `cel line round FILM`. The programs look first; they cost nothing. A shot that a program stops is shown to no checker. The others are cut into cards, and small checkers answer one narrow question each. What one checker names goes to a second one, among healthy cards. What both name goes to a **judge**, a stronger reader who tests every claim before anybody gets an order: small checkers stumble over mirrors, wipes, twins and changes of place. Is something odd in your film and meant ("the two sisters look exactly alike")? One sentence each in `about.json`, `"special"`: the judge reads them.
-2. It writes **orders**: one page for one helper, for the first station at which a piece is stopped, with the pictures of the fault, what the film wants there, what to read, and the gate to pass.
-3. Give every order to a helper of its own with nothing but *"Read PAGE and do exactly what it says."* In Claude Code: the agents `drawer`, `planner`, `sound-maker` of this plugin, several at once. Elsewhere: any model with a shell; which one, says `cel mode FILM`. Alone: do the pages yourself, one after the other.
-4. Whoever hands in: `cel line back FILM NAME "what they said"`. Their shots are measured, and what comes next for them is written at once. Nobody waits for the others, and what is out with somebody is not handed out twice. Hands in and says that a gate is wrong? Look, they are often right.
-5. When nobody is out any more, the next round. What was drawn anew opens its gates by itself, everything else keeps its result and is not paid for twice.
+1. `cel line round FILM`. The programs look first; they cost nothing. What they let through is cut into cards, and small checkers answer one narrow question each. What one names goes to a second one, among healthy cards, and what both name to a **judge**, a stronger reader: small checkers stumble over mirrors, wipes, twins and changes of place. Something odd is meant ("the sisters look exactly alike")? Into `about.json`, `"special"`, for the judge.
+2. It writes **orders**: one page for one helper, for the first station at which a piece is stopped, with everything they need.
+3. **Look at the claims large, in the running film, say `verdict` to each, then hand out:** of sixty that a judge had kept, about half were wrong. A "no" is off the list and the order until the piece changes, a "small" is only a remark.
+4. Give every order to a helper of its own with nothing but *"Read PAGE and do exactly what it says."* In Claude Code: the agents `drawer`, `planner`, `sound-maker` of this plugin, several at once. Elsewhere: any model with a shell; which one, says `cel mode FILM`. Alone: do the pages yourself.
+5. Whoever hands in: `cel line back`. Their shots are measured, and what comes next for them is written at once. What is out with somebody is not handed out twice. They say that a gate is wrong? Look, they are often right.
+6. When nobody is out any more, the next round. What was drawn anew opens its gates by itself, nothing else is paid for twice.
 
-**A finished film that is repaired:** `cel line orders FILM by=kind`. One page for all faults of one kind (all mouths, all jumps, all "how did they get there") instead of one for every shot. Measured on a film of 202 shots: 62 faults became eight jobs of 15 to 45 minutes. Look at the pictures of proof yourself before you hand them out.
+**A finished film that is repaired:** `cel line orders FILM by=kind`: one page for all faults of one kind instead of one for every shot. On a film of 202 shots 62 faults became eight jobs.
 
-Go on until `cel line done` says OK. An empty film works too: the first orders are then the storyboards, then the grey movements, the drawings, the places, the sound.
+Go on until `cel line done` says OK. An empty film works too: its first orders are the storyboards.
 
 ## Who does what
 
@@ -32,26 +34,25 @@ Go on until `cel line done` says OK. An empty film works too: the first orders a
 | **Checkers** | one page of cards with letters | know what was intended, or who made it |
 | **Judge** | one page of claims with yes and no | excuse a picture because the script explains it: the audience has no script |
 
-Do not wait for a whole station to finish: a shot that has passed goes on. Six to eight helpers at once, one page each; a computer with eight processors draws for three or four of them.
+Six to eight helpers at once; a computer with eight processors draws for three or four.
 
 ## The stations
 
-plan → people → pose → drawing → motion → place → shot → sound → scene. `cel line list` prints every gate of each, what it finds and who looks. You need not remember one of them.
+plan → people → pose → drawing → motion → place → shot → sound → scene. `cel line list` prints every gate of each, what it finds and who looks.
 
-A fault goes to the earliest station that can repair it, and that station only. Never mend on top: a hand is wrong because the arm is, the arm because the pose is, and the pose often because the storyboard asks for something no body does.
+A fault goes to the earliest station that can repair it, and that station only. Never mend on top: a hand is wrong because the arm is, the arm because the pose is, the pose because the storyboard asks for something no body does.
 
 ## When a gate is wrong
 
-It happens. `FILM/line.json`: `{"waive": {"seam 102-ann": "the white line is the edge of her apron"}}`, with the gate and the piece as the line prints them and a reason that the client may read, because it stands in the report. More than one waiver in twenty pieces: the gate is bad. Switch it off with a reason, or repair its question.
+It happens. `FILM/line.json`: `{"waive": {"seam 102-ann": "the white line is the edge of her apron"}}`, with the names as the line prints them and a reason that the client may read in the report. More than one waiver in twenty pieces, or `worth` says it is mostly wrong: switch the gate off with a reason, or repair it.
 
 ## When the client finds something
 
 That is the dearest check there is, so it must not be needed twice. `cel line missed FILM SHOT "what the client said"` shows what every gate had said about that shot, and keeps the remark. Then:
 
-1. Repair the shot, like every other fault.
-2. Ask: **which station should have stopped it?** Is there a gate for this kind of fault? Then it was too weak: look at the card it saw. Too small, wrong moment, a question that lets one say yes?
-3. No gate: can a number find it? A program. Otherwise one question with letters. How a gate is made: below.
-4. Let the new gate run over the whole film, not only over this shot. The same habit made others.
+1. Repair the shot. **Which station should have stopped it?** There is a gate for this? Then it was too weak: look at the card it saw. Too small, wrong moment, a question that lets one say yes?
+2. No gate: can a number find it? A program. Otherwise one question with letters.
+3. Let the new gate run over the whole film: the same habit made others.
 
 Never answer a remark with a longer list for the drawer to remember.
 
@@ -59,11 +60,15 @@ Never answer a remark with a longer list for the drawer to remember.
 
 **A program:** a file `NAME.py` in `scripts/gates` with `look(material, pieces)`, and one line in `assets/stations`. The limit comes from a measurement of good films, and a comment says from which.
 
-**A question:** `NAME.json` in `assets/forms` and `NAME.py` in `scripts/gates` with `cards(material, pieces, folder)`. One thing on a card, large. The best question is a choice between several answers of which only the program knows the right one: "Which of these six is he doing?" instead of "Is the pose clear?" Then plant faults, `planted(folder)`, and ask `cel cards exam NAME`: a question that finds fewer than eight of ten or cries wolf more than once in ten is not taken in, and one that was never examined can only make a remark. Then let it run over a real film with real complaints. Three of our questions had perfect exams and named mostly mirrors and twins there: planted faults are easier than true ones.
+**A question:** `NAME.json` in `assets/forms` and `NAME.py` in `scripts/gates` with `cards(material, pieces, folder)`. One thing on a card, large. The best question is a choice between several answers of which only the program knows the right one: "Which of these six is he doing?" instead of "Is the pose clear?" Then plant faults, `planted(folder)`, and ask `cel cards exam NAME`: a question that finds fewer than eight of ten or cries wolf more than once in ten is not taken in, and one that was never examined can only make a remark. Then let it run over a real film with real complaints. Planted faults are easier than true ones.
 
-## What it costs
+## What a check is worth
 
-Before every question it says how many tokens; the limit stands in `about.json`, `"checkers"`. `free` runs the programs alone. In a sketch only programs look. In `high-res` three checkers see every card.
+`cel line worth FILM [FILM2 …]` prints one row for each gate, best first: pieces looked at, named by the first checker, kept by the second and the judge, your verdicts, and the tokens for each true fault. Without verdicts it has to believe the judge. Keep `FILM/accounts.json`, the sums, when you put a film away.
+
+**First a sample.** A question with more than 90 new cards shows the 60 that stand longest. If the judge keeps two of them, or you say yes to one, the others follow. If not, the question rests for this film and holds up nobody. `cel line round FILM only=NAME all` asks everything all the same.
+
+What a round may cost stands in `about.json`, `"checkers"`; what stands longest goes first, the rest waits. `free`: only programs. In `high-res` three checkers see every card.
 
 ## What it does not do
 
