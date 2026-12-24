@@ -86,7 +86,7 @@ def _told(line, home):
     out = []
     for q in line:
         for i, c in enumerate(q["clips"]):
-            p = c["file"].resolve()
+            p = c["file"].resolve() if c["file"].exists() else c["file"]      # nobody has made it yet: it keeps the name it was told by
             p = p.relative_to(home.resolve()) if home.resolve() in p.parents else p
             part = "" if c["first"] is None and c["stop"] is None else f":{c['first'] or 0}" + ("" if c["stop"] is None else f"-{c['stop']}")
             out.append(f"{p}{part}" + ("" if i else f"@{q['at']}"))

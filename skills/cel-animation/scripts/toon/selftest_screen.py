@@ -154,13 +154,13 @@ def times(d):
     check("clips on a time line: only some of their pictures, each on its own picture of the strip, and what stands in between",
           (stands, off, begins) == ("..34555555" + "0123456789" + "8999", "..345....." + "0123456789" + "89..", "..34534534" + "0123456789" + "8901"), f"{stands} {off} {begins}")
     knows = {"moments": {"touch": 4, "knocks": [2, 7]}, "cuts": [0], "day": "today"}
-    clip.with_suffix(".json").write_text(json.dumps(knows))
+    Path(clip).with_suffix(".json").write_text(json.dumps(knows))
     at = lambda what="touch", **more: S.when(24, "clip", what, **{"clip": clip, **more})
     got = at(start=4), at("knocks", start=4, each=2), at(start=4, after="loop", until=20), at(clip=line), at("cuts", start=9), at(start=22)
     check("a noise finds the moment of a clip, wherever and however often the clip runs", got == ([8], [8, 18], [8, 18], [3, 14], [9], []), got)
     try: no = at("tuch")
     except LookupError as e: no = str(e)
-    clip.with_suffix(".json").unlink(), (d / "clips.json").write_text(json.dumps({"clip": knows, "other": {}}))
+    Path(clip).with_suffix(".json").unlink(), (d / "clips.json").write_text(json.dumps({"clip": knows, "other": {}}))
     check("one list for the whole folder does it too, and a moment that the clip does not know is told", at(start=4) == [8] and "'cuts', 'touch', 'knocks'" in str(no), no)
     SAID.clear()
     shown(clip=[f"{clip}@0", f"{clip}@6"])
@@ -237,7 +237,7 @@ def shot(d):
         out = max(out, (grow(dark, cv2.erode) & ~new).sum() / dark.sum(), (new & ~grow(dark, cv2.dilate)).sum() / dark.sum())
     check("it covers exactly the painted screen, on the first picture and on the last", out < .002, f"{out:.2%} of its area are wrong by more than one pixel")
     import board
-    clip.with_suffix(".json").write_text('{"moments": {"touch": 4}}')
+    Path(clip).with_suffix(".json").write_text('{"moments": {"touch": 4}}')
     scene = {"shots": [{"first": 88, "stop": 100, "clip": {"clip": str(clip), "start": 6, "look": "plain"}}, {"first": 100, "stop": 112, "clip": {"clip": str(clip), "start": 2}}],
              "sounds": [{"sound": "hit", "at": "touch of clip"}, {"sound": "door", "at": [90, 95]}], "music": [{"music": "sad", "from": 90, "to": 110, "hits": [104, ["touch of clip + 1", "hush"]]}]}
     noises, tunes = board.heard(scene, d / "boards" / "1.json")

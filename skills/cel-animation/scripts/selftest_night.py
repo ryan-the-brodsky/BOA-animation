@@ -441,6 +441,7 @@ def acts_of_a_place(home):
     ok("refused: a movement nobody has drawn. The place's own ones are named", "no effect is called 'gate'" in q and "door, lamp" in q, q)
     (home / "places" / "office.py").write_text(OFFICE.replace('{"door": door', '{"dust": door'))
     drawing._modules.clear()
+    film._places.clear()                                       # the film machine keeps every place that it has read
     q = says()
     ok("refused: a name that the machine has already", "dust is an effect of the film machine already" in q, q)
     e = Some(first=0, row={"at": [[10, 1.]]})
