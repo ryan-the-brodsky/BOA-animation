@@ -1,8 +1,8 @@
-"""Twenty hands, from the palm and from the back (over and rest: one side only).
+"""Twenty-one hands, from the palm and from the back (over and rest: one side only).
 
     python hands.py find "she holds a glass"          which hand is it, and how is it called? Five lines at most
     python look.py one.jpg w=700 hand:stem@0          that hand, large
-    python look.py out.jpg w=1400 cols=1 hands@0 hands@1 hands@2 uses@0 uses@1      all hands, and people who use them (only when you want to choose by eye)
+    python look.py out.jpg w=1400 cols=1 hands@0 hands@1 hands@2 uses@0 uses@1 uses@2      all hands, and people who use them (only when you want to choose by eye)
 
 You normally never call this file. limbs.py puts the hand on its arm and works out the thumb:   p.arm("L", "stem", touch=(x, y), aim=75, held=glass)
 touch (and held) is the place named here; (0, 0) of the thing lies there. aim is the direction of the fingers: 75 to 90 when the hand comes from the viewer's left, -75 to -90 from the right.
@@ -14,6 +14,8 @@ touch (and held) is the place named here; (0, 0) of the thing lies there. aim is
   cup        a cup by its handle, thumb on top. The outer bar of the handle, the cup stands 20 to 120 further on
   pen        writing. Between finger and thumb. The pen turns with the hand, its tip 50 further on. aim 125 to 150
   press      a finger on a button: hold it 30 above, let it touch, then to="pressed" with t from 0 to 1. The fingertip, which stays where it is while the finger bends
+  receiver   the handle of a telephone, 38 thick, across the fingers: four fingers round its outer side, knuckles to us, the thumb along its inner side to the earpiece, which lies on the side of the
+             thumb. Its middle. The thing turns with the hand. At the ear aim 20 to 35, the elbow hangs under it. Laid down: the wrist turns first, the fingers open only when it lies
   lever      a door handle or a rail, 26 thick, across the fingers. Its middle
   edge       a sheet or a folder at its edge. Palm: thumb in front, fingers behind it. Back: fingers in front. 44 from the edge. Palm and two hands: see shows_a_page in shots/sheets.py
   tray       a tray or a plate from the side, 14 thick: thumb on top, fingers under it. aim 88. For people in side view: elbow at the waist, forearm forward
@@ -99,6 +101,10 @@ HANDS = {
                             order="POLRMIT", shut="LRMI", nails="T", grip=(0, -96)),
                   back=dict(I=[(34, -80), (38, -100), (40, -118), (40, -134)], M=[(11, -84), (13, -106), (14, -126), (14, -143)], R=[(-12, -82), (-12, -104), (-13, -123), (-13, -139)], L=[(-34, -76), (-37, -95), (-39, -112), (-39, -126)],
                             T=[(18, -24), (52, -48), (66, -76), (62, -104)], P=PALM, order="TOPLRMI", tucked=1, fold="LRMI", grip=(0, -112))),
+    "receiver": dict(palm=dict(I=_in(34, -130, -78, -3), M=_in(11, -137, -76, -2), R=_in(-12, -134, -72, 1), L=_in(-34, -121, -68, 3), T=[(18, -24), (54, -44), (68, -74), (66, -108)], P=PALM,
+                               order="POLRMIT", shut="LRMI", nails="T", along=0, grip=(0, -104)),
+                     back=dict(I=[(34, -80), (38, -102), (40, -123), (40, -140)], M=[(11, -84), (13, -109), (14, -131), (14, -149)], R=[(-12, -82), (-12, -107), (-13, -128), (-13, -145)], L=[(-34, -76), (-37, -97), (-39, -115), (-39, -131)],
+                               T=[(18, -24), (54, -46), (70, -74), (74, -104)], P=PALM, order="TOPLRMI", rim=-70, webto=12, fold="LRMI", along=0, grip=(0, -114))),
     "edge": dict(palm=dict(FLAT, T=[(18, -24), (48, -54), (54, -90), (42, -126)], order="PLRMIOT", nails="T", grip=(42, -118)),
                  back=dict(I=[(31, -80), (37, -122), (38, -150), (36, -173)], M=[(10, -88), (13, -134), (13, -165), (11, -190)], R=[(-12, -86), (-11, -130), (-12, -160), (-14, -183)], L=[(-33, -77), (-35, -111), (-36, -134), (-38, -154)],
                            T=[(18, -24), (50, -50), (64, -82), (62, -114)], P=PALM, order="TOPLRMI", nails="IMRL", grip=(6, -140))),
@@ -467,6 +473,8 @@ KNOW = {
     "pen": ("write pen pencil sign signature draw note paint brush letter form", "writing; the pen turns with the hand", 'p.arm("L", "pen", touch=(x, y), aim=122, held=pencil, rests=True)       # writes'),
     "press": ("press button bell doorbell switch key type keyboard lift elevator click push ring start phone piano typewriter computer", "index on a button; t bends the finger while the button goes down", 'p.arm("near", "press", to="pressed", t=t, touch=(x, y), aim=138)       # presses'),
     "lever": ("door handle lever open rail bar steering wheel bicycle brake pole banister", "fingers over a bar 26 thick, from above", 'p.arm("R", "lever", touch=(x, y), aim=122, elbow=(ex, ey))       # opens_door'),
+    "receiver": ("telephone phone receiver call ring hang cradle handset listen speak hold", "the handle of a telephone: fingers round its outer side, thumb along the inner side to the earpiece",
+                 'p.arm("near", "receiver", touch=(x, y), aim=28, held=receiver)       # telephones, hangs_up'),
     "edge": ("paper sheet page letter folder newspaper book read picture photo poster menu card show hold", "both hands on a sheet. palm=True: it is shown to us, thumbs in front. palm=False: somebody reads it, fingers in front",
              'p.arm("L", "edge", palm=True, touch=(x, y), aim=42, elbow=(ex, ey), between=left_half)       # shows_a_page, reads_a_letter'),
     "tray": ("tray plate carry serve waiter food board plank under", "from the side: thumb on top, fingers under it", 'p.arm("near", "tray", touch=(x, y), aim=88, held=tray)       # carries_tray'),

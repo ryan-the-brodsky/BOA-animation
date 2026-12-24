@@ -34,7 +34,7 @@ Work in this order: **draw, look, change, look again, gate, print.** The gate fi
 | `style.py` | The look, in one place: colours, thickness of the line, strength of shadow and paper. Two looks: `warm` and `noir` |
 | `pen.py` | The tools: `ink` a line, `wash` a flat colour, `form` a thing with a light and a dark side, `glow`, `grade`, `at` (put something somewhere), `inside`, `camera`, `plate` (a background drawn once) |
 | `timing.py` | `twos`, `span`, `keys`, `hold`, `spring`, `blink`: when things move. `unroll`: tails, ropes and tentacles from pose to pose |
-| `hands.py` | Twenty hands: free ones, and hands that hold a glass, a cup, a pen, a sheet, a door handle, press a button, shake hands. `python hands.py find "…"` says which one you need |
+| `hands.py` | Twenty-one hands: free ones, and hands that hold a glass, a cup, a pen, a sheet, a telephone, a door handle, press a button, shake hands. `python hands.py find "…"` says which one you need |
 | `limbs.py` | Whole arms: shoulder, sleeve, elbow, cuff, hand. All words for an arm are explained at its top |
 | `legs.py` | Whole legs: hip, knee, ankle, shoe, with trousers, or socks under a skirt. Standing, sitting, crouching, a foot on a step |
 | `walk.py` | Walking, stopping, turning round, footprints |
@@ -99,7 +99,7 @@ The kit then draws shoulder, sleeve, elbow, cuff and hand in one piece and works
 ## Hands
 
 Do not read through the hands. Ask: `python hands.py find "she holds a glass"` prints the hands that fit, with the line of code for each. Then look at the one you want: `python look.py one.jpg w=700 hand:stem@0`.
-The word after `#` in the answer is a function in `shots/sheets.py`: a whole person who does it, in a natural pose, to be copied. `python look.py out.jpg w=1400 cols=1 uses@0 uses@1` shows all sixteen.
+The word after `#` in the answer is a function in `shots/sheets.py`: a whole person who does it, in a natural pose, to be copied. `python look.py out.jpg w=1400 cols=1 uses@0 uses@1 uses@2` shows all eighteen.
 
 - **The thing goes into the arm**: `held=glass` draws it between fingers and thumb. Never draw it before or after the hand. A sheet that both hands hold: `between=`, see `shows_a_page`.
 - **First say what all the arms do, then draw**: `p.arm(…)` comes before `p.body(c)`. The other way round the person gets four arms, two of them hanging.

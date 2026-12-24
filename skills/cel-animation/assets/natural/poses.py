@@ -167,6 +167,27 @@ def eat(side='right', at=(0, 0), who='man', face=0, seat=.45, top=.75, slope=16,
     o = other_(side); p[o + ' hand'] = other if isinstance(other, dict) else on_table(p, o, top, (.21, .44), tall); p.update(more); return p
 
 
+def telephone(side='right', at=(0, 0), who='man', face=0, thick=.034, tall=1.75, other='hang', pose='contrapposto', **more):
+    """A telephone receiver at the ear. The handle goes from the ear forward and down to the chin; four fingers lie round its outer side, so that one sees knuckles from outside, the thumb along its inner side; the elbow hangs under it, to the outside; let it come forward and the wrist breaks. receiver_of() gives the places of the two shells."""
+    q = q_(side); l, f, u = basis(face); d = receiver_of(side, face)[0]; k = tall / 1.75
+    p = dict(who=who, pose=pose, at=at, face=face, spine=dict(bend=2, lean=0, twist=0), head=dict(nod=0, turn=0, tilt=0)); p.update({'side': other_(side)} if pose == 'contrapposto' else {})
+    pal = -l * q - f * .5; pal = unit(pal - (pal @ d) * d); fi = np.cross(pal, d) * q; fi = fi if fi @ u > 0 else -fi; m = d * .092 + l * q * .05      # palm to the cheek and a little back, fingers across the handle, up and forward
+    p[side + ' hand'] = dict(to=side + ' ear', off=(float(m @ l) * k, float(m @ f) * k, float(m @ u) * k), at='grip', hold=thick, palm=r_(pal), fingers=r_(fi), elbow=r_(unit(-u - f * .6 + l * q * .5)))
+    relax(p, other_(side), other, tall); p.update(more); return p
+
+
+def receiver_of(side='right', face=0.):
+    """(direction from the earpiece to the mouthpiece, direction away from the head) of a receiver at the ear."""
+    q = q_(side); l, f, u = basis(face); d = unit(f * .90 - u * .42 - l * q * .13); out = l * q; return d, unit(out - (out @ d) * d)
+
+
+def hang_up(cradle, side='right', at=(0, 0), who='man', face=None, thick=.034, tall=1.75, along=None, bend=14, **more):
+    """Lays the receiver down. cradle: the middle of the handle where it lies. The wrist has turned: palm down, knuckles above, the handle across the fingers. The fingers stay closed until it lies; only the next pose opens them (shape='relaxed', a hand's breadth higher)."""
+    q = q_(side); face = heading(at, cradle) + q * 14 if face is None else face; l, f, u = basis(face); g = np.array(cradle, float); go = unit((g - [at[0], at[1], g[2]]) * [1, 1, 0]); a = unit(np.cross(u, go)) if along is None else unit(along)
+    p = dict(who=who, pose='stand', at=at, face=round(face, 1), spine=dict(bend=bend, lean=q * 3, twist=0), look=r_(g)); p[side + ' hand'] = dict(to=r_(g), at='grip', hold=thick, along=r_(a), palm=r_(unit(-u * .8 - go * .1)), elbow=r_(unit(l * q * .8 - u * .5 - f * .2)))
+    relax(p, other_(side), 'hang', tall); p.update(more); return p
+
+
 # ---- with somebody ----------------------------------------------------------------------------------------------------------------------------------
 
 def shake_hands(partner, side='right', at=(0, 0), who='man', face=None, height=1.10, eyes=1.62, bend=4, lean=3, twist=7, step=True, tall=1.75, **more):
@@ -178,10 +199,10 @@ def shake_hands(partner, side='right', at=(0, 0), who='man', face=None, height=1
     p.update(more); return p
 
 
-def talk(listener=None, side='right', at=(0, 0), who='man', face=None, hand=(.21, .32, .24), palm='up', bend=3, lean=-1, twist=0, other='hang', pose='contrapposto', tall=1.75, **more):
-    """Explains something with one hand. listener: a place to look at. hand: outside, in front, above the hips; (.21, .32, .24) is the middle of the recordings, for more excitement up to (.38, .5, .6). palm: 'up' offers, 'in' measures. The elbow stays close to the ribs and carries the forearm; the hand is never flat like a board. The other arm hangs, bent a little."""
+def talk(listener=None, side='right', at=(0, 0), who='man', face=None, hand=(.42, .40, .40), palm='up', bend=3, lean=-1, twist=0, other='hang', pose='contrapposto', tall=1.75, **more):
+    """Explains something with one hand. listener: a place to look at. hand: outside, in front, above the hips, in metres: OUT from the shoulder, so that air shows between arm and body; excited up to (.45, .5, .6). The middle of the recordings is (.21, .32, .24), but drawn that reads as a hand that scoops before the belly (scripts/scoop.py names it). palm: 'up' offers, 'in' measures. The elbow leaves the ribs and carries the forearm; the hand is never flat like a board. The other arm hangs, bent a little."""
     q = q_(side); face = heading(at, listener) + q * 8 if face is None and listener is not None else face or 0; l, f, u = basis(face + twist); k = tall / 1.75; W = np.array([at[0], at[1], .965 * k]) + l * q * hand[0] * k + f * hand[1] * k + u * hand[2] * k; pal = unit(u - l * q * .55 - f * .15) if palm == 'up' else unit(-l * q + u * .15)
-    p = dict(who=who, pose=pose, at=at, face=round(face, 1), spine=dict(bend=bend, lean=q * lean, twist=twist)); p.update({'side': other_(side)} if pose == 'contrapposto' else {}); p[side + ' hand'] = dict(to=r_(W), at='palm', shape='relaxed', palm=r_(pal), fingers=r_(unit(f + l * q * .35 + u * .25)), elbow=r_(unit(-u - f * .35 + l * q * .5)))
+    p = dict(who=who, pose=pose, at=at, face=round(face, 1), spine=dict(bend=bend, lean=q * lean, twist=twist)); p.update({'side': other_(side)} if pose == 'contrapposto' else {}); p[side + ' hand'] = dict(to=r_(W), at='palm', shape='relaxed', palm=r_(pal), fingers=r_(unit(f + l * q * .35 + u * .25)), elbow=r_(unit(-u - f * .35 + l * q * .8)))
     relax(p, other_(side), other, tall)
     if listener is not None: p['look'] = r_(listener)
     p.update(more); return p

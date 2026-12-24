@@ -1,6 +1,6 @@
-# Speed, a lost chase, a wall, a shout
+# Speed, a lost chase, a wall, a blow, a shout
 
-Read this before somebody flies, races, crashes through something or shouts. The numbers were counted in seven Superman cartoons of 1941 to 1943 (public domain): one very good team, so a strong example and not a law. Times are pictures, 24 a second. "Width" is the width of the picture.
+Read this before somebody flies, races, crashes through something, hits or shouts. The numbers were counted in seven Superman cartoons of 1941 to 1943 (public domain): one very good team, so a strong example and not a law. Times are pictures, 24 a second. "Width" is the width of the picture.
 
 ## Speed, while the camera goes along
 
@@ -39,6 +39,24 @@ If only the hero moves in front of a sky that stands, nobody flies.
 8. After two seconds the pieces lie still, and stay in every later shot: hole, cracks, heap (`systems/2-state.md`).
 
 **Show the event.** Cutting from the whole wall to the finished hole leaves out what everybody came for.
+
+## A blow
+
+Counted in cartoons of 1941 and 1942 in the public domain, 20 to 24 new drawings a second.
+
+| What | Drawings |
+|---|---|
+| Wind-up, with the whole trunk | 4 |
+| The way to the blow, with a smear | 1 or 2 |
+| Contact: the fist sticks, and the other one bends round it | 3 to 4 |
+| Recoil: head first, then shoulder, hip, feet | 6 to 10 |
+| End pose, while cloth and hair go on | stands 8 to 12 pictures |
+
+1. Both are in the picture at the hit, and the camera stands.
+2. Only the heaviest hits: one picture black shapes on white, one white on black. Then the picture jumps down and up for 6.
+3. Pause, burst, pause. Blows without a pause between them weigh nothing.
+
+**Electric shock:** nobody shakes. The body goes rigid and becomes the light, on ones, and the room flickers.
 
 ## A shout
 

@@ -2,6 +2,8 @@
 
 **Guarantees:** nothing appears, vanishes or moves without a cause, and every action leaves its end behind. **Form:** the ledger `states` in the storyboard. **Program:** `board.py check` and `film`, then `night.py check`.
 
+**At every cut ask: how did they get there?** Somebody is elsewhere, a wall is open, a thing is there that was not: has the viewer SEEN how? If not: one more shot, a line, or a sound.
+
 These faults lie between two shots. Each picture is right, so nobody who looks at one shot sees them: a child stands and in the next picture she falls; a ball is thrown, and after the cut the thrower still holds it.
 
 ## The ledger
@@ -32,6 +34,7 @@ These faults lie between two shots. Each picture is right, so nobody who looks a
 | `from` is what the ledger says at that moment | `board.py check` |
 | One thing is not in two people's hands | `board.py check` |
 | Everybody in a picture has a state | `board.py check` |
+| Somebody is there who was not in the last picture of the whole place, or something changed while nobody saw it | `board.py check` |
 | The next scene begins as the last one ended, or `meanwhile` says why | `board.py film` |
 | Posture in the ledger = height of the hips in the drawing | `board.py film` |
 | A person or thing is gone, or stands somewhere else, after a cut | `night.py check`: `gone`, `jumps` |

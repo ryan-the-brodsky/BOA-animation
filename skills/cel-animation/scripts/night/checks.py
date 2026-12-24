@@ -8,6 +8,7 @@ import re
 import numpy as np
 import skia as sk
 
+import heat                                                    # of scripts/, as night.py has set the path
 from .effects import AREA
 from . import gate, sound, takes
 from .film import Alive, Front, Fx, Layer, Person, Taken, Thing
@@ -24,7 +25,8 @@ KINDS = dict(
     hovers="a thing hangs in the air: nothing under it, no hand on it",
     gone="somebody or something was there in the shot before and is missing, though the picture shows the spot",
     jumps="somebody or something is at another spot than in the shot before",
-    still="nothing new happens in a picture for more than four seconds",
+    still="nothing new happens in a picture for more than four seconds (less or more by the heat of the scene)",
+    hand="a hand lies at one place of the own body for longer than two seconds in a scene that is not quiet",
     body="only faces move for more than four seconds, every body stands still",
     mouth="somebody speaks for long and only the mouth moves",
     quick="a shot of less than two seconds, or a scene that is cut too fast",
@@ -49,7 +51,7 @@ MOVED = .25                # metres. A hand that lies this far from where the la
 
 
 # what costs most in the finished film stands first
-WEIGHT = ("stops", "missing", "jumps", "join", "gone", "posture", "hovers", "head", "chin", "room", "ends", "empty", "edge", "covered", "scale", "grows", "same", "horizon", "still", "body", "mouth", "quick", "unfinished", "late", "rough", "approved")
+WEIGHT = ("stops", "missing", "jumps", "join", "gone", "posture", "hovers", "head", "chin", "room", "ends", "empty", "edge", "covered", "scale", "grows", "same", "horizon", "still", "body", "hand", "mouth", "quick", "unfinished", "late", "rough", "approved")
 
 
 def sorted_out(found, first=5):
@@ -289,6 +291,8 @@ def one_shot(film, s):
         a, b = quiet
         who = max((p for p in s.persons if isinstance(p, Taken) and p.there(a)), key=lambda p: p.size, default=None)
         say(a, "body", f"from picture {a} to {b} ({(b - a) / film.fps:.1f} seconds) only faces move. In a long picture a body changes every two to four seconds: one leans in, nods, breathes out, shifts the weight. The cheapest is a bend, one second of work: chart.py new bend {who.who if who else 'WHO'}-nods {who.who if who else 'WHO'} FILM, \"of\": \"{who.row['take'] if who else 'TAKE'}\", and in the storyboard \"then\": [[{a + int(2.5 * film.fps)}, \"{who.who if who else 'WHO'}-nods\"]]")
+    for a, text in resting_hands(s):
+        say(a, "hand", text)
     cut = cut_heads(s)
     for a, _, kind, text in cut:
         say(a, kind, text)
@@ -534,6 +538,46 @@ def only_faces(s):
     return (a, b) if seen and b - a > BODY[0] * s.film.fps else None
 
 
+def resting_hands(s):
+    """A hand that lies at the glasses, the chin or the hip and stays there: [(first picture, words)]. Whoever holds a thing up there (a telephone) needs the time."""
+    most = heat.of(s.row.get("heat"))["hand"]
+    if most is None:
+        return []
+    out = []
+    for p in s.persons:
+        if not isinstance(p, Taken) or p.size * s.camera.k < .08 * s.film.h:
+            continue
+        rows = [(p.start + r, d) for r, d in zip(p.told["rows"], p.told["drawings"])]
+        rows = [(max(0, a), min(s.n, z), d) for (a, d), (z, _) in zip(rows, rows[1:] + [(s.n, None)]) if min(s.n, z) > max(0, a)]
+        for w in ("left", "right"):
+            if any(p.who in str(k) and w in str(k) for t in s.thing_rows for k in t.get("held", ())):
+                continue
+            since = place = where = None
+            for a, z, d in rows + [(s.n, s.n, None)]:
+                now = d and touched(d, w, p.told["head"])
+                if now and place == now[0] and float(np.hypot(*np.subtract(where, now[1]))) < .15 * p.told["head"]:
+                    end = z
+                    continue
+                if place and end - since > most * s.film.fps:
+                    out.append((since, f"the {w} hand of {p.who} lies at the {place} for {(end - since) / s.film.fps:.1f} seconds, with the heat \"{s.row.get('heat', 'talk')}\" at most {most:g}. Let it go on: it lets go, points, takes a thing, falls. Or the scene is quiet: \"heat\": \"quiet\" in the storyboard"))
+                since, end, (place, where) = a, z, now or (None, None)
+    return out
+
+
+def touched(d, w, head):
+    """(place, spot) if the hand of this drawing lies at the face or at the hip of its owner, otherwise None. A hanging hand and a hand on the thigh are neither."""
+    f, j, g = d["face"]["points"], d["joints"], np.array(d["grip"][w], float)
+    crown, chin = np.array(f["crown"], float), np.array(f["chin"], float)
+    u = float(np.clip((g - crown) @ (chin - crown) / max(1., float((chin - crown) @ (chin - crown))), 0, 1.35))
+    if np.linalg.norm(g - crown - u * (chin - crown)) < .62 * head:
+        return ("chin" if u > .72 else "eyes" if u > .3 else "hair"), g
+    if not {"hips middle", f"{w} elbow"} <= set(j):
+        return None
+    hip, elbow = np.array(j["hips middle"], float), np.array(j[f"{w} elbow"], float)
+    aside = abs(g[0] - hip[0])
+    return ("hip", g) if .1 * head < hip[1] - g[1] < 1.1 * head and .35 * head < aside < 1.3 * head and abs(elbow[0] - hip[0]) > aside + .3 * head else None
+
+
 def events(s):
     """The pictures of a shot on which something new begins: a line, a look, a movement, a thing, a sound."""
     f = {0}
@@ -563,7 +607,7 @@ def pace(film, large):
             a, z = max(0, start), min(s.n, start + max(b for _, b in line["parts"]))
             if z - a > 3.5 * fps and large[s.name].get(line["who"], 0) > .12 * film.h and not any(a <= x < z for x in moves_of(s, line["who"])):
                 out.append(Finding(s.name, a, "mouth", f"{line['who']} speaks for {(z - a) / fps:.1f} seconds and only the mouth moves. Give the most important word a movement of head, shoulders or hand"))
-        if gap > 4 * fps:
+        if gap > heat.of(s.row.get("heat"))["gap"] * fps:
             out.append(Finding(s.name, at, "still", f"nothing new for {gap / fps:.1f} seconds. Let something happen IN the picture: a look, a hand, a step, somebody who listens. This is no reason to cut"))
         if s.n < 2 * fps:
             out.append(Finding(s.name, 0, "quick", f"{s.n / fps:.1f} seconds. Shorter than 2 only for a look, a movement that goes over the cut, or a blow"))

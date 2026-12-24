@@ -16,6 +16,8 @@ if __name__ == "__main__":                                     # the Python that
 import csv, gzip, json, math, os, subprocess, sys, threading, time
 from pathlib import Path
 
+import scoop as scoop_
+
 HERE = Path(__file__).resolve().parent
 KEYS = ("start", "windup", "extreme", "contact", "over", "rest", "key")
 WAYS = ("breakdown", "between")
@@ -176,6 +178,9 @@ def check(c, made=None):
         if deep and not str((c.get("without") or {}).get("sunk", "")).strip():
             t, _, share = max(deep, key=lambda q: q[2])
             say(f"the {side} hand is inside the body on {len(deep)} drawings, on picture {t} {share * 100:.0f} percent of it. Bring it further out: \"off\": [side, forward, up] in metres")
+        scoop = (made or {}).get("scoop", {}).get(side, 0)
+        if scoop > scoop_.SCOOP["pictures"] and not str((c.get("without") or {}).get("scoop", "")).strip():
+            say(f"the {side} arm, {scoop} pictures long: {scoop_.OUT}. Is it meant (coins are counted into it)? \"without\": {{\"scoop\": \"...\"}}")
         short = [q for q in (made or {}).get("short", ()) if q[1] == side]
         if short and not str((c.get("without") or {}).get("short", "")).strip():
             t, _, share = min(short, key=lambda q: q[2])
@@ -1165,6 +1170,21 @@ def _short(p, here, eye, np):
     return out
 
 
+def _scoop(at, people):
+    """{side: pictures}: how long an empty hand scoops before the belly without a stop. A held pose stands long."""
+    out, since = {"left": 0, "right": 0}, {}
+    for t, p, end in zip(at, people, [*at[1:], at[-1] + (24 if len(at) < 2 else 12)]):
+        J = {f"{n} {k}": p.P[b + x] for x, n in ((".L", "left"), (".R", "right")) for k, b in (("shoulder", "upperarm01"), ("elbow", "lowerarm01"), ("wrist", "wrist"), ("hip", "upperleg02"))}
+        now = scoop_.scooping(J, {n: p.G["wrist" + x] @ p.b.arm[x[1]]["n"] for x, n in ((".L", "left"), (".R", "right"))})
+        for x, n in ((".L", "left"), (".R", "right")):
+            if n in now and not (getattr(p, "s", None) or {}).get("hand" + x, {}).get("hold"):
+                since.setdefault(n, t)
+                out[n] = max(out[n], round(end - since[n]))
+            else:
+                since.pop(n, None)
+    return out
+
+
 def _alive(people, at, late, head, here, np, eye):
     """Does the trunk take part, is there a step in which the person is only pushed, how large is the largest step, and what comes after it? late: drawings in which only hair and cloth move."""
     turn = lambda a, b: float(np.degrees(np.arccos(np.clip((np.trace(a.T @ b) - 1) / 2, -1, 1))))
@@ -1179,7 +1199,7 @@ def _alive(people, at, late, head, here, np, eye):
             card.append((t, u, far))
     low = [(t, float(p.mesh()[:, 2].min())) for t, p in zip(at, people)]
     out = dict(trunk=trunk, card=card, hang=[(t, z) for t, z in low if z > limits_()["hang"]], sunk=[(t, *q) for t, p in zip(at, people) for q in _sunk(p, np)],
-               short=[(t, *q) for t, p in zip(at, people) for q in _short(p, here, eye, np)])
+               short=[(t, *q) for t, p in zip(at, people) for q in _short(p, here, eye, np)], scoop=_scoop(at, people))
     if len(people) > 4:                                        # the same two numbers as in movement.py, from the joints and not from the picture
         go = np.array([np.linalg.norm(b - a, axis=1).mean() for a, b in zip(seen, seen[1:])])
         i, end = int(go.argmax()), np.array(at[1:])

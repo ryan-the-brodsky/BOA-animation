@@ -14,7 +14,7 @@ import cv2
 import numpy as np
 import types
 import skia as sk
-import doll, wear, ink, drawn, freehand
+import doll, wear, ink, drawn, freehand, necks
 import body as B, bodies, pose as PO
 from body import unit, PARTS
 from drawn import runs, on_net, do_line, round_head
@@ -1229,7 +1229,7 @@ class Sheet(ink.Sheet):
 
 def draw(skin, st, view, W, H, unit_, face={}, pen=1.15, sun=drawn.SUN):
     """st: what Dressed.to gave. view, W, H: a sheet around the figure. unit_: points for one point of the place."""
-    o = skin.o; b = o.b; S = Sheet(view, W, H, sun, unit_); S.c = o.c; S.calm = getattr(o, 'calm', False); S.much = much = getattr(o, 'drawn', 0.); S.lamp = S.sun; S.sun = freehand.light(S.sun, view, much); heavy = lambda path: freehand.heavier(path, w * .42 * much, S.sun, view); V2, N2, T2, _ = B.fine(b, st['V'], 1); u = unit_; w = pen * u; P, G = st['P'], st['G']; G_of = {}; big = max(1., view.f / max(.35, float((P['spine01'] - view.at) @ view.R[2])) / (440 * u)) ** .8      # near to the lens shadows get larger pieces, not more of them
+    o = skin.o; b = o.b; own = getattr(o, 'necks', True) is not False; st = necks.close(o, st) if own else st; S = Sheet(view, W, H, sun, unit_); S.c = o.c; S.calm = getattr(o, 'calm', False); S.much = much = getattr(o, 'drawn', 0.); S.lamp = S.sun; S.sun = freehand.light(S.sun, view, much); heavy = lambda path: freehand.heavier(path, w * .42 * much, S.sun, view); V2, N2, T2, _ = B.fine(b, st['V'], 1); u = unit_; w = pen * u; P, G = st['P'], st['G']; G_of = {}; big = max(1., view.f / max(.35, float((P['spine01'] - view.at) @ view.R[2])) / (440 * u)) ** .8      # near to the lens shadows get larger pieces, not more of them
     add = S.add; S.add = lambda name, V, T, tone, **q: add(name, V, T, tone, **{**q, 'eps': q.get('eps', 4.) * big * (1 + .35 * much * (name not in ('head', 'beard'))), 'blur': q.get('blur', 2.2) * big, 'thin': q.get('thin', 3.) * big, **({'points': 1 - .66 * much} if much and name not in ('head', 'beard') else {})})
     for x in 'LR':
         S.add('arm' + x, V2, T2[skin.T['arm' + x]], S.c.skin, N=N2, eps=5., blur=4., least=140); S.add('leg' + x, V2, T2[skin.T['leg' + x]], S.c.skin, N=N2, eps=7., blur=6., least=250); S.below('leg' + x, 'sock' + x)
@@ -1283,7 +1283,9 @@ def draw(skin, st, view, W, H, unit_, face={}, pen=1.15, sun=drawn.SUN):
             if n == 'head': features(S, p, skin, st, f, put, a, w, u, view, lambda *q: named(out['mouth'], q), J, way.get('beard')); S.part = 'face'
             put('line', a, w); out[n + ' edge'] = []; named(out[n + ' edge'], ('line', heavy(a), w * 1.7))
         return out
-    first = again(face) if bent else {}; paint = Paint(contour + ops, again if bent else None, first); paint.sheet = S; return paint
+    first = again(face) if bent else {}; paint = Paint(contour + ops, again if bent else None, first); paint.sheet = S
+    if own: S.neck_before = necks.put(paint.ops, o, st, view, w, done, len(contour), S.c.skin)      # one column from the jaw into the collar
+    return paint
 
 
 def open_rim(S, p, mates, away, u, net=None, *old):

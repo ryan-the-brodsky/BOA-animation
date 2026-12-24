@@ -58,7 +58,8 @@ class Torso:
         l0, l1 = unit(HL - HR), unit(.5 * unit(L - R) + .5 * unit(room('left collar bone') - room('right collar bone'))); up = unit(neck - base); f = unit(np.cross(unit(l0 + l1), up)); T = neck + f * .012 - up * .030
         h = np.array([0, np.clip((mid - base) @ up / np.linalg.norm(T - base), .2, .4), np.clip((high - base) @ up / np.linalg.norm(T - base), .5, .75), 1.]); w = np.array([4, 1, 1, 4.])[:, None]
         s.co = np.linalg.lstsq(np.stack([1 - h * 0, h, h * h], 1) * w, np.stack([base, mid + f * .058, high + f * .070, T]) * w, rcond=None)[0]
-        s.l0, s.l1, s.see, s.more, s.rows, s.long, s.base, s.up = l0, l1, see, more, np.array(rows), np.linalg.norm(T - base), base, up; s.nod = unit(room('skull on neck') - neck)
+        s.l0, s.l1, s.see, s.more, s.rows, s.long, s.base, s.up = l0, l1, see, more, np.array(rows), np.linalg.norm(T - base), base, up; q = s.rows[-1, 1] * .0508 / .072 + .012; s.rows = np.concatenate([s.rows, [[1.05, q, q, q]]])      # above the pit everything lies close round the neck: a finger of air
+        s.nod = unit(room('skull on neck') - neck)
 
     def frame(s, h):
         """Middle, left, up and forward at the heights h."""
@@ -597,7 +598,7 @@ def _band(c, s, q, lw, crease, kind, col=None):
     if kind in ('high', 'stand'): draw(c, cv2.convexHull(np.concatenate([e(1.04, .006, 0)[8:-8], e(.95, .006, 0)[8:-8]]).astype('f4'))[:, 0], wash(q['main'], 1.02))      # whoever leans back must not show skin or coat below the band
     if kind == 'collar': _collar(c, s, lw, (.45, .62), col or 'ece4d4', .8)
     if kind == 'v': ink(c, s.neckline, lw * 3.4, tone(q['main'], .84)); return ink(c, s.neckline, lw * .8)
-    u, l = (e(1.135, .010, .02), e(.985, .020, .055)) if kind == 'high' else (e(1.100, .010, .03), e(1.000, .014, .045)) if kind == 'stand' else (e(1.030, .012, .060), e(.970, .018, .068)); p = np.concatenate([u, l[::-1]]); fill(c, p, tone(q['main'], .90), 0)
+    u, l = (e(1.135, .010, .02), e(.985, .020, .055)) if kind == 'high' else (e(1.100, .010, .03), e(1.000, .014, .045)) if kind == 'stand' else (e(1.030, .010, .060), e(1.000, .010, .090)); p = np.concatenate([u, l[::-1]]); fill(c, p, tone(q['main'], .90), 0)
     with layer(c, clipper=p):
         for i in np.linspace(0, len(a) - 1.01, 40) if kind != 'stand' else (): j = int(i); ink(c, np.array([u[j] + (u[j + 1] - u[j]) * (i - j), l[j] + (l[j + 1] - l[j]) * (i - j)]), lw * .45, q['shade'])
         if kind == 'high': ink(c, e(1.075, .016, .03) + (0, .004 * s.k), lw * .5, crease)

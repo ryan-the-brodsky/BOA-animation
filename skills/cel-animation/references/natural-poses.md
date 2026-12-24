@@ -55,6 +55,7 @@ It compares trunk, head and both arms with 55,000 recorded moments. The number s
 
 `POSE.json` comes from the 3D stage. From any other engine: `{"joints": {"left shoulder": [x, y, z], ...}}` with shoulders, elbows, wrists and hips, in metres, z up. Needs numpy, for the picture also opencv.
 
+- **One pose is refused although people do stand like that:** the hand that scoops before the belly, palm up, elbow at the waist (`arms-and-hands.md`, "The scooping hand").
 - **It is a hint.** Ten of 100 real moments are named too. A pose that a client likes and the check does not is right.
 - **Silence is no proof.** Open the picture large and ask one question: would a person do it like this?
 - Tested on poses a client had judged: 97 to 100 for twelve that were refused, 66 to 79 for four that were accepted. Six more refused ones, with a hand folded back at the chest: it named only two of them, because people do stand like that. With `--as` it refused all six, but also the one accepted pointing pose, because that one points across the own chest.

@@ -6,7 +6,7 @@ You do not call this file. You tell a Person what an arm does (see people.py) an
     p.arm("L", "hold", touch=(700, 800), held=cup, aim=90, rests=True)
 
 "L" and "R" are always the viewer's left and right. In side view (view="right" or "left") the arms are called "near" and "far"; the far one lies behind the body.
-hand      open flat relaxed point fist pinch hold, and for things: tumbler stem cup pen press pressed lever edge tray rest over shake knock (each explained in hands.py)
+hand      open flat relaxed point fist pinch hold, and for things: tumbler stem cup pen press pressed lever receiver edge tray rest over shake knock (each explained in hands.py)
 touch     where the hand touches: the fingertip of point, the tips of pinch, the middle of what hold holds, under the fingers of flat. In the coordinates in which the person stands
 wrist     instead of touch: where the wrist is
 elbow     leave it out: it is worked out from the length of the arm, down and away from the body. "in" takes the other solution, a point (x, y) sets it by hand.

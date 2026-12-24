@@ -11,17 +11,18 @@ if __name__ == "__main__":                                     # the Python that
     import right_python; right_python.go(must=False)
 import json, math, sys
 from pathlib import Path
+from heat import HEAT
 
 REASONS = ('NEW', 'SEE', 'LOOK', 'REACT', 'TURN', 'ACTION', 'WHERE', 'BLOW')
 AVERAGE = {'talk': (5, 8), 'quarrel': (4, 7), 'comedy': (4, 7), 'action': (2, 5)}  # seconds a shot
 GUESS = 25                                         # drawings of a movement that has no chart yet: the middle of the example film and the trial
 STEP, STEP_WITH_ANGLE, ANGLE = 1.5, 1.25, 30      # times larger or smaller; degrees
 STAY, SPREAD = .2, .45                             # share of cuts that stay in one painting; standard deviation of the lengths through their average
-STILL, SMALL_MOVE = .3, 14                         # share of a scene in which, by the plan, nothing moves; pictures that a small event lasts
+SMALL_MOVE = 14                                    # pictures that a small event lasts. How long nothing may move: heat.py
 KNEE, GROUND = 2.2, .6                             # heads over the floor; heads of floor that must be seen under the middle of a shoe
 HEAD, HIGHER, LENS = .23, .3, (1.3, 11)            # metres of a head; metres somebody may stand higher or lower than the others (a kerb, a child, a hat); heads over the floor at which a camera can be, if the painting has no horizon
 SAME_SIZE, SAME_SPOT = 1.38, .35                  # two cameras of one painting: less than so many times larger, and moved by less than this part of the width
-SCENE = {'scene', 'sentence', 'kind', 'people', 'key', 'line', 'fps', 'beats', 'setups', 'lines', 'shots', 'sounds', 'music', 'note', 'states', 'meant'}
+SCENE = {'scene', 'sentence', 'kind', 'heat', 'people', 'key', 'line', 'fps', 'beats', 'setups', 'lines', 'shots', 'sounds', 'music', 'note', 'states', 'meant'}
 SETUP = {'place', 'painting', 'what', 'heads', 'angle', 'master', 'close', 'favours', 'aside', 'line', 'camera', 'people', 'things', 'light', 'blur', 'depth', 'state', 'effects', 'wind', 'still', 'note'}
 SHOT = {'first', 'stop', 'setup', 'reason', 'because', 'alive', 'camera', 'move', 'on', 'who', 'people', 'things', 'to', 'state', 'effects', 'light', 'wind', 'still', 'meant', 'gone', 'note'}
 
@@ -58,6 +59,7 @@ def shape(b, path):
         if len(str(v).split()) < 4: bad.append(f'"meant" of the scene is {{"words of the message": "the reason, a sentence of the story or a wish of the client"}}, not {k!r}: {v!r}')
     for k in ('sentence', 'kind', 'people', 'beats'):
         if not b.get(k): bad.append(f'{k!r} is empty')
+    if b.get('heat', 'talk') not in HEAT: bad.append(f"\"heat\" says how warm the scene is: {', '.join(HEAT)}")
     if b.get('kind') and b['kind'] not in AVERAGE: bad.append(f"kind is one of {', '.join(AVERAGE)}")
     for i, s in enumerate(b['shots']):
         if s.get('setup') not in b['setups']: bad.append(f"shot {i + 1}: there is no set-up {s.get('setup')!r}")
@@ -168,7 +170,7 @@ def check(path):
     fault = lambda where, text: out.append(('FAULT', where, text))
     look = lambda where, text: out.append(('LOOK', where, text))
     lines = b.get('lines', []); main = [s for s in shots if not S[s['setup']].get('aside')]
-    seconds = lambda s: (s['stop'] - s['first']) / fps; stood = set()
+    seconds = lambda s: (s['stop'] - s['first']) / fps; stood = set(); warm = b.get('heat', 'talk'); heat = HEAT[warm]
 
     for i, s in enumerate(shots):
         n = f"{i + 1} {s['setup']}"; new = S[s['setup']]; at = s['first']; t = seconds(s)
@@ -218,7 +220,7 @@ def check(path):
         ev = [at] + sorted(e[0] for e in s.get('alive', [])) + [s['stop']]
         if any(not at <= e <= s['stop'] for e in ev): fault(n, 'an event lies outside the shot')
         gap = max(y - x for x, y in zip(ev, ev[1:])) / fps
-        if gap > 4: fault(n, f'nothing new for {gap:.1f} s')
+        if gap > heat['gap']: fault(n, f"nothing new for {gap:.1f} s, with the heat \"{warm}\" at most {heat['gap']}")
         if any(y - x < fps // 3 for x, y in zip(ev[1:], ev[2:-1])): look(n, 'two events within 8 pictures')
         # 8 the camera
         c = s.get('camera')
@@ -242,6 +244,24 @@ def check(path):
         for w, x in sorted(both[0] & both[1]):
             if x in there and w not in people: look(n, f'the {x} is in this picture, but by the states it is in the hand of {w}, who is not. Put {w} in, or let {w} lay it down')
             if x not in there and w in people and not S[s['setup']].get('close'): look(n, f'{w} holds the {x} by the states, but the shot has no row for it in "things": {{"thing": "{x}", "held": [[0, "{w} left"]]}}')
+    # how did they get there? Whoever comes, a door that opens, a thing that is suddenly there: somebody must have SEEN it
+    HOW = 'How did that happen? If nobody has SEEN it: one more shot, a line, or a sound that tells it (then say so in "meant")'
+    names = lambda s: ({q['who'] for q in rows_of(S[s['setup']], s, 'people', 'who') if not q.get('out')} | set(S[s['setup']]['heads'])) - {q['who'] for q in s.get('people', []) if q.get('out')}
+    whole = {}                                                 # painting -> who was in the last picture of the whole place, and on which picture it ended
+    for i, s in enumerate(shots):
+        new, n = S[s['setup']], f"{i + 1} {s['setup']}"; seen = names(s)
+        if (old := whole.get(new['place'])):
+            for w in sorted(seen - old[0]):
+                if i and w not in told_of(b, old[1], s['first'] + 12, w): look(n, f'{w} is here, but not in the last picture of the whole place. {HOW}')
+        whole.setdefault(new['place'], None)
+        if new.get('master'): whole[new['place']] = (seen, s['stop'])
+        elif whole.get(new['place']): whole[new['place']] = (whole[new['place']][0] | seen, whole[new['place']][1])
+    shown = lambda s: names(s) | {x for q in rows_of(S[s['setup']], s, 'things', 'thing') for x in (q['thing'], q.get('name'))}
+    for c in (b.get('states') or {}).get('changes', ()):
+        i = next((i for i, s in enumerate(shots) if s['first'] <= c.get('at', -1) < s['stop']), None)
+        if i is None or c['who'] in shown(shots[i]) or c['who'] in told_of(b, c['at'] - 48, c['at'] + 48, c['who']): continue
+        after = next((s for s in shots[i + 1:] if c['who'] in shown(s)), None)
+        if after: look(f"{shots.index(after) + 1} {after['setup']}", f"{c['who']}: {c['what']} is \"{c.get('to')}\" now, and it changed on picture {c['at']}, where one does not see {c['who']}. {HOW}")
     # 9 how much of the time something moves, as far as the plan can tell: a movement, a mouth, a small event, a camera, weather
     calm = []
     for i, s in enumerate(shots):
@@ -251,7 +271,7 @@ def check(path):
         for x, y in ([s['move'][:2]] if s.get('move') else []) + [(e[0], e[0] + SMALL_MOVE) for e in s.get('alive', [])] + [(l['first'], l['stop']) for l in lines if l['who'] in seen] + ([(s['camera']['first'], s['camera']['stop'])] if {'first', 'stop'} <= set(s.get('camera') or {}) else []): on |= set(range(max(a, int(x)), min(z, int(y))))
         calm.append((1 - len(on) / max(1, z - a), i, z - a))
     rest = sum(c * n for c, _, n in calm) / max(1, sum(n for *_, n in calm))
-    if rest > STILL: look('scene', f"by this plan nothing moves for {100 * rest:.0f} % of the time (professional films 4 to 14 %, a quiet talk up to 55). Stillest: " + ', '.join(f"{i + 1} {shots[i]['setup']} ({100 * c:.0f} %)" for c, i, _ in sorted(calm, reverse=True)[:3]) + '. Give people small movements with a cause (in "alive": the weight goes onto the other foot, a breath, a look), and wide pictures something of their own (wind, rain, light, somebody far away)')
+    if rest > heat['plan']: look('scene', f"by this plan nothing moves for {100 * rest:.0f} % of the time, with the heat \"{warm}\" at most {100 * heat['plan']:.0f} (professional films 4 to 14 %, a quiet talk up to 55). Stillest: " + ', '.join(f"{i + 1} {shots[i]['setup']} ({100 * c:.0f} %)" for c, i, _ in sorted(calm, reverse=True)[:3]) + '. Give people small movements with a cause (in "alive": the weight goes onto the other foot, a breath, a look), and wide pictures something of their own (wind, rain, light, somebody far away)')
     # the scene as a whole
     total = sum(map(seconds, main)); mean = total / len(main); lo, hi = AVERAGE[b['kind']]
     stay = sum(painting(S[a['setup']]) == painting(S[z['setup']]) for a, z in zip(shots, shots[1:]) if z['reason'] != 'ACTION')
@@ -284,6 +304,13 @@ def check(path):
     for x in out: print('  %-6s %-9s %s' % x)
     if not out: print('  nothing to object')
     return sum(x[0] == 'FAULT' for x in out)
+
+
+def told_of(b, first, stop, who):
+    """[who] if a line or a sound between these pictures names this person or thing, or belongs to them; otherwise []."""
+    said = [q for q in b.get('lines', ()) if first <= q['first'] < stop and (q['who'] == who or who.lower() in str(q.get('text', '')).lower())]
+    heard_ = [q for q in b.get('sounds', ()) if who.lower() in f"{q.get('sound')} {q.get('how')} {q.get('at')}".lower() and (not isinstance(q.get('at'), (int, float)) or first <= q['at'] < stop)]
+    return [who] if said or heard_ else []
 
 
 def ledger(b, before=None):
@@ -359,7 +386,7 @@ def film(home):
         for i, s in enumerate(b['shots'], 1):
             u = b['setups'][s['setup']]; at, n = s['first'], s['stop'] - s['first']; name = f'{number}{i:02d}'
             if 'camera' not in u: raise Wrong(f"{f.name}, set-up {s['setup']}: \"camera\" is missing: [x, y, width] in the painting, or {{\"on\": \"ann\", \"head\": .3}}")
-            row = dict(shot=name, place=painting(u), frames=n, camera=u['camera'], note=f"{s['setup']}. {s['reason']}: {s['because']}")
+            row = dict(shot=name, place=painting(u), frames=n, camera=u['camera'], note=f"{s['setup']}. {s['reason']}: {s['because']}", **({'heat': b['heat']} if b.get('heat') else {}))
             for k in ('light', 'blur', 'depth', 'state', 'effects', 'wind', 'still', 'meant', 'gone'):
                 v = {**u.get(k, {}), **s.get(k, {})} if isinstance(s.get(k, u.get(k)), dict) else s.get(k, u.get(k))
                 if v or k == 'wind' and v == 0: row[k] = v

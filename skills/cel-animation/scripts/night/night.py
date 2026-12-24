@@ -37,7 +37,7 @@ try:
     from night import checks, film, gate, sound
     from night.drawing import font, surface
     from night.effects import paint
-    import mode
+    import heat, mode
 except ImportError as e:
     raise SystemExit(print(f"CANNOT RUN: {e}. Needed: pip install numpy skia-python, and ffmpeg.") or 2)
 
@@ -155,7 +155,7 @@ def check(F, a):
 def alive(F, a):
     """New drawings a second and the time in which nothing moves, before the film is printed: small pictures, and what one cannot see does not count. The same words as in filmstats.py: nothing moves = nothing new in the last four pictures. The camera is no life."""
     import numpy as np
-    low, high, rows, small = 14, 15, [], 480 / F.w
+    rows, small = [], 480 / F.w
     for s in [F.shot(n) for n in a.shot] or F.shots:
         s.arrange(small)
         new, old, last = [], None, None
@@ -182,13 +182,15 @@ def alive(F, a):
     print("shot   seconds   new a second   nothing moves   longest stop")
     said = 0
     for s, new, still, longest, at in rows:
-        bad = longest > 2 * F.fps or 100 * still > 40 * s.n
+        warm = heat.of(s.row.get("heat"))
+        bad = longest > warm["stop"] * F.fps or still > (warm["film"] + .25) * s.n
         said += bad
         print(f"{s.name:6} {s.n / F.fps:7.1f} {new / s.n * F.fps:14.1f} {100 * still / s.n:13.0f} %" + (f" {longest / F.fps:10.1f} s, from picture {at}" if longest else " " * 13) + ("   LOOK" if bad else ""))
     n = sum(r[0].n for r in rows)
+    low, high = (sum(heat.of(r[0].row.get("heat"))[k] * r[0].n for r in rows) / n * m for k, m in (("drawings", 1), ("film", 100)))      # every shot counts by its length and its heat
     a_, b_ = sum(r[1] for r in rows) / n * F.fps, 100 * sum(r[2] for r in rows) / n
     low_life = not a.shot and (a_ < low or b_ > high)
-    print(f"{'LOOK' if said or low_life else 'OK'} all together {a_:.1f} new drawings a second and nothing moves for {b_:.0f} % of the time. Professional films: 16 to 20, and 4 to 14 %. Aim at {low} or more, and {high} % or less.")
+    print(f"{'LOOK' if said or low_life else 'OK'} all together {a_:.1f} new drawings a second and nothing moves for {b_:.0f} % of the time. Professional films: 16 to 20, and 4 to 14 %. By the heat of the scenes aim at {low:.0f} or more, and {high:.0f} % or less.")
     if said or low_life:
         print("     What helps, in this order: a small movement with a cause (somebody shifts the weight, looks up, breathes out: chart.py new bend), something of the place that lives (wind, rain, light, somebody far away), a listener who answers with the body. Not faster cuts, and no fidgeting.")
     return 1 if said or low_life else 0
@@ -224,7 +226,7 @@ def moves(F, a):
                 small += 1
                 continue
             seen += 1
-            said = ["nothing moves: every picture is the same drawing"] if r.get("still") else movement.verdict(r)[1]
+            said = ["nothing moves: every picture is the same drawing"] if r.get("still") else movement.verdict(r, s.row.get("heat"))[1]
             if said:
                 strip = F.out / "moves" / f"{s.name}-{p.who}.jpg"
                 strip.parent.mkdir(parents=True, exist_ok=True)

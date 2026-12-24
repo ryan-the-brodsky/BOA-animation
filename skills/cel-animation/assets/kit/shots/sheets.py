@@ -1,5 +1,6 @@
 """Reference sheets, not part of the film: look at them before you choose a hand or an arm.   python look.py out.jpg w=1400 cols=1 hands@0 hands@1 hands@2 uses@0 uses@1 arms@0 cast@0 walk@0 walk@1 poses@0 bends@0"""
 from types import SimpleNamespace
+import numpy as np
 from film import shot
 from pen import *
 from pen import H as TALL, sk, solid
@@ -70,6 +71,25 @@ def handle(c):
     form(c, box(-112, -13, 226, 26, 9), "brass", 4.4, 3, 7)
 
 
+def receiver(c, side=False):
+    """The receiver of a telephone. Turns with the hand: the earpiece on the side of the thumb. (0, 0) is the middle of the handle. We look at its outer side; side: at its narrow one, the two shells look down."""
+    if side:                                                  # as it lies on the cradle
+        return form(c, Shape([(-124, -4), (-100, -26), (0, -22), (100, -26), (124, -4), (122, 38), (60, 38), (64, 10), (0, 14), (-64, 10), (-60, 38), (-122, 38)], [0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1], True), "clay", 4.4, 2, 7)
+    turn = lambda x, a: (x + 36 * np.cos(np.radians(a)), 36 * np.sin(np.radians(a)))
+    form(c, Shape([(-78, -20), (78, -20), *[turn(108, a) for a in (-120, -75, -30, 30, 75, 120)], (78, 20), (-78, 20), *[turn(-108, a) for a in (60, 105, 150, 210, 255, 300)]], [1, 1, 0, 0, 0, 0, 0, 0] * 2, True), "clay", 4.4, 2, 7)
+    for s in (-1, 1):                                         # where handle and shell meet
+        ink(c, [(s * 80, -15), (s * 74, 0), (s * 80, 15)], 2.6, mix("clay", "ink", .5), 5, second=0)
+
+
+def telephone(c):
+    """The apparatus with its cradle, seen from the front. (0, 0) is where the middle of the handle lies."""
+    for x in (-58, 58):
+        form(c, box(x - 9, -14, 18, 44, 5), "steel", 3.6, 2, 3)
+    form(c, Shape([(-66, 24), (66, 24), (104, 118), (-104, 118)], [0, 0, 1, 1], True), "clay", 4.4, 2, 9)
+    form(c, ell(0, 74, 34, 26), "china", 3.8, 3, 4)
+    wash(c, ell(0, 74, 12, 9), "steel")
+
+
 def page(c):
     """A sheet of paper. (0, 0) lies under the thumb, the edge is 44 to the left of it."""
     form(c, box(-44, -96, 170, 200), "white", 4, 3, 4)
@@ -95,7 +115,7 @@ def door(c):
 
 
 # how a hand is held in life: direction of the fingers, the thing in it, or the thing it touches
-LIFE = {"hold": (80, mug), "stem": (75, wine), "tumbler": (80, tumbler), "cup": (85, cup), "pen": (150, pencil), "press": (165, button), "pressed": (165, lambda c: button(c, 9)), "lever": (-20, handle),
+LIFE = {"hold": (80, mug), "stem": (75, wine), "tumbler": (80, tumbler), "cup": (85, cup), "pen": (150, pencil), "press": (165, button), "pressed": (165, lambda c: button(c, 9)), "lever": (-20, handle), "receiver": (28, receiver),
         "edge": (80, page), "tray": (88, tray), "rest": (75, ledge), "over": (0, wall), "shake": (92, None), "knock": (78, door)}
 
 
@@ -145,8 +165,8 @@ def hands_sheet(c, f):
                     cuff(c)
         return
     todo = [(n, s == "palm") for n in names[7:] for s in ("palm", "back") if s in H.HANDS[n]]
-    cols = 4 if f % 3 == 1 else 5                             # the first page has 12 pictures, the second 13
-    for i, (name, palm) in enumerate(todo[:12] if f % 3 == 1 else todo[12:]):
+    cols = 5                                                  # the first page has 14 pictures, the second 13
+    for i, (name, palm) in enumerate(todo[:14] if f % 3 == 1 else todo[14:]):
         with at(c, i % cols * W / cols, i // cols * 360), inside(c, box(0, 0, W / cols, 360)):
             one(c, name, palm, right, W / cols)
     if f % 3 == 2:                                            # two right hands, or two left ones
@@ -332,10 +352,29 @@ def round_the_door(c):
     p.ends(c)
 
 
-USES = [stem_glass, cup_of_tea, drinks_water, writes, presses, carries_tray, knocks, shows_a_page, reads_a_letter, opens_door, shake_hands, round_the_shoulder, behind_a_chair, round_the_door, over_the_wall, leans_on_a_chair]
+def telephones(c):
+    """The earpiece lies on the ear, the mouthpiece before the chin, and the elbow hangs under the hand. One sees knuckles, no finger ends."""
+    Person("teo", 214, 330, .72, view="right", mouth="half").arm("near", "receiver", touch=(243, 252), aim=46, elbow=(262, 470), held=receiver).draw(c)
 
 
-@shot("uses", 2, "What hands do", "People who hold, press, carry and touch, one function each, to be copied")
+def hangs_up(c, t=1.):
+    """t: 0 the receiver is on its way, 1 it lies. The wrist has turned: fingers down, knuckles to us, the two shells look at the cradle. The hand stays closed until it lies; only then the fingers open and go."""
+    def lying(c):
+        with at(c, turn=180):
+            receiver(c, True)
+    p = Person("mara", 150, 236, .72, view="right", look=(1, .8), nod=.3)
+    p.body(c)
+    form(c, box(196, 520, 400, 300), "wood", 4, 2, 0)
+    with at(c, 346, 446, .72):
+        telephone(c)
+    p.arm("near", "receiver", touch=(346, lerp(350, 432, t)), aim=176, elbow=(226, 322), held=lying)
+    p.arms(c)
+
+
+USES = [stem_glass, cup_of_tea, drinks_water, writes, presses, carries_tray, knocks, shows_a_page, reads_a_letter, opens_door, shake_hands, round_the_shoulder, behind_a_chair, round_the_door, over_the_wall, leans_on_a_chair, telephones, hangs_up]
+
+
+@shot("uses", 3, "What hands do", "People who hold, press, carry and touch, one function each, to be copied")
 def uses_sheet(c, f):
     paper(c)
     for i, fn in enumerate(USES[8 * f:8 * f + 8]):

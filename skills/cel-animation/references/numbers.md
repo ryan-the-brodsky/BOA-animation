@@ -11,8 +11,8 @@
 | Shots with a moving camera | 22 to 63 %, mostly pans over a journey | 1 in 8, for talk lower on purpose; one push in a scene | `board.py check` |
 | **Life** | | | |
 | Time in which only something small moves: mouth, eyes, a finger | 2 to 25 % of a film, in talk 3 to 20 % | a body changes at least every 4 seconds | `board.py film`, `night.py check` |
-| Time in which nothing moves | 4 to 14 % of a film, in talk 9 to 55 % | plan 30 %, film 15 %; never longer than 4 seconds | `board.py check`, `night.py alive`, `night.py check` |
-| New drawings a second in the whole picture | 16 to 20 | at least 14; ours with 12 was "not fluid" | `night.py alive`, `filmstats.py` |
+| Time in which nothing moves | 4 to 14 % of a film, in talk 9 to 55 % | by the heat of the scene, below | `board.py check`, `night.py alive`, `filmstats.py --heat` |
+| New drawings a second in the whole picture | 16 to 20 | by heat; ours with 12 was "not fluid" | `night.py alive`, `filmstats.py` |
 | Time in rests of 8 pictures or more | 4 to 21 % | 20 %; ours had 26 | `filmstats.py` |
 | **Movement** | | | |
 | New drawings a second, one person who moves | 12 | on twos, so 12; ones for a whole fast part and when the camera follows | `chart.py check`, `board.py film` |
@@ -23,6 +23,15 @@
 | Drawings that stay longer or shorter than their neighbours | 0 % | 1 in a movement | `chart.py check` |
 | Movements with a stiff trunk | 3 of 23 | none: hips or chest turn 4 degrees or more | `chart.py check` |
 | Speed of a movement, height of the picture a second | 21 to 28 % in six of seven films | no limit, only the length by kind | you, in the clip |
+
+**Heat,** in the storyboard `"heat": "talk"` (`scripts/heat.py`). Only talk rests on measurements.
+
+| | quiet | talk | tense | wild |
+|---|---|---|---|---|
+| Nothing moves, plan / film, % | 45 / 25 | 30 / 15 | 20 / 12 | 10 / 8 |
+| New drawings a second | 10 | 14 | 16 | 18 |
+| Nothing new, seconds | 6 | 4 | 3 | 2 |
+| Hand at chin, glasses, hip, seconds | free | 2 | 2 | 2 |
 
 **How sure is this?** Cuts and life: seven whole films from 1941 to 2023 with little talk. Movement: 23 to 33 movements, nearly all from one action series of 1941 and 1942. The fall is a single one. Drawings by kind come from teachers and recordings of people.
 

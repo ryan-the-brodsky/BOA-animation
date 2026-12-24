@@ -27,7 +27,8 @@ The usual words of a film stand in its about.json: "checkers": {"level": "light"
 A drawing that is the same as another one is asked only once. After a repair call film (or make) again with the same folder: only what has changed is asked again.
 No Claude Code? Give each page in tasks/ to a helper of your own with nothing but: "Read PAGE and do exactly what it says."
 joints.json: {"PICTURE": {"PERSON": {"hair_top": [x, y], "chin": [x, y], "right": {"shoulder": [x, y], "elbow": .., "wrist": .., "tips": ..}, "left": {..}}}}, in pixels of the picture;
-if you know them also "neck_l" and "neck_r", the two sides of the neck where it is narrowest;
+if you know them also "neck_l" and "neck_r", the two sides of the neck where it is narrowest, "cloth", the place below the chin where the skin ends, and
+"neckline": "closed" (tie, buttoned or standing collar), "round" or "open" (open shirt, V): then the length and the width of the neck are measured, without a reader;
 right is the person's own right, null is what is not in the picture.
 Ends with 0 = OK, 1 = LOOK (something was named, or answers are missing), 2 = CANNOT RUN."""
 if __name__ == "__main__":                                     # the Python that has the packages
@@ -59,6 +60,8 @@ USUAL = {"level": "light", "tokens": 300000, "effort": "medium", "model": "sonne
 ROUNDS = {"off": 0, "light": 1, "normal": 2, "full": 3}
 START, SMALL = 49000, 5000                                     # tokens before a checker has looked at anything: a usual helper, the small one of this skill
 PAGE, ANSWER = 1500, 190                                       # tokens that a checker writes for a page, and for each picture
+NECK = {"closed": .18, "round": .45, "open": .45}              # so many heads of skin between chin and cloth, at most. Measured: references/joint-swarm.md
+THICK, TILT = .70, 25                                          # widest neck in heads; a head bent further than so many degrees is not measured
 LOOKS = {"FAULT": 0, "look": 1, "one weak sign": 2}
 
 
@@ -308,10 +311,13 @@ def points(d):
         _page(d, names[-1], [
             "# The places of the joints", "",
             "Each picture shows one person in a frame with rulers. Read the places of the joints from the rulers: [x, y], x from the ruler above, y from the ruler at the left.", "", *RULES, "## What to write",
-            "For each picture ten places in this order: top of the hair; chin; then the RIGHT shoulder, elbow, wrist, finger tips; then the LEFT shoulder, elbow, wrist, finger tips. "
+            "For each picture fourteen things in this order: top of the hair or of the cap; chin; then the RIGHT shoulder, elbow, wrist, finger tips; then the LEFT shoulder, elbow, wrist, finger tips. "
             "Right is the right side of the PERSON: if the face looks at us, it is at the left edge of the picture. \"Shoulder\" is the joint inside the round of the shoulder, "
-            "\"wrist\" the place where the hand begins, \"tips\" the end of the longest finger. null for what cannot be seen and cannot be placed.", "",
-            '{"NAME": [[x, y], [x, y], [x, y], null, ...], "NEXT NAME": [...], ...}', "",
+            "\"wrist\" the place where the hand begins, \"tips\" the end of the longest finger. "
+            "Then the neck: 11. go from the chin straight down the front of the neck: where does the skin end and the first cloth begin (collar, tie, neckline)? The chin itself if it touches the cloth. "
+            "12. and 13. the left and the right outline of the neck where it is narrowest, left and right in the PICTURE. "
+            "14. one letter for the neckline: A closed (tie, buttoned or standing collar), B round, C open (open shirt, V), D none or not to be seen. null for what cannot be seen and cannot be placed.", "",
+            '{"NAME": [[x, y], [x, y], [x, y], null, ..., "A"], "NEXT NAME": [...], ...}', "",
             f"Write this one JSON object with the Write tool into {d / 'answers' / (names[-1] + '.json')}. Then reply with one line: how many pictures.", "", "## Pictures",
             *[f"- {r['person']}-{r['picture']} ({r['wears']}): {d / 'cuts' / (r['person'] + '-' + r['picture'] + '-points.jpg')}" for r in R[a:a + 40]]])
     _cost(d, names, len(R) * (SIZE["points"] + 88) * (.8 * SIZE["points"] + 88) / 750, len(R))
@@ -338,8 +344,10 @@ def joints(d, R):
             i, (x0, y0, x1, y1) = _picture(d, r), r["box"]
             x0, y0 = max(x0, 0), max(y0, 0)
             k = SIZE["points"] / max(min(x1, i.shape[1]) - x0, min(y1, i.shape[0]) - y0)
-            v = [[q[0] / k + x0, q[1] / k + y0] if q and None not in q else None for q in (list(v) + [None] * 10)[:10]]
-            J[r["picture"], r["person"]] = {"hair_top": v[0], "chin": v[1], "right": dict(zip(JOINTS, v[2:6])), "left": dict(zip(JOINTS, v[6:10]))}
+            v = (list(v) + [None] * 14)[:14]
+            line = dict(zip("ABC", NECK)).get(str(v.pop() or "").strip()[:1].upper())
+            v = [[q[0] / k + x0, q[1] / k + y0] if isinstance(q, list) and len(q) == 2 and None not in q else None for q in v]
+            J[r["picture"], r["person"]] = {"hair_top": v[0], "chin": v[1], "right": dict(zip(JOINTS, v[2:6])), "left": dict(zip(JOINTS, v[6:10])), **dict(zip(("cloth", "neck_l", "neck_r"), v[10:])), "neckline": line}
     return J
 
 
@@ -574,6 +582,20 @@ def hand_of(a):
     return HAND.get((a.get("faces"), (t - p) % 360), "")
 
 
+def neck_size(a):
+    """Length and width of a neck against its head, as words, or nothing. A head that is bent to the side or down on the chest passes."""
+    a = a or {}
+    top, chin, cloth, l, r = (a.get(k) for k in ("hair_top", "chin", "cloth", "neck_l", "neck_r"))
+    if not (top and chin) or (head := far(top, chin)) < 1 or np.degrees(np.arctan2(abs(chin[0] - top[0]), chin[1] - top[1])) > TILT:
+        return []
+    out, most = [], NECK.get(a.get("neckline"))
+    if cloth and most and (long := (cloth[1] - chin[1]) / head) > most:
+        out.append(f"the neck is too long: {long:.2f} heads of skin between chin and cloth, at most {most:.2f} above a neckline that is {a['neckline']}")
+    if l and r and (wide := far(l, r) / head) > THICK:
+        out.append(f"the neck is too thick: {wide:.2f} heads wide, at most {THICK:.2f}")
+    return out
+
+
 def measured(a, side):
     """Signs that need no reader. A sign alone is no fault: an arm that points at us is short."""
     q, v, out = (a or {}).get(side) or {}, a or {}, []
@@ -606,7 +628,7 @@ def judge(d):
     for b in book:                                             # what was asked last about a place counts
         for n in (b["picture"], *b["also"]):
             last[n, b["person"], b["side"], b["kind"]] = b["round"]
-    signs, seen, missing, odd = defaultdict(list), {}, [], []
+    signs, seen, missing, odd, sizes = defaultdict(list), {}, [], [], defaultdict(list)
     for b in book:
         who, asks = (b["person"], b["side"]), FORM[b["kind"]]["ask"]
         here = [n for n in (b["picture"], *b["also"]) if (n, b["person"]) in now and last[(n, *who, b["kind"])] == b["round"]]
@@ -634,6 +656,9 @@ def judge(d):
         for s in (*SIDES, "neck") if (n, w) in now else ():
             for text in measured(a, s):
                 signs[(seen.get((n, w, s)) or [n])[0], w, s].append((1, "measured", "measured", text))
+        for text in neck_size(a) if (n, w) in now else ():     # nobody asked about it: a finding of its own
+            sizes[w].append(n)
+            signs[(seen.get((n, w, "neck")) or [n])[0], w, "neck"].append((1.5, "measured", "measured", text))
     out = []
     for (n, w, s), L in signs.items():
         strong = {(g, text) for weight, g, _, text in L if weight == 2}
@@ -655,6 +680,10 @@ def judge(d):
         many = [r for r in out if r["person"] == w and r["side"] == "neck" and r["state"] != "one weak sign"]
         if many:
             print(f"   {w}: {len(many)} necks named. A wrong neck comes from the body or the costume: look at every neck of {w} in these clothes, also at those that were not named")
+    for w, L in sizes.items():
+        L = list(dict.fromkeys(L))
+        print(f"NECK of {w}: too long or too thick against the head in {len(L)} pictures ({' '.join(L[:6])}{' ...' if len(L) > 6 else ''}). It is the same neck in every picture: "
+              "repair it once in the body or the head, chin down to the collar, then draw every picture of this person anew")
     if missing:
         print(f"{len(missing)} answers are missing, nobody has looked there: " + "; ".join(missing[:8]) + (" ..." if len(missing) > 8 else ""))
     if odd:

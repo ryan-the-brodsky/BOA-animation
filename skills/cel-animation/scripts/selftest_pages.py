@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 SKILL = Path(__file__).resolve().parent.parent
-LONGEST = {"SKILL.md": 1900, "1-cut.md": 1100, "2-state.md": 1000, "3-body.md": 1100, "4-movement.md": 1400, "5-place-and-light.md": 1000, "6-acting-and-voice.md": 1000, "7-print.md": 1000, "bodies-in-3d.md": 900, "places.md": 900, "numbers.md": 640, "judging.md": 900, "look-study.md": 900, "critics.md": 1200, "one-night.md": 1200, "whole-film.md": 2100, "clean-up.md": 1050, "drawn-over.md": 800, "modes.md": 700}      # words
+LONGEST = {"SKILL.md": 1900, "1-cut.md": 1100, "2-state.md": 1000, "3-body.md": 1100, "4-movement.md": 1400, "5-place-and-light.md": 1000, "6-acting-and-voice.md": 1000, "7-print.md": 1000, "bodies-in-3d.md": 900, "places.md": 900, "numbers.md": 740, "judging.md": 900, "look-study.md": 900, "critics.md": 1200, "one-night.md": 1200, "whole-film.md": 2100, "clean-up.md": 1050, "drawn-over.md": 800, "modes.md": 700}      # words
 bad = []
 
 

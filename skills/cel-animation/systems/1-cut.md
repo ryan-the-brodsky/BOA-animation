@@ -2,7 +2,7 @@
 
 **Guarantees:** every cut has a reason and a clearly different picture, and a scene lives from few camera places. **Form:** the storyboard, one JSON file for each scene. **Program:** `scripts/board.py`. No shot is drawn from a board with faults.
 
-The commonest fault is to cut because a picture has stood for long. A picture that is too long is staged too thin: let something happen in it.
+The commonest fault: to cut because a picture has stood long. A picture that is too long is staged too thin: let something happen in it.
 
 ## How to board a scene
 
@@ -49,7 +49,7 @@ The commonest fault is to cut because a picture has stood for long. A picture th
 
 | Where | Fields |
 |---|---|
-| Scene | `scene`, `sentence`, `kind` (talk, quarrel, comedy, action), `people` (how many), `key`, `line`, `beats` [{first, name}], `states` (page 2), `lines` [{who, first, stop, text, file}], `sounds` [{sound, how, at, for, loud, pan}], `music` [{music, from, to, hits, leave, how, loud}] (page 6); `meant` {words of a message: why this scene is an exception} |
+| Scene | `scene`, `sentence`, `kind` (talk, quarrel, comedy, action), `heat` (quiet, talk, tense, wild: how still may it be), `people` (how many), `key`, `line`, `beats` [{first, name}], `states` (page 2), `lines` [{who, first, stop, text, file}], `sounds` [{sound, how, at, for, loud, pan}], `music` [{music, from, to, hits, leave, how, loud}] (page 6); `meant` {words of a message: why this scene is an exception} |
 | `setups`, by letter | `place`, `painting` (its painted side, a file in `places/`; without it the place itself), `what`, `angle` on the floor plan (0 to 180 is our side of the line), `heads` {who: height of the head as a share of the picture}, `camera` [x, y, width] in the painting; `master` (whole place), `close`, `aside` (cutaway), `favours`; and the rows `people`, `things`, `light`, `effects` of the film machine |
 | `shots` | `first`, `stop`, `setup`, `reason`, `because`, `alive` [[picture, what]], `on`, `move`; `people` and `things`: only what differs from the set-up |
 
@@ -59,8 +59,8 @@ A camera that moves: `"camera": {"kind": "push", "first": 200, "stop": 300, "per
 
 ## From board to film
 
-`board.py film FILM` puts all boards together to `film.json`, so nobody types a table twice. Then it measures: are the heads as large as in the form, do people sit and stand as `states` says, are the lines as long as planned? Without that the form is only a promise. `night.py check` and `night.py sheet` follow.
+`board.py film FILM` puts all boards together to `film.json`, nobody types a table twice. Then it measures: are the heads as large as in the form, do people sit and stand as `states` says, are the lines as long as planned? `night.py check` and `night.py sheet` follow.
 
 A change of place that needs more than a cut (a drawn transition): `references/transitions.md`.
 
-**Where the numbers come from:** head ratio, lengths and shares are starting values by a board supervisor, built on published rules and on seven professional films measured with one program. Theirs beside ours: `references/numbers.md`. They move the camera more often, mostly in pans over a journey; for talk we stay below that on purpose. Change them in `board.py`, not in your head. Planted faults: `scripts/selftest_boards.py`.
+**Where the numbers come from:** head ratio, lengths and shares are starting values by a board supervisor, built on published rules and on seven professional films measured with one program. Theirs beside ours: `references/numbers.md`. They move the camera more, mostly in pans over a journey; for talk we stay below on purpose. Change them in `board.py`, not in your head. Planted faults: `scripts/selftest_boards.py`.

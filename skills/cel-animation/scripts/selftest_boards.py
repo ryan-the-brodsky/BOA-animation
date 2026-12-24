@@ -72,6 +72,10 @@ def boards(folder):
         "the lower edge cuts the shoes": (lambda b: b["setups"]["A"].update(camera=[1960, 1045, 3200]), "feet"),
         "the camera crosses the line": (lambda b: b["setups"]["C"].update(angle=230), "crosses the line"),
         "nothing happens for a long time": (lambda b: S(b, 0).update(alive=[[34, "a bell"]]), "nothing new"),
+        "a wild scene in which nothing new comes for three seconds": (lambda b: b.update(heat="wild"), "with the heat \"wild\" at most 2"),
+        "a heat that nobody knows": (lambda b: b.update(heat="hot"), "how warm the scene is"),
+        "somebody is there who was not in the whole picture": (lambda b: S(b, 2).update(people=[{"who": "cleo", "take": "cleo", "stands": [1, 2]}]), "cleo is here, but not in the last picture"),
+        "a door is open, and nobody saw it": (lambda b: (b["states"]["start"].update(door={"is": "shut"}), b["states"]["changes"].append({"at": 330, "who": "door", "what": "is", "from": "shut", "to": "open", "because": "wind"}), b["setups"]["A"].update(things=[{"thing": "door"}])), "changed on picture 330"),
         "a push that is too fast": (lambda b: S(b, 1).update(camera=dict(kind="push", first=182, stop=210, percent=8)), "faster than 3 s"),
         "a push that is too large": (lambda b: S(b, 1).update(camera=dict(kind="push", first=182, stop=290, percent=30)), "larger than 15"),
         "shots that are too short": (lambda b: S(b, 1).update(stop=200) or S(b, 2).update(first=200), "under 2 s"),
@@ -89,6 +93,10 @@ def boards(folder):
         spoil(b)
         got = words(b, folder)
         ok(f"found: {what}", word in got, got)
+    b = copy.deepcopy(clean); b["setups"]["B"]["people"][0]["from"] = 9999; b["shots"][1]["alive"] = b["shots"][1]["alive"][:0]; hot, cold = copy.deepcopy(b), copy.deepcopy(b); hot["heat"], cold["heat"] = "tense", "quiet"
+    ok("the same quiet shot is a fault in a tense scene and none in a quiet one", words(hot, folder).count("nothing new") > words(cold, folder).count("nothing new"), words(cold, folder))
+    ok("a door that one hears is no question", "changed on picture" not in words((lambda b: (b["states"]["start"].update(door={"is": "shut"}), b["states"]["changes"].append({"at": 330, "who": "door", "what": "is", "from": "shut", "to": "open", "because": "wind"}), b["setups"]["A"].update(things=[{"thing": "door"}]), b["sounds"].append({"sound": "door", "at": 330}), b)[-1])(copy.deepcopy(clean)), folder))
+    ok("the board of the example leaves no question how somebody got there", "How did that happen" not in words(clean, folder), words(clean, folder))
     # an exception with a reason, a long picture, a camera that goes along
     b = copy.deepcopy(clean); b["setups"]["A"].update(camera=[1920, 1000, 3300]); said = words(b, folder); number = said.split('"camera": [')[1].split("]")[0] if '"camera": [' in said else "0,0,0"
     low = copy.deepcopy(b); low["setups"]["A"].update(camera=[float(x) for x in number.split(",")]); ok("the camera that the program proposes shows the shoes", "edge cuts" in said and "edge cuts" not in words(low, folder), said)
@@ -317,6 +325,30 @@ def a_shoulder(folder):
         except spots.NoSpot as e: ok("a place that no body has is named", word and word in str(e), str(e))
 
 
+def scooping():
+    """The hand before the belly: named when it stands, not on its way, and not when it is meant."""
+    import scoop
+    c = chart.load(FILM / "charts" / "ann-stands-up.json"); told = lambda n, **w: "scoops before the belly" in " ".join(chart.check({**c, "without": {**(c.get("without") or {}), **w}}, {"scoop": {"left": n}}))
+    ok("found: a hand that scoops before the belly for longer than six pictures", told(7) and not told(6) and not told(30, scoop="coins are counted into it"))
+    G, M, B, D = chart.stage(); sys.path.insert(0, str(HERE.parent / "assets" / "natural")); import poses
+    def long(**q):
+        sc = G.Scene(dict(people=[dict(poses.talk((.5, -3, 1.6), side="left", **q), name="x")], camera=dict(at=(0, -5, 1.4), to=(0, 0, 1), view=30), light=dict(sun="left front", height=48)), {}); sc.build(); p = sc.people["x"]; return chart._scoop([0, 4, 10], [p, p, p])["left"]
+    ok("the gesture of the library goes out from the shoulder; drawn in to the belly it is found", long() == 0 and long(palm="in") == 0 and long(hand=(.03, .30, .20)) > scoop.SCOOP["pictures"], (long(), long(hand=(.03, .30, .20))))
+
+
+def telephone():
+    """The receiver: palm to the cheek, handle between ear and chin, the elbow under the hand, no joint too far; and laid down with the palm down."""
+    import numpy as np
+    G, M, B, D = chart.stage(); sys.path.insert(0, str(HERE.parent / "assets" / "natural")); import poses
+    def body(q):
+        sc = G.Scene(dict(people=[dict(q, name="x")], camera=dict(at=(0, -3, 1.5), to=(0, 0, 1.4), view=20), light=dict(sun="left front", height=48)), {}); sc.build(); return sc.people["x"]
+    for side in ("right", "left"):
+        x, q = side[0].upper(), poses.q_(side); p = body(poses.telephone(side)); f = G.hand_frame(p, x); m = np.array(f["middle_of_the_thing"]); d = poses.receiver_of(side)[0]; ear, chin = p.touch(f"{side} ear")[0], p.touch("chin")[0]
+        ok(f"a telephone in the {side} hand: the earpiece at the ear, the mouthpiece before the chin", np.linalg.norm(m - d * .092 - ear) < .07 and np.linalg.norm(m + d * .092 - chin) < .15 and (m + d * .092)[1] < ear[1] - .10, (np.linalg.norm(m - d * .092 - ear), np.linalg.norm(m + d * .092 - chin)))
+        ok(f"palm to the cheek, thumb to the ear, elbow lower and outside, no joint too far ({side})", np.array(f["palm"]) @ [-q, 0, 0] > .6 and np.array(f["thumb_side"]) @ d < -.7 and p.P["lowerarm01." + x][2] < m[2] - .08 and q * (p.P["lowerarm01." + x][0] - m[0]) > .05 and not G.limits.broken(p, 1.5), (f["palm"], f["thumb_side"], G.limits.broken(p, 1.5)))
+    p = body(poses.hang_up((.12, -.50, .90))); ok("the receiver laid down: the palm looks down", np.array(G.hand_frame(p, "R")["palm"])[2] < -.5 and not G.limits.broken(p, 1.5), G.hand_frame(p, "R")["palm"])
+
+
 def numbers():
     """The page with the measured numbers says the same as the programs."""
     import csv, movement
@@ -324,6 +356,8 @@ def numbers():
     a = board.AVERAGE; span = lambda k: f"{kinds[k]['drawings_min']} to {kinds[k]['drawings_max']}"; two = lambda x: f"{float(x):g}".lstrip("0")
     want = [f"talk {a['talk'][0]} to {a['talk'][1]}, quarrel and comedy {a['comedy'][0]} to {a['comedy'][1]}, action {a['action'][0]} to {a['action'][1]}", f"at least {two(board.SPREAD)}", f"| {board.STAY * 100:.0f} % |", f"nod {span('nod')}, gesture {span('gesture')}, sitting down {span('sit_down')}, fall {span('fall')}",
             f"more than {two(movement.LIMITS['pushed_way']['value'])} of a head", f"| {float(lim['largest']) * 100:.0f} %, not", f"| {lim['still']}; aim", f"| {lim['odd_holds']} in a movement", f"turn {lim['trunk']} degrees"]
+    from heat import HEAT; H = [HEAT[k] for k in ("quiet", "talk", "tense", "wild")]
+    want += ["| Nothing moves, plan / film, % | " + " | ".join(f"{100 * h['plan']:.0f} / {100 * h['film']:.0f}" for h in H) + " |", "| New drawings a second | " + " | ".join(str(h["drawings"]) for h in H) + " |", "| Nothing new, seconds | " + " | ".join(str(h["gap"]) for h in H) + " |"]
     ok("the page with the numbers says what the programs do", a["quarrel"] == a["comedy"] and movement.LIMITS["largest"]["high"] == float(lim["largest"]) and movement.LIMITS["rest"]["high"] == float(lim["still"]) and not [w for w in want if w not in page], [w for w in want if w not in page])
 
 
@@ -540,6 +574,8 @@ with tempfile.TemporaryDirectory() as t:
     lean_()
     behind_the_counter()
     numbers()
+    scooping()
+    telephone()
     a_shoulder(t)
     goes_on(t)
     if "draw" in sys.argv:

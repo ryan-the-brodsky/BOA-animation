@@ -11,6 +11,7 @@ The number: how many of 100 recorded moments (of people who are not in the table
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go(must=False)
 import argparse, json, os, re, sys
+from scoop import OUT, SCOOP, scooping
 HERE = os.path.dirname(os.path.abspath(__file__)); DATA = HERE if os.path.exists(os.path.join(HERE, 'gestures.json')) else os.path.normpath(os.path.join(HERE, '..', 'assets', 'natural')); sys.path.insert(0, DATA); sys.dont_write_bytecode = True
 
 
@@ -114,7 +115,7 @@ def find(text):
 
 def show(name):
     k = card_named(name); c = cards()[k]; pic = os.path.join(DATA, 'pictures', k + '.jpg'); G = gestures(); out = ['%s: %s' % (k, c['title'])]
-    if os.path.exists(pic): out.append('picture (top: natural, below: unnatural): ' + pic + ('\n  ' + c['picture'] if c.get('picture') else ''))
+    if os.path.exists(pic): out.append(('picture (top: natural, below: unnatural): ' if c.get('range', '').strip() else 'picture: ') + pic + ('\n  ' + c['picture'] if c.get('picture') else ''))
     out += ['what the body does:' + c['do'], 'time: ' + c['time'], 'what goes wrong:' + c['wrong']]
     for r in [x.strip() for x in c.get('range', '').split(',') if x.strip() in G]:
         out.append('measured, %s (low, middle, high; 80 of 100 moments lie between low and high): ' % r + '; '.join('%s %s' % (SAY.get(q, q), ' '.join(('%.2f' if q == 'reach' else '%.0f') % x for x in v[1:4])) for q, v in G[r]['numbers'].items()))
@@ -133,7 +134,8 @@ def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); a.add_argument('pose', nargs='+'); a.add_argument('--picture'); a.add_argument('--as', dest='gesture'); a.add_argument('--side', choices=['left', 'right']); a.add_argument('--target'); a.add_argument('--who'); a.add_argument('--short', action='store_true'); q = a.parse_args(); bad = 0; pics = []
     need()
     if q.gesture and q.gesture not in gestures():                       # the name of a card will do, too
-        q.gesture = cards()[card_named(q.gesture)]['range'].split(',')[0].strip()
+        k = card_named(q.gesture); q.gesture = cards()[k]['range'].split(',')[0].strip()
+        if not q.gesture: print('CANNOT RUN: nobody recorded %s. Ask without --as, and look at its picture: natural.py show %s' % (k, k)); return 2
     for p in q.pose:
         d = json.load(open(p))
         for n, r in check(d, q.who).items():
@@ -141,6 +143,9 @@ def main():
             print('%-24s %3.0f  %-24s %s' % (t, w, word, '' if w < STRANGE else 'because of: ' + r['part'] + ', ' + r['parts'][r['part']]['cause'])); bad += w >= STRANGE
             if not q.short:
                 for k, v in r['parts'].items(): print('      %-20s %3.0f   %4.1f degrees from: %s (%s, second %.1f%s)' % (k, v['rare'], v['degrees'], v['said'][:56], v['nearest'], v['second'], ', mirrored' if v['mirrored'] else ''))
+            e = (d.get('people') or {}).get(n, {}); hands = e.get('hands in the room') or {}; j = e.get('joints in the room', d.get('joints', d)); full = [s for s in ('left', 'right') if (hands.get(s + ' hand') or {}).get('shape') == 'hold']
+            for s in scooping(j, {s: (hands.get(s + ' hand') or {}).get('palm') for s in ('left', 'right')}):
+                if s not in full: print('      the %s arm: %s' % (s, OUT)); bad += 1
             if q.gesture:
                 e = (d.get('people') or {}).get(n, {}); s, no, say = as_gesture(r['features'], q.gesture, q.side, [float(x) for x in q.target.split(',')] if q.target else None, e.get('joints in the room', d.get('joints')))
                 print('      as "%s" with the %s hand: %s' % (q.gesture, s, 'like the recorded people' if not no and not say else 'NOT like the recorded people')); bad += bool(no or say)

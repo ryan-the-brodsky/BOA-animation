@@ -2,7 +2,7 @@
 """movement.py - is this movement drawn, or only pushed? Measures one movement in any film file.
 
   python3 movement.py FILM FIRST LAST head=PIXELS [box=X,Y,X2,Y2] [strip=OUT.jpg]
-          [chart=CHART.json from=PICTURE [origin=X,Y]] [export=CHART.json] [camera=no] [json=OUT.json]
+          [heat=quiet|talk|tense|wild] [chart=CHART.json from=PICTURE [origin=X,Y]] [export=CHART.json] [camera=no] [json=OUT.json]
 
 FILM         any file that OpenCV opens. FIRST, LAST: numbers of film pictures, the first of the film is 0.
              Take the whole movement and at least 16 pictures after its largest step: the ending decides.
@@ -11,6 +11,7 @@ box          the part of the picture in which the person moves, in pixels of the
 strip        writes every NEW drawing side by side, with the picture number and how much of it is new. LOOK AT IT.
 chart, from  a timing chart (chart.py) and the film picture on which it starts: does a new drawing come where
              the chart says, does it lie as far on its way, do the contacts stay (needs origin and points)?
+heat         how warm the scene is (heat.py): a quiet one may stand still for longer after a movement. Without it: talk.
 export       writes what was measured as a chart: when each drawing comes, how long it stays, how far it is.
 camera=no    do not try to take out the movement of the camera (few things in the background, flashes).
 
@@ -21,6 +22,7 @@ movements, and OK proves nothing: three in ten of our weak ones pass. The strip 
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()
 import sys, json, os
+import heat
 try:
     import numpy as np, cv2
 except ImportError as e:
@@ -200,11 +202,11 @@ def measure(m):
     return r
 
 
-def verdict(r):
+def verdict(r, warm=None):
     """rows: what, value, professional range, words; and the list of things to look at"""
     rows, look = [], []
     def row(k, v, say):
-        L = LIMITS[k]
+        L = {**LIMITS[k], "high": heat.of(warm)["rest"]} if k == "rest" and warm else LIMITS[k]
         want = ("no limit" if L["low"] is None and L["high"] is None else f'up to {L["high"]}' if L["low"] is None else f'{L["low"]} or more') + f', middle {L["mid"]}'
         if v is None: rows.append((L["what"], "-", want, "not measured, needs " + L["needs"])); return
         bad = (L["low"] is not None and v < L["low"]) or (L["high"] is not None and v > L["high"])
@@ -287,11 +289,12 @@ def strip(m, r, path):
 def main(argv):
     pos = [a for a in argv if "=" not in a or os.path.exists(a)]; opt = dict(a.split("=", 1) for a in argv if a not in pos)
     if len(pos) != 3: print(__doc__); stop("give FILM FIRST LAST")
-    unknown = set(opt) - {"head", "box", "strip", "chart", "from", "origin", "export", "camera", "json"}
+    unknown = set(opt) - {"head", "box", "strip", "chart", "from", "origin", "export", "camera", "json", "heat"}
     if unknown: stop(f"unknown: {', '.join(sorted(unknown))}")
     try:
         film, a, b = pos[0], int(pos[1]), int(pos[2]); box = [int(v) for v in opt["box"].split(",")] if "box" in opt else None; head = float(opt["head"]) if "head" in opt else None; origin = [float(v) for v in opt["origin"].split(",")] if "origin" in opt else None
         chart = json.load(open(opt["chart"])) if "chart" in opt else None; start = int(opt.get("from", a))
+        heat.of(opt.get("heat"))
     except (ValueError, OSError) as e: stop(e)
     if head is None:
         v = cv2.VideoCapture(film); head = (v.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0) / 5; v.release()
@@ -299,7 +302,7 @@ def main(argv):
         print(f"(head= is missing: taken as a fifth of the picture, {head:.0f} pixels. Ways in heads are only as good as this.)")
     m = Movement(film, a, b, head, box, opt.get("camera") != "no"); r = measure(m)
     if r.get("still"): print("LOOK: nothing moves here; every picture is the same drawing"); return 1
-    rows, look = verdict(r); say = []
+    rows, look = verdict(r, opt.get("heat")); say = []
     if chart: say, more = against_chart(m, r, chart, start, a, origin); look += more
     print("LOOK" if look else "OK", f"- {len(r['new'])} drawings in {m.n} pictures ({len(r['new']) / m.n * m.fps:.0f} a second); largest change on picture {r['peak']} (film {a + r['peak']})")
     for w in look: print("  *", w)

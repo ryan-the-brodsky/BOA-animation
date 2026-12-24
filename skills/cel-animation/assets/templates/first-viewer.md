@@ -9,7 +9,7 @@ You get pictures: [folder or command], two for each second, with plain numbers. 
 
 1. Tell the story in ten sentences, as you would tell a friend.
 2. Who is each of the main people, and what do they want? Who did you mix up with whom?
-3. Each change of place or time: did you know at once where and when you were? List the ones where you did not.
+3. Each change of place or time: did you know at once where and when you were? List the ones where you did not. And at every cut: is somebody somewhere else, is something open or there that was not, and nobody showed or said how? List each.
 4. The three best moments, and why.
 5. Stretches where you would have looked at your phone, with numbers.
 6. Jokes or turns that you only understood later, or that went by too fast.

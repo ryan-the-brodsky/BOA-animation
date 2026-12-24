@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """filmstats.py: measure the cuts, the camera, the drawings and the size of the movements of any film.
 
-    python3 filmstats.py FILM [--name NAME] [--from S] [--to S] [--out FOLDER] [--sheet]
+    python3 filmstats.py FILM [--name NAME] [--from S] [--to S] [--out FOLDER] [--sheet] [--heat quiet|talk|tense|wild]
     python3 filmstats.py FILM --watch S PICTURES [--out FOLDER]        a strip that shows what the program sees
     python3 filmstats.py --name NAME --out FOLDER --scene office:36-68 camera places in scenes marked by a person
     python3 filmstats.py --plan LAYOUTS.json                           the cuts of a film that is only planned
@@ -36,6 +36,7 @@ import argparse, csv, json, math, os, subprocess, sys
 from collections import deque
 import cv2
 import numpy as np
+import heat
 
 cv2.setNumThreads(2)
 FF, FP = os.environ.get('FFMPEG', 'ffmpeg'), os.environ.get('FFPROBE', 'ffprobe')
@@ -543,13 +544,16 @@ WORDS = {  # name: (what it is, unit)
     'movements_per_min': ('movements a minute (way over 4% of the height)', ''), 'movement_way_pct': ('way of a movement', '% of height'), 'movement_s': ('length of a movement', 's'), 'step_middle_pct': ('step from drawing to drawing, middle one', '% of height'), 'step_p90_pct': ('large steps (one in ten is larger)', '% of height'), 'step_p98_pct': ('very large steps (one in fifty is larger)', '% of height'), 'speed_pct_s': ('speed of a movement', '% of height a second'), 'fast_movements_pct': ('movements with a step over 6%', '% of movements'), 'largest_to_mean_step': ('largest step against the average step', 'times'), 'sudden_pct': ('movements told with 1 or 2 drawings', '% of movements')}
 
 
-def report(v):
+def report(v, warm=None):
     print('\n%-58s %8s   %-24s %s' % ('', 'this', 'professional: from, half, to', ''))
     for k, (t, u) in WORDS.items():
         if v.get(k) is None or k not in RANGES: continue
         a, b, c, d = RANGES[k]; x = v[k]; flag = 'OUTSIDE, too low' if x < a else ('OUTSIDE, too high' if x > d else ('low' if x < b else ('high' if x > c else '')))
         print('%-58s %8.4g   %5.4g  %5.4g-%-5.4g  %5.4g   %s' % ((t + (', ' + u if u else ''))[:58], x, a, b, c, d, flag))
     print('Professional: ' + RANGE_FILMS)
+    if warm and v.get('new_drawings_s') is not None:           # one scene, judged by its temperature
+        h = heat.of(warm); bad = v['new_drawings_s'] < h['drawings'] or v['still_pct'] > 100 * h['film']
+        print('%s for a scene that is %s: %.1f new drawings a second (at least %g), nothing moves for %.0f %% of the time (at most %.0f)' % ('LOOK' if bad else 'OK', warm, v['new_drawings_s'], h['drawings'], v['still_pct'], 100 * h['film']))
 
 
 def table(out):
@@ -617,7 +621,7 @@ def main():
     p.add_argument('film', nargs='?', help='any movie file'); p.add_argument('--name', help='name of the results'); p.add_argument('--from', dest='a', type=float, default=0., help='first second (leave titles out)'); p.add_argument('--to', dest='b', type=float, default=1e9, help='last second (leave credits out)'); p.add_argument('--out', default='filmstats', help='folder of the results')
     p.add_argument('--print', dest='old', choices=('old', 'clean'), help='scanned film with dirt (small spots are not counted) or clean file; decided by the noise if left out')
     p.add_argument('--sheet', action='store_true', help='draw all cuts and all shots for the eye'); p.add_argument('--watch', type=float, nargs=2, metavar=('S', 'PICTURES'), help='draw what the program sees, from second S on')
-    p.add_argument('--scene', nargs='+', metavar='NAME:FIRST-LAST', help='count the camera places in these scenes (after --sheet)'); p.add_argument('--plan', metavar='LAYOUTS.json', help='check the cuts of a planned film before it is drawn'); p.add_argument('--table', action='store_true', help='all films in the folder side by side'); q = p.parse_args()
+    p.add_argument('--scene', nargs='+', metavar='NAME:FIRST-LAST', help='count the camera places in these scenes (after --sheet)'); p.add_argument('--plan', metavar='LAYOUTS.json', help='check the cuts of a planned film before it is drawn'); p.add_argument('--table', action='store_true', help='all films in the folder side by side'); p.add_argument('--heat', choices=tuple(heat.HEAT), help='how warm this scene is: judges how long nothing moves (heat.py)'); q = p.parse_args()
     if q.table: return table(q.out)
     if q.plan: return plan(q.plan)
     name = q.name or os.path.splitext(os.path.basename(q.film))[0]; os.makedirs(q.out, exist_ok=True)
@@ -626,7 +630,7 @@ def main():
         w = []; A = max(0, q.watch[0] - .5); fps = min(24, probe(q.film)[2]); n = int(q.watch[1]); measure(q.film, name + '.watch', A, A + 1 + n / fps, q.out, False, w, q.old); k = [i for i, z in enumerate(w) if z[1] >= q.watch[0] - .001][:n]; f = os.path.join(q.out, '%s.watch-%07.2f.jpg' % (name, q.watch[0])); strip([w[i] for i in k], f)
         for e in ('shots.csv', 'cuts.csv', 'moves.csv', 'json'): os.remove(os.path.join(q.out, name + '.watch.' + e))
         return print(f)
-    measure(q.film, name, q.a, q.b, q.out, q.sheet, None, q.old); report(values(q.out, name))
+    measure(q.film, name, q.a, q.b, q.out, q.sheet, None, q.old); report(values(q.out, name), q.heat)
 
 
 if __name__ == '__main__': main()
