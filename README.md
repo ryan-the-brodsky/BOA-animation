@@ -82,10 +82,10 @@ Films made by agents need many tokens, and the swarm is the part that surprises 
 | `full` | before a film goes out, if tokens do not matter | about 770,000 tokens |
 | `off` | | nobody but the maker looks at the hands |
 
-The table was measured with arms and hands. The necks came later and cost a quarter to a third more. One light round over a film of five minutes is then about 1.2 million tokens (calculated from a film of 73 seconds). You set it in the film's `about.json`, or just tell your agent: "Use the light swarm, at most 150,000 tokens at a time."
+The table was measured with arms and hands. The necks came later, have a stronger reader and cost about 1,000 tokens each. That reader finds about 8 of 10 wrong necks (measured on 21). One light round over a film of five minutes is then about 1.2 million tokens (calculated from a film of 73 seconds). You set it in the film's `about.json`, or just tell your agent: "Use the light swarm, at most 150,000 tokens at a time."
 
 ```json
-"checkers": {"level": "light", "tokens": 300000, "effort": "medium", "model": "sonnet", "at_once": 5}
+"checkers": {"level": "light", "tokens": 300000, "effort": "medium", "model": "sonnet", "neck_effort": "low", "neck_model": "opus", "at_once": 5}
 ```
 
 ## What it cannot do

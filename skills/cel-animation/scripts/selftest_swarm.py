@@ -48,7 +48,7 @@ else:
     for k in re.findall(r"^- (\\S+): /", t, re.M):
         asks = form[k.rsplit("-", 1)[1]]["ask"]
         want = {**plant.get(k, {}), **plant.get(name + " " + k, {})}
-        A[k] = ["what I see"] + [chr(65 + next(i for i, (x, w) in enumerate(q["answers"]) if (want[q["id"]] in x if q["id"] in want else x == "cannot tell"))) for q in asks]
+        A[k] = ["what I see"] + [chr(65 + next(i for i, (x, w) in enumerate(q["answers"]) if (want[q["id"]] in x if q["id"] in want else x == "cannot tell" or q["answers"][-1][0] != "cannot tell"))) for q in asks]
 json.dump(A, open(out, "w"))
 print(json.dumps({"is_error": False, "result": "done", "total_cost_usd": 0.01, "usage": {"input_tokens": 100, "cache_creation_input_tokens": 900, "cache_read_input_tokens": 5000, "output_tokens": 50}}))
 ''' % sys.executable
@@ -128,34 +128,37 @@ def main(d):
     code, said = ask("make", f)
     book = json.loads((f / "asked.json").read_text())
     check("every arm, hand and neck of every person once, and the same drawing not twice", code == 0 and len(book) == 15 and sum(b["also"] == ["two"] for b in book) == 5 and sum(b["kind"] == "neck" for b in book) == 3, (said, [(b["file"], b["also"]) for b in book]))
-    check("one page for each person, and the price before anything starts", "2 pages for 2 checkers" in said and "tokens" in said and not asked(), said)
+    check("one page for each person and one for all necks, and the price before anything starts", "3 pages for 3 checkers" in said and "tokens" in said and not asked(), said)
     cuts = {(b["key"], b["kind"]): cv2.imread(str(f / "cuts" / b["file"])) for b in book}
     check("the whole shoulder and the finger tips are in every picture of an arm", all(seen(i, SHOULDER) and seen(i, TIP) for (_, k), i in cuts.items() if k == "arm"), [k for k, i in cuts.items() if k[1] == "arm" and not (seen(i, SHOULDER) and seen(i, TIP))])
     check("the hand is in every picture of a hand", all(seen(i, TIP) for (_, k), i in cuts.items() if k == "hand"))
     check("hair, chin and both shoulders are in every picture of a neck", all(seen(i, SHOULDER) and i.shape[0] > 400 for (_, k), i in cuts.items() if k == "neck"), {k: i.shape for k, i in cuts.items()})
     page = (f / "tasks" / "r1a-ann.md").read_text()
-    check("the page asks about the neck too", "## Questions for the pictures whose name ends with neck" in page and "- ann-one-neck: " in page and "(ann's neck)" in page, page[-900:])
+    necks = (f / "tasks" / "r1a-necks.md").read_text()
+    check("the necks have a page of their own, with the examples of right and wrong ones", "## Questions for the pictures whose name ends with neck" in necks and "- ann-one-neck: " in necks and "- ben-one-neck: " in necks and "-neck: " not in page
+          and str(f / "cuts" / "neck-examples.jpg") in necks and (f / "cuts" / "neck-examples.jpg").exists() and "neck-examples" not in page, necks[-900:])
     check("the page says whose arm, from which side, and where its hand lies", "ann's right arm; this arm comes from the left side, its hand is about" in page and "ann's left hand; its sleeve comes from the right side" in page, page[-900:])
 
     # checkers and judge
     plant.write_text(json.dumps({
         "ann-one-right-arm": {"forearm": "half of that or less", "cuff": "it lies beside that end"},              # two strong signs
         "ann-one-left-arm": {"elbow": "a wide bow"},                                                              # one strong sign
-        "ann-one-neck": {"below_ear": "only a wedge of skin", "collar": "it stands off"},                          # a strong sign and one that is worth a look
-        "ann-two-neck": {"collar": "it stands off"},
-        "ben-one-neck": {"chin": "the edge of the collar"},
+        "ann-one-neck": {"like": "like W1", "edge": "in pieces"},                                                # a strong sign and a weak one
+        "ann-two-neck": {"like": "like W2"},
+        "ben-one-neck": {"edge": "in pieces"},
         "ann-two-right-hand": {"lie": "bend another way"},                                                        # one weak sign
         "ben-one-left-hand": {"faces": "back", "points": "down", "thumb": "to the left edge"}}))                   # the back of a hand that hangs, thumb at the left edge: a left one
-    code, said = ask("run", f, "effort=low", "at_once=2")
+    code, said = ask("run", f, "effort=low", "neck_effort=high", "at_once=2")
     L = asked()
-    check("one small checker for each page, with the model and the effort of the words, two tools, in this folder", code == 0 and sorted(x[0] for x in L) == ["r1a-ann", "r1a-ben"] and all(x[1:4] == ["sonnet", "low", "Read,Write"] and Path(x[4]).resolve() == f.resolve() for x in L), (said, L))
-    check("it says what they have really used", "Used: 2,100 tokens, 100 of them written; 10,000 more were read again" in said and "0.02 dollars" in said, said)
+    check("one small checker for each page, with the model and the effort of the words, two tools, in this folder", code == 0 and sorted(x[0] for x in L) == ["r1a-ann", "r1a-ben", "r1a-necks"] and all(x[1:4] == ["sonnet" if "necks" not in x[0] else "opus", "high" if "necks" in x[0] else "low", "Read,Write"] and Path(x[4]).resolve() == f.resolve() for x in L), (said, L))
+    check("it says what they have really used", "Used: 3,150 tokens, 150 of them written; 15,000 more were read again" in said and "0.03 dollars" in said, said)
     code, said = ask("run", f)
-    check("what is answered is not asked again", code == 0 and len(asked()) == 2, said)
+    check("what is answered is not asked again", code == 0 and len(asked()) == 3, said)
     code, said = ask("judge", f)
     r = result(f)
     check("two strong signs are a fault, one is worth a look, a weak one stays a sign", code == 1 and [r[k]["state"] for k in (("one", "ann", "right"), ("one", "ann", "left"), ("two", "ann", "right"))] == ["FAULT", "look", "one weak sign"], r)
     check("a neck is judged by itself, not with the arms", [r[k]["state"] for k in (("one", "ann", "neck"), ("two", "ann", "neck"), ("one", "ben", "neck"))] == ["FAULT", "look", "one weak sign"] and "2 arms" not in said and "8 arms and 4 necks" in said, (said, r))
+    check("a named neck: look at all necks of this person", "ann: 2 necks named" in said and "look at every neck of ann" in said and "ben: " in said and "necks of ben" not in said, said)
     check("a forearm that is too short is measured without a reader, and alone it is only a sign", r[("one", "ben", "right")]["state"] == "one weak sign" and "of the upper arm" in r[("one", "ben", "right")]["signs"], r)
     check("the same drawing in another picture is named with it", r[("one", "ben", "right")]["also"] == "two" and ("two", "ben", "right") not in r, r)
     check("a left hand on the left arm is right", ("one", "ben", "left") not in r, r)
@@ -168,7 +171,7 @@ def main(d):
     code, said = ask("make", f, "normal")
     book = json.loads((f / "asked.json").read_text())
     again = [b for b in book if b["round"] == 2]
-    check("after a repair only what looks different is asked, in two rounds", {("ben-two-right", "arm"), ("ben-two-right", "hand")} <= {(b["key"], b["kind"]) for b in again} and len(again) <= 4 and all(b["pages"] == ["r2a-ben", "r2b-ben"] for b in again), (said, [(b["key"], b["kind"], b["pages"]) for b in again]))
+    check("after a repair only what looks different is asked, in two rounds", {("ben-two-right", "arm"), ("ben-two-right", "hand")} <= {(b["key"], b["kind"]) for b in again} and len(again) <= 4 and all(b["pages"] == (["r2a-necks", "r2b-necks"] if b["kind"] == "neck" else ["r2a-ben", "r2b-ben"]) for b in again), (said, [(b["key"], b["kind"], b["pages"]) for b in again]))
     plant.write_text(json.dumps({"ben-two-right-hand": {"faces": "back", "points": "down", "thumb": "to the left edge"}, "r2b-ben ben-two-right-arm": {"cuff": "it lies beside that end"}}))
     ask("run", f)
     code, said = ask("judge", f)
@@ -197,7 +200,7 @@ def main(d):
     check("the same necks are not asked twice by themselves", "0 necks to look at" in said, said)
     code, said = ask("make", q, "only=neck", "again")
     check("again: the same necks once more, on a new page", "3 necks to look at" in said and (q / "tasks" / "r2a-necks.md").exists() and (q / "answers" / "r1a-necks.json").exists(), said)
-    plant.write_text(json.dumps({"r2a-necks ann-two-neck": {"below_ear": "only a wedge of skin"}}))
+    plant.write_text(json.dumps({"r2a-necks ann-two-neck": {"like": "like W1"}}))
     ask("run", q)
     ask("make", q, "only=neck", "again")
     check("and a third time", (q / "tasks" / "r3a-necks.md").exists() and len(json.loads((q / "asked.json").read_text())) == 3)

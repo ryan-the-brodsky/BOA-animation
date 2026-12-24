@@ -36,7 +36,7 @@ if [ ! -f "$file" ]; then
 fi
 exec "$python" -B "$file" "$@"
 """
-CHECKERS = {"level": "light", "tokens": 300000, "effort": "medium", "model": "sonnet", "at_once": 5}      # how much the swarm may use (swarm.py, references/joint-swarm.md); the client decides
+CHECKERS = {"level": "light", "tokens": 300000, "effort": "medium", "model": "sonnet", "neck_effort": "low", "neck_model": "opus", "at_once": 5}      # how much the swarm may use (swarm.py, references/joint-swarm.md); the client decides
 FOLDERS = ("boards", "cast", "charts", "stage", "takes", "places", "things", "people", "sounds")
 
 

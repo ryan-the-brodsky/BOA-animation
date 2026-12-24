@@ -14,7 +14,7 @@ cel swarm judge FILM            FILM/out/swarm/faults.csv, and faults-1.jpg ... 
 
 A film made with this skill knows its own joints, so nobody has to look for them. For any other film: `swarm.py new`, `points`, `run`, `make`, then the same (top of `scripts/swarm.py`).
 
-After a repair call `film` again with the shots you have changed: `cel swarm film FILM 103 104`. Only what looks different is asked again. One kind alone, for example all necks of a finished film: add `only=neck`; several people then share a page.
+After a repair call `film` again with the shots you have changed: `cel swarm film FILM 103 104`. Only what looks different is asked again. One kind alone, for example all necks of a finished film: add `only=neck`.
 
 **What to do with the list.** `FAULT`: open the chart or the pose and draw the whole person anew from a true pose. Do not move single pieces: an arm that is wrong underneath stays wrong under a clean line. `look`: enlarge it and decide. `one weak sign`: nothing, unless you see it too. About one name in ten is a good drawing. If you call a named arm good, enlarge it first and write down why. We once overruled five in a row out of habit, and the scene failed.
 
@@ -31,38 +31,46 @@ Measured on that dinner: 28 drawings, 73 people, 216 different arms and hands. O
 | `full` | 21 | about 770,000 | 28, with older questions | 9, with older questions | |
 | our first try, usual helpers, ten narrow pages for each person | 45 | 3,300,000 | 23 | 5 | 4 minutes |
 
-- **The table and the next line are for arms and hands.** The neck costs about 1,000 tokens more for each person in each drawing and round, a quarter to a third (calculated from the pages below). Every level asks for it.
+- **The table and the next line are for arms and hands.** The neck costs about 1,000 tokens more for each person in each drawing and round (measured, below). Every level asks for it, `light` too.
 - **As a rule:** 3,500 tokens for each person in each drawing with `light`, 7,000 with `normal`. A film of 73 seconds with one to three people in a shot has 63 of them: 211,000 tokens. Five minutes of the same kind: about 0.9 million for one round over the whole film, 1.7 million for `normal` (calculated, not tried). Somebody with a small subscription will notice that. The questions were written on the dinner itself, so expect a little less from a new scene.
 - **Small subscription:** `light`, only for shots with new drawings, `tokens=150000` at a time. The most doubtful arms and the drawings that stand longest come first, the rest waits for the next call. Then one `normal` round for the two or three scenes with most hands.
 - **Large subscription:** `light` after every redraw, `normal` before a scene is printed.
 - **No tokens to spare:** `off`. Then enlarge every arm yourself (`chart.py large`), an hour after you have drawn it, and answer the questions in `assets/swarm-form.json` one by one. Say in the report that nobody else has looked.
-- **Effort and model.** `effort=medium` with the middle model is the best buy: with `low` it finds two fewer and names two more good ones, for a tenth less. The large model with `low` cost twice as much, found 20 and named 5 good ones. More rounds are worth more than a larger model, because two rounds overlook different things.
+- **Effort and model.** `effort=medium` with the middle model is the best buy: with `low` it finds two fewer and names two more good ones, for a tenth less. The large model with `low` cost twice as much, found 20 and named 5 good ones. For arms and hands more rounds are worth more than a larger model, because two rounds overlook different things. For necks it is the other way round.
 
 The usual words for a film stand in its `about.json`:
 
 ```json
-"checkers": {"level": "light", "tokens": 300000, "effort": "medium", "model": "sonnet", "at_once": 5}
+"checkers": {"level": "light", "tokens": 300000, "effort": "medium", "model": "sonnet", "neck_effort": "low", "neck_model": "opus", "at_once": 5}
 ```
 
-## Necks: measured, and less sure than the arms
+## Necks: measured, and still less sure than the arms
 
-The checkers let a head pass that floated over an open collar, because nobody had asked them about necks. Now each person has one picture from the hair to the chest and eight questions. The one that finds most: *go straight down from the ear; do you stay on the neck?*
+A head that floats over an open collar passed all checkers, because nobody had asked them about necks. First we asked eight questions about each neck. That was not reliable: 15 of 15 faulty ones in one round, 0 of 5 hard ones in the next. Now the necks have a page of their own, a stronger reader (`neck_model=opus neck_effort=low`), and six small drawings of right and wrong necks (`assets/neck-examples.jpg`). The reader says which of them this neck is put together like, and whether the edge of the collar is torn.
 
-Tried on 34 pictures of another film: 15 faulty necks of one man, 40 good ones of thirteen people, `light`, `only=neck`. The questions were written while looking at the same pictures.
+We split the pictures in two halves, one to find the words, the other to judge them. Faulty: necks of one man in one costume, collars like a ring from a second film, faults we planted. Good: thirteen people of the film, repaired necks, right necks from all sides. The numbers are one round each, on the half where the words were found:
 
-| Round | Faulty necks named, of 15 | Good necks named, of 40 |
+| Way | Faulty necks named, of 16 | Good necks named |
 |---|---|---|
-| first words | 11 | 1 |
-| second words | 14 | 6 |
-| the words of today | 15 (12 before we gave the collar more weight, after this round) | 2, and one not answered |
-| the words of today, again, only ten of the hardest pictures | **0 of 5** | 0 of 5 |
+| a program alone, reads the skin in the picture (faulty and good of the other half) | 5 to 10 of 14 | 17 to 26 of 62 |
+| sheets of nine necks, middle model, medium | 6 | 6 of 42 |
+| sheets of nine necks, large model, low | 12 | 11 of 42 |
+| beside a right neck: "is A or B wrong?", middle model | 3 | 3 of 20 |
+| one large picture, two questions, middle model | 13 | 5 of 20 |
+| the same, large model, low | 12 | 3 of 20 |
+| the same, cut closer round the neck, middle and large model | 10 and 12 | 5 of 19 and 5 of 20 |
+| **one large picture and the six examples, large model, low (today)** | **13** | **0 of 20** |
+| the same, middle model, medium | 9 | 0 of 20 |
 
-So one round can miss necks that another round names. What follows from it:
+Today's way, three rounds in a row on the other half, 21 faulty necks and 45 good ones: **17, 16 and 16 faulty ones named (about 8 of 10), and 3, 2 and 3 good ones.** We wanted 9 of 10. The same four or five necks are missed in every round: the neck looks almost whole, and the collar stands off only a little, with the cape close behind it. The planted faults and the rings were found every time (7 of 7), the man in the costume 9 or 10 times of 14. Two of the good ones that were named have a torn neckline.
 
-- A faulty neck comes from the body or the costume, so it is in every drawing of that person. One is named: look at all of them.
-- Before a scene is printed, ask all necks once more (`cel swarm film FILM only=neck again`, then `run` and `judge`: what any round names counts; tried only in the self test), and look at each person once yourself, large.
-- Seven of eight faults that we planted were named (long as a pipe, beside the collar, sunk into the chest, a loose patch), with the second words. The question about the shoulder line never found a real fault, the one about the chin only signs.
-- We have not measured the neck questions on a page together with arms and hands, as `film` asks them.
+What follows from it:
+
+- **One neck is named: look at all necks of that person in these clothes.** A wrong neck comes from the body or the costume, so it is in every drawing. `judge` says so. This closes most of the gap.
+- **Asking again brings little** (one neck more in three rounds). Look at one large picture of each person in each costume yourself.
+- It costs 900 to 1,100 tokens for each neck and round, setup included (measured: 58,500 for 66 necks, 21,500 for 19).
+- Never measured: a neck in a style far from ours (paint, few lines), long hair over a wrong neck, animals. All faulty necks come from two films, and most of them from one costume.
+- A patch on the chest or a second sleeve is no longer asked about here. The arms' pages ask for leftover pieces at the arm.
 
 ## Why it is cheap now
 

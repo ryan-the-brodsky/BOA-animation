@@ -13,15 +13,16 @@ Any other film or picture, in a folder of its own:
   swarm.py points FOLDER, then run FOLDER      a checker reads the places of the joints. Your own program knows them? Then write FOLDER/joints.json instead (below)
   swarm.py make   FOLDER [WORDS]               cuts out, writes the pages, says what they will cost. Then run and judge as above
 
-WORDS   light     one round, one checker for each person: while you repair, and for a small subscription (usual)
+WORDS   light     one round, one checker for each person and one for all necks: while you repair, and for a small subscription (usual)
         normal    a second round by checkers who do not know the first: before a scene is printed
         full      a third round: before a film goes to the client, if tokens do not matter
         off       nobody. Then look at every arm yourself, enlarged, and say in the report that nobody else did
         tokens=300000   at most so many tokens at a time. What is most doubtful and stands longest comes first, the rest waits for the next call of film or make
         only=neck       one kind alone: arm, hand or neck. People share a page then
-        again           asks once more what was asked before; what any checker names counts. Good with only=neck, because one round overlooks necks
+        again           asks once more what was asked before; what any checker names counts
         effort=medium   model=sonnet   at_once=5
-The usual words of a film stand in its about.json: "checkers": {"level": "light", "tokens": 300000, "effort": "medium", "model": "sonnet", "at_once": 5}
+        neck_effort=low   neck_model=opus       the reader of the necks: a stronger one, on pages of its own
+The usual words of a film stand in its about.json: "checkers": {"level": "light", "tokens": 300000, "effort": "medium", "model": "sonnet", "neck_effort": "low", "neck_model": "opus", "at_once": 5}
 
 A drawing that is the same as another one is asked only once. After a repair call film (or make) again with the same folder: only what has changed is asked again.
 No Claude Code? Give each page in tasks/ to a helper of your own with nothing but: "Read PAGE and do exactly what it says."
@@ -52,7 +53,7 @@ COLUMNS = ["picture", "person", "wears", "x0", "y0", "x1", "y1", "seen", "stands
 SIZE = {"arm": 700, "hand": 560, "neck": 640, "points": 800}              # the longest side of a picture for a checker
 EDGE = 44                                                      # white frame with a ruler, for reading points
 MOST = 48                                                      # pictures for one checker; with more it gets careless
-USUAL = {"level": "light", "tokens": 300000, "effort": "medium", "model": "sonnet", "at_once": 5}
+USUAL = {"level": "light", "tokens": 300000, "effort": "medium", "model": "sonnet", "neck_effort": "low", "neck_model": "opus", "at_once": 5}
 ROUNDS = {"off": 0, "light": 1, "normal": 2, "full": 3}
 START, SMALL = 49000, 5000                                     # tokens before a checker has looked at anything: a usual helper, the small one of this skill
 PAGE, ANSWER = 1500, 190                                       # tokens that a checker writes for a page, and for each picture
@@ -417,7 +418,7 @@ def make(d, s):
         return 0
     (d / "cuts").mkdir(exist_ok=True)
     known, groups, hidden, twins, only = len(book), defaultdict(list), [], 0, s.get("only")
-    page_of = (lambda w: f"{only}s") if only else (lambda w: w)       # one kind alone: a few pictures of each person, so several people share a page
+    page_of = lambda b: f"{only}s" if only else "necks" if b["kind"] == "neck" else b["person"]       # necks have a stronger reader, so pages of their own; one kind alone: several people share a page
     for r in R:
         a, found = J.get((r["picture"], r["person"])), set()
         big = _picture(d, r)
@@ -447,7 +448,7 @@ def make(d, s):
     fresh, seen = [], 0.
     for g in first:
         more = sum(b["size"][0] * b["size"][1] / 750 for b in groups[g])
-        many = len({page_of(b["person"]) for b in fresh + groups[g]}) + (len(fresh) + len(groups[g])) // MOST
+        many = len({page_of(b) for b in fresh + groups[g]}) + (len(fresh) + len(groups[g])) // MOST
         if fresh and rounds * _tokens(many, seen + more, len(fresh) + len(groups[g]))[0] > int(s["tokens"]):
             continue
         fresh += groups[g]
@@ -461,8 +462,8 @@ def make(d, s):
     fresh.sort(key=lambda b: place.get(b["picture"], len(R)))
     names = []
     for t in range(rounds):
-        for w in dict.fromkeys(map(page_of, people(R))):
-            mine = [b for b in fresh if page_of(b["person"]) == w][::-1 if t % 2 else 1]                 # the second round sees them in another order
+        for w in dict.fromkeys(map(page_of, sorted(fresh, key=lambda b: b["kind"] == "neck"))):
+            mine = [b for b in fresh if page_of(b) == w][::-1 if t % 2 else 1]                 # the second round sees them in another order
             for n, a in enumerate(range(0, len(mine), MOST)):
                 names.append(f"r{number}{'abc'[t]}-{w}" + (f"-{n + 1}" if len(mine) > MOST else ""))
                 _questions(d, names[-1], w, mine[a:a + MOST])
@@ -486,6 +487,9 @@ def _questions(d, name, w, mine):
     T = [f"# {w}: {' and '.join(f'the {k}s' for k in kinds)}", "",
          f"You look at {len(mine)} pictures of drawings of {whose}, and answer the same questions for each, with letters.", "", *RULES]
     for k in kinds:
+        if e := FORM[k].get("examples"):                       # in the folder of the pictures: a checker reads nothing outside
+            shutil.copy(HERE.parent / "assets" / e, d / "cuts" / e)
+            T += ["## The examples", f"{d / 'cuts' / e}", ""]
         T += [f"## Questions for the pictures whose name ends with {k}", FORM[k]["about"], ""]
         for n, q in enumerate(FORM[k]["ask"]):
             T += [f"{n + 1}. {q['ask']}", *[f"   {chr(65 + m)} {a}" for m, (a, _) in enumerate(q["answers"])]]
@@ -525,8 +529,9 @@ def run(d, s):
     began = time.time()
 
     def one(n):
+        k = "neck_" if re.search(r"-necks(-\d+)?$", n) else ""
         r = subprocess.run([tool, "-p", f"Read {d / 'tasks' / (n + '.md')} and do exactly what it says.", "--agents", json.dumps(AGENT), "--agent", "drawing-checker", "--tools", "Read,Write",
-                            "--allowedTools", "Read,Write", "--permission-mode", "acceptEdits", "--model", s["model"], "--effort", s["effort"], "--setting-sources", "", "--strict-mcp-config",
+                            "--allowedTools", "Read,Write", "--permission-mode", "acceptEdits", "--model", s[k + "model"], "--effort", s[k + "effort"], "--setting-sources", "", "--strict-mcp-config",
                             "--disable-slash-commands", "--no-session-persistence", "--output-format", "json"], cwd=d, stdin=subprocess.DEVNULL, capture_output=True, text=True)
         try:
             a = json.loads(r.stdout)
@@ -639,6 +644,9 @@ def judge(d):
     for w in people(R):
         if q := Counter(r["state"] for r in out if r["person"] == w):
             print(f"   {w}: " + ", ".join(f"{q[k]} {k}" for k in LOOKS if q[k]))
+        many = [r for r in out if r["person"] == w and r["side"] == "neck" and r["state"] != "one weak sign"]
+        if many:
+            print(f"   {w}: {len(many)} necks named. A wrong neck comes from the body or the costume: look at every neck of {w} in these clothes, also at those that were not named")
     if missing:
         print(f"{len(missing)} answers are missing, nobody has looked there: " + "; ".join(missing[:8]) + (" ..." if len(missing) > 8 else ""))
     if odd:
