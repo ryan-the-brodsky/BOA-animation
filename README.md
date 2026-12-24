@@ -49,6 +49,19 @@ One chain, and each link has a form and a program that says no:
 | Film machine | faces that speak, camera, light, sound, print | a drawing nobody has looked at |
 | Checks | what the finished file shows | stiff bodies, popping things, light that pumps |
 
+## The studio line
+
+Nobody judges their own drawing. A film goes through stations, from the storyboard to the finished sound, and at each one stand gates that look at one thing:
+
+1. **Programs measure** first. They cost nothing: heads, joints, drawings a second, things that hang in the air, light that flickers.
+2. **Small checkers** answer one narrow question about one picture, with a letter. "Which of these six is he doing?" "How did they get there?" They know neither the story nor who drew it.
+3. What one of them names, a second one looks at. What both name, a **judge** tests before anybody has to repair it.
+4. What stands becomes an **order**: one page for one helper, with the picture of the fault, what the film wants there, and the gate to pass. Whoever hands in gets the next one.
+
+`cel line round FILM` does a round, `cel line back FILM NAME "..."` takes work in, `cel line done FILM` says whether a film may be handed over. When the client still finds something, `cel line missed` asks which gate should have seen it, so that the same remark is never needed twice.
+
+It was built from 252 remarks of one client. Then two old versions of the films went through it blind: it named 22 of 42 and 7 of 15 of the client's complaints by itself. That is a lot less than all, so look at your film once yourself.
+
 ## How much is drawn
 
 We measured seven professional films and our own beside them, movement by movement. What we found became limits in the programs:

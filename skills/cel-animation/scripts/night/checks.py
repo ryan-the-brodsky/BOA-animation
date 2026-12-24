@@ -373,7 +373,8 @@ def one_shot(film, s):
     for t in s.things:
         if t.before and t.jump() > .5 and t.seen(t.row.get("from", 0)):
             say(t.row.get("from", 0), "jumps", f"the {t.name} jumps {t.jump():.1f} heads when it changes its place. {'Bring the hand down to the ledge in the chart' if t.ledge else 'Bring the two hands together in the charts'}, or choose another picture in \"held\"")
-        if t.holder and t.before and t.before.holder and t.before.holder is not t.holder and isinstance(t.holder, Taken) and isinstance(t.before.holder, Taken) and t.jump() <= .5:      # from hand to hand
+        same = t.holder and t.before and t.before.holder and t.before.holder.who == t.holder.who and t.before.row.get("which") == t.row.get("which")      # the same hand, only its next take
+        if t.holder and t.before and t.before.holder and not same and t.before.holder is not t.holder and isinstance(t.holder, Taken) and isinstance(t.before.holder, Taken) and t.jump() <= .5:      # from hand to hand
             f, near = t.row["from"], .45 * s.place.head * s.camera.k
             spot = lambda q, g: q.holder.at_frame("grip", min(g, s.n - 1), q.row.get("which", "right") if q.row.get("which") != "both" else "right")[0]
             gives, takes_ = spot(t.before, f), spot(t, f)

@@ -297,6 +297,9 @@ for f in (6, 60, 138):
     off[f] = way(((g[0] - s.camera.w / 2) / s.camera.k + s.camera.x, (g[1] - s.camera.h / 2) / s.camera.k + s.camera.y), (x, y)) / s.place.head
 ok("what somebody holds goes on with the next take", max(off.values()) < .5, off)
 import skia as sk
+from night import checks
+said = [q.text for q in checks.check(machine.Film(film), {"103"})[0] if "both hands hold" in q.text]
+ok("and nobody takes the hand of the next take for a second hand", not said, said)
 c = Canvas(zoom=1.)
 for box, part in (((0, 0, 100, 100), "armR"), ((40, 0, 140, 100), "body")):
     c.drawRect(sk.Rect.MakeLTRB(*box), sk.Paint(AntiAlias=True, Color=0xffaa7829))
