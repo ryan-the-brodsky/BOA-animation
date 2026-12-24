@@ -1,10 +1,10 @@
 {
- "note": "What is wrong before anything is drawn, and what only shows between two pictures. The narrow questions of the same kind stand in assets/forms: cut, view, staging, retell, why, point.",
+ "note": "What is wrong before anything is drawn, and what only shows between two pictures. The narrow questions of the same kind stand in assets/forms: cut, view, staging, retell, why.",
  "gates": [
   {"id": "speakers", "station": "plan", "per": "scene", "class": "g", "finds": "a voice of somebody who is not in the picture, two lines at once, a line longer than its shot"},
   {"id": "sides", "station": "plan", "per": "scene", "class": "g", "finds": "left and right swapped by a cut, two people who talk and look the same way", "own films only": true},
   {"id": "idle", "station": "plan", "per": "scene", "class": "f", "finds": "somebody in the picture who neither speaks nor listens nor does anything", "own films only": true},
-  {"id": "arrive", "station": "plan", "per": "scene", "class": "h", "finds": "a place nobody has shown, a posture or a thing that changed where nobody saw it, people who are suddenly elsewhere", "own films only": true},
+  {"id": "arrive", "with": "film", "station": "plan", "per": "scene", "class": "h", "finds": "a place nobody has shown, a posture or a thing that changed where nobody saw it, people who are suddenly elsewhere", "own films only": true},
   {"id": "jump", "station": "shot", "per": "cut", "class": "h", "needs": ["takes", "table"], "finds": "in the drawings: sits before the cut and stands after it, or two people have changed sides", "own films only": true}
  ]
 }
