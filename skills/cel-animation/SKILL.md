@@ -21,7 +21,7 @@ FILM/cel line done FILM      refuses while anything is open, then writes the rep
 ```
 
 1. Call `line round`. On an empty film its first orders are the storyboards, then the grey movements, the drawings, the places, the sound.
-2. Give each page in `FILM/out/line/orders` to a helper of its own with nothing but *"Read PAGE and do exactly what it says."* In Claude Code: `drawer`, `planner`, `sound-maker` of this plugin, several at once. Without helpers do the pages yourself, one after the other.
+2. Give each page in `FILM/out/line/orders` to its own helper with nothing but *"Read PAGE and do exactly what it says."* In Claude Code: `drawer`, `planner`, `sound-maker` of this plugin, several at once. Without helpers do the pages yourself.
 3. Again, until `line done` says OK. What changed is looked at again by itself, nothing is paid for twice.
 
 Before the first round, and whenever a gate, the client or two gates against each other puzzle you: `references/line.md`. It also says how a remark of the client becomes a gate, so that nobody has to make it twice.
@@ -52,7 +52,7 @@ FILM is your folder. All programs lie in `scripts/` of this skill; step 0 puts a
 | 1 | **Story.** One page: who wants what, what stands in the way, what is different at the end. Few places (2 or 3), few people (2 to 4), every scene one sentence | each scene changes something for somebody |
 | 2 | **Voices.** Write the lines, record or make them, `sounds/`. No voices? The machine mumbles in their place | you know how long every line is |
 | 3 | **People.** `cast/NAME.json`, a sheet of each (`chart.py new pose NAME-sheet NAME FILM`, `make`, `large`). Page 3. Painted cartoon: `scripts/toon/Toon.md` | seen large, the client said yes |
-| 4 | **The line.** Storyboards first, all of them. The client decides on their cards, `cel story desk FILM`, then on the movements, `cel proof desk FILM`. Watch it in grey: `night.py print FILM` | nothing in the story has to change any more |
+| 4 | **The line.** All storyboards first. The client decides on their cards, `cel story desk FILM`, then on the movements, `cel proof desk FILM`. Watch it in grey: `night.py print FILM` | nothing in the story has to change any more |
 | 5 | **Round after round,** the places for most shots first | `line done` says OK, and a stranger understands it |
 
 After every change of a storyboard `board.py film FILM`. Never edit `film.json` by hand. `mode.py FILM sketch` keeps a film grey and cheap until the story is right.
@@ -98,6 +98,7 @@ Length, deadline, whose voices, whether paid services are allowed, how much of t
 | The client wants to decide before anything is drawn | `cel story`, `cel proof`, `references/plan-proof.md` |
 | A grey draft only, or a finished film made better overnight | `cel mode FILM`, `cel highres`, `references/modes.md` |
 | Somebody's animation to check | `scripts/filmcheck.py all FILE OUT`, `references/checking.md` |
+| Fresh eyes on a finished film | `cel viewers`, `references/line.md` |
 | A finished film to improve, extend, match | `references/remake.md` |
 | "Like that series" | `references/look-study.md`, `references/look.md` |
 | Something looks wrong, and why? | `scripts/faults.py find "what you see"` |
@@ -123,7 +124,7 @@ One page, one helper, one piece. All work on the same FILM folder, each on their
 
 ## If something does not work
 
-- `CANNOT RUN` and `LOOK` say what is missing. Read all of it before you change anything. Known gaps: `references/open-points.md`.
+- `CANNOT RUN` and `LOOK` say what is missing. Read all of it first. Known gaps: `references/open-points.md`.
 - The programs do not know a case of yours? Put the reason in `meant` (storyboard) or `without` (chart), as a sentence of the story.
 - Three tries and the movement is still wrong: stage it differently. Another angle, the moment before or after, the face of the one who sees it.
 - New kind of fault? It is a hole in the line: `cel line missed`, `references/line.md`.

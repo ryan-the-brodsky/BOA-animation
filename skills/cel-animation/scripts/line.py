@@ -40,6 +40,7 @@ if str(HERE) not in sys.path:
 import cards
 import mode
 import swarm
+import viewers
 import worth
 from material import Material, Piece, Wrong, read, sha, write
 
@@ -106,12 +107,14 @@ def wanted(M, G, w):
         if w[k] and w[k] not in order:
             raise Wrong(f"there is no station {w[k]}. There are: {', '.join(order)}")
     near = lambda g: not w["until"] or w["until"] in (g["station"], g["back"]) or not g.get("beside") and order.index(g["station"]) < order.index(w["until"])
-    return {n: g for n, g in G.items() if near(g) and MODES.index(g.get("from", "sketch")) <= level and n not in off and (not w["only"] or n in w["only"]) and (not w["station"] or g["station"] == w["station"])
+    return {n: g for n, g in G.items() if near(g) and (g["kind"] != "viewers" or viewers.been(M)) and MODES.index(g.get("from", "sketch")) <= level and n not in off and (not w["only"] or n in w["only"]) and (not w["station"] or g["station"] == w["station"])
             and not g.get("foreign films only" if M.made else "own films only")}
 
 
 def pieces(M, g, shots=()):
     """The pieces of a gate, each with the fingerprint of everything this gate looks at."""
+    if g["kind"] == "viewers":                                 # every claim is a piece of its own: one shot may have three, and one of them may be wrong
+        return [p for p in viewers.pieces(M) if not shots or set(shots) & set(p.shots)]
     P = M.pieces(g["per"], shots)
     if not P and g["per"] == "film" and g.get("empty"):
         P = [Piece("film", [], "no shot yet")]
@@ -203,12 +206,14 @@ def results(M, n):
 
 def heard(M, n, g):
     """The results of a gate after somebody has looked at them (verdict): a "no" is no fault any more, a "small" only a remark. For this piece as it was then. What the checkers say must be the same too: a second claim about the same piece has not
-    been looked at by anybody. A program may say its sentence with another number because another shot has changed."""
+    been looked at by anybody. A program may say its sentence with another number because another shot has changed. What viewers without a list say is only a remark, and a "yes" makes a fault of it."""
     R, V = results(M, n), {v["key"]: v for v in cards.verdicts(M.home) if v["gate"] == n}      # the last word about a piece counts
     now = {p.key: p.print for p in pieces(M, g)} if V else {}
     for k, v in V.items():
         if v["verdict"] != "yes" and (r := R.get(k)) and now.get(k) == v["print"] and (g["kind"] == "program" or r["say"] == v["claim"]):
             R = {**R, k: {**r, "weight": 0 if v["verdict"] == "no" else min(1, r["weight"])}}
+        elif v["verdict"] == "yes" and g["kind"] == "viewers" and (r := R.get(k)) and now.get(k) == v["print"] and r["say"] == v["claim"]:
+            R = {**R, k: {**r, "weight": 2}}
     return R
 
 
@@ -651,6 +656,7 @@ def done(home):
     for n, g in G.items():
         R = heard(M, n, g)
         T.append(f"| {g['station']} | {n} | {g['finds']} | {next((r['by'] for r in R.values()), 'nobody')} | {len(R)} | {sum(r['weight'] > 1 for r in R.values())} |")
+    T += ["", "## Somebody with fresh eyes, who had no list"] + [f"- {x}" for x in viewers.state(M)]
     T += ["", "## Let through by hand"] + ([f"- {k}: {v}" for k, v in {**waive, **off}.items()] or ["- nothing"])
     T += ["", "## Turned down by whoever looked at them large"] + ([f"- {v['gate']} {v['key']}: {v['claim'][:200]}" + (f". {v['why']}" if v["why"] else "") for v in {(v["gate"], v["key"]): v for v in cards.verdicts(M.home)}.values() if v["verdict"] == "no"] or ["- nothing"])
     T += ["", "## Questions that rest"] + ([f"- {say}" for n, (say, _) in cards.resting(M).items() if n in G] or ["- none"])
@@ -665,7 +671,7 @@ def done(home):
     (M.out / "report.md").write_text("\n".join(T) + "\n", encoding="utf-8")
     accounts(M)
     stop = bool(open_) or any(q[0] > 1 for q in faults)
-    print(f"{'LOOK: not finished' if stop else 'OK: every gate has passed'}. {M.out / 'report.md'}")
+    print(f"{'LOOK: not finished' if stop else 'OK: every gate has passed'}. {M.out / 'report.md'}" + ("" if stop or viewers.been(M) else f". Nobody has watched it without a list of questions yet: viewers.py make {M.home.name}"))
     return int(stop)
 
 
@@ -775,7 +781,7 @@ def names():
         print(f"\n{s['id'].upper()}  the {s['who']}. {s['does']}")
         for n, g in G.items():
             if g["station"] == s["id"]:
-                print(f"   {n:14}{'program ' if g['kind'] == 'program' else 'checkers'}  {g['finds']}  (each {g['per']}{', from ' + g['from'] if g.get('from', 'sketch') != 'sketch' else ''}{', ' + cards.where(g) if cards.where(g) else ''})")
+                print(f"   {n:14}{'program ' if g['kind'] == 'program' else 'viewers ' if g['kind'] == 'viewers' else 'checkers'}  {g['finds']}  (each {g['per']}{', from ' + g['from'] if g.get('from', 'sketch') != 'sketch' else ''}{', ' + cards.where(g) if cards.where(g) else ''})")
     return 0
 
 

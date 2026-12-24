@@ -4,6 +4,8 @@ Read before the first hand-in is judged, and when the client asks what checking 
 
 Contents: [In five commands](#in-five-commands) · [The kind of picture decides](#the-kind-of-picture-decides) · [Budgets](#budgets) · [The second look](#the-second-look) · [When a critic refuses](#when-a-critic-refuses) · [What no critic finds](#what-no-critic-finds) · [How each model does](#how-each-model-does)
 
+For a finished film take `cel viewers` first (`references/line.md`): it is simpler, asks no list and needs one maker only. Critics are for hand-ins, for grades, and for a second maker.
+
 I never let one model judge alone, least of all the one that drew. Two of the same make walk past the same things.
 
 ## In five commands

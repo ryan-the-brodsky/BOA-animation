@@ -7,6 +7,7 @@ from collections import Counter, defaultdict
 
 import cards
 import swarm
+import viewers
 from material import read
 
 DEAR = 30000                                                   # tokens for one true fault. GUESS, between the two that we know: a good question took 9,000 for each, the one we stopped by hand 86,000
@@ -53,6 +54,8 @@ def account(M, G, results):
             K, pages = (read(s / "court.json") or {}).values(), read(s / "spent.json") or {}
             q.update(looked=sum(r["by"].startswith("checkers") for r in results(n).values()), named=len(K), second=len(K), kept=sum(bool(k["said"]) and swarm.COURT[ord(k["said"]) - 65][1] == "FAULT" for k in K),
                      waits=sum(not k["said"] for k in K), tokens=sum(p["tokens"] for p in pages.values()), lost=sum(f.stem not in pages for f in (s / "answers").glob("*.json")))
+        elif g["kind"] == "viewers":
+            q.update(viewers.sums(M))
         else:
             R, was = results(n).values(), sum(r.get("was", 0) for r in results(n).values())      # was: named before, and repaired since
             q.update(looked=len(R) + was, named=sum(r["weight"] > 0 for r in R) + was)
@@ -78,8 +81,8 @@ def add(A):
 
 # -------------------------------------------------------------------- what it means
 def right(q):
-    """Faults that turned out right: what the judge kept and nobody turned down afterwards. Of a program only what somebody has confirmed, because nobody else looks at what it says."""
-    return q["yes"] + q["small"] if q["kind"] == "program" else max(0, q["kept"] - q["turned"]) + q["added"]
+    """Faults that turned out right: what the judge kept and nobody turned down afterwards. Of a program and of viewers without a list only what somebody has confirmed, because nobody else looks at what they say."""
+    return q["yes"] + q["small"] if q["kind"] in ("program", "viewers") else max(0, q["kept"] - q["turned"]) + q["added"]
 
 
 def price(q):
@@ -93,10 +96,12 @@ def sentence(q):
         if not said:
             return "free. Nobody has said yet whether it is right" if q["named"] else f"free, and has named nothing in {pieces}"
         return f"free, but wrong {q['no']} of {said} times: it costs whoever looks" if q["no"] > r else f"free, and right {r} of {said} times"
+    if q["kind"] == "viewers" and not said:
+        return f"nobody has said yet whether the {q['named']} claims are right"
     if not r:
         return f"nothing right in {pieces}" + (f" so far, {q['waits']} wait for another look" if q["waits"] else "")
     new = max(0, q["kept"] - q["seen"])
-    more = f", if {'the judge is' if q['judge'] else 'the checkers are'} right: nobody has looked at {new} of {q['kept']}" if new else ""
+    more = f", {q['waits']} claims wait for a verdict" if q["kind"] == "viewers" and q["waits"] else f", if {'the judge is' if q['judge'] else 'the checkers are'} right: nobody has looked at {new} of {q['kept']}" if new else ""
     if price(q) is None:
         return f"{r} right, but nobody kept what it cost{more}"
     return (f"dear: {round(price(q), -3):,.0f} tokens for each true one" if price(q) > DEAR else "earns its price") + more
@@ -108,7 +113,7 @@ def order(item):
     if q["kind"] == "program":
         rank = (0 if right(q) and right(q) >= q["no"] else 3 if q["no"] else 1 if q["named"] else 2), 0
     else:
-        rank = (0, price(q)) if price(q) is not None else (1, 0) if right(q) else (3, q["tokens"])
+        rank = (0, price(q)) if price(q) is not None else (1, 0) if right(q) or q["kind"] == "viewers" and not q["no"] else (3, q["tokens"])
     return *rank, -right(q), -q["named"], n
 
 
@@ -117,7 +122,7 @@ def table(A):
     T = [("gate", "pieces", "first", "second", "judge", "yes", "small", "no", "tokens", "each", "")]
     for n, q in sorted(((n, q) for n, q in A.items() if q["looked"]), key=order):
         free, p = q["kind"] == "program", price(q)
-        T.append((n, q["looked"], q["named"], "" if free else q["second"], "" if free else q["kept"] if q["judge"] else "-", q["yes"], q["small"], q["no"], "a program: free" if free else ("at least " if q["lost"] and q["tokens"] else "") + f"{q['tokens']:,}" if q["tokens"] else "not kept",
+        T.append((n, q["looked"], q["named"], "" if free else "-" if q["kind"] == "viewers" else q["second"], "" if free else q["kept"] if q["judge"] else "-", q["yes"], q["small"], q["no"], "a program: free" if free else ("at least " if q["lost"] and q["tokens"] else "") + f"{q['tokens']:,}" if q["tokens"] else "not kept",
                   "" if free or p is None else f"{p:,.0f}", sentence(q)))
     wide = [max(len(str(r[i])) for r in T) for i in range(10)]
     out = ["  ".join(str(x).ljust(w) if not i else str(x).rjust(w) for i, (x, w) in enumerate(zip(r, wide))) + f"   {r[10]}" for r in T]
