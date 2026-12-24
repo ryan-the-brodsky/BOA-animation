@@ -294,6 +294,10 @@ def words(home, d, F):
             return all(w in str(e) for w in say) or str(e)
         return "nothing was said"
     ok("a word that the code does not know is refused, with those it knows", (r := refused(lambda: by.Somebody("tom", None, {"scarf": "red"}), "scarf", "hat")) is True, r)
+    ok("a word of the face may stand in state too", (r := refused(lambda: by.Somebody("tom", None, {"look": [1, 0], "hat": "off"}))) == "nothing was said", r)
+    row = {"who": "tom", "take": "tom-stands", "state": {"hat": "off", "look": [1, 0]}, "changes": [[12, {"smile": .5}], [40, {"scarf": "red"}]]}; wild = lambda **more: {"setups": {"A": {"people": [{**row, **more}]}}, "shots": [{"setup": "A", "people": [{"who": "tom", "changes": []}]}, {"setup": "A"}]}
+    r = board.unknown_words(home, wild()); ok("the storyboard refuses it too, before anything is printed, with the shot", len(r) == 1 and r[0][0] == 1 and "scarf" in r[0][1] and "hat" in r[0][1], r)
+    ok("and has nothing against words that the figure or its face knows", not board.unknown_words(home, wild(changes=[[12, {"smile": .5, "hat": "on"}]])) and not board.unknown_words(home, wild(who="ann", changes=[[3, {"scarf": 1}]])), board.unknown_words(home, wild(changes=[[12, {"smile": .5, "hat": "on"}]])))
     ok("code that stops is told in one sentence, with file and line", (r := refused(lambda: by.record({"rig": {**d["rig"], "who": "broken"}}), "broken.py, line 2", "nothing")) is True, r)
     setup = {"heads": {"tom": .195, "ann": .195}, "camera": [1960, 760, 2040], "people": [{"who": "tom", "stands": [1960, 1950]}]}
     small = {**setup, "heads": {"tom": .37}}

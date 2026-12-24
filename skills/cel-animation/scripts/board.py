@@ -2,7 +2,8 @@
 """The storyboard as a form, tested before anything is drawn, and turned into the table of the film machine. Nobody types it twice.
 
     board.py new NAME [FILM]          an empty form: FILM/boards/NAME.json
-    board.py check FILE or FILM ...   cuts without a reason, near-equal pictures, too many set-ups, restless cameras, dead pictures. FAULT = change it, LOOK = a person decides
+    board.py check FILE or FILM ...   cuts without a reason, near-equal pictures, too many set-ups, restless cameras, dead pictures. FAULT = change it, LOOK = a person decides.
+                                      check FILM 3-market, or check FILM 3: only this scene of the film
     board.py film FILM                boards/*.json in the order of their names, and about.json, become film.json. Then it measures the heads in the pictures against the form
     board.py marks FILM [PLACE ...] [movie=FILM.mp4]   what broke stays broken: all shots of one place side by side, in the order of the film, with what has to be seen written under each. FILM/out/marks.
                                       movie: the pictures come out of the printed film, which takes seconds. Without it every shot is painted
@@ -11,7 +12,7 @@
 Rules, reasons and fields: systems/1-cut.md. The ledger of states: systems/2-state.md. Exit 0 = nothing wrong, 1 = faults, 2 = cannot run."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go(must=False)
-import json, math, os, sys
+import ast, difflib, json, math, os, re, sys
 from pathlib import Path
 from heat import HEAT
 
@@ -49,6 +50,69 @@ def load(path):
         raise Wrong(f'{path}, line {e.lineno}: {e.msg}. Often it is a comma too many or too few on the line before')
 
 
+def effect_names():
+    """The effects of the film machine, read out of its text: a storyboard is checked without loading a pen."""
+    out = set()
+    for f in ('effects.py', 'airs.py'):
+        for q in ast.parse((Path(__file__).resolve().parent / 'night' / f).read_text(encoding='utf-8')).body:
+            if isinstance(q, ast.Assign) and any(getattr(t, 'id', '') == 'USUAL' for t in q.targets): out |= {k.arg for k in q.value.keywords if k.arg}
+    return out
+
+
+def drawn_here(name, own):
+    """Does a file of the film draw an effect of this name? The name stands there, or the words it is put together of ("drawer 3")."""
+    words = re.findall(r'[^\W\d]+', name)
+    return re.search(rf'''["']{re.escape(name)}["']|\b{re.escape(name)}\s*=''', own) or words != [name] and all(w in own for w in words)
+
+
+def nameless(b, path):
+    """Effects without a name, or with one that neither the film machine nor a file of this film draws (ACTS of a place). Else the print stops at that shot, hours later."""
+    rows = [(f'set-up {k}', q) for k, u in b['setups'].items() for q in u.get('effects') or ()] + [(f'shot {i}', q) for i, s in enumerate(b['shots'], 1) for q in s.get('effects') or ()]
+    if not rows: return []
+    known, home, bad = effect_names(), Path(path).resolve().parent.parent, []
+    own = ' '.join(f.read_text(encoding='utf-8', errors='replace') for d in ('places', 'toon') for f in sorted((home / d).glob('*.py')))
+    for where, q in rows:
+        name = q.get('effect') if isinstance(q, dict) else None
+        if not name: bad.append(f'{where}: an effect needs its name first: {{"effect": "dust", "at": [x, y]}}')
+        elif name not in known and not drawn_here(str(name), own):
+            like = difflib.get_close_matches(str(name), known, 1)
+            bad.append(f'{where}: no effect is called {name!r}' + (f', did you mean {like[0]!r}?' if like else '') + f" There are: {', '.join(sorted(known))}, and what a place draws by itself (ACTS)")
+    return bad
+
+
+def unknown_words(home, b):
+    """Words in "state", "face" and "changes" that the file of a figure does not know (cast field "by", people/NAME.py). Else the print stops there, hours later. [(shot from 0 on, what is wrong)]"""
+    words, out = {}, []                                        # who -> {word: the first shot in which it stands}
+    for i, s in enumerate(b['shots']):
+        for q in rows_of(b['setups'][s['setup']], s, 'people', 'who'):
+            for told in (q.get('state'), q.get('face'), *(c[-1] for c in q.get('changes') or ())):
+                for w in told if isinstance(told, dict) else (): words.setdefault(q['who'], {}).setdefault(w, i)
+    for who, said in words.items():
+        f = Path(home) / 'cast' / f'{who}.json'; name = load(f).get('by') if f.is_file() else None
+        if not name or not (Path(home) / 'people' / f'{name}.py').is_file(): continue      # drawn by the stage, or nobody has drawn this figure yet
+        sys.path[:0] = [str(Path(__file__).resolve().parent)]
+        from night import by
+        by.film(home)
+        for w, i in said.items():
+            try: by.Somebody(who, None, {w: 1})
+            except by.Wrong as e:
+                if all(x != str(e) for _, x in out): out.append((i, str(e)))
+    return out
+
+
+def chosen(rest):
+    """What "check" is asked about: (storyboards, films that are meant as a whole). A word after a folder names one of its scenes: 3-market, or only 3."""
+    files, scenes, home = [], {}, None
+    for p in rest:
+        if Path(p).is_dir(): home = p; scenes.setdefault(p, []); continue
+        if home is None or Path(p).is_file(): files.append(p); continue
+        there = sorted((Path(home) / 'boards').glob('*.json')); hit = [f for f in there if p in (f.stem, f.name, f.stem.split('-')[0])]
+        if len(hit) != 1: raise Wrong(f"{p!r} is no file, and {home} has {'more than one scene' if hit else 'no scene'} of this name. There are: {', '.join(f.stem for f in there) or 'none'}")
+        scenes[home] += hit
+    for home, hit in scenes.items(): files += hit or sorted((Path(home) / 'boards').glob('*.json'))
+    return files, [home for home, hit in scenes.items() if not hit]
+
+
 def shape(b, path):
     """Unknown or missing words, before the rules are asked. All of them at once: nobody wants to hear them one by one."""
     name, bad = Path(path).name, []
@@ -64,7 +128,8 @@ def shape(b, path):
     for k, v in (b.get('meant') or {}).items() if isinstance(b.get('meant', {}), dict) else (('?', ''),):
         if len(str(v).split()) < 4: bad.append(f'"meant" of the scene is {{"words of the message": "the reason, a sentence of the story or a wish of the client"}}, not {k!r}: {v!r}')
     for k in ('sentence', 'kind', 'people', 'beats'):
-        if not b.get(k): bad.append(f'{k!r} is empty')
+        if not b.get(k) and not (k == 'people' and b.get(k) == 0): bad.append(f'{k!r} is empty')      # nobody at all: a street, a page of the credits
+    bad += nameless(b, path)
     if b.get('heat', 'talk') not in HEAT: bad.append(f"\"heat\" says how warm the scene is: {', '.join(HEAT)}")
     if b.get('kind') and b['kind'] not in AVERAGE: bad.append(f"kind is one of {', '.join(AVERAGE)}")
     for i, s in enumerate(b['shots']):
@@ -280,6 +345,7 @@ def check(path):
                 if why != 'TURN' and not any(abs(x['first'] - c['first']) <= fps * 8 for x in b['beats']): look(n, 'push without a turn')
 
     for x in ledger(b)[0]: fault('states', x)
+    for i, x in unknown_words(Path(path).resolve().parent.parent, b): fault(f"{i + 1} {shots[i]['setup']}", x)
     for level, i, text in marked(path, b):
         if level == 'SEE': seen_marks.append(f"  must be seen in {i + 1} {shots[i]['setup']}: {text}")
         else: (fault if level == 'FAULT' else look)(f"{i + 1} {shots[i]['setup']}" if i is not None else 'marks', text)
@@ -801,11 +867,11 @@ def main(a):
     if word == 'film': return film(rest[0])
     if word == 'plan': return plan(rest[0])
     if word == 'marks': return marks(rest[0], [x for x in rest[1:] if not x.startswith('movie=')], movie=next((x[6:] for x in rest[1:] if x.startswith('movie=')), None))
-    files = [f for p in rest for f in (sorted((Path(p) / 'boards').glob('*.json')) if Path(p).is_dir() else [p])]
+    files, whole = chosen(rest)
     if not files: raise Wrong(f'no boards/*.json in {rest[0]}. First board.py new NAME {rest[0]}')
     os.environ.setdefault('TOON_NOW', '1')                     # it reads what places and people look like and paints nothing: no need to wait for a place on the computer (toon/_kit.py)
     n = sum(check(p) for p in files)
-    for home in dict.fromkeys(Path(p) for p in rest if Path(p).is_dir()):
+    for home in map(Path, whole):
         for line in cost(home): print(f'\n{line}')
     print(f"\n{'LOOK: ' + str(n) + ' faults' if n else 'OK'}"); return int(bool(n))
 

@@ -119,6 +119,20 @@ def boards(folder):
     b = copy.deepcopy(clean); b.update(meant={"ping-pong": "they really play a game of tennis"}); ok("found: a reason for something that is not there", "Take the row away" in words(b, folder))
     b = copy.deepcopy(clean); f = 3 * [0]
     b["shots"][-1]["stop"] += 24 * 60; b["shots"][-1]["alive"] = [[k, "something"] for k in range(500, 640 + 24 * 60, 72)]; said = words(b, folder); ok("long pictures in which something happens are no fault", "average shot" in said and not any("average shot" in l and "FAULT" in l for l in said.splitlines()), said)
+    b = copy.deepcopy(clean); S(b, 3)["effects"] = [{"effect": "irris", "at": [1, 2]}, {"at": [1, 2]}]; said = words(b, folder); ok("found: a misspelt effect, and one without a name", "did you mean 'iris'?" in said and "needs its name" in said, said)
+    ok("every effect of the film machine is known", {"dust", "rain", "iris", "gust", "birds"} <= board.effect_names(), board.effect_names())
+    with tempfile.TemporaryDirectory() as own:
+        (Path(own) / "places").mkdir(); (Path(own) / "places" / "hall.py").write_text("ACTS = {'door': door, **{f'drawer {i}': drawer for i in range(3)}}\n", encoding="utf-8"); ask = lambda name: board.nameless({"setups": {}, "shots": [{"effects": [{"effect": name}]}]}, Path(own) / "boards" / "b.json")
+        ok("what a place draws by itself has a name too", not ask("door") and not ask("drawer 2") and ask("doors") and ask("lamp 2"), (ask("door"), ask("drawer 2"), ask("doors"), ask("lamp 2")))
+    with tempfile.TemporaryDirectory() as own:
+        home = Path(own); (home / "boards").mkdir(); files = [home / "boards" / n for n in ("1-ball.json", "2-later.json", "2-other.json", "10-end.json")]; [f.write_text("{}", encoding="utf-8") for f in files]; every = sorted(files)
+        ok("check FILM: every scene, and the film as a whole", board.chosen([own]) == (every, [own]), board.chosen([own]))
+        ok("check FILM 1, check FILM 10-end 1: only these", board.chosen([own, "1"]) == ([files[0]], []) and board.chosen([own, "10-end", "1"]) == ([files[3], files[0]], []) and board.chosen([str(files[1])]) == ([str(files[1])], []), board.chosen([own, "1"]))
+        for name, how in (("2", "more than one scene"), ("7-nobody", "no scene")):
+            try: said = str(board.chosen([own, name]))
+            except board.Wrong as e: said = str(e)
+            ok(f"refused: check FILM {name}, with the names there are", how in said and "1-ball" in said, said)
+    b = copy.deepcopy(clean); b["people"] = 0; ok("a scene without people is no empty field", "'people' is empty" not in words(b, folder)); b.pop("people"); ok("found: nobody has said how many people", "'people' is empty" in words(b, folder))
     b = copy.deepcopy(clean); S(b, 3).update(camera={"kind": "follow", "first": 480, "stop": 560, "to": [1, 2, 3]}); ok("found: \"to\" inside the camera", "beside it" in words(b, folder), words(b, folder))
     S(b, 3).update(camera={"kind": "follow", "first": 480, "stop": 560}); ok("found: a camera that follows nobody", "whom does the camera follow" in words(b, folder))
     r = {"who": "ann", "take": "a", "stands": [1, 2], "leaves": 200, "then": [[90, "c"], [40, "b"]]}; ok("takes that follow each other in one shot", [(q["take"], q.get("from"), q.get("enters"), q.get("leaves")) for q in board.rows_of({"people": [r]}, {}, "people", "who")] == [("a", None, None, 40), ("b", 40, 40, 90), ("c", 90, 90, 200)], board.rows_of({"people": [r]}, {}, "people", "who"))

@@ -44,7 +44,7 @@ import skia as sk
 from . import rubber
 from .drawing import KIT, Canvas, Clip, Drawing, Op, Wrong, extent, filled, files_of, open_code, outlines
 from .drawing import play as lay
-from .face import numbers
+from .face import CHANGES, numbers
 
 HOME = [Path(".")]                                             # the film that is at work: here lie people/ and cast/
 PART = dict(armL="armL", armR="armR", head="face")             # everything else belongs to the body
@@ -146,7 +146,7 @@ class Somebody:
         self.asks = {n: inspect.signature(getattr(self.m, n)).parameters for n in ("parts", "neck", "head") if hasattr(self.m, n)}
         if self.state and not any(p.kind == p.VAR_KEYWORD for q in self.asks.values() for p in q.values()):
             knows = {k for q in self.asks.values() for k in q} - FACE_WORDS
-            if odd := sorted(set(self.state) - knows):
+            if odd := sorted(set(self.state) - knows - {*CHANGES, "listen"}):      # look, lids, mouth: the face plays them, wherever they stand
                 raise Wrong(f"{who}: people/{self.name}.py knows no word {', '.join(map(repr, odd))} for \"state\". It knows: {', '.join(sorted(knows)) or 'none'}")
 
     def words(self, *names):
