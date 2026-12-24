@@ -111,7 +111,7 @@ class Material:
                 people = row.get("people") or u.get("people") or []
                 now = lambda f_: {**posture, **{c["who"]: c["to"] for c in changes if c["at"] <= f_}}
                 out.append(dict(shot=name, scene=f.stem, first=at, n=n, setup=s.get("setup"), place=row.get("place") or u.get("place"), reason=s.get("reason", ""), because=s.get("because", ""),
-                                what=u.get("what", ""), sentence=b.get("sentence", ""), kind=b.get("kind", ""), angle=u.get("angle"), alive=s.get("alive", ()), row=row, people=[p["who"] for p in people if "who" in p],
+                                what=u.get("what", ""), sentence=b.get("sentence", ""), kind=b.get("kind", ""), angle=u.get("angle"), alive=[[a[0] - first, *a[1:]] if isinstance(a, (list, tuple)) and a else a for a in s.get("alive", ())], row=row, people=list(dict.fromkeys(p["who"] for p in people if "who" in p)),
                                 takes={p["who"]: p["take"] for p in people if p.get("take")}, all_takes=[(p["who"], p["take"]) for p in people if p.get("take") and "who" in p], says=[{"who": q["who"], "says": q["text"], "at": q["first"] - first, "for": q["stop"] - q["first"]}
                                 for q in b.get("lines", ()) if first <= q["first"] < s["stop"]], begins=now(first + 2), ends=now(s["stop"] - 1)))
                 at += n
@@ -119,7 +119,7 @@ class Material:
         for name, row in rows.items():                         # a table that was written by hand
             if name not in seen:
                 out.append(dict(shot=name, scene=str(row.get("scene", "film")), first=at, n=int(row["frames"]), setup=None, place=row.get("place"), reason="", because=row.get("note", ""), what="", sentence="",
-                                kind="", angle=None, alive=(), row=row, people=[p["who"] for p in row.get("people", ())], takes={p["who"]: p["take"] for p in row.get("people", ()) if p.get("take")},
+                                kind="", angle=None, alive=(), row=row, people=list(dict.fromkeys(p["who"] for p in row.get("people", ()))), takes={p["who"]: p["take"] for p in row.get("people", ()) if p.get("take")},
                                 all_takes=[(p["who"], p["take"]) for p in row.get("people", ()) if p.get("take")],
                                 says=[{"who": q["who"], "says": q["says"], "at": q.get("at", 0), "for": 0} for q in row.get("says", ())], begins={}, ends={}))
                 at += int(row["frames"])
@@ -164,6 +164,12 @@ class Material:
         write(self.out / "prints.json", prints)
         self._files = rows, float(fps)
         return self._files
+
+    def small(self):
+        """Of a foreign film: every picture as a row of 576 grey points (32 x 18), for measuring where something changes."""
+        import numpy as np
+        self._foreign()
+        return np.load(self.out / "movie.npy")
 
     # ---------------------------------------------------------------- fingerprints
     def _content(self, f):

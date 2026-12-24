@@ -13,7 +13,7 @@ MOST = 14                                                      # so many shots b
 def tells(m, s, scene=None, i=None):
     """What happens in a shot, as the audience will get it: who is there, what happens, what is said."""
     who = ", ".join(w.capitalize() for w in dict.fromkeys(s["people"])) or "nobody"
-    E = [(e[0] - s["alive0"], str(e[1])) for e in s["alive"]] if s["alive"] else []
+    E = [(e[0], str(e[1])) for e in s["alive"]]
     E += [(q["at"] + .5, f"{q['who'].capitalize()} says \"{q['says']}\"") for q in s["says"]]
     if scene is not None:
         a, z = scene.shots[i]["first"], scene.shots[i]["stop"]
@@ -36,7 +36,7 @@ def cards(m, pieces, d):
         c = c if c is not None and c.ok else None
         mine = [s for s in S if s["scene"] == f]
         for i, s in enumerate(mine):
-            T[s["shot"]] = tells(m, {**s, "alive0": c.shots[i]["first"] if c else 0}, c, i)
+            T[s["shot"]] = tells(m, s, c, i)
     names, want = [s["shot"] for s in S], {p.key: p for p in pieces}
     for k, s in enumerate(S):
         if s["scene"] not in want or not T[s["shot"]][1] or not k:

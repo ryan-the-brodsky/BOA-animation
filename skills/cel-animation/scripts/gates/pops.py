@@ -16,7 +16,7 @@ def places(M, s):
     """The pictures of a shot before which something may jump: where the table lets somebody come, go or change, and where most changes."""
     n = s["n"]
     if not M.made:
-        small = np.array((read(M.out / "movie.json") or {}).get("small", ()), float)
+        small = M.small().astype(float)
         if not len(small) or n < 3:
             return []
         d = np.abs(np.diff(small[s["first"]:s["first"] + n], axis=0))
