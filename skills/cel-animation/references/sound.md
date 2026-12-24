@@ -16,7 +16,7 @@ Typed twice, the numbers drift apart. After one late change of a shot, a hit was
 ## Order of work
 
 1. Voices, untouched. They set the time.
-2. Room tone for every place, so that there is never digital silence.
+2. Room tone for every place, from the first mix on.
 3. Events: doors, steps, cups, cloth, paper.
 4. Music last, or first if the scene is cut to it.
 
@@ -32,45 +32,29 @@ Made by a program or taken from free recordings the client may use. No paid serv
 - A heavy landing needs part of its energy in the middle range (200 to 2,000 Hz). A hit at 46 Hz is silent on a phone.
 - Left and right follow the picture, but gently: at the edge of the picture two thirds of the way out.
 - Quiet is allowed. If nothing happens, only the room sounds.
-- **What belongs to a real clip hangs on its moments, not on numbers.** Beside the clip lies what happens in it, `clips/jump-2.json`: `{"moments": {"touch": 44, "knocks": [61, 70]}}`, or one `clips.json` for the whole folder, `{"jump-2": {"moments": …}}`. In the storyboard `"at": "touch of jump-2"`, or `"touch of jump-2 + 2"`, two pictures later. The hits of the music know it too. Then everything comes along when the clip begins elsewhere, is cut anew or stands picture by picture. In one film two clips were exchanged, their noises stayed where the old ones had been, and no check said a word.
-- A loudness that nobody measured is a guess. `scripts/night/soundkit.py film FILM` takes every noise out of the finished mix, holds it against all the others, and names those that nobody hears, with what covers them. In one film 113 of 397 lay under the music, a voice or another noise, among them the five taps a joke hung on. A rustle under a word may stay covered. What the story needs gets louder, or some pictures away from what covers it. A blow is judged by its first .12 s, so a very short dry click may be named although one hears it: look at its first thousandths of a second before you make it louder.
+- What belongs to a real clip hangs on its moments: `"at": "touch of jump-2"`. Which noises are drowned by others is measured. Both: `references/more-sound.md`.
 - Names lie. Draw the loudness of every noise once before you use it. A sound called "folder" was two hands clapping, and it went through every version of a film because nobody could hear.
 
 ## Rooms
 
-One low tone for each place: a hum, a clock and distant plates, a crowd behind a wall, a city through glass. At least 18 dB under the voices. Nobody should notice it, only miss it when it is gone.
+One low tone for each place: a hum, a clock and distant plates, a crowd behind a wall, a city through glass. Its loudest half second lies 12 to 16 dB under the voices (-33 to -36 dB beside voices of -20 to -22), outdoors and near a fire 6 to 10 dB higher. A film whose pauses lay 20 to 25 dB under the voices was heard as "dead silence" and "booth dialogue". **Never put echo on a voice instead:** a client called that "canned, like in an empty hall".
+
+The film machine takes the tone from the name of the painting (`old_kitchen_wide`: kitchen; painted at night, a street sounds like the night). `"rooms"` in `about.json` says it better, `"none"` switches it off, a recording goes first: `sounds/kitchen.wav`, or `sounds/room car.wav` for a name that is also a noise.
+
+## Distance
+
+A voice comes from where its speaker stands. A head smaller than a sixth of the picture's height is a step back. For every halving: 2.2 dB softer, the treble cut lower (at 16000 Hz times 2^-.55), a little more of the room, no echo of its own; at most 1.7 halvings. The machine does it from the size of the head where most of the line is heard. `"near": true` in the row of the line switches it off, for a thought or a telephone.
+
+## Blows
+
+A blow that matters lies 6 to 8 dB over the voices in its loudest half second, with weight below 120 Hz and debris above. If the limiter already holds it down, lower what lies in the third of a second before it, not the ceiling. The machine does this for `hit`, `explosion`, `fall` heavy and `break` window, not with the words soft or far, and for every sound with `"hit": true`. `"hit": false` or `"loud": 0.5` makes it smaller.
 
 ## Music
 
 - Decide for each piece why it comes in and how it leaves. Best on an action, or on the first quiet after an important line.
 - A new shot between two old ones must not cut a phrase in half. Hold and loop a bar, fade under, or write a short bridge.
 - The biggest joke or shock stops the music.
-
-## A cartoon has an orchestra
-
-Theatre cartoons had one tune, and the orchestra acted it: a tuba for the poor, a run for the hurry, a dead stop for the joke.
-
-**To time the picture** the kit has twelve moods (`fanfare stroll shabby scribble shock gallop puzzle clockwork grand thoughtful startup iris`, explained by `scripts/night/soundkit.py list`). They play ONE tune in twelve ways and are asked for in the storyboard like all music:
-
-```
-{"music": "clockwork", "from": 570, "to": 1000, "hits": [[618, "pass"], [642, "pass"], [690, "stop"], [988, "flag"]]}
-```
-
-- The film's own tune: eight bars and a middle part in `FILM/sounds/theme.json`. How it is written: `theme_of` in `scripts/night/cartoon.py`. Without the file the kit's own is played.
-- Between beginning, hits and end lie whole beats. The last blow lies ON the end, and only the hall rings on; `"leave": "stop"` makes it dry.
-- Time movements to beats: `soundkit.py score OUT.png MOOD SECONDS HITS FILM` draws a piece with its beats and says what happens on which picture.
-
-**For the film itself, let somebody play.** The moods are computed waves, and one hears that. The first client who listened to four of them wrote: you can do better. The timing stayed, the sound did not:
-
-1. One tune that one can hum, with a hook of four notes: the words that everybody shall remember. It closes every piece. It stands on its head when something is wrong. Where the joke needs a hole, its last note is missing.
-2. A cue is a small function in `FILM/sounds/cues/`: the beats are pinned to the pictures of its row, then every player gets notes. An example stands at the top of `scripts/night/players.py`.
-3. `players.py fit FILM` lets sampled players play every cue that a storyboard names, for its length and its hits. It needs fluidsynth and a sound font (MuseScore brings one along). When the storyboard moves, call it again.
-4. Read what it prints. The leading player stands 5 to 10 dB over those who accompany, and only one leads at a time. Two notes that rub are meant, or a slip of the pen.
-5. Better players take the same place. `players.py midi` hands the notes on; what comes back lies as `FILM/sounds/music/NAME.wav`. A music service gets the file of your cue, not only a description: a description gives you a nice piece, but not your tune. Compare the melody note by note before you use it.
-
-What makes it music: a tune breathes, and what answers it plays in the gaps. Low notes lie far apart, high ones close together. A second voice moves while the tune holds its note. Not everybody plays all the time: each thing that arrives in the picture brings one instrument along. Under a voice the brass is silent and a slow tune goes on softly (`s.under = -7` in the score); of a quick one only bass, chords and brushes are left.
-
-A line through a megaphone, a telephone, a radio, a wall: `scripts/night/megaphone.py IN.wav OUT.wav --how telephone`. The line then takes the new file. When the listener knows the voice, let them choose between light, strong and bare, on the picture: our first megaphone took the chest away, and the client heard a computer.
+- A cartoon has an orchestra that plays one tune in many ways, and it can be played by real instruments: `references/more-sound.md`.
 
 ## When the picture gets longer (new shots between old ones)
 
@@ -80,24 +64,25 @@ A line through a megaphone, a telephone, a radio, a wall: `scripts/night/megapho
 4. **When a picture was replaced, take its old sound out.** An electric buzz under a kitchen door is worse than nothing.
 5. Shift captions and chapters by the same table.
 
-## After the mix
-
-- **Soft words.** "The voices stand 11 dB over the rest" is true of a whole line. People speak softly at its end, and there the music covers them: in one film 56 of 382 words stood less than 6 dB over the rest, 11 lay under it. `scripts/night/aftermix.py words FILM MIX.wav NEW.wav` takes the rest down under these words only, by 3 to 10 dB, lets it come back slowly, and gives a blow right after a word its full strength. A person listens to the places it names.
-- **One scene again.** `aftermix.py scene FILM MIX.wav FIRST STOP NEW.wav` mixes only these pictures of the film and sets them into the finished mix; everything else stays the same, sample for sample. First `board.py film FILM`, and afterwards `words` once more, out of this new mix.
-- **Has anything changed since the mix?** Keep a copy of `film.json` beside every mix. `aftermix.py changed FILM COPY.json` names every noise, tune, line, length and room that is different now, and every recording that was saved later.
-- **Does the blow still fall on its drawing?** The row of a noise can be the same while the movement under it was drawn again. `aftermix.py drawings FILM` lays every noise beside the drawing of the chart it falls on, and names steps and blows for which nobody has one.
+A finished mix can be put right without mixing everything again, word by word and scene by scene: `references/more-sound.md`.
 
 ## Checks, in about a minute
 
 | Check | Passing |
 |---|---|
+| Every recording, word, shot, piece of music, and the finished file | `line.py gate FILM station=sound`: too soft, cut off, whispered, echo, too fast, the wrong person, a word that is missing. For the words it needs a program that writes down speech (whisper), found by itself or named in `about.json`, `"listener"` |
 | Length | exact to the sample. At 24 frames a second and 48 kHz one frame is 2,000 samples |
 | Every line of dialogue against the original by correlation | shifted by exactly what the table says, level within 0.3 dB |
 | Attack at each hit | within one frame. First try the test on wrong positions: our first version accepted 42 per cent of them |
+| Pauses, blows, distance, movements without a sound | `night.py hear FILM`: every LOOK has an answer |
 | New sounds under words | 10 dB or more below the voice |
 | Joins | no click, no step in the room tone |
 | Silence | no digital silence longer than 0.3 s |
-| Loudness | like the film. The film machine mixes to -20 LUFS, peaks under -2 dB; for the web alone `"loudness": -16` in `about.json` |
+| Loudness | the film machine puts the voices at -20 LUFS (everything, if nobody speaks), peaks under -2 dB. The whole file measures lower when it has long pauses: that is right. For the web alone `"loudness": -16` in `about.json` |
+
+## What one sees and does not hear
+
+Steps, cloth when an arm goes up, a chair, hands on a table, a ball caught, a door. `night.py hear` lists every large movement of people from takes, and of things, that has no sound within two pictures, the largest first. Not every one needs a noise: write `"meant": {"unheard": "why"}` into the shot.
 
 ## For a client who will listen first
 

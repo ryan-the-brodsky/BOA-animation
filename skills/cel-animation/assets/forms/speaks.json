@@ -1,0 +1,29 @@
+{
+ "id": "speaks",
+ "title": "Who speaks?",
+ "ear": true,
+ "station": "sound",
+ "back": "sound",
+ "per": "line",
+ "class": "j",
+ "from": "normal",
+ "own films only": true,
+ "many": 6,
+ "finds": "a voice of another age or sex than the person has",
+ "about": "Each file is one sentence of a drawn film, spoken by one person, without the picture and without music. You do not know who it is.",
+ "ask": [
+  {
+   "id": "who",
+   "ask": "Who speaks here?",
+   "choices": true,
+   "wrong": 2
+  }
+ ],
+ "measured": {
+  "found": "10 of 12",
+  "wolf": "1 of 18",
+  "model": "gemini-4-hydrogen-high",
+  "on": "2026-12-24",
+  "real film": "the client's complaint of its kind was named both times it was asked, 1 of 17 other lines as well"
+ }
+}

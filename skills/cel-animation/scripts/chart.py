@@ -14,7 +14,7 @@
 test and make need poses in the chart and FILM/cast/WHO.json. The fields are explained in systems/4-movement.md."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import sys, right_python; right_python.go(must=sys.argv[1:2] not in (["new"], ["kinds"], []))
-import csv, gzip, json, math, os, subprocess, sys, threading, time
+import csv, gzip, hashlib, json, math, os, subprocess, sys, threading, time
 from pathlib import Path
 
 import scoop as scoop_
@@ -148,7 +148,7 @@ def check(c, made=None):
             return [str(e)]
         if made and "still" in made and any(0 <= q["drawings"][-1]["at"] - made["still"][0] <= 16 for q in parts[:-1]):
             made = {k: v for k, v in made.items() if k not in ("still", "after")}      # the pause after it is meant
-        only = {k: v for k, v in (made or {}).items() if k not in ("still", "after", "largest", "trunk", "card", "hang", "hop", "sunk")} or None      # these are measured once, over the whole
+        only = {k: v for k, v in (made or {}).items() if k not in ("still", "after", "largest", "trunk", "card", "hang", "hop", "sunk", "pierced")} or None      # these are measured once, over the whole
         return list(dict.fromkeys(b if b.startswith(("'because'", "'leaves'", "no field", "\"seen\"")) else f"{q['kind']}: {b}" for i, q in enumerate(parts) for b in check(q, only if i else made)))
     bad = []
     say = bad.append
@@ -182,6 +182,11 @@ def check(c, made=None):
         if deep and not str((c.get("without") or {}).get("sunk", "")).strip():
             t, _, share = max(deep, key=lambda q: q[2])
             say(f"the {side} hand is inside the body on {len(deep)} drawings, on picture {t} {share * 100:.0f} percent of it. Bring it further out: \"off\": [side, forward, up] in metres")
+        deep = [q for q in (made or {}).get("pierced", ()) if q[1] == side]
+        if deep and not str((c.get("without") or {}).get("sunk", "")).strip():
+            t, _, far = max(deep, key=lambda q: q[2])
+            say(f"the {side} forearm goes through the body on {len(deep)} drawings ({', '.join(str(q[0]) for q in deep[:8])}{' ...' if len(deep) > 8 else ''}), on picture {t} {far * 100:.0f} cm beside the edge: the elbow is behind the back and the hand in front. "
+                "Take \"back\" out of \"elbow\" (\"down\" or \"out\") in the poses before and after it, bring the hand nearer to its own side, or turn the trunk along with it (\"twist\")")
         scoop = (made or {}).get("scoop", {}).get(side, 0)
         if scoop > scoop_.SCOOP["pictures"] and not str((c.get("without") or {}).get("scoop", "")).strip():
             say(f"the {side} arm, {scoop} pictures long: {scoop_.OUT}. Is it meant (coins are counted into it)? \"without\": {{\"scoop\": \"...\"}}")
@@ -280,24 +285,24 @@ def check(c, made=None):
         say(f"picture {a} to {b}: both feet go {far:.2f} m over the floor together. That is a hop. Who sits down or gets up keeps the feet where they are, and the hips go back or forward: give {way}")
     if kind in HEIGHT or any(x.get("part") == "body" for x in c.get("contacts", ())):
         hit = [r["at"] for r in rows if r["is"] == "contact"]
-        if not hit and "contact" not in without:
+        if not hit and not meant("contact"):
             say(f"a {kind} needs a drawing that is \"contact\"")
-        if hit and not any(r["is"] in ("over", "extreme") and 1 <= r["at"] - hit[0] <= 8 for r in rows) and "over" not in without:
+        if hit and not any(r["is"] in ("over", "extreme") and 1 <= r["at"] - hit[0] <= 8 for r in rows) and not meant("over"):
             say(f"after the contact at {hit[0]} nothing gives way. Add \"over\" 2 to 6 pictures later: knees, elbows, back or the ground must take the weight")
     last = rows[-1]
     if last["is"] != "rest":
         say("the last drawing must be \"rest\"")
-    elif last.get("hold", 0) < lim["hold"] and "rest" not in without and kind not in EVEN:
+    elif last.get("hold", 0) < lim["hold"] and not meant("rest") and kind not in EVEN:
         say("\"rest\" needs \"hold\" of at least 12 pictures, or the eye cannot read where the movement ended")
     body = [v for k, v in (c.get("stops") or {}).items() if k not in ("hair", "cloth")]
     if body and last["at"] < arrival(rows) + max(body):
         say(f"\"rest\" at {last['at']} comes before the last part stops: arrival {arrival(rows)} + {max(body)}")
     if kind in known:
         lo, hi = int(known[kind]["pictures_min"]), int(known[kind]["pictures_max"])
-        if not lo <= last["at"] - at[0] <= hi and "length" not in without and kind not in EVEN:
+        if not lo <= last["at"] - at[0] <= hi and not meant("length") and kind not in EVEN:
             say(f"{last['at'] - at[0]} pictures from start to rest. A {kind} takes {lo} to {hi} (movement-table.csv). If this is meant, say why: \"without\": {{\"length\": \"...\"}}")
         slow = [(r["at"], q["at"]) for r, q in zip(rows, rows[1:]) if q["at"] - r["at"] > 2 and not r.get("hold")]
-        if slow and "drawings" not in without:
+        if slow and not meant("drawings"):
             say(f"no new drawing for more than 2 pictures inside the movement: {', '.join(f'{p} to {q}' for p, q in slow[:4])}. If it is a rest on purpose, give the drawing a \"hold\"")
     points = [(r["at"], r.get("points") or (made or {}).get(str(r["at"])), r) for r in rows]
     points = [q for q in points if q[1]]
@@ -501,6 +506,7 @@ def stage():
     import turn
     turn.take()
     import stage as G, clothes, body, move
+    G.SOLID = True                                             # the larger head of a cast file ("film_head") belongs to the body that is drawn
     if not hasattr(G.Scene, "first_body"):                     # every body learns first how its own hand rests and how thick its cloth is: then grey test, walk and ink have the same hands
         import wardrobe
         G.Scene.first_body = G.Scene.body
@@ -555,13 +561,63 @@ def walked(c, home):
     return out
 
 
-def make(file, quick=False, bones=False):
-    """quick: the line test. bones: no strip and no clip, and nobody is painted whom the film paints by itself."""
+NOTES = {"sunk": "hand is inside the body", "covered": "sinks into the clothes", "apart": "the person falls apart", "pierced": "forearm goes through the body", "short": "forearm points at us", "scoop": "scoops before the belly", "still": "dead stop: in the 16", "after": "arrives and is dead", "largest": "one jump:", "trunk": "the trunk stands still",
+         "card": "a paper figure that is pushed", "hang": "nobody stands", "jump": " jumps ", "slip": " but moves ", "thrown": "thrown down", "joint": "Nobody can do that"}      # what is measured on the drawn body, by words of its message
+
+
+def note_of(text):
+    return next((k for k, w in NOTES.items() if w in text), "chart")
+
+
+def stamp(file, seen=()):
+    """Fingerprint of a chart, the furniture it names and the movement it goes on from: what its drawings were made from. A new clock on the file, other blanks or another note change nothing."""
+    try:
+        c = json.loads(Path(file).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    room = Path(file).resolve().parent.parent / "stage" / f"{c.get('things')}.json" if isinstance(c, dict) and isinstance(c.get("things"), str) else None
+    before = [stamp(Path(file).with_name(f"{c[k]}.json"), (*seen, Path(file).stem)) for k in ("of", "begins") if isinstance(c, dict) and isinstance(c.get(k), str) and c[k] and c[k] not in (*seen, Path(file).stem)]
+    return hashlib.sha1(json.dumps([{k: v for k, v in c.items() if k != "note"} if isinstance(c, dict) else c, json.loads(room.read_text(encoding="utf-8")) if room and room.exists() else None, *before], sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
+
+
+def stale(home, name):
+    """Why the take NAME is not what its chart and the cast say now, in words, or nothing. A take from before there were fingerprints is judged by the clock of the files, with a minute to spare."""
+    f, t = Path(home) / "charts" / f"{name}.json", Path(home) / "takes" / f"{name}.json.gz"
+    take = json.loads(gzip.decompress(t.read_bytes()))
+    if take.get("rough"):
+        return "it is only the grey line test (chart.py test), the real drawings are not made"
+    if f.exists() and (take["chart"] != stamp(f) if "chart" in take else f.stat().st_mtime > t.stat().st_mtime + 60):
+        return "its chart has changed since it was drawn"
+    for w, p in take["people"].items():
+        q = Path(home) / "cast" / f"{w}.json"
+        if q.exists() and load(q) != p["look"]:
+            return f"cast/{w}.json has changed since it was drawn"
+    return ""
+
+
+def measured(file):
+    """What chart.py make says about the movement, without drawing it: {"said": {who: [messages]}, "poses": {who: {picture: joints in metres}}}. A few seconds. A bend has no body of its own."""
+    return {"said": {}, "poses": {}} if load(file).get("kind") == "bend" else make(file, quick=True, only=True)
+
+
+def _joints_3d(p):
+    """One posed body as natural.py reads it."""
+    G, r = sys.modules["stage"], lambda v: [round(float(x), 4) for x in v]
+    hand = lambda x: {"palm": r(p.G["wrist." + x] @ p.b.arm[x]["n"]), "fingers": r(p.G["wrist." + x] @ p.b.arm[x]["g"])}
+    how = lambda x: (getattr(p, "s", None) or {}).get("hand." + x, {})
+    return {"joints in the room": {j: r(p.P[b]) for j, b in G.JOINTS.items() if b in p.P}, "look": r(-p.G["head"][:3, 1]),
+            "hands in the room": {s + " hand": {**hand(x), "shape": "hold" if how(x).get("hold") else how(x).get("shape", "relaxed")} for s, x in (("left", "L"), ("right", "R"))}}
+
+
+def make(file, quick=False, bones=False, only=False):
+    """quick: the line test. bones: no strip and no clip, and nobody is painted whom the film paints by itself. only: measure the bodies and draw nothing."""
     import numpy as np
     c, file = load(file), Path(file).resolve()
     home, name = file.parent.parent, file.stem
     all_, ways = [c] + list(c.get("and", ())), walked(c, home)
     bad = [b for q in all_ for b in check(q)]
+    if bad and only:
+        raise Wrong("; ".join(bad))
     if bad:
         print(f"LOOK {file.name}: not drawn yet")
         for b in bad:
@@ -684,6 +740,14 @@ def make(file, quick=False, bones=False):
     sc = G.Scene(dict(room, people=first, things=[]), cast)
     sc.build(first)
     sc.look()
+    times = lambda q: sorted({r["at"] for r in q["drawings"]} | set(tail))
+    out["points"] = {w: {str(t): _points(got[n][t], here, o, size[n]) for t in every} for n, w in zip(names, who)}
+    said = {q["who"]: check(q, {**out["points"][q["who"]], "air": about, **_alive([got[n][t] for t in times(q)], times(q), tail, size[n], here, np, eye)}) for n, q in zip(names, all_)}
+    keys = {q["who"]: [r["at"] for r in q["drawings"] if r["is"] in KEYS] for q in all_}
+    out["notes"] = {"said": said, "never": never, "poses": {w: {str(t): _joints_3d(got[n][t]) for t in keys[w]} for n, w in zip(names, who)}}
+    out["chart"] = stamp(file)
+    if only:
+        return out["notes"]
     wear, inked = {}, [(n, w) for n, w in zip(names, who) if w in own or not quick]
     if inked:                                                  # the real drawing: cloth and hair with their own weight. Or the bones for a file of the film: that is quick, also in a line test
         import dressed
@@ -702,6 +766,8 @@ def make(file, quick=False, bones=False):
                 q["head"], q["floor"] = scale23, [[round(float(z), 1) for z in here(np.array(x) * [1, 1, 0])[:2]] for x, on in down if on]
                 out["people"][w]["rows"].append(t)
                 out["people"][w]["drawings"].append(by.places(q, looks[w]) if w in own else q)
+        for w, q, c_ in zip(who, out["people"].values(), all_):
+            said[w] += covered(q["rows"], q["drawings"], c_)
         import freehand
         for w, q in out["people"].items():                     # no piece of shade comes for a moment and goes again
             if w not in own and not quick and looks[w].get("drawn", 1) and len(every) > 2:
@@ -720,7 +786,6 @@ def make(file, quick=False, bones=False):
             out["people"][w]["drawings"].append(q)
         G.turn.next_please()
     out["things"] = [_thing(G, q, cam, eye, got[names[0]][union[0]].P["root"], sc.light, np) for q in things if "colour" in q]
-    out["points"] = {w: {str(t): _points(got[n][t], here, o, size[n]) for t in every} for n, w in zip(names, who)}
     out["lands"] = {w: _landings(people[n], union[-1], np) for n, w, q in zip(names, who, all_) if "walk" in q or "run" in q}
     out["touch"] = {w: {str(t): _touch(got[n][t], here, o, scale23, eye, np) for t in every} for n, w in zip(names, who) if hasattr(got[n][every[0]], "touch")}
     out["posture"] = {w: {str(t): _posture(got[n][t], np) for t in every} for n, w in zip(names, who)}
@@ -740,7 +805,7 @@ def make(file, quick=False, bones=False):
             clip(out, folder / f"{name}.mp4")
     gone = {w: (np.subtract(out["points"][w][str(union[-1])]["hips"], out["points"][w][str(union[0])]["hips"]) * size[n] / scale23 * .23)[0] for n, w in zip(names, who)}
     far = "".join(f". {w} goes {abs(x):.1f} m to the {'right' if x > 0 else 'left'}: {abs(x) * 1000:.0f} points in a place with HEAD 230" for w, x in gone.items() if abs(x) > .4)
-    bad = never + [b for n, q in zip(names, all_) for b in check(q, {**out["points"][q["who"]], "air": about, **_alive([got[n][t] for t in sorted({r["at"] for r in q["drawings"]} | set(tail))], sorted({r["at"] for r in q["drawings"]} | set(tail)), tail, size[n], here, np, eye)})]
+    bad = never + [b for q in all_ for b in said[q["who"]]]
     for w, q in zip(who, all_):                                # the stage knows only the smaller head of the body: does an arm run through the drawn one?
         if w in own and not str((q.get("without") or {}).get("head", "")).strip():
             from toon import one_piece
@@ -1175,10 +1240,11 @@ def _sunk(p, np):
     from body import PARTS
     from pose import closest
     b, V, out = p.b, p.mesh(), []
-    if "_trunk" not in b.__dict__:
+    if "_lower" not in b.__dict__:                             # (the last of the three: a body kept from an older version may have the others)
         solid = [PARTS.index(k) for k in ("torso", "hips", "head", "neck", "thigh.L", "thigh.R", "shin.L", "shin.R")]
         b._trunk = b.faces[np.isin(b.face_part, solid)]
         b._hands = [(k, np.unique(b.faces[np.isin(b.face_part, [PARTS.index(q + e) for q in ("hand", "thumb", "index", "middle", "ring", "little")])])[::3]) for k, e in (("left", ".L"), ("right", ".R"))]
+        b._lower = [(k, np.unique(b.faces[b.face_part == PARTS.index("forearm" + e)])[::4]) for k, e in (("left", ".L"), ("right", ".R"))]
     C = V[b._trunk]
     mid, n = C.mean(1), np.cross(C[:, 2] - C[:, 0], C[:, 3] - C[:, 1])
     n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-12
@@ -1191,6 +1257,56 @@ def _sunk(p, np):
         share = float((deep > 0).mean())
         if share > limits_()["sunk"]:
             out.append((side, share))
+    return out
+
+
+def _pierced(p, np):
+    """Forearms that go through the trunk: (side, how many centimetres beside the edge of the body they come through). The elbow stands behind the back and the hand before the belly, and the line between them passes the middle of the body
+    where the body is. In the drawing a hand without an arm comes out of the chest."""
+    P, V, out = p.P, p.mesh(), []
+    trunk = V[np.unique(p.b._trunk)]
+    side = np.array(P["upperarm01.L"], float) - P["upperarm01.R"]
+    side /= np.linalg.norm(side) + 1e-9
+    spine = [np.array(P[k], float) for k in ("spine05", "spine04", "spine03", "spine02", "spine01") if k in P]
+    up = spine[-1] - spine[0]
+    up /= np.linalg.norm(up) + 1e-9
+    front = np.cross(up, side)
+    front = front * (1 if front @ (trunk.mean(0) - spine[len(spine) // 2]) > 0 else -1)      # a spine runs behind the middle of the trunk
+    for x, which in ((".L", "left"), (".R", "right")):
+        E, W = np.array(P["lowerarm01" + x], float), np.array(P["wrist" + x], float)
+        S = min(spine, key=lambda q: abs((q - (E + W) / 2) @ up)) + .03 * front
+        e, w = (E - S) @ front, (W - S) @ front
+        if e > -.01 or w < .03:
+            continue
+        C = E + (W - E) * (e / (e - w))
+        here = trunk[np.abs((trunk - C) @ up) < .03]
+        if len(here) < 6:
+            continue
+        c = (C - S) @ side
+        lo, hi = np.percentile((here - S) @ side, (4, 96))
+        inside = float(min(c - lo, hi - c))
+        if inside > limits_()["pierced"]:
+            out.append((which, inside))
+    return out
+
+
+CLOTH = ("top", "low", "coat", "skirt", "apron", "collar", "belt", "head", "neck", "cap")
+
+
+def covered(rows, drawings, c):
+    """Hands that are held in front of the body, and the clothes swallow them: the 3D hand is free of the skin, but not of the pullover that hangs before the belly. Known only once it is drawn."""
+    names = {"arm": "hand", "sleeve": "sleeve", "shoe": "shoe", "leg": "leg", "low": "trouser leg", "sock": "foot"}
+    lone = {t: d["apart"] for t, d in zip(rows, drawings) if d.get("apart")}
+    out = [f"the person falls apart on {len(lone)} drawings ({', '.join(map(str, list(lone)[:8]))}{' ...' if len(lone) > 8 else ''}): " + ", ".join(sorted({({"L": "left ", "R": "right "}.get(n[-1], "") + next((v for k, v in names.items() if n.startswith(k)), n)) for q in lone.values() for n in q}))
+           + " with nothing between it and the body. Look at it large; no chart can cure that, so say it to the conductor"] if lone else []
+    if str((c.get("without") or {}).get("sunk", "")).strip():
+        return out
+    for side in ("left", "right"):
+        bad = [(t, *d["hands"][side]) for t, d in zip(rows, drawings) if side in d.get("hands", {}) and d["hands"][side][0] < limits_()["covered"] and d["hands"][side][1].startswith(CLOTH) and d["hands"][side][4]]
+        if bad:
+            t, share, by, back, *_ = min(bad, key=lambda q: q[1])
+            out.append(f"the {side} hand is held in front of the body, but it sinks into the clothes ({by}) on {len(bad)} drawings ({', '.join(str(q[0]) for q in bad[:8])}{' ...' if len(bad) > 8 else ''}), on picture {t} one sees {share * 100:.0f} percent of it. "
+                       f"Bring its goal {max(q[3] for q in bad) * 100 + 5:.0f} cm nearer to us (the third number of a spot, or \"off\"), in the poses before and after it. A hand in a pocket? \"without\": {{\"sunk\": \"...\"}}")
     return out
 
 
@@ -1248,7 +1364,7 @@ def _alive(people, at, late, head, here, np, eye):
         if far > .2 and np.abs(way - way.mean(0)).max() < lim:
             card.append((t, u, far))
     low = [(t, float(p.mesh()[:, 2].min())) for t, p in zip(at, people)]
-    out = dict(trunk=trunk, card=card, hang=[(t, z) for t, z in low if z > limits_()["hang"]], sunk=[(t, *q) for t, p in zip(at, people) for q in _sunk(p, np)], hop=_hop(people, at, np),
+    out = dict(trunk=trunk, card=card, hang=[(t, z) for t, z in low if z > limits_()["hang"]], sunk=[(t, *q) for t, p in zip(at, people) for q in _sunk(p, np)], pierced=[(t, *q) for t, p in zip(at, people) for q in _pierced(p, np)], hop=_hop(people, at, np),
                short=[(t, *q) for t, p in zip(at, people) for q in _short(p, here, eye, np)], scoop=_scoop(at, people))
     if len(people) > 4:                                        # the same two numbers as in movement.py, from the joints and not from the picture
         go = np.array([np.linalg.norm(b - a, axis=1).mean() for a, b in zip(seen, seen[1:])])
@@ -1264,7 +1380,7 @@ def _alive(people, at, late, head, here, np, eye):
     return out
 
 
-MEASURES = ("sex", "age", "height", "kg", "muscle", "weight", "build", "origin", "drawn_from")
+MEASURES = ("sex", "age", "height", "kg", "muscle", "weight", "build", "origin", "heads", "film_head", "film_hand", "drawn_from")
 
 
 def _who(name, body):

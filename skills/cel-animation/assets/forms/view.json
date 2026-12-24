@@ -1,0 +1,15 @@
+{"id": "view", "title": "The place before and after a cut", "station": "shot", "per": "cut", "class": "g", "back": "shot", "needs": ["takes", "table"], "many": 12,
+ "finds": "another hour or something whole again after a cut, and a cut that shows nothing new",
+ "about": "Each file shows two pictures of a drawn film: 1 is the last picture before a cut, 2 the first picture after it. No time passes between them, only the camera stands elsewhere. Look at the place first (sky, light, windows, signs, furniture), then at what picture 2 shows that picture 1 did not.",
+ "ask": [
+  {"id": "place", "ask": "The place, where both pictures show the same part of it:", "answers": [
+   ["the two pictures show different parts of the place, or another place: nothing can be compared", 0],
+   ["everything that is in both is the same", 0],
+   ["it is another hour or another weather: the light or the sky has changed", 2, "the hour or the light jumps with the cut: before it another sky or another brightness than after it"],
+   ["a thing or a part of the place is broken, open or gone in one picture, and whole, closed or there in the other", 2, "a part of the place is broken, open or gone on one side of the cut and whole or there again on the other"]]},
+  {"id": "new", "ask": "What does picture 2 give us that picture 1 did not?", "answers": [
+   ["another place, or another part of the place", 0],
+   ["somebody or something that was not in picture 1", 0],
+   ["the same, but clearly nearer, clearly wider or from another side", 0],
+   ["nearly the same picture once more: people and things have almost the same size and stand almost where they stood", 2, "the cut shows nearly the same picture once more. Go clearly nearer or wider, look at somebody else, or do not cut"]]}],
+ "measured": {"found": "10 of 10", "wolf": "0 of 32", "model": "sonnet medium", "on": "2026-12-23", "judge": "7 of 11 claims stood on a real film"}}

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Proves faces.py on a small film of its own: that marks find their word, that a new face keeps nothing of the old one, that a board changes nowhere else, that a wrong row stops everything, and that lips beside the words are found. Four seconds, draws nothing.
+"""Proves expressions.py on a small film of its own: that marks find their word, that a new face keeps nothing of the old one, that a board changes nowhere else, that a wrong row stops everything, and that lips beside the words are found. Four seconds, draws nothing.
 
-    python3 scripts/selftest_faces.py"""
+    python3 scripts/selftest_expressions.py"""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()
 import contextlib, io, json, sys, tempfile, types, wave
@@ -137,4 +137,4 @@ with tempfile.TemporaryDirectory() as d:
     good, acting.mouths = acting.mouths, lambda text, parts, loud, n, words=None: {t: ("open", 1.) for t in range(0, n, 2)}
     f.run("lips"); acting.mouths = good; ok("lips that do not lie on the words are found", "no lips are shut" in f.told and "moves in the pause" in f.told and f.ends == 1, f.told)
 
-print("OK  faces.py" if not bad else f"FAULT  {len(bad)}: " + "; ".join(bad)); sys.exit(bool(bad))
+print("OK  expressions.py" if not bad else f"FAULT  {len(bad)}: " + "; ".join(bad)); sys.exit(bool(bad))

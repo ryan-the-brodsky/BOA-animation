@@ -8,7 +8,7 @@
       --wide 42 --rows 2                   letters in a row, rows in a caption
 
 FILM is the folder with film.json, or a film.json that lies somewhere else: the recordings are beside it, in sounds.
-The words come from "says", so correct a wrong word there. Their times come from the words.json beside the recordings (voice.py measures them). A line without measured words is spread
+The words come from "says", so correct a wrong word there. Their times come from the words.json beside the recordings (recordings.py measures them). A line without measured words is spread
 evenly over its recording, and one without a recording over the time its letters usually take.
 
 A caption breaks where the sentence breathes: behind a full stop, a comma, or in a pause. It begins with its first word, stays a moment after its last one, and is gone before the next.

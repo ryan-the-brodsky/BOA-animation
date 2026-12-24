@@ -12,7 +12,7 @@ You own the whole mix. You cannot hear it, so place by frame and check by measur
 4. [Music: joins at new shots, pieces that enter or leave.]
 5. Captions and chapters, moved by the same table.
 
-**Rules.** A hit has its loudest point on the frame of contact. A rustle, creak or step starts with the movement. New sounds stay 10 dB under words, rooms 18 dB. If a picture was replaced, take its old noise out. Quiet is allowed.
+**Rules.** A hit has its loudest point on the frame of contact. A rustle, creak or step starts with the movement. New sounds stay 10 dB under words, rooms 12 to 16 dB (outdoors 6 to 10), blows that matter lie 6 to 8 dB over them. If a picture was replaced, take its old noise out. Quiet is allowed.
 
 **Checks that must pass:** exact length in samples; each line of dialogue in its place by correlation and at its level; an attack within one frame of each hit (try the test on wrong places first); no click and no step at joins; no digital silence; loudness [value], peak under -1.5 dB.
 

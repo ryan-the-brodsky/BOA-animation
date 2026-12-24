@@ -1,6 +1,6 @@
 # 6 Acting and voice
 
-**Guarantees:** one sees who wants what, the listener hears, and lips and sounds fit. **Form:** the words of the face, `changes`, `lines` and `sounds` in the storyboard. **Program:** the film machine plays them; `filmcheck.py accents` finds the stressed picture of a line.
+**Guarantees:** one sees who wants what, the listener hears, and lips and sounds fit. **Form:** the words of the face, `changes`, `lines` and `sounds` in the storyboard. **Program:** the film machine plays them; `night.py hear` measures the sound; `filmcheck.py accents` finds the stressed picture of a line.
 
 ## Three questions for every scene
 
@@ -25,51 +25,53 @@ Order: eyes, two pictures later the head, then the chest, then the hand. A chang
 
 Hold the end. A reaction needs 24 pictures to be read, and a face that has just understood something needs no gesture.
 
-**Held is not frozen.** `lives` draws a held drawing anew on a body that breathes, thinks before a sentence, nods with the stress and answers what it hears. For whoever talks or listens and rests longer than half a second. Moods, cost, limits: `references/acting.md`, "Held people".
+**Held is not frozen.** `lives` draws a held drawing anew on a body that breathes, thinks before a sentence, nods with the stress and answers what it hears. `board.py film` sets it by itself. Moods, cost, limits: `references/acting.md`, "Held people".
 
 ![One thing changes: mouth, eyes, lids, brow](pictures/6-one-thing-changes.jpg)
 
 ## Faces
 
-`mouth`, `smile`, `lids`, `squint`, `brow`, `look`, `turn`, `nod`, `listen`: the values stand in `scripts/night/Night.md`, "A face". Mix them. Thick brows and a bent head look angry: add `"brow": "worried"` or lift the head. Both eyes look at the same thing, where the picture says it is. The program blinks every 3 to 6 seconds, and when eyes turn away. Turn a speaker at least a little to us: in a full profile the open mouth stays inside the outline. Many scenes: `scripts/faces.py` keeps all faces in one place (`references/voices.md`).
+`mouth`, `smile`, `lids`, `squint`, `brow`, `look`, `turn`, `nod`, `listen`: the values stand in `scripts/night/Night.md`, "A face". Thick brows and a bent head look angry: add `"brow": "worried"` or lift the head. Both eyes look at the same thing, where the picture says it is. The program blinks every 3 to 6 seconds, and when eyes turn away. Turn a speaker at least a little to us: in a full profile the open mouth stays inside the outline. All faces in one place: `scripts/expressions.py` (`references/voices.md`).
 
 ## Voices
 
 1. **Recording first, drawing after it.** Time belongs to the voices. Direct, choose and cut the lines (`references/voices.md`), plan with their lengths; a finished storyboard moves with `scripts/boardtime.py`.
-2. No recording yet? A line without a file gets a mumbling voice of about the right length. On a Mac `say -v NAME -o line.aiff "Text"` gives a scratch voice with words.
-3. **A narrator** is a line whose `who` is nobody in the scene. It may run over cuts. Show what the voice does not say.
+2. No recording yet? A line without a file gets a mumbling voice. On a Mac `say -v NAME -o line.aiff "Text"` speaks the words.
+3. **A narrator** is a line whose `who` is nobody in the scene. It may run over cuts.
 4. Whose voices, may a paid service be used? Ask the client. Never clone a voice without consent.
 5. In the storyboard: `"lines": [{"who": "ann", "first": 160, "stop": 208, "text": "Was that the last one?", "file": "ann-1.wav"}]`. Mouths follow the recording in `sounds/`.
 6. **The voice belongs to the body one sees:** its age, its size, no telephone sound for somebody in the picture. Words in CAPITALS in a sentence with "!" are shouted.
 
 ## Sound
 
-The film machine makes noises, rooms and music by code. Your own recording with the same name in `sounds/` goes first.
+Noises, rooms and music are made by code. Your own recording with the same name in `sounds/` goes first.
 
 | What | Where | How it is written |
 |---|---|---|
 | A noise | `sounds` of the scene | `{"sound": "door", "how": "shut, heavy", "at": 36}`. `at`: the picture of the contact; for what passes, the nearest; for what rubs, the beginning. `"at": "feet of ann"` for steps, `"touch of jump-2"` for a clip's moment, or a list. What lasts gets `"for": 60` |
-| The tone of a place | `about.json` | `"rooms": {"kitchen": "kitchen", "stop": "street night"}`, for every painting. It fades over the cut and gives noises their echo |
+| The tone of a place | from the name of the painting, or `about.json` | `"rooms": {"stop": "street night"}`. Without, pauses are dead |
+| A blow | `sounds` | `hit`, `explosion` and the like lie over the voices; others: `"hit": true` |
+| Distance | from the size of the head | off: `"near": true` in the line. Never echo on a voice |
 | Music | `music` of the scene | `{"music": "sad", "from": 330, "to": 560, "hits": [410], "leave": "ring"}`. A strong beat falls on each hit, the last chord on `to`. `[410, "warm"]` changes the mood there, `[410, "hush"]` silences it |
 
-`scripts/night/soundkit.py list` has all words. `soundkit.py film FILM` mixes without printing, draws every sound over its picture and names the noises nobody hears. The machine puts the voices first and the film at -20 LUFS. `loud` is usually 1, for voices too; 0.5 is half.
+`scripts/night/soundkit.py list` has all words. `soundkit.py film FILM` mixes without printing, draws every sound over its picture and names noises that others drown. **`night.py hear FILM`** names dead pauses, weak blows, and what one sees and does not hear. `loud` is 1 as usual; 0.5 is half.
 
 You decide:
 
 - **Each noise needs a cause that one sees** or that somebody in the picture hears.
-- A hit sounds ON the picture of the contact. The chart knows it. A sound may begin before the cut that shows its source.
-- Silence before the most important line. The largest shock stops the music.
-- Music not under everything: two or three pieces in five minutes. It comes on an action or after a line, and leaves on a look.
+- A hit sounds ON the picture of the contact. A sound may begin before the cut that shows its source.
+- Silence before the most important line.
+- Music: two or three pieces in five minutes. It comes on an action or after a line, leaves on a look, and stops at the largest shock.
 
-**Nobody has heard this kit, it was only measured.** A person must listen once.
+**This kit was only measured.** A person must listen once, or a model that can: `references/outside-viewer.md`.
 
 ## What you must look at yourself
 
 - Sound off: is the scene understood? Then only the words, no picture: does the picture add something?
-- Whoever speaks moves with head, shoulders and hand on the most important word, and then rests. `night.py alive` names everybody with fewer than 8 new drawings a second. No fidgeting: every gesture wants something.
+- Whoever speaks moves with head, shoulders and hand on the most important word, and then rests. `night.py alive` names everybody with fewer than 8 new drawings a second. No fidgeting.
 - Every close-up of a talking person, drawing by drawing: is the mouth shut at m, b, p, and does anything besides the mouth live?
 - The listeners: do they do something else than wait?
 
-You cannot hear. Measure (`scripts/filmcheck.py movie`), and say in the report that nobody has listened.
+Say in the report who has listened, or that nobody has.
 
-Longer: `references/acting.md`, `references/sound.md`; body language from recordings: `references/natural-poses.md`.
+Longer: `references/acting.md`, `references/sound.md`, `references/more-sound.md`, `references/natural-poses.md`.

@@ -426,6 +426,20 @@ def visible(ops, parts, matrix, room, k):
     return Plate(f.makeImageSnapshot(), s[0] / k, s[1] / k, k) if seen else None
 
 
+def over_the_hand(ops, arms, matrix, room, k):
+    """What the body paints over a hand: all that comes after the last piece of these arms and is no arm of them. A thing in that hand lies behind it as well."""
+    last = max((i for i, o in enumerate(ops) if getattr(o, "part", None) in arms), default=None)
+    if last is None:
+        return None
+    deep = 0
+    for i, o in enumerate(ops[:last + 1]):                     # a group that is still open at the last piece ends first
+        deep += {"layer": 1, "end": -1}.get(getattr(o, "kind", None), 0)
+    while deep > 0 and last + 1 < len(ops):
+        last += 1
+        deep += {"layer": 1, "end": -1}.get(getattr(ops[last], "kind", None), 0)
+    return plate(ops[last + 1:], matrix, room, k)
+
+
 # -------------------------------------------------------------------- files
 _modules, _images = {}, {}
 

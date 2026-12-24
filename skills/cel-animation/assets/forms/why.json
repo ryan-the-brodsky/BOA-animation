@@ -1,0 +1,13 @@
+{"id": "why", "title": "Why does this happen?", "station": "plan", "per": "scene", "class": "i", "back": "plan", "many": 24,
+ "finds": "an action without a reason that the audience has seen, somebody or something that is suddenly there",
+ "about": "Each file is a page of text: what the audience of a film has seen so far, and what happens now. The audience knows nothing but this. In the words that you write first, name the number of the shot that gives the reason, or write \"none\".",
+ "ask": [
+  {"id": "reason", "ask": "Why does somebody do what they do now? Only what stands on the page counts, not what you could make up.", "answers": [
+   ["something that was seen or said before is the reason", 0],
+   ["it needs no reason: an everyday thing, an answer, or one simply looks at somebody or at a place", 0],
+   ["nothing on the page is the reason, and the audience would ask: why does he or she do that?", 2, "nothing that was seen or said before is the reason for what happens here: the audience asks why. Show the reason before it, or leave the action out"]]},
+  {"id": "how", "ask": "Is somebody or something at a place or in a hand now, that was elsewhere or not there before? How did it get there?", "answers": [
+   ["everybody and everything is where it was, or could always have been there", 0],
+   ["one has seen it come, somebody has said it, or what came before makes one expect it", 0],
+   ["it is suddenly there, and the audience would ask: how did that get there?", 2, "somebody or something is suddenly there or elsewhere, and nobody has seen or heard how. Show the way, or let a word before it tell it"]]}],
+ "measured": {"found": "10 of 10", "wolf": "2 of 30", "model": "sonnet medium", "real film": "0 of 4 complaints of its kind for the right reason, 0 of 2 other shots", "on": "2026-12-23"}}

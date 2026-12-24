@@ -17,6 +17,7 @@ import sys
 import tempfile
 from contextlib import redirect_stdout
 from pathlib import Path
+from types import SimpleNamespace
 
 import cv2
 import numpy as np
@@ -43,7 +44,7 @@ out = re.search(r"with the Write tool into (.+?)[.] Then reply", t).group(1)
 if name in plant.get("silent", []):
     print(json.dumps({"is_error": True, "result": "the limit of the subscription is reached"})); sys.exit(1)
 A = {}
-if name.startswith("points"):
+if name.startswith("places"):
     A = {k: plant["points"][k] for k in re.findall(r"^- (\\S+) \\(", t, re.M)}
 else:
     form = json.load(open(os.environ["FORM"]))["pages"]
@@ -105,7 +106,7 @@ def result(d):
 
 
 def more_necks(d, plant, film):
-    """What main() does not ask about necks: true places, somebody seen from behind, and that a neck nobody could see is never passed. main() has put the false checker in its place."""
+    """What main() does not ask about necks: somebody without arms or seen from behind, and that a neck nobody could see is never passed. main() has put the false checker in its place."""
     d.mkdir()
     red, blue = (60, 60, 200), (200, 120, 60)
     J = {n: picture(d / f"{n}.png", ("ann", 230, red, {}), ("ben", 640, blue, {})) for n in ("one", "two")}
@@ -116,10 +117,10 @@ def more_necks(d, plant, film):
     S = {f"{w} shoulder": a[w]["shoulder"] for w in swarm.SIDES}
     box = lambda **k: swarm.neck_box({**a, **k}, W, H)
     whole, back = box(), box(chin=None)
-    check("a neck: known as well if no arm is to be seen, or if we look from behind and there is no chin", box(right=None, left=None, neck={"chin": a["chin"], **S}) == whole
+    check("a neck: known as well if no arm is to be seen, or if we look from behind and there is no chin", box(right=None, left=None, neck=S) == whole
           and back[0] < 178 and back[1] < 62 and back[2] > 282 and back[3] > 205 and box(chin=None, right=None, left=None) is None, (whole, back))
-    check("a neck: the true chin of a tilted head counts, and null means that it is not in the picture", box(neck={"chin": [a["chin"][0] + 60, a["chin"][1]]})[2] > whole[2] + 40 and box(neck=None) is None)
-    check("the same person twice in one picture gets two names", [swarm._called("ben", there) for there in ((), ("ann", "ben"), ("ben", "ben-2"))] == ["ben", "ben-2", "ben-3"])
+    check("a neck: the true chin of a tilted head counts, and null means that it is not in the picture", box(chin=[a["chin"][0] + 60, a["chin"][1]])[2] > whole[2] + 40 and box(neck=None) is None)
+    check("the same person twice in one picture gets two names", [swarm._called("ben", there) for there in ((), ("ann", "ben"), ("ben", "ben+2"))] == ["ben", "ben+2", "ben+3"])
     J["two"]["ben"]["neck"] = None
     f = d / "film"
     ask("new", f, *(d / f"{n}.png" for n in J))
@@ -143,11 +144,47 @@ def more_necks(d, plant, film):
     for n, q in J.items():
         i = cv2.imread(str(film / "pictures" / f"{n}.png"))
         for a in q.values():
-            (x, y), top = a["neck"]["chin"], a["hair_top"]
+            (x, y), top = a["chin"], a["hair_top"]
             x, y = int(x + .08 * (top[0] - x)), int(y + .08 * (top[1] - y))
             b, g, r = i[y - 4:y + 5, x - 4:x + 5].reshape(-1, 3).mean(0)
             chins.append(r > g > b and r - b > 25)
     check("a neck: in a film of this skill the chin lies on the drawing, and a close-up without arms is asked about too", len(chins) >= 8 and all(chins) and any(not a["right"] and not a["left"] for q in J.values() for a in q.values()), chins)
+
+
+def side_by_side(d):
+    """A hand at the edge of the picture, people who share a page, and the same person twice in one picture."""
+    d.mkdir()
+    big = np.full((H, W, 3), 200, "u1")
+    arm = lambda x: {"hair_top": [x - 200, 60], "chin": [x - 200, 140], "right": {"shoulder": [x - 160, 200], "elbow": [x - 100, 260], "wrist": [x - 30, 300], "tips": [x + 30, 300]}}
+    hands = lambda x: [i for kind, _, i, _ in swarm.pieces(big, arm(x)) if kind == "hand"]
+    pink = lambda x: [round(float((np.abs(i.astype(int) - swarm.OUTSIDE).max(2) < 12).mean()), 2) for i in hands(x)]
+    check("a hand at the edge of the picture: what lies outside is plain pink. A hand that is wholly outside asks nothing", pink(W - 300) == [0] and .4 < (pink(W) or [0])[0] < .6 and not pink(W + 40), [pink(x) for x in (W - 300, W, W + 40)])
+
+    red, blue = (60, 60, 200), (200, 120, 60)
+    J = {"one": picture(d / "one.png", ("ann", 150, red, {}), ("ben", 450, blue, {}), ("cem", 750, red, {}))}
+    f = d / "few"
+    ask("new", f, d / "one.png")
+    swarm.write_rows(f, [dict(zip(swarm.COLUMNS, ["one", w, "somebody", x - 140, 20, x + 140, 560, "front", 24])) for w, x in (("ann", 150), ("ben", 450), ("cem", 750))])
+    (f / "joints.json").write_text(json.dumps(J))
+    (f / "fingers.json").write_text(json.dumps({"ann": 3, "cem": 3}))
+    ask("make", f)
+    pages = {g: (f / "tasks" / f"{g}.md").read_text() for b in json.loads((f / "asked.json").read_text()) if b["kind"] != "neck" for g in b["pages"]}
+    check("people with few pictures share a page, but only those whose hands have as many fingers", set(pages) == {"r1a-several1", "r1a-several1-3"} and "with 3 fingers and a thumb" in pages["r1a-several1-3"] and not re.search(r"ben", pages["r1a-several1-3"])
+          and "cartoon" not in pages["r1a-several1"], {k: v[:200] for k, v in pages.items()})
+
+    g = d / "twice"
+    ask("new", g, d / "one.png")
+    (g / "pictures" / "one.png").rename(g / "pictures" / "101_004.png")
+    swarm.write_rows(g, [dict(zip(swarm.COLUMNS, ["101_004", w, "a guard", 0, 0, 100, 100, "front", 24])) for w in ("guard", "guard+2")])
+    (g / "asked.json").write_text(json.dumps([dict(person=w, picture="101_004", also=[], side="left", kind="hand", key=f"{w}-101_004-left", file="x.jpg", pages=["r1a-guard"]) for w in ("guard", "guard+2")]))
+    with open(g / "faults.csv", "w", encoding="utf-8", newline="") as h:
+        c = csv.DictWriter(h, ["state", "picture", "person", "side", "checkers", "signs", "also", "judge"])
+        c.writeheader()
+        c.writerow(dict(state="FAULT", picture="101_004", person="guard+2", side="left", checkers=1, signs="hand: six fingers", also="", judge="one finger too many"))
+    piece = lambda who: SimpleNamespace(shots=["101"], about={"who": who}, key=f"101-{who}", print="")
+    r = swarm.told(g, [piece("guard"), piece("guard-2")], "chart")
+    check("the same person twice in one picture: a fault of the double is told, and not for somebody who is really called guard-2", r["101-guard"]["weight"] == 2 and "six fingers" in r["101-guard"]["say"] and not r["101-guard"]["open"]
+          and r["101-guard-2"]["weight"] == 0, r)
 
 
 def held_sheet():
@@ -179,6 +216,7 @@ def held_sheet():
 def main(d):
     d.mkdir(parents=True, exist_ok=True)
     held_sheet()
+    side_by_side(d / "side-by-side")
     tool, plant, log = d / "bin" / "claude", d / "plant.json", d / "log.txt"
     tool.parent.mkdir(exist_ok=True)
     tool.write_text(FAKE)
@@ -243,6 +281,25 @@ def main(d):
     check("the large glove of a cartoon: a forearm counts as short only if the joints say so too", result(f)[("one", "ann", "right")]["state"] == "look", result(f))
     (f / "fingers.json").unlink()
     ask("judge", f)
+
+    # the stronger reader: no fault becomes an order before somebody has seen the whole picture
+    q = d / "court"
+    shutil.copytree(f, q)
+    K = json.loads((q / "court.json").read_text())
+    page = (q / "tasks" / "claims-r1-j1.md").read_text()
+    check("what two signs call a fault goes to a stronger reader first, with the whole picture beside the place", r[("one", "ann", "right")]["judge"] == "waits" and "2 of the faults wait" in said and len(K) == 2 and page.count("- claim-") == 2 and "red frame" in page
+          and all(cv2.imread(str(f / "cuts" / f"{k['id']}.jpg")).shape[1] > 900 for k in K.values()), (said, page[-600:]))
+    (q / "answers" / "claims-r1-j1.json").write_text(json.dumps({K["one ann right"]["id"]: ["the hand sits on the elbow", "A"], K["one ann neck"]["id"]: ["the collar covers it", "C"]}))
+    code, said = ask("judge", q)
+    r2 = result(q)
+    check("it is so: a fault, with the reader's words. It is not so: nobody hears of it again", r2[("one", "ann", "right")]["state"] == "FAULT" and r2[("one", "ann", "right")]["judge"] == "the hand sits on the elbow" and ("one", "ann", "neck") not in r2 and "turned down 1" in said, (r2, said))
+    code, said = ask("judge", q)
+    check("what was judged is not asked again", len(list((q / "tasks").glob("claims-*"))) == 1 and "wait for the stronger" not in said, said)
+    B = json.loads((q / "answers" / "r1a-ann.json").read_text())
+    B["ann-one-right-arm"][-1] = "A"
+    (q / "answers" / "r1a-ann.json").write_text(json.dumps(B))
+    ask("judge", q)
+    check("another claim about the same arm is a new question", [x["said"] for k, x in json.loads((q / "court.json").read_text()).items() if k == "one ann right"] in ([""], ["A"]))
 
     # a hand on the wrong arm; a repair; two rounds
     new = picture(f / "pictures" / "two.png", ("ann", 230, red, dict(right=((-90, 90), (-60, 20), (-40, -20)))), ("ben", 640, blue, dict(right=((-80, 120), (-140, 190), (-170, 220)))))
@@ -347,7 +404,7 @@ def main(d):
     swarm.write_rows(p, R[:2])
     code, said = ask("points", p)
     x0, y0, k = R[0]["x0"], R[0]["y0"], swarm.SIZE["points"] / 540
-    rule = lambda a: [[round((q[0] - x0) * k), round((q[1] - y0) * k)] if q else None for q in (a["hair_top"], a["chin"], *a["right"].values(), *a["left"].values())]
+    rule = lambda a: [[round((q[0] - x0) * k) + swarm.EDGE, round((q[1] - y0) * k) + swarm.EDGE] if q else None for q in (a["hair_top"], a["chin"], *a["right"].values(), *a["left"].values())]
     P = rule(J["one"]["ann"])
     x0 = R[1]["x0"]
     Q = rule(J["one"]["ben"])
@@ -385,7 +442,7 @@ def main(d):
     (b / "joints.json").write_text(json.dumps(M))
     ask("judge", b)
     check("nor is one whose elbow lies below the picture", ("two", "ben", "right") not in result(b), result(b))
-    M["two"]["ben"]["right"].update(elbow=J["two"]["ben"]["right"]["elbow"], wrist=[620, H + 20])
+    M["two"]["ben"]["right"].update(elbow=J["two"]["ben"]["right"]["elbow"], wrist=[620, H + 20], tips=[620, H + 70])
     (b / "joints.json").write_text(json.dumps(M))
     ask("judge", b)
     check("nor one whose hand lies below it: that arm does run up to the edge", ("two", "ben", "right") not in result(b), result(b))
@@ -411,7 +468,7 @@ def main(d):
     shutil.copytree(HERE.parent / "assets" / "example-film", home, ignore=shutil.ignore_patterns("*.mp4", "kept", "out"))
     done = subprocess.run([sys.executable, str(HERE / "board.py"), "film", str(home)], capture_output=True, text=True)
     code, said = ask("film", home)
-    check("board.py film writes down from which storyboards the table is made", set(json.loads((home / "film.json").read_text(encoding="utf-8")).get("boards", ())) == {"boards/1-stop.json", "about.json"}, done.stdout[-300:])
+    check("board.py film writes down from which storyboards the table is made", set(json.loads((home / "film.json").read_text(encoding="utf-8")).get("made_of", ())) == {"1-stop", "about.json"}, done.stdout[-300:])
     w = home / "out" / "swarm"
     J, R = swarm.read(w / "joints.json", {}), swarm.rows(w) if (w / "people.csv").exists() else []
     check("a film of this skill needs no form: pictures, people and joints", code == 0 and len(R) >= 8 and len(J) >= 5 and {r["person"] for r in R} == {"ann", "ben"}, (done.stdout[-300:], said))

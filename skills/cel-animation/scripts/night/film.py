@@ -18,21 +18,22 @@ import numpy as np
 import skia as sk
 
 from . import acting, airs, alive, by, life, rubber, sound, takes
-from .drawing import KIT, Canvas, Plate, Wrong, extent, files_of, find, open_code, open_picture, plate, play, recorded, sheet_for, surface, visible
+from .drawing import KIT, Canvas, Plate, Wrong, extent, files_of, find, open_code, open_picture, over_the_hand, plate, play, recorded, sheet_for, surface, visible
 from .effects import FIELDS as EFFECT_FIELDS
 from .effects import USUAL, Effect, paint, painted
 from .face import Face
 
-FILM = {"title", "frame", "fps", "voices", "marks", "beds", "rooms", "loudness", "paper", "shots", "note", "boards"}
+FILM = {"made_of", "title", "frame", "fps", "voices", "marks", "beds", "rooms", "loudness", "paper", "shots", "note"}
 SHOT = {"shot", "place", "frames", "camera", "to", "ease", "follow", "depth", "state", "people", "things", "effects", "light", "blur", "says", "sounds", "music", "note", "gone", "meant", "wind", "still", "clip", "heat"}
 CLIP = {"clip", "look", "start", "clip_from", "until", "after", "each", "fit", "focus", "grain", "bare", "mask", "screen", "layer"}      # a real film on a drawn screen: the words of toon/screen.py
 PERSON = {"who", "take", "posture", "wanted", "only_things", "stands", "arms_over", "from", "drawing", "at", "head", "size", "away", "mirror", "in_front_of", "face", "changes", "state", "blinks", "light", "enters", "leaves", "lives"}
-THING = {"thing", "which", "turns", "name", "on", "x", "y", "at", "hand", "path", "ends", "begins", "size", "away", "mirror", "in_front_of", "covers", "behind", "state", "changes", "from", "until", "shadow", "held"}
-LINE = {"who", "says", "at", "file", "loud", "pan"}
-SOUND = {"sound", "how", "at", "for", "loud", "pan"}
+THING = {"thing", "which", "turns", "name", "on", "x", "y", "at", "hand", "path", "ends", "begins", "size", "away", "mirror", "in_front_of", "covers", "behind", "state", "changes", "from", "until", "shadow", "held", "over"}
+LINE = {"who", "says", "at", "file", "loud", "pan", "near"}
+SOUND = {"sound", "how", "at", "for", "loud", "pan", "hit"}
 MUSIC = {"music", "how", "at", "for", "hits", "leave", "loud", "pan"}
 BED = {"sound", "how", "from", "to", "loud", "pan", "fade"}
-SILENT = {"sound", "soundkit", "soundtest", "waves", "rooms", "noises", "music", "cartoon", "orchestra", "megaphone", "players", "checks", "gate", "night"}      # files of this folder that draw nothing: a new note in the music prints no shot anew. What a line does to a mouth is in the stamp by its loudness
+SILENT = {"sound", "soundkit", "soundtest", "waves", "rooms", "noises", "music", "cartoon", "orchestra", "megaphone", "players", "hearing", "aftermix", "checks", "gate", "night"}      # files of this folder that draw nothing: a new note in the music prints no shot anew. What a line does to a mouth is in the stamp by its loudness
+LONG = 3.5                      # a held thing so many times longer than wide turns with the hand
 LIGHT = dict(warm="ffffff", cold="ffffff", angle=20., strength=.5, shadow="33243a", veil=None, low=None)      # low: a light near the ground behind the people, {"at": [x, y] on the ground of the painting}. Then they throw a long shadow
 
 
@@ -456,7 +457,7 @@ class Taken(Person):
     def __init__(self, shot, row, order, number):
         self.spot_of(shot.film, row)
         self.start = int(row.get("from", 0))
-        self.moved, self.lived, self.touches = {}, {}, None    # for a body that lives: its last drawings, where everything is on each picture, and what the hands touch
+        self.moved, self.lived, self.points, self.touches = {}, {}, {}, None      # for a body that lives: its last drawings, where everything is on each picture (of a painted one, of one in ink), and what the hands touch
         self.counter, self.holds, self.tucked = None, [], {}   # the table this person stands behind; (from, until, sides) of what the hands hold; its arms without what a held thing covers
         super().__init__(shot, {**row, "at": head_at(shot, row)} if "head" not in row else row, order, number)
 
@@ -570,7 +571,7 @@ class Taken(Person):
     def tuck(self, f, p):
         """The arms that are painted over a held thing. If its row says "covers": true, without the pieces that belong behind it: the upper arm, and an arm that would begin in the middle of the thing. Forearm and hand come round its edge to the front.
         Painted over it as a whole, the arm grows out of the middle of a sheet of paper and covers the writing. Look at every drawing of the shot before you write the word: each is judged by itself, and an arm that lies behind in one and in front in the next one jumps."""
-        held = [t for t in self.shot.things if t.holder is self and t.row.get("covers") and t.plates.get(t.key(f))]
+        held = [t for t in self.shot.things if t.holder is self and t.row.get("covers") and t.laid(f)]
         if not held:
             return p
         k = self.key(f)[1], tuple(t.key(f) for t in held)
@@ -587,7 +588,7 @@ class Taken(Person):
                 c = s.getCanvas()
                 c.scale(p.k, p.k)
                 c.translate(-p.x, -p.y)
-                t.plates[t.key(f)].lay(c)
+                t.laid(f).lay(c)
                 cover = s.makeImageSnapshot().toarray()[..., 3]
                 lies = cover > 127
                 if not (lies & (both[..., 3] > 90)).any():
@@ -664,18 +665,24 @@ class Taken(Person):
         d = self.told["drawings"][self.number(f)]
         return (self.whole["origin"][1] - d["joints"]["hips middle"][1]) / self.told["head"] * 1.7 / self.told.get("tall", 1.7)
 
+    def spots(self, f):
+        """The joints and grips on frame f. Of a body that lives only these points are moved, not its lines: whoever asks where a hand is, asks for every picture."""
+        i = self.number(f)
+        if not self.life:
+            return self.told["drawings"][i]
+        k = i, self.life.at[min(max(f, 0), self.shot.n - 1)]
+        if by.is_by(self.told):
+            return self.lives_at(*k)
+        if k not in self.points:
+            self.points[k] = self.life.spots(self.told, *k, bool(self.row.get("mirror")), self.lying(*k)) or self.told["drawings"][i]
+        return self.points[k]
+
     def at_frame(self, name, f, which="right", held=False):
-        """A place of the drawing that lies there on frame f. The take knows it, so nothing has to be drawn for the answer. Only a body in ink that lives is asked as it is drawn. held: as the take holds it, before a body that lives has moved it."""
-        told, side, m, d = self.told["drawings"][self.number(f)], -1 if self.row.get("mirror") else 1, self.matrix(None), None
-        if self.life and not held:
-            now = self.life.at[min(max(f, 0), self.shot.n - 1)]
-            if by.is_by(self.told):
-                told = self.lives_at(self.number(f), now)
-            else:
-                d = self.drawing({"_d": self.number(f), "_l": now})[0]
-                told, side, m = d.told, d.side, self.matrix(d)
+        """A place of the drawing that lies there on frame f. held: as the take holds it, before a body that lives has moved it."""
+        told, side = self.told["drawings"][self.number(f)] if held else self.spots(f), -1 if self.row.get("mirror") else 1
         v = [told["grip"][which]] if name == "grip" else [told["joints"][name]] if name in told["joints"] else told.get("floor") if name == "feet" else None
-        v = [[side * q[0], q[1]] for q in v] if v else d.places.get(name) if d else None
+        d = None if v else self.drawing({"_d": self.number(f), **({"_l": self.life.at[min(max(f, 0), self.shot.n - 1)]} if self.life else {})})[0]
+        m, v = self.matrix(d), [[side * q[0], q[1]] for q in v] if v else d.places.get(name)
         if v is None:
             return None
         q = [m.mapXY(float(p[0]), float(p[1])) for p in v]
@@ -706,27 +713,23 @@ def grip_at(film, place, row, which, f):
     return row["stands"][0] + side * x, row["stands"][1] + y
 
 
-def row_at(rows, who, f):
-    """Which of the rows of people is this person on frame f? "then" gives somebody one row for each take. The number of the row, or None."""
-    mine = [(i, q) for i, q in enumerate(rows) if q["who"] == who]
-    here = [i for i, q in mine if q.get("enters", 0) <= f < q.get("leaves", 10 ** 9)]
-    came = [(q.get("enters", 0), i) for i, q in mine if q.get("enters", 0) <= f]
-    return here[0] if here else max(came)[1] if came else mine[0][0] if mine else None
+def on_stage(rows, who, f):
+    """The row of a person on picture f: whoever has several takes in one shot has several rows, and the last one that has begun counts."""
+    mine = [p for p in rows if p["who"] == who]
+    return max((p for p in mine if int(p.get("enters", 0)) <= f), key=lambda p: int(p.get("enters", 0)), default=mine[0] if mine else None)
 
 
 def each_take(shot, row):
-    """A thing goes on in the same hand when its holder has several takes in the shot: one row for each of them. "_by": the row of the holder, "_on": it was in this hand a moment ago."""
+    """A thing goes on in the same hand when its holder has several takes in the shot: one row for each of them. "_on": it was in this hand a moment ago, so it keeps its place there, and its turn."""
     if "hand" not in row:
         return [row]
-    a, z, out = int(row.get("from", 0)), min(int(row.get("until", shot.n)), shot.n), []
-    for f in range(a, max(z, a + 1)):
-        i = row_at(shot.people_rows, row["hand"], f)
-        if i is None:
-            return [row]
-        if not out or out[-1]["_by"] != i:
-            if out:
-                out[-1]["until"] = f
-            out.append({**row, "_by": i, **({"from": f, "_on": True} if out else {})})
+    a, z = int(row.get("from", 0)), min(int(row.get("until", shot.n)), shot.n)
+    out, last = [row], on_stage(shot.people_rows, row["hand"], a)
+    for f in range(a + 1, z):
+        now = on_stage(shot.people_rows, row["hand"], f)
+        if now is not last:
+            out[-1], last = {**out[-1], "until": f}, now
+            out.append({**row, "from": f, "_on": True})
     return out
 
 
@@ -741,10 +744,9 @@ def phases(shot, row):
 
     def spot(r, f):
         if "hand" in r:
-            i = row_at(shot.people_rows, r["hand"], f)
-            if i is None:
+            who = on_stage(shot.people_rows, r["hand"], f)
+            if who is None:
                 raise Wrong(f"{where}: {r['hand']} is not in this shot")
-            who = shot.people_rows[i]
             if "take" not in who or "stands" not in who:
                 raise Wrong(f"{where}: {r['hand']} must come from a take and have \"stands\", else nobody knows where the hand is")
             return grip_at(film, place, who, r["which"], f)
@@ -866,12 +868,13 @@ class Thing(Item):
     def __init__(self, shot, row, order, number):
         self.shot, self.row, self.order, self.name = shot, row, order, row.get("name", row["thing"])
         cam, place = shot.camera, shot.place
-        self.drawn, self.plates = {}, {}
+        self.drawn, self.plates, self.veils = {}, {}, {}
         self.states = [(-9, dict(row.get("state", {})))]
         for f, change in sorted(row.get("changes", ()), key=lambda q: q[0]):
             self.states.append((f, {**self.states[-1][1], **change}))
         d = self.first = self.drawing(0)
-        self.holder = shot.persons[row["_by"]] if "_by" in row else None
+        mine = [p for p in shot.persons if p.who == row.get("hand")]
+        self.holder = max((p for p in mine if int(p.row.get("enters", 0)) <= row.get("from", 0)), key=lambda p: int(p.row.get("enters", 0)), default=mine[0] if mine else None)
         self.ledge = place.ledges.get(row["on"]) if "on" in row else None
         if "on" in row and self.ledge is None:
             raise Wrong(f"shot {shot.name}, {self.name}: {place.name} has no ledge {row['on']!r}. It has: {', '.join(place.ledges) or 'none'}")
@@ -949,13 +952,36 @@ class Thing(Item):
         if isinstance(self.holder, Taken) and not self.path:
             cam = self.shot.camera
             (x, y), a = self._grip(f)
-            turn = (a - self.taken() + 180) % 360 - 180 if self.row.get("turns", self.row.get("which") == "both") else 0.
+            turn = (a - self.taken() + 180) % 360 - 180 if self.row.get("turns", self.row.get("which") == "both" or self.long()) else 0.
             dx, dy = self._late(f)
             return (x - cam.w / 2) / cam.k + cam.x + dx, (y - cam.h / 2) / cam.k + cam.y + dy, turn
         if not self.path:
             dx, dy = self._late(f)
             return self.at[0] + dx, self.at[1] + dy, 0.
         return along(self.path, f, self.row.get("begins", "rests"), self.row.get("ends", "rests"))
+
+    def long(self):
+        """A stick, a pen, a match, a spoon: it turns with the hand. A cup, a box, a lamp stays upright."""
+        b = self.first.box
+        return max(b.width(), b.height()) > LONG * max(min(b.width(), b.height()), 1e-6)
+
+    def hidden(self, f):
+        """The part of the body that lies over the hand that holds it, there where the thing is. A thing in a hand behind the back is behind the back."""
+        if not isinstance(self.holder, Taken) or self.path:
+            return None
+        who = self.holder
+        k = who.key(f)
+        if not k:
+            return None
+        if k[1] not in self.veils:
+            while len(self.veils) > 14:
+                self.veils.pop(next(iter(self.veils)))
+            d, _ = who.drawing(who.now(f)[1])
+            r = self.box(f)
+            r.outset(4, 4)
+            arms = {"both": {"armL", "armR"}, "left": {"armL"}}.get(self.row.get("which"), {"armR"})
+            self.veils[k[1]] = over_the_hand(d.ops, arms, who.matrix(d), r, self.shot.out * min(self.shot.camera.room(self.away)[1], 2.5))
+        return self.veils[k[1]]
 
     def _late(self, f):
         """The hand did not let go exactly where the other one takes it: six pictures make up for the little that is missing. More than half a head is a jump, and a question."""
@@ -988,7 +1014,12 @@ class Thing(Item):
             return False
         x, y, a = self.place(f // 2 * 2 if self.path and self.path[-1][0] - self.path[0][0] > 16 else f)      # short, fast ways on ones, slow ones on twos
         self.drawing(f)
-        return round(x, 2), round(y, 2), round(a, 2), self.now
+        body = self.holder.key(f) if isinstance(self.holder, Taken) and not self.path else None
+        return round(x, 2), round(y, 2), round(a, 2), self.now, body and body[1]
+
+    def laid(self, f):
+        """The plate that was painted for this frame, or None. What covers the hand is not taken out of it."""
+        return self.plates.get((self.key(f) or ())[:4])
 
     def matrix(self, x, y, a):
         cam = self.shot.camera
@@ -1006,7 +1037,8 @@ class Thing(Item):
         k = self.key(f)
         if not k:
             return
-        x, y, a, _ = k
+        x, y, a, *_ = k
+        k = k[:4]
         d = self.drawing(f)
         self._shadow(c, d, x, y)
         rubber.sweep(self, c, f)
@@ -1018,7 +1050,15 @@ class Thing(Item):
             if k not in self.plates:
                 self.plates[k] = lit(plate(d.ops, self.matrix(x, y, a), room, big), self.matrix(x, y, a).mapRect(d.box), self.shot.light)
             p = self.plates[k]
-        if p:
+        veil = self.hidden(f) if p else None
+        if veil:
+            c.saveLayer(None, sk.Paint())
+            p.lay(c)
+            c.saveLayer(None, sk.Paint(BlendMode=sk.BlendMode.kDstOut))
+            veil.lay(c)
+            c.restore()
+            c.restore()
+        elif p:
             p.lay(c)
 
     def _shadow(self, c, d, x, y):
@@ -1131,11 +1171,43 @@ class Fx(Item):
             self.effect = Effect(row, shot.place.head / away, seed, shot.wind, shot.place.acts)
         except ValueError as e:
             raise Wrong(f"shot {shot.name}, {e}") from None
+        self.goes_with, self.last = row["at"] if isinstance(row.get("at"), str) else None, None
+        if self.goes_with:
+            named = {str(t.get(k)) for t in shot.row.get("things", ()) for k in ("name", "thing")} | {f"{p['who']} {w}" for p in shot.people_rows for w in ("left", "right")}
+            self.lost = "" if self.goes_with in named else f"{self.effect.name}: \"at\": {self.goes_with!r} is neither a hand (\"ann right\") nor a thing of this shot. There are: {', '.join(sorted(named - {'None'})) or 'none'}"      # night.py check says so. It is no reason to stop: some checks take a thing out of the picture on purpose
+
+    def _spot(self, f):
+        """Where it is when it goes with a hand ("at": "ann right") or with a thing ("at": "match": at the end farthest from the hand that holds it). "off": [x, y] beside that, in points of the painting."""
+        s, cam, at = self.shot, self.shot.camera, self.goes_with
+        who, _, side = at.rpartition(" ")
+        t = next((t for t in s.things if at in (t.name, t.row["thing"]) and t.seen(f)), None)
+        p = next((p for p in s.persons if p.who == who and side in ("left", "right") and p.there(f)), None)
+        if t:
+            b, m = t.drawing(f).box, t.matrix(*t.place(f))
+            far = max(((b.left(), b.centerY()), (b.right(), b.centerY()), (b.centerX(), b.top()), (b.centerX(), b.bottom())), key=lambda q: math.dist(q, t.foot))
+            q = m.mapXY(*map(float, far))
+            q = q.x(), q.y()
+        elif p:
+            q = p.at_frame("grip", f, side)[0]
+        else:                                                  # not there on this picture, or a check has taken the thing out: where it was, or nowhere
+            return self.last
+        dx, dy = self.effect.row.get("off", (0, 0))
+        self.last = (q[0] - cam.w / 2) / cam.k + cam.x + dx, (q[1] - cam.h / 2) / cam.k + cam.y + dy
+        return self.last
 
     def key(self, f):
-        return self.effect.drawing(0 if self.frozen else f)
+        d = self.effect.drawing(0 if self.frozen else f)
+        if not self.goes_with or d is None or d is False:
+            return d
+        at = self._spot(f)
+        return at and (d, *(round(v, 1) for v in at))
 
     def paint(self, c, f):
+        if self.goes_with:
+            at = self.effect.drawing(f) not in (None, False) and self._spot(f)
+            if not at:
+                return
+            self.effect.row["at"] = at
         c.save()
         c.concat(self.shot.camera.paint())
         self.effect.draw(c, 0 if self.frozen else f)
@@ -1227,6 +1299,38 @@ class Shot:
         """The person of the take that this shot begins with."""
         t = takes.take(self.film.home, q["take"])["people"] if "take" in (q := next((q for q in self.people_rows if q["who"] == who), {})) else {}
         return t.get(who) or next(iter(t.values()), {"drawings": ()})
+
+    def head_share(self, who, first=0, stop=None):
+        """How high somebody's head is, as a share of the picture's height, in the middle of these pictures of the shot. None if this person is not seen then. Nothing is laid out or painted for it."""
+        f, film = (first + (self.n if stop is None else stop) - 1) // 2, self.film
+        self.place = film.place(self.row["place"])
+        q = next((q for q in self.people_rows if q["who"] == who and int(q.get("enters", 0)) <= f < int(q.get("leaves", 10 ** 9))), None)
+        at = q and (q["head"] if "head" in q else head_at(self, q))
+        if at is None:
+            return None
+        a = self.look_through(self.row["camera"])
+        z = self.look_through(self.row["to"]) if "to" in self.row else a
+        x0, z0 = self.row.get("ease", (0, self.n - 1))
+        if "follow" in self.row:
+            way, z = self._with_somebody(a, z if "to" in self.row else None)
+            u = float(way[f]) if way is not None else 0.
+            z = z or a
+        else:
+            u = slow((f - x0) / max(1, z0 - x0))
+        push = 1 - z[2] / a[2]
+        wide = a[2] * (1 - push * u)
+        high = float(q["size"]) * a[2] / film.w if "size" in q else self.place.head / float(q.get("away", 1.))      # in points of the painting
+        if "head" not in q:                                    # is the head in the picture?
+            x, y = at
+            if "take" in q:
+                told = takes.take(film.home, q["take"])["people"]
+                told = told.get(who) or next(iter(told.values()))
+                d = (takes.middle(told, takes.number(told["rows"], f - int(q.get("from", 0)))) - takes.middle(told, 0)) * high / told["head"]
+                x, y = x + (-d[0] if q.get("mirror") else d[0]), y + d[1]
+            cx, cy = (a[i] + (z[i] - a[i]) * u for i in (0, 1))
+            if abs(x - cx) > wide / 2 or abs(y - cy) > wide * film.h / film.w / 2 + .3 * high:
+                return None
+        return high / wide * film.w / film.h
 
     def layout(self, out):
         """Where everything lies. out: pixels for one point of the frame."""
@@ -1350,7 +1454,7 @@ class Shot:
         for i, t in enumerate(self.things):
             where = t.row.get("in_front_of") or (t.ledge[0] if t.ledge else None)
             if t.holder:
-                t.order = (t.holder.front - .001 if isinstance(t.holder, Taken) else t.holder.order + .002) + i * .00001
+                t.order = (t.holder.front + (.001 if t.row.get("over") else -.001) if isinstance(t.holder, Taken) else t.holder.order + .002) + i * .00001      # "over": it lies on an open palm
                 if getattr(t.holder, "counter", None):
                     items.append(Behind(t, t.holder.order + .002))
             elif t.row.get("behind") in self.persons_by:
@@ -1486,12 +1590,18 @@ def _lean():
 _late = set()                                                  # films of which this was said already
 
 
-def late(home, table):
-    """Is a storyboard newer than film.json? Then everything is measured and printed as it was before, and nothing looks wrong. So it is said once in a run."""
+def late(home):
+    """Is a storyboard newer than film.json? Then everything is measured and shown as it was before, and nothing looks wrong. So it is said once in a run. night.py print refuses such a table."""
     import board
-    if str(home) not in _late and (odd := board.older(home, table)):
+    if str(home) in _late:
+        return
+    try:
+        odd = board.outdated(home)
+    except board.Wrong as e:                                   # somebody is writing it just now
+        odd = {f"that cannot be read ({e})": ""}
+    if odd:
         _late.add(str(home))
-        print(f"LOOK: film.json is older than {', '.join(odd)}. You get the film as it was before. First: board.py film {home}", file=sys.stderr)
+        print(f"LOOK: film.json is older than the storyboard {', '.join(odd)}. You get the film as it was before. First: board.py film {home}", file=sys.stderr)
 
 
 class Film:
@@ -1507,7 +1617,7 @@ class Film:
                 table = json.loads(file.read_text(encoding="utf-8"))
             except json.JSONDecodeError as e:
                 raise Wrong(f"film.json cannot be read, line {e.lineno}: {e.msg}. Often it is a comma too many or too few on the line before")
-            late(self.home, table)
+            late(self.home)
         known("film.json", table, FILM, ("shots",))
         self.table = table
         self.w, self.h = table.get("frame", (1920, 1080))

@@ -39,6 +39,16 @@ def clock(job, now=None):
     return f"[clock of {job}: {m:.0f} of {CAP} minutes; {say}]"
 
 
+def here(what="a place on the computer"):
+    """For a program that is heavy itself: it waits for a place before it begins. Started by wait_turn.py or by a program that has a place, it goes on at once."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "stage"))
+    try:
+        import turn
+        turn.take(what)
+    finally:
+        sys.path.pop(0)
+
+
 if __name__ == "__main__":
     args, job, nap = sys.argv[1:], None, False
     while args and (args[0] == "--nap" or args[0].startswith("--job=")):

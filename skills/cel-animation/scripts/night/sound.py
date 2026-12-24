@@ -4,7 +4,8 @@ A noise is a name of the sound kit (soundkit.py list), a file in sounds/ (any fo
 A file wins over the kit. A line without a recording gets a voice that mumbles it: good enough to judge the timing, and the mouth has something to follow.
 
 The mix: every person is brought to the same loudness. Noises have their natural strength beside a voice, "loud": 1. Rooms change with the place and fade over the cut.
-Where somebody speaks, music and noises go down, only as far as needed. At the end the whole film is brought to -20 LUFS, its peaks stay under -2 dB."""
+Where somebody speaks, music and noises go down, only as far as needed. A speaker who is seen small stands farther away and is softer and duller. A blow that matters lies 7 dB over the voices.
+At the end the voices lie at -20 LUFS ("loudness"), or the whole film if nobody speaks. The peaks stay under -2 dB. How it came out: night.py hear."""
 import json
 import os
 import re
@@ -18,11 +19,14 @@ import numpy as np
 
 from . import music, rooms, soundkit
 from .drawing import Wrong, open_code
-from .soundkit import LOUDEST, VOICE
-from .waves import F, HOP, RATE, db, echo, energy, lufs, one, pan, strong
+from .soundkit import HIT, LOUDEST, VOICE
+from .waves import F, HOP, RATE, band, db, echo, energy, lufs, one, pan, strong
 
-LUFS, CEILING = -20., -2.                                      # the finished film: its loudness, and its highest peak in dB
-UNDER_MUSIC, UNDER_NOISE = 14., 8.                             # so many dB a voice stands over music and over noises
+LUFS, CEILING = -20., -2.                                      # the finished film: the loudness of its voices (of everything, if nobody speaks), and its highest peak in dB
+UNDER_MUSIC, UNDER_NOISE, UNDER_ROOM = 14., 8., 10.            # so many dB a voice stands over music, over noises and over the tone of the place
+NEAR = 1 / 6                                                   # a head smaller than this share of the picture's height is a step back
+STEP, DULL, ROOMY, FAR = 2.2, .55, .8, 1.7                     # for every halving: dB softer, how much treble goes (16000 Hz times 2 ** -.55), dB more of the room; and the most halvings
+BEFORE, DIP = .33, 6.                                          # seconds before a blow that the ceiling holds down already, and by how many dB everything but the voices goes down there
 FADE = .4                                                      # seconds: one room goes, the next one comes
 EAR = (100, 200, 300, 400, 510, 630, 770, 920, 1080, 1270, 1480, 1720, 2000, 2320, 2700, 3150, 3700, 4400, 5300, 6400, 7700, 9500)      # Hz: the bands into which an ear sorts what it hears
 STILL, LOOK = -66., .12                                        # softer than this (dB) in one band is under the noise of a living room; a noise is judged by its best LOOK seconds
@@ -130,7 +134,7 @@ def of_line(film, line):
 
 
 def words_of(film, line):
-    """The words of a recorded line and their times, in frames of the line: [(word, first, last), ...]. scripts/voice.py measures them and writes words.json beside the recordings. None: nobody has."""
+    """The words of a recorded line and their times, in frames of the line: [(word, first, last), ...]. scripts/recordings.py measures them and writes words.json beside the recordings. None: nobody has."""
     if not line.get("file"):
         return None
     file, home = Path(line["file"]), Path(film.home) / "sounds"
@@ -161,15 +165,63 @@ def stretches(e, start):
 
 
 # -------------------------------------------------------------------- what sounds when
-def room_of(film, place):
-    """The tone of a place: what about.json says under "rooms", else the name of the place itself, if it is the name of a room."""
+def room_of(film, place, sure=False):
+    """The tone of a place: what about.json says under "rooms", else what the words of its name say ("old_kitchen_wide": kitchen), else a quiet room. sure: None if it is only that last guess."""
     told = getattr(film, "rooms", None) or {}
     for q in (place, place.split("_")[0]):
         if q in told:
             if rooms.find(told[q]) is None:
                 raise Wrong(f"rooms, {q}: there is no room {told[q]!r}. There are: {', '.join(rooms.ROOMS)}")
             return told[q]
-    return next((q for q in (place.replace("_", " "), place.split("_")[0]) if rooms.find(q)), None)
+    r, known = rooms.guess(place, _made(film, place))
+    return r if known or not sure else None
+
+
+def _made(film, place):
+    """The hour for which a place was painted, if places.py has painted it: at night a street sounds different."""
+    try:
+        return (film.place(place).told.get("made") or {}).get("hour", "")
+    except (AttributeError, OSError, ValueError):
+        return ""
+
+
+def recorded_room(film, place, room):
+    """A recording of the tone of a place, as a circle: sounds/kitchen.wav for the place or the room called kitchen. A name that is also a noise (car, train) needs "room" before it: sounds/room car.wav."""
+    names = dict.fromkeys(q for p in (place, place.split("_")[0], room) for q in (p, p.replace(" ", "_")))
+    for q in [f"room{gap}{n}" for n in names for gap in (" ", "_")] + [n for n in names if not soundkit.known(n)]:
+        v = own(film.home, q)
+        if v is not None and len(v) >= RATE:
+            k = id(v), rooms.outside(rooms.find(room))
+            if k not in _circles:
+                _circles[k] = v, rooms.as_loud([circle(v)], k[1])      # v is kept, so its number stays its own
+            return _circles[k][1]
+    return None
+
+
+_circles = {}
+
+
+def circle(v):
+    """A recording that can be repeated without end: its end is laid over its beginning, so nobody hears the seam."""
+    over = min(len(v) // 4, RATE // 5)
+    ramp = np.linspace(0, 1, over)[:, None]
+    return np.vstack([v[:over] * ramp + v[len(v) - over:] * (1 - ramp), v[over:len(v) - over]]).astype(F) if over else v
+
+
+def halvings(film, shot, line):
+    """How far away a speaker is: how many times the head is half as large as a sixth of the picture, 0 to 1.7. It counts where most of the line is heard and the speaker is seen; the voice does not jump at a cut.
+    0 for a narrator, for somebody outside the picture, and with "near": true in the row of the line."""
+    if line.get("near") or not hasattr(shot, "head_share"):
+        return 0.
+    best, a, b = (0, 0.), line["start"], line["start"] + max(1, len(line["loud_at"]))
+    for s in film.shots[film.shots.index(shot):]:
+        x, y = max(a, s.start), min(b, s.end)
+        if x >= y:
+            break
+        share = s.head_share(line["who"], x - s.start, y - s.start)
+        if share and y - x > best[0]:
+            best = y - x, share
+    return float(np.clip(np.log2(NEAR / best[1]), 0, FAR)) if best[1] else 0.
 
 
 class Desk:
@@ -178,6 +230,7 @@ class Desk:
     def __init__(self, film, first=0, last=None):
         self.film, self.track, self.says, self.said = film, dict(voice=[], noise=[], music=[], room=[]), [], []
         self.names = []                                        # which noise of the track is which: (its number there, shot, row, its moment in seconds)
+        self.far, self.hits, self.dips = [], [], []            # of every line: how many halvings; (first sample, last sample, shot, row) of every blow that matters; and where everything goes down before one
         self.at = lambda f: int(round(f * RATE / film.fps))
         self.n = self.at(film.n)
         self.first, self.last = first, film.n if last is None else last            # for a clip only what is heard in it is made
@@ -203,28 +256,31 @@ class Desk:
                 continue
             usual = np.median([level[id(p)] for _, p in lines if p["who"] == q["who"] and p["recorded"] == q["recorded"] and level[id(p)] > -60])
             want = VOICE + float(np.clip(.4 * (level[id(q)] - usual), -5, 5)) + 20 * np.log10(max(1e-3, q.get("loud", 1.) * film.voices.get(q["who"], {}).get("loud", 1.)))
-            a = self.at(q["start"])
-            self.lay("voice", q["sound"], a, float(db(want - level[id(q)])), q.get("pan", 0.))
-            self.says.append((a, a + len(q["sound"]), want, s, q))
+            a, v, far = self.at(q["start"]), q["sound"], halvings(film, s, q)
+            if far > .05:                                      # a step back: softer and duller, and the room comes nearer. No echo: that sounds like an empty hall
+                v = band(v, 0, 16000 * 2 ** (-DULL * far)).astype(F)
+                want -= STEP * far
+            self.lay("voice", v, a, float(db(want - level[id(q)])), q.get("pan", 0.))
+            self.says.append((a, a + len(v), want, s, q))
+            self.far.append(far)
 
     def places(self):
         film, spans = self.film, []
         for s in film.shots:
             r = room_of(film, s.row["place"])
-            if spans and spans[-1][2] == r:
+            mine = recorded_room(film, s.row["place"], r) if rooms.find(r) != "none" else None
+            if spans and spans[-1][2] == r and spans[-1][3] is mine:
                 spans[-1][1] = s.end
             else:
-                spans.append([s.start, s.end, r])
-        for a, b, r in spans:
-            for loop in rooms.room(r) if r and self.near(a, b) else ():
+                spans.append([s.start, s.end, r, mine])
+        for a, b, r, mine in spans:
+            for loop in (mine or rooms.room(r)) if self.near(a, b) else ():
                 self.circle("room", loop, self.at(a), self.at(b), FADE if a else .1, FADE if b < film.n else .1)
         for bed in film.beds:
             a, b = film.shot(bed["from"]).start if "from" in bed else 0, film.shot(bed["to"]).end if "to" in bed else film.n
             v, k, side = own(film.home, bed["sound"]), bed.get("loud", 1.), bed.get("pan", 0.)
             if v is not None and len(v):
-                over = min(len(v) // 4, RATE // 5)             # the end of the loop is laid over its beginning, so nobody hears the seam
-                ramp = np.linspace(0, 1, over)[:, None]
-                loops = [np.vstack([v[:over] * ramp + v[len(v) - over:] * (1 - ramp), v[over:len(v) - over]]).astype(F) if over else v]
+                loops = [circle(v)]
             elif rooms.find(bed["sound"]):
                 loops = rooms.room(bed["sound"])
             elif soundkit.known(bed["sound"]):                 # a noise that lasts: a clock, a fire, a machine
@@ -278,7 +334,14 @@ class Desk:
                         continue
                     hall = rooms.walls(r) if r else None
                     v = echo(v, *hall).astype(F) if hall and len(v) < 20 * RATE else v
-                self.lay("noise", v, self.at(s.start + f) - int(moment * RATE), q.get("loud", 1.), side)
+                a = self.at(s.start + f) - int(moment * RATE)
+                if soundkit.blow(name, q.get("how", ""), q.get("hit"), own(film.home, name) is not None):
+                    v = soundkit.weighty(v, moment, f"{s.name} {f} {i}", own(film.home, name) is None, name, q.get("how", ""))
+                    v = v * F(db(VOICE + HIT - strong(v, .5)))
+                    self.hits.append((a, a + len(v), s, q))
+                    if np.abs(v).max() * q.get("loud", 1.) > db(CEILING):
+                        self.dips.append(a + int(moment * RATE))
+                self.lay("noise", v, a, q.get("loud", 1.), side)
                 self.names.append((len(self.track["noise"]) - 1, s, q, moment))
 
     def music(self):
@@ -329,11 +392,25 @@ class Desk:
             ref[max(0, x):max(0, y)] = np.maximum(ref[max(0, x):max(0, y)], want)
         db_ = lambda v: -.691 + 10 * np.log10(v + 1e-12)
         out = {}
-        for k, under, most, lead, back in ("music", UNDER_MUSIC, 24, 25, 60), ("noise", UNDER_NOISE, 14, 4, 10), ("room", 18, 12, 25, 60):
+        for k, under, most, lead, back in ("music", UNDER_MUSIC, 24, 25, 60), ("noise", UNDER_NOISE, 14, 4, 10), ("room", UNDER_ROOM, 8, 40, 120):
             need = np.where(ref > -90, np.clip(ref - under - db_(soft_(e[k], 40 if k == "music" else 10)), -most, 0), 0.)
             if len(need) > lead + back:
                 need = np.lib.stride_tricks.sliding_window_view(np.pad(need, (back, lead)), lead + back + 1).min(1)
                 need = soft_(need, max(3, lead))
+            if k == "noise":                                   # a blow is not held down by a word
+                for a, b, *_ in self.hits:
+                    need[max(0, (a - first) // HOP):max(0, (b - first) // HOP)] = 0.
+            if k == "room":                                    # who stands farther away has more of the room round the voice
+                more = np.zeros(n)
+                for (a, b, *_), far in zip(self.says, self.far):
+                    more[max(0, (a - first) // HOP):max(0, (b - first) // HOP)] = ROOMY * far
+                need = need + soft_(more, 40)
+            for t in self.dips:                                # the ceiling holds the blow down: so it is quiet before it
+                j = (t - first) // HOP
+                w = int(BEFORE * 100)
+                if 0 < j < n + 1:
+                    i = max(0, j - w)
+                    need[i:j] = np.minimum(need[i:j], -DIP * np.minimum(1, (np.arange(i, j) - (j - w)) / 8 + .125))
             out[k] = db(need)
         self.e = e
         return out
@@ -351,25 +428,25 @@ class Desk:
             for k in ("music", "noise", "room"):
                 out[i:j] += self.part(k, first + i, first + j) * np.interp(np.arange(i, j), steps, g[k]).astype(F)[:, None]
         over = self.over(g, first)
-        self.holes(g, first)
         want, raised = getattr(film, "loudness", LUFS), 0.
-        most = 9 + max(0, want - LUFS) if whole else 4         # a film with only a quiet room in it stays quiet
+        spoken = want - VOICE if self.says and whole else None # with voices the film is as loud as its voices: a film with long pauses is not made louder until its voices shout and its blows hit the ceiling
+        most = (9 if self.says or self.track["music"] or self.track["noise"] else 0) + max(0, want - LUFS) if whole else 4         # a film with only a quiet room in it stays quiet
         for x in range(3):                                     # to its loudness, and once more after the peaks were held down
             now = lufs(energy(out, n))
             if now < -70:
                 break
-            up = float(np.clip(want - now, -30 if whole else -4, most - raised))
+            up = float(np.clip(want - now, -30 if whole else -4, most - raised)) if spoken is None else spoken
             raised += up
             out *= F(db(up))
             held = limit(out)
-            if held > -.1 or not whole:
+            if held > -.1 or not whole or spoken is not None:
                 break
         now = lufs(energy(out, n))
         top = float(20 * np.log10(max(out.max(), -out.min()) + 1e-9)) if n else -99.
         self.told, self.mixed = dict(loudness=now, peak=top, over=over, raised=raised), (g, first, last)
         if whole and now < -70:
             self.note(film.shots[0], 0, "the film is silent")
-        elif whole and abs(now - want) > 1.5:
+        elif whole and spoken is None and abs(now - want) > 1.5:
             self.note(film.shots[0], 0, f"the film has {now:.1f} LUFS, wanted are {want:.0f}: hardly anything loud happens in it. No voice, no music?")
         return out
 
@@ -424,18 +501,6 @@ class Desk:
             loud = q.get("loud", 1.)
             out.append((shot.name, q.get("at", 0), f"{q['sound']} {q.get('how', '')}".strip(), loud, by, round(float(loud * db(3.5 - best[0])) + .05, 1)))
         return out
-
-    def holes(self, g, first):
-        """Where in the middle of the film nothing at all sounds, not even a room: that is no pause, it is a hole, and everybody hears it. One note for all of them, at the longest."""
-        still = self.e["voice"] + sum(self.e[k] * g[k] ** 2 for k in g) < 1e-8
-        q = np.flatnonzero(np.diff(np.concatenate([[0], still.astype(int), [0]])))
-        out = sorted(((b - a, a) for a, b in zip(q[::2], q[1::2]) if b - a >= 50 and a > 0 and b < len(still)), reverse=True)
-        if out:
-            long, a = out[0]
-            f = int((first + a * HOP) * self.film.fps / RATE) + 1
-            s = next((s for s in self.film.shots if s.start <= f < s.end), self.film.shots[-1])
-            self.note(s, f - s.start, f"nothing at all sounds for {long * HOP / RATE:.1f} seconds, not even a room" + (f" (and in {len(out) - 1} more places)" if out[1:] else "")
-                      + f': give the place {s.row["place"]} the tone of its neighbours (about.json, rooms). Is the hole the joke? Then leave it')
 
 
 def limit(y):
@@ -503,8 +568,8 @@ def ask(film, shot):
         if shot.start + f + q["for"] > film.n:
             out.append((f, "late", f"the music {q['music']} runs {shot.start + f + q['for'] - film.n} pictures over the end of the film"))
     first = next(s for s in film.shots if s.row["place"] == shot.row["place"]) is shot
-    if first and room_of(film, shot.row["place"]) is None and not any("from" not in b for b in film.beds):
-        out.append((0, "missing", f'the place {shot.row["place"]} has no tone of its own. In about.json: "rooms": {{"{shot.row["place"].split("_")[0]}": "street day"}}, or "none". All rooms: soundkit.py list'))
+    if first and room_of(film, shot.row["place"], True) is None and not any("from" not in b for b in film.beds):
+        out.append((0, "missing", f'the name of the place {shot.row["place"]} does not say how it sounds, so it gets the tone of a quiet room. In about.json: "rooms": {{"{shot.row["place"].split("_")[0]}": "street day"}}, or "none". All rooms: soundkit.py list'))
     return out
 
 
@@ -512,7 +577,7 @@ def heard(desk=None):
     """One line about the last mix, for the program that prints."""
     d = desk or last
     t = d.told
-    return f"sound: {t['loudness']:.1f} LUFS, highest peak {t['peak']:.1f} dB" + (f", the voices stand at least {t['over'][0][0]:.0f} dB over the rest" if t["over"] else "") + ". Nobody has listened to it"
+    return "sound: " + (f"voices at {VOICE + t['raised']:.0f} LUFS, " if d.says else "") + f"the whole {t['loudness']:.1f} LUFS, highest peak {t['peak']:.1f} dB" + (f", the voices stand at least {t['over'][0][0]:.0f} dB over the rest" if t["over"] else "") + ". Nobody has listened to it"
 
 
 def write(file, v):

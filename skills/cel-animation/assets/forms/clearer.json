@@ -1,0 +1,30 @@
+{
+ "id": "clearer",
+ "title": "Which of the two is clearer?",
+ "ear": true,
+ "station": "sound",
+ "back": "sound",
+ "per": "line",
+ "class": "j",
+ "from": "normal",
+ "own films only": true,
+ "many": 6,
+ "finds": "a take that was put aside and is easier to understand than the one in the film",
+ "about": "Each file has the same sentence twice, with a second of silence between: first one take, then another.",
+ "ask": [
+  {
+   "id": "which",
+   "ask": "In which one do you understand every word more easily?",
+   "choices": true,
+   "wrong": 2,
+   "cannot": 0
+  }
+ ],
+ "measured": {
+  "found": "4 of 4",
+  "wolf": "0 of 8",
+  "model": "gemini-4-hydrogen-high",
+  "on": "2026-12-24",
+  "note": "one listener, computer voices"
+ }
+}

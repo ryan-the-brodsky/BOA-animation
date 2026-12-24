@@ -1,0 +1,12 @@
+{"id": "staging", "title": "What is this person busy with?", "station": "shot", "per": "person", "class": "f", "back": "plan", "needs": ["takes", "table"], "many": 12,
+ "finds": "somebody large in the picture who waits for nothing",
+ "about": "Each file shows three moments of one shot of a drawn film, from left to right. Red corners mark one person. The words of the shot stand in the list. Look at the head, the eyes, the hands and the feet of the marked person, and at what the others do.",
+ "ask": [
+  {"id": "busy", "ask": "What is the marked person busy with during this shot? Take the first answer that fits.", "answers": [
+   ["speaks", 0],
+   ["does something: gets up, walks, uses the hands, reads, looks at a thing in the hand", 0],
+   ["turns to somebody or something in this scene, looks at them, listens or watches", 0],
+   ["shows a clear feeling about what has just happened", 0],
+   ["nothing: stands or sits there, turned to nobody, as if waiting for a turn", 2, "this person is large in the picture and waits for nothing: turned to nobody, busy with nothing. Give this person something to do that belongs to the story, turn them to the others, or leave them out"],
+   ["cannot tell", 1]]}],
+ "measured": {"found": "8 of 8", "wolf": "0 of 12", "model": "sonnet medium", "on": "2026-12-23", "judge": "1 of 2 claims stood on a real film"}}

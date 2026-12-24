@@ -94,7 +94,8 @@ class Scene:
         if old:
             if OWN_PROPORTIONS == 'refused': raise SystemExit('NOT DRAWN: %s. %s' % (why.rstrip('.'), bodies.WHERE))
             if why not in SAID: SAID.add(why); print('OLD BODY, only today: %s. %s' % (why.rstrip('.'), bodies.WHERE))
-            shape = dict((None if who in B.TYPES else self.cast.get(who)) or dict(like=who if who in B.TYPES else 'man', head=1.05 if who in ('boy', 'girl') else 1.)); shape.update(own); shape.pop('film_head', None)
+            shape = dict((None if who in B.TYPES else self.cast.get(who)) or dict(like=who if who in B.TYPES else 'man', head=1.05 if who in ('boy', 'girl') else 1.)); shape.update(own); shape.pop('film_head', None) if not SOLID else None
+        if SOLID and shape.get('film_head', 1) != 1: shape['head'] = shape.get('head', 1.) * shape.pop('film_head')      # the drawing is made from this body: then the larger head is part of it, not a line over it
         k = json.dumps(shape, sort_keys=True); return BODIES.setdefault(k, None) or BODIES.__setitem__(k, B.ready(**shape)) or BODIES[k]
 
     def build(self, specs=None):
@@ -253,6 +254,9 @@ def numbers(sc, cam, buf, scale, edge=.12, light=True):
     O, sh, at = cut(FLOOR, FLOOR); return dict(people=out, things=th, **(dict(floor=dict(cast_shadow=lines((O == FLOOR) & sh, scale, at))) if light else {}), in_front=fronts(sc, owner, far, scale))
 
 
+SOLID = False                                                         # chart.py sets it: the people are drawn in ink from the body itself, so film_head makes the head of the body larger. False: the true body, and film_head is an outline over it for somebody who draws by hand
+
+
 def film_head(sc, n, cam):
     """The larger head of a film as a line over the true one. It grows round the joint of skull and neck (a finger's breadth under the hole of the ear), so the chin comes down and the neck stays in proportion. None when the person has none."""
     memo = sc.__dict__.setdefault('heads', {}); w = n, cam['W'], cam['f']
@@ -262,7 +266,7 @@ def film_head(sc, n, cam):
 
 def film_head_(sc, n, cam):
     sp = sc.specs[sc.names.index(n)]; k = sp.get('film_head') or (sc.cast.get(sc.who(sp)) or {}).get('film_head')
-    if not k or k == 1: return None
+    if not k or k == 1 or SOLID: return None
     p = sc.people[n]; b = p.b; G = p.G['head']; mid = p.P['head'] + G @ [0, 0, .027 * b.H / 1.7]; far = lambda v: mid + k * (v - mid); V = far(sc.skins[n]); F = b.faces[b.face_part == B.PARTS.index('head')]; q = R.project(cam, V)
     if (q[F][..., 2] < .05).any(): return None
     m = np.zeros((cam['H'], cam['W']), 'u1'); cv2.fillPoly(m, list(np.round(q[F][..., :2]).astype('i4')), 1)

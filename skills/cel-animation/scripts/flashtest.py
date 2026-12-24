@@ -30,6 +30,23 @@ def turns(y):
     return out
 
 
+def spans(x, fps=FPS, start=0):
+    """[(first picture, last, flashes, share of the picture, light or red)]: every place where it is too much. x: small pictures, blue green red, 0 to 255; in pieces, so that a long film fits into the memory. start: the pictures before it are only the past"""
+    out, span, n = [], round(fps), len(x)
+    for at in range(start, n, 1500):
+        a = max(0, at - 2 * span); z = x[a:at + 1500].reshape(min(n, at + 1500) - a, -1, 3)[..., ::-1].astype(np.float32) / 255
+        z = np.where(z <= .04045, z / 12.92, ((z + .055) / 1.055) ** 2.4)
+        for name, y in (("light", z @ np.array([.2126, .7152, .0722], np.float32)), ("red", np.clip(z[..., 0] - z[..., 1:].max(-1), 0, 1))):
+            t = turns(y); c = np.concatenate([np.zeros((1, t.shape[1]), np.int32), np.cumsum(t, 0)])
+            for f in range(at - a, len(t)):
+                k = (c[f + 1] - c[max(0, f + 1 - span)]) // 2; share = float((k > MOST).mean())
+                if share >= AREA:
+                    many = int(np.sort(k)[int(len(k) * (1 - AREA))]); q = next((q for q in out if q[4] == name and a + f - q[1] <= span), None)
+                    if q: q[1], q[2], q[3] = a + f, max(q[2], many), max(q[3], share)
+                    else: out.append([max(0, a + f - span), a + f, many, share, name])
+    return out
+
+
 def worst(y):
     """(flashes in the worst second, its last picture, share of the picture)"""
     t = turns(y); c = np.concatenate([np.zeros((1, t.shape[1]), np.int32), np.cumsum(t, 0)]); best = (0, 0, 0.)

@@ -13,7 +13,7 @@
   filmcheck.py slides  SOURCE [SHOTS.csv] OUT.csv OUT.jpg [top=12]
   filmcheck.py stiff   SOURCE [SHOTS.csv] OUT.csv OUT.jpg [top=12 from=N to=N]
   filmcheck.py life    SOURCE [SHOTS.csv] OUT.jpg [w=480 cols=4 rows=5]
-  filmcheck.py flicker SOURCE [SHOTS.csv] [top=8]
+  filmcheck.py flicker SOURCE [SHOTS.csv] [top=8 out=OUT.csv]
   filmcheck.py holds   SOURCE [SHOTS.csv] [min=2.0]
   filmcheck.py accents SOUND [LINES.csv] [OUT.csv] [fps=24 from=N to=N]
   filmcheck.py movie   FILE [frames=N fps=24 size=1920x1080 loud=-14 peak=-1 captions=yes sound=no]
@@ -214,6 +214,16 @@ class Source:
             return list(zip(r, s._pipe(w, h, a, [f - a for f in r], box)))
         with ThreadPoolExecutor(2) as pool:
             return {f: im for r in pool.map(go, runs) for f, im in r}
+
+
+def packets(movie):
+    """[(is it a key picture, fingerprint)] of the packed pictures of a movie in the order in which they are seen. Nothing is decoded: half a second for a quarter of an hour"""
+    r = run([FP, "-v", "error", "-select_streams", "v:0", "-show_packets", "-show_data_hash", "md5", "-show_entries", "packet=pts,flags,data_hash", "-of", "csv=p=0", movie], text=True).stdout
+    try:
+        P = sorted((int(q[0]), "K" in q[1], q[2]) for q in (x.split(",") for x in r.splitlines()) if len(q) >= 3)
+    except ValueError:
+        return []
+    return [(k, m) for _, k, m in P]
 
 
 def load(p):
@@ -728,7 +738,7 @@ class Pops:
     CELL = 5                                                   # pixels of the 480 wide picture
 
     def __init__(s, fps, w, h):
-        s.long, s.w, s.h = max(2, round(float(fps) / 3)), w, h
+        s.fps, s.long, s.w, s.h = fps, max(2, round(float(fps) / 3)), w, h
         s.D, s.found, s.at, s.steps = deque(maxlen=5), [], [], []
 
     def cells(s, a, b):
@@ -821,6 +831,39 @@ def overlap(a, b):
     return max(w, 0) * max(h, 0) / max(1, min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1])))
 
 
+def pops_of(P, N, L):
+    """What stands out of everything that Pops has collected. N: the numbers of the pictures, and one more; L: the shots. Strongest first."""
+    first = [a for a, _, _ in L]
+    shot = lambda f: max((k for k, a in enumerate(first) if a <= f), default=0)
+    k, G = P.k, []                                             # one entry for one place in one shot
+    for r in P.found:                                          # a surprise counts more than one of many moves, a leap more than a tremble
+        q = L[shot(N[r["before"]])]
+        r["others"] = P.others(r, q[0] - N[0], q[1] - N[0])
+        r["weight"] *= (1 - P.restless(r)) * (.5 if r["jump"] is not None and r["jump"] * k < 14 else 1) / (1 + .5 * r["others"])
+    for r in sorted(P.found, key=lambda r: -r["weight"]):
+        f, g = N[r["i"]], N[r["after"]]
+        if shot(N[r["before"]]) != shot(g):
+            continue
+        r |= dict(frame=f, lasts=r["after"] - r["i"], shot=shot(f))
+        for q in G:
+            if q["shot"] == r["shot"] and (abs(q["frame"] - f) <= 3 or overlap(q["box"], r["box"]) > .5 and abs(q["frame"] - f) < 10 * P.fps):
+                q["all"].add(f)
+                break
+        else:
+            r["all"] = {f}
+            G.append(r)
+    for q in G:                                                # a thing that blinks or shakes all the time is less of a surprise
+        near = [f for f in q["all"] if abs(f - q["frame"]) > 3]
+        q["times"] = 1 + len(near)
+        q["rank"] = q["weight"] / (1 + .5 * min(len(near), 6))
+        q["what"] = "whole picture" if q["share"] > .45 else f"again and again ({q['times']}x)" if q["times"] > 3 else f"jumps {q['jump'] * k:.0f} px and comes back" if q["jump"] else "in a place that changes often (a mouth, an eye?)" if q["others"] > 2 else "comes and goes"
+    return sorted((q for q in G if q["rank"] >= 60), key=lambda q: -q["rank"])
+
+def pops_row(q, k, name):
+    b = [round(v * k) for v in q["box"]]
+    return [round(q["rank"]), q["frame"], q["lasts"], name, b[0], b[1], b[2] - b[0], b[3] - b[1], q["what"], " ".join(map(str, sorted(q["all"] - {q["frame"]})[:20]))]
+
+
 def pops(args):
     pos, opt = options(args, ("top", "shots", "fps"))
     if len(pos) == 4:
@@ -840,38 +883,13 @@ def pops(args):
         stop("not one picture could be read.")
     L = read_shots(opt["shots"], src) if "shots" in opt else shots_from(T, src)
     N.append(N[-1] + 1)
-    k = src.w / w
-    first = [a for a, _, _ in L]
-    shot = lambda f: max((k for k, a in enumerate(first) if a <= f), default=0)
-    G = []                                                     # one entry for one place in one shot
-    for r in P.found:                                          # a surprise counts more than one of many moves, a leap more than a tremble
-        q = L[shot(N[r["before"]])]
-        r["others"] = P.others(r, q[0] - N[0], q[1] - N[0])
-        r["weight"] *= (1 - P.restless(r)) * (.5 if r["jump"] is not None and r["jump"] * k < 14 else 1) / (1 + .5 * r["others"])
-    for r in sorted(P.found, key=lambda r: -r["weight"]):
-        f, g = N[r["i"]], N[r["after"]]
-        if shot(N[r["before"]]) != shot(g):
-            continue
-        r |= dict(frame=f, lasts=r["after"] - r["i"], shot=shot(f))
-        for q in G:
-            if q["shot"] == r["shot"] and (abs(q["frame"] - f) <= 3 or overlap(q["box"], r["box"]) > .5 and abs(q["frame"] - f) < 10 * src.fps):
-                q["all"].add(f)
-                break
-        else:
-            r["all"] = {f}
-            G.append(r)
-    for q in G:                                                # a thing that blinks or shakes all the time is less of a surprise
-        near = [f for f in q["all"] if abs(f - q["frame"]) > 3]
-        q["times"] = 1 + len(near)
-        q["rank"] = q["weight"] / (1 + .5 * min(len(near), 6))
-        q["what"] = "whole picture" if q["share"] > .45 else f"again and again ({q['times']}x)" if q["times"] > 3 else f"jumps {q['jump'] * k:.0f} px and comes back" if q["jump"] else "in a place that changes often (a mouth, an eye?)" if q["others"] > 2 else "comes and goes"
-    G = sorted((q for q in G if q["rank"] >= 60), key=lambda q: -q["rank"])
+    k = P.k = src.w / w
+    G = pops_of(P, N, L)
     with open(out, "w", newline="") as fh:
         c = csv.writer(fh)
         c.writerow("rank,strength,frame,lasts_frames,shot,x,y,width,height,what,also_at".split(","))
         for i, q in enumerate(G):
-            b = [round(v * k) for v in q["box"]]
-            c.writerow([i + 1, round(q["rank"]), q["frame"], q["lasts"], L[q["shot"]][2], b[0], b[1], b[2] - b[0], b[3] - b[1], q["what"], " ".join(map(str, sorted(q["all"] - {q["frame"]})[:20]))])
+            c.writerow([i + 1, *pops_row(q, k, L[q["shot"]][2])])
     top = G[:number(opt, "top", 16, int)]
     if top:
         pops_sheet(src, top, N, k, jpg)
@@ -991,6 +1009,25 @@ def known_steps(p, out):
         stop(f"cannot read '{p}' as a list of steps. old= is the OUT.csv that 'steps' wrote for the version before.")
 
 
+def steps_of(S, L):
+    """What stands out of everything that Steps has collected, strongest first."""
+    first = [a for a, _, _ in L]
+    G = [r | dict(shot=max((j for j, a in enumerate(first) if a <= r["i"]), default=0)) for r in S.found if r["i"] not in first]
+    for r in G:                                                # a mouth or an eye does this all the time
+        r["also"] = [q["i"] for q in G if q is not r and q["shot"] == r["shot"] and max(overlap(r["box"], b) for b in q["boxes"]) > .5]
+        r["rank"] = r["weight"] / (1 + .5 * min(len(r["also"]), 6))
+    return sorted((r for r in G if r["rank"] >= 400), key=lambda r: -r["rank"])
+
+
+def steps_said(r, k):
+    return f"moves {r['what'][1] * k:.0f} px at once" if r["what"][0] == "moves" else r["what"][0]
+
+
+def steps_row(r, k, name):
+    b = [round(v * k) for v in r["box"]]
+    return [round(r["rank"]), r["i"], name, b[0], b[1], b[2] - b[0], b[3] - b[1], steps_said(r, k), len(r["boxes"]), " ".join(map(str, r["also"][:20]))]
+
+
 def steps(args):
     pos, opt = options(args, ("top", "shots", "fps", "still", "from", "to", "old"))
     if len(pos) == 4:
@@ -1015,13 +1052,8 @@ def steps(args):
         stop("not one picture could be read.")
     S.end()
     L = read_shots(opt["shots"], src) if "shots" in opt else shots_from(T, src)
-    k, first = src.w / w, [a for a, _, _ in L]
-    G = [r | dict(shot=max((j for j, a in enumerate(first) if a <= r["i"]), default=0)) for r in S.found if r["i"] not in first]
-    for r in G:                                                # a mouth or an eye does this all the time
-        r["also"] = [q["i"] for q in G if q is not r and q["shot"] == r["shot"] and max(overlap(r["box"], b) for b in q["boxes"]) > .5]
-        r["rank"] = r["weight"] / (1 + .5 * min(len(r["also"]), 6))
-    G = sorted((r for r in G if r["rank"] >= 400), key=lambda r: -r["rank"])
-    said = lambda r: f"moves {r['what'][1] * k:.0f} px at once" if r["what"][0] == "moves" else r["what"][0]
+    k = src.w / w
+    G, said = steps_of(S, L), lambda r: steps_said(r, k)
     every = len(G)
     if known is not None:                                      # the same place in the version before, and not much stronger now
         G = [r for r in G if not any(abs(f - r["i"]) <= 1 and r["rank"] < 1.5 * v and overlap(r["box"], tuple(q / k for q in b)) > .3 for f, v, b in known)]
@@ -1029,8 +1061,7 @@ def steps(args):
         c = csv.writer(fh)
         c.writerow("rank,strength,frame,shot,x,y,width,height,what,places,also_at".split(","))
         for i, r in enumerate(G):
-            b = [round(v * k) for v in r["box"]]
-            c.writerow([i + 1, round(r["rank"]), r["i"], L[r["shot"]][2], b[0], b[1], b[2] - b[0], b[3] - b[1], said(r), len(r["boxes"]), " ".join(map(str, r["also"][:20]))])
+            c.writerow([i + 1, *steps_row(r, k, L[r["shot"]][2])])
     top = G[:number(opt, "top", 24, int)]
     if top:
         steps_sheet(src, top, k, jpg)
@@ -1135,6 +1166,11 @@ class Slides:
         return False
 
 
+def slides_row(r, k, name):
+    b = [round(v * k) for v in r["box"]]
+    return [r["a"], r["b"], name, b[0], b[1], b[2] - b[0], b[3] - b[1], round(r["by"][0] * k), round(r["by"][1] * k), r["n"], f"{r['share']:.2f}"]
+
+
 def slides(args):
     pos, opt = options(args, ("top", "shots", "fps"))
     if len(pos) == 4:
@@ -1160,8 +1196,7 @@ def slides(args):
         c = csv.writer(fh)
         c.writerow("rank,first,last,shot,x,y,width,height,right,down,drawings,unchanged".split(","))
         for i, r in enumerate(G):
-            b = [round(v * k) for v in r["box"]]
-            c.writerow([i + 1, r["a"], r["b"], next((q for a, z, q in L if a <= r["a"] < z), ""), b[0], b[1], b[2] - b[0], b[3] - b[1], round(r["by"][0] * k), round(r["by"][1] * k), r["n"], f"{r['share']:.2f}"])
+            c.writerow([i + 1, *slides_row(r, k, next((q for a, z, q in L if a <= r["a"] < z), ""))])
     top = G[:number(opt, "top", 12, int)]
     if top:
         cells = []
@@ -1293,6 +1328,11 @@ class Stiff:
         return sorted(out, key=lambda r: -r["weight"]), n, lost
 
 
+def stiff_row(r, k, name):
+    q = [round(v * k) for v in r["box"]]
+    return [r["a"], r["b"], name, len(r["at"]) - 1, round(r["path"] * k), f"{r['share'] * 100:.1f}", f"{r['same']:.2f}", q[0], q[1], q[2] - q[0], q[3] - q[1], r["way"]]
+
+
 def stiff(args):
     pos, opt = options(args, ("top", "shots", "fps", "from", "to"))
     if len(pos) == 4:
@@ -1339,8 +1379,7 @@ def stiff(args):
         c = csv.writer(fh)
         c.writerow("rank,first,last,shot,drawings,path,percent_of_picture,stiff,x,y,width,height,direction".split(","))
         for i, r in enumerate(G):
-            q = [round(v * k) for v in r["box"]]
-            c.writerow([i + 1, r["a"], r["b"], L[r["shot"]][2], len(r["at"]) - 1, round(r["path"] * k), f"{r['share'] * 100:.1f}", f"{r['same']:.2f}", q[0], q[1], q[2] - q[0], q[3] - q[1], r["way"]])
+            c.writerow([i + 1, *stiff_row(r, k, L[r["shot"]][2])])
     top = G[:number(opt, "top", 12, int)]
     where = ""
     if top:
@@ -1535,8 +1574,36 @@ class Shimmer:
         s.clear(end)
 
 
+def trembling(T, windows, i, j, name, N, span, wide):
+    """One shot, pictures i to j - 1: -> (light of the whole picture that turns again and again, the whole picture trembles, small places that tremble, seconds that could not be judged)"""
+    pumps, a, b = [], N[i], N[j]
+    if j - i >= 6:
+        g = [t.astype(np.int16).mean(2) for t in T[i:j]]
+        m = np.cumsum([0.] + [float(np.median(q - p)) for p, q in zip(g, g[1:])])
+        if Z := [z for z in busiest(turns(m, 2.5), span) if z[0] >= 4]:
+            pumps.append((N[i + min(z[1] for z in Z)], N[i + max(z[2] for z in Z)], Z[0][0], name))
+    W = [w for w in windows if w[0] >= i - 2 and w[1] <= j + 2]
+    still = [w for w in W if w[3].mean() < .5]                 # while the camera moves, a striped wall looks as if it trembled
+    blinded = len(W) - len(still)
+    if not (W := still):
+        return pumps, [], [], blinded
+    m = np.mean([w[2] for w in W], 0)
+    if (m > .04).mean() > .4:
+        return pumps, [] if pumps else [(float(m.mean()), a, b, name)], [], blinded
+    spots, hot = [], cv2.morphologyEx((m > .05).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(hot)
+    for q in range(1, n):
+        l, t, w, h, c = st[q]
+        secs = sum(x[2][lab == q].mean() > .04 for x in W)
+        v = float(m[lab == q].sum()) * min(secs, 4)
+        if v >= 4:
+            worst = max(W, key=lambda x: x[2][lab == q].sum())
+            spots.append((v, N[worst[0]], N[min(worst[1], len(N) - 1)], name, [round(z * wide / 48) for z in (l, t, w, h)], secs))
+    return pumps, [], spots, blinded
+
+
 def flicker(args):
-    pos, opt = options(args, ("shots", "top", "fps"))
+    pos, opt = options(args, ("shots", "top", "fps", "out"))
     if len(pos) == 2:
         opt["shots"] = pos.pop()
     if len(pos) != 1:
@@ -1561,41 +1628,13 @@ def flicker(args):
             B.append((E[i], max(0, i - span + 1), i))
     for n, a, b in B[:4]:
         rows.append(f"UNSAFE for some viewers: {n} big light changes, up or down, within one second (more than 6), frames {N[a]}-{N[b]} ({clock(src, N[a])})")
-    # 2. the whole picture gets lighter and darker in turn
-    shaky = set()
+    pumps, whole, spots, blinded, shaky = [], [], [], 0, set()
     for a, b, name in L:
         i, j = idx.get(a), idx.get(b)
-        if i is None or j is None or j - i < 6:
-            continue
-        g = [t.astype(np.int16).mean(2) for t in T[i:j]]
-        m = np.cumsum([0.] + [float(np.median(q - p)) for p, q in zip(g, g[1:])])
-        if Z := [z for z in busiest(turns(m, 2.5), span) if z[0] >= 4]:
-            x, y = min(z[1] for z in Z), max(z[2] for z in Z)
-            shaky.add(a)
-            rows.append(f"strobing: the light of the whole picture turns up or down {Z[0][0]} times in a second, frames {N[i + x]}-{N[i + y]} ({clock(src, N[i + x])}), shot {name}")
-    # 3. small places that tremble
-    spots, whole, blinded = [], [], 0
-    for a, b, name in L:
-        i, j = idx.get(a, 0), idx.get(b, len(N) - 1)
-        W = [w for w in S.windows if w[0] >= i - 2 and w[1] <= j + 2]
-        still = [w for w in W if w[3].mean() < .5]             # while the camera moves, a striped wall looks as if it trembled
-        blinded += len(W) - len(still)
-        if not (W := still):
-            continue
-        m = np.mean([w[2] for w in W], 0)
-        if (m > .04).mean() > .4:
-            if a not in shaky:
-                whole.append((float(m.mean()), a, b, name))
-            continue
-        hot = cv2.morphologyEx((m > .05).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
-        n, lab, st, _ = cv2.connectedComponentsWithStats(hot)
-        for q in range(1, n):
-            l, t, w, h, c = st[q]
-            secs = sum(x[2][lab == q].mean() > .04 for x in W)
-            v = float(m[lab == q].sum()) * min(secs, 4)
-            if v >= 4:
-                worst = max(W, key=lambda x: x[2][lab == q].sum())
-                spots.append((v, N[worst[0]], N[min(worst[1], len(N) - 1)], name, [round(z * src.w / 48) for z in (l, t, w, h)], secs))
+        if i is not None and j is not None:
+            p, m, q, c = trembling(T, S.windows, i, j, name, N, span, src.w)
+            pumps, whole, spots, blinded = pumps + p, whole + m, spots + q, blinded + c
+    rows += [f"strobing: the light of the whole picture turns up or down {n_} times in a second, frames {a}-{b} ({clock(src, a)}), shot {name}" for a, b, n_, name in pumps]
     spots.sort(key=lambda r: -r[0])
     for v, a, b, name in sorted(whole, reverse=True)[:4]:
         rows.append(f"the whole picture trembles in shot {name}, frames {a}-{b - 1}: grain, line boil or the paper. Meant?")
@@ -1609,6 +1648,12 @@ def flicker(args):
     more += [f"Busiest second: {max(E)} big light changes; up to 6 (three flashes) counts as safe."] if not B else []
     more += [f"{blinded} seconds were left out of the search for trembling lines, because the whole picture moves there."] if blinded else []
     left = len(spots) - sum(x.startswith("trembling") for x in rows)
+    if "out" in opt:
+        with open(out_file(opt["out"], ".csv"), "w", newline="") as fh:
+            c = csv.writer(fh)
+            c.writerow("kind,first,last,strength,x,y,width,height".split(","))
+            c.writerows([["unsafe", N[a], N[b], n_, "", "", "", ""] for n_, a, b in B] + [["strobing", *q[:3], "", "", "", ""] for q in pumps] + [["all trembles", a, b - 1, round(v, 3), "", "", "", ""] for v, a, b, _ in whole]
+                        + [["trembles", a, b - 1, round(v, 1), *box] for v, a, b, _, box, _ in spots])
     return tell(rows, f"{len(rows)} place{'s' * (len(rows) > 1)} where something flickers or trembles." if rows else "no dangerous light changes, no strobing, no trembling lines found.", rows + ([f"and {left} weaker ones"] if left > 0 else []),
                 "whether a part is meant to be still. Rain, smoke, water, a talking mouth and hand-made line boil also tremble. It is no certified test for photosensitive viewers: red flashes and fine stripes are not measured.", src, more)
 
@@ -2290,6 +2335,20 @@ def everything(args):
         r = subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "night" / "night.py"), "moves", str(home), str(src.path)], capture_output=True, text=True)
         return int(r.returncode == 1), (r.stdout + (r.stderr[-400:] if r.returncode == 2 else "")).strip()
 
+    def other(name, *a):
+        """A measuring program that stands beside this one."""
+        r = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve().parent / name), *map(str, a)], capture_output=True, text=True)
+        if r.returncode not in (0, 1):
+            raise RuntimeError(f"{name}: {(r.stdout + r.stderr).strip()[-600:]}")
+        return r.returncode, r.stdout.strip()
+
+    def numbers():
+        code, text = other("filmstats.py", src.path, "--name", "numbers", "--out", out, "--sheet")
+        far = [x for x in text.splitlines() if "OUTSIDE" in x]
+        return int(bool(far)), (f"{len(far)} numbers lie outside what professional films do:\n" + "\n".join(far) if far else "every number lies inside what professional films do") + \
+            f"\nAll numbers: numbers.shots.csv, numbers.cuts.csv, numbers.moves.csv; the pictures: `numbers.cuts.jpg`, `numbers.shots.jpg`. Which shots have to change: line.py round, with {{\"movie\": \"{src.path.name}\"}} in about.json" + \
+            ("" if sec >= 60 else "\nA film of less than a minute: the shares of its few shots say little")
+
     code, text = part("shots", src.path, out / "shots.csv")
     said.append(("Cuts", text))
     found += code
@@ -2311,6 +2370,9 @@ def everything(args):
     if len(L) > 1:
         asked.insert(0, ("The two sides of every cut", side.submit(part, "joins", src.path, cut, out / "cuts.jpg", "w=760", "cols=1", "rows=3")))
     if src.kind == "movie":
+        asked += [("Flashes that harm people with photosensitive epilepsy", side.submit(other, "flashtest.py", src.path)),
+                  ("Light that pumps, paper that jumps: `strobe.jpg`", side.submit(other, "strobe.py", src.path, f"sheet={out / 'strobe.jpg'}")),
+                  ("Cuts, life, camera and movement beside professional films", side.submit(numbers))]
         asked.insert(0, ("The file", side.submit(part, "movie", src.path)))
     try:
         for q in quiet:

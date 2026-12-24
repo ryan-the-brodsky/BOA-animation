@@ -17,7 +17,7 @@
    "views": ["strip", "large", "extremes", "cuts"], "price": 3, "scenes": 8, "at_once": 2, "minutes": 20, "seconds_per_scene": 28, "if_refuses": "next", "no_quota_until": ""},
   {"name": "gemini", "maker": "Google", "on": false, "how": "command",
    "command": ["agy", "-p", "{prompt}", "--model", "gemini-4-hydrogen-high", "--sandbox", "--print-timeout", "{seconds}s"],
-   "say": "The pictures lie in the folder you are in. Open each one with your read_file tool, and a clip as a VIDEO with a frame rate of 12 frames per second (VideoOptions).",
+   "say": "The pictures lie in the folder you are in. Open each one with your read_file tool, and a clip as a VIDEO with a frame rate of 12 frames per second (VideoOptions with FPS 12 and ContentLayers ['frames', 'audio'], so that you hear it as well).",
    "views": ["clip", "cuts", "strip", "large", "extremes"], "price": 2, "scenes": 8, "clips": 4, "at_once": 3, "minutes": 10, "seconds_per_scene": 42, "if_refuses": "next", "no_quota_until": ""},
   {"name": "claude-large", "maker": "Anthropic", "on": false, "how": "sub-agent", "model": "opus",
    "views": ["strip", "large", "extremes", "cuts"], "price": 3, "scenes": 5, "at_once": 2, "minutes": 40, "seconds_per_scene": 200, "if_refuses": "next", "no_quota_until": ""},

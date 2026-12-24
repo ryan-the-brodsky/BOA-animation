@@ -28,22 +28,22 @@ A voice belongs to a person. Clone one only when that person has said yes to thi
 Numbers know nothing about a good reading. The client does, so let their verdict make the ruler:
 
 1. Play them ONE line in three or more readings. Ask "what does this one sound like?", not "which is best?".
-2. Write the takes into the sheet under `like` and `not like`. `voice.py measure SHEET` looks for the number that sets the two groups apart, for example the pitch in Hz. In our case the readings called annoyed lay five to eight half tones above the calm ones.
+2. Write the takes into the sheet under `like` and `not like`. `recordings.py measure SHEET` looks for the number that sets the two groups apart, for example the pitch in Hz. In our case the readings called annoyed lay five to eight half tones above the calm ones.
 3. Every other take is measured with it. It holds for one voice only, so make one sheet for each voice.
 
 **A take that the client has approved stays.** Once we exchanged ten approved takes for ones with better numbers, and had to put nine of them back. If a word is missing in it, say so and ask.
 
 ## From the take to the film
 
-The form of the sheet stands in the help of the program: `python scripts/voice.py help`.
+The form of the sheet stands in the help of the program: `python scripts/recordings.py help`.
 
 | | Do | Look at |
 |---|---|---|
 | 1 | Put the takes into one folder, as they came. Beside each the word times: the answer of the voice program, or a transcription | nothing in this folder is ever changed |
-| 2 | `voice.py measure SHEET`. Choose, and write `take` for every line | a line that is flat or hurried in every take: record it again |
-| 3 | `voice.py cut SHEET` gives every line its file, all equally loud (a whisper softer), and `words.json` | the pictures it names: is a word cut off, does a red line stand where each word begins? |
-| 4 | `voice.py reel SHEET FOLDER`, one file for each scene. **The client listens now,** before anything is drawn to it | their words, line by line |
-| 5 | One transcription of the reels, `scene-1.json` beside `scene-1.mp3`. Then `voice.py heard SHEET FOLDER` | wrong, missing and doubled words. Names and slang are often only misheard |
+| 2 | `recordings.py measure SHEET`. Choose, and write `take` for every line | a line that is flat or hurried in every take: record it again |
+| 3 | `recordings.py cut SHEET` gives every line its file, all equally loud (a whisper softer), and `words.json` | the pictures it names: is a word cut off, does a red line stand where each word begins? |
+| 4 | `recordings.py reel SHEET FOLDER`, one file for each scene. **The client listens now,** before anything is drawn to it | their words, line by line |
+| 5 | One transcription of the reels, `scene-1.json` beside `scene-1.mp3`. Then `recordings.py heard SHEET FOLDER` | wrong, missing and doubled words. Names and slang are often only misheard |
 | 6 | In the storyboard: `"file": "voice/s1-01.wav"`. A finished one moves to the real lengths with `scripts/boardtime.py fit` | `board.py check` |
 
 Transcribe only what was chosen, and first one scene, to see what it costs: sending all takes cost us fifteen times the estimate.
@@ -58,7 +58,7 @@ Raw times are not good enough for that. We measured them on the wave: a transcri
 
 ## Faces on words
 
-A face says it before the mouth does: a brow or a lid moves about four pictures before the word it belongs to, the eyes two pictures before the nose. `scripts/faces.py` keeps all faces of a film in one place, `FILM/faces/`: a vocabulary for each person ("lazy", "caught", "the look at us"), and for each shot which face comes on which word. It puts them into the storyboards and changes no other letter there. When a line is recorded again or a board is built anew, one run brings every face back to its word.
+A face says it before the mouth does: a brow or a lid moves about four pictures before the word it belongs to, the eyes two pictures before the nose. `scripts/expressions.py` keeps all faces of a film in one place, `FILM/faces/`: a vocabulary for each person ("lazy", "caught", "the look at us"), and for each shot which face comes on which word. It puts them into the storyboards and changes no other letter there. When a line is recorded again or a board is built anew, one run brings every face back to its word.
 
 1. Write in words first who wants what, and what one sees on which word. Only then numbers.
 2. About fifteen faces carry five minutes. Draw them on one sheet, large and inked, and look: is the mouth straight that shall be straight? In our film the drawn mouth smiled by itself at `smile` 0 and still looked content at -0.38, where the numbers called it straight. It was crooked, so a head that looked the other way smiled again (`lower`, for one shot). One raised brow opened its eye to twice the size and pulled at the mouth. Measure such things once, from every side; `rest`, `speaks`, `pulls` and `opens` in the vocabulary then correct them everywhere.
@@ -68,7 +68,7 @@ A face says it before the mouth does: a brow or a lid moves about four pictures 
    A bent head lifts the near corner of the mouth. A mouth that is straight on an upright head smirks as soon as the person looks down. We had judged nineteen shots on upright heads, called them right, and had to take them all back. Straight means that the corners are level in the picture, not in the head. `lower` takes a list for it, because a head rises and sinks within one shot: `[[0, 0.2], [40, 0]]`. Go back a step where the mouth begins to look sad.
    A head in three-quarter view that nods more than about thirty degrees carries the far end of the mouth round the edge of the face, and a moustache then sticks out into the air. Let the back bend and the face nod less (`nod` below 0 in the change). When a movement is drawn again, look at its faces again too: the head lies differently now.
 
-The lips lie on the words by themselves, if somebody has measured the words. `scripts/faces.py lips FILM` holds them against the recordings: shut where a word begins with m, b or p, open where a word is loudest, still in the pauses. It draws nothing, so run it after every new recording. Letters that are only spread over a line are wrong more often than one thinks: of 30 such words in our film 12 had their lips shut at the wrong moment, with word times none.
+The lips lie on the words by themselves, if somebody has measured the words. `scripts/expressions.py lips FILM` holds them against the recordings: shut where a word begins with m, b or p, open where a word is loudest, still in the pauses. It draws nothing, so run it after every new recording. Letters that are only spread over a line are wrong more often than one thinks: of 30 such words in our film 12 had their lips shut at the wrong moment, with word times none.
 
 ## What only an ear knows
 

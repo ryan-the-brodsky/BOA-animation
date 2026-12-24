@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """The faces of a whole film, written down once: a vocabulary for each person, and for every shot which face comes on which word. This puts them into the storyboards.
 
-    faces.py check FILM [2 3.5 ...]     only looks: every face, word mark, picture and row, and what no eye could follow. With numbers only these scenes and shots
-    faces.py put   FILM [2 3.5 ...]     writes "face", "changes", "blinks" and "state" of these rows into FILM/boards. Every other letter of a board stays as it is
-    faces.py line  FILM [2 3.5 ...]     each shot as one line of time: words, faces, blinks
-    faces.py words FILM                 the vocabulary, and in which shots each face is used
-    faces.py lips  FILM [2 3.5 ...]     do the lips lie on the words? Every recorded line, held against the recording itself: shut for m, b and p, open where a word is loudest, still in the pauses.
+    expressions.py check FILM [2 3.5 ...]     only looks: every face, word mark, picture and row, and what no eye could follow. With numbers only these scenes and shots
+    expressions.py put   FILM [2 3.5 ...]     writes "face", "changes", "blinks" and "state" of these rows into FILM/boards. Every other letter of a board stays as it is
+    expressions.py line  FILM [2 3.5 ...]     each shot as one line of time: words, faces, blinks
+    expressions.py words FILM                 the vocabulary, and in which shots each face is used
+    expressions.py lips  FILM [2 3.5 ...]     do the lips lie on the words? Every recorded line, held against the recording itself: shut for m, b and p, open where a word is loudest, still in the pauses.
                                         And every mouth of a face that nobody ever sees, because the person speaks at that moment. Draws nothing
 
 Why not write them into the boards at once: a board is built anew, a line is recorded again, a face turns out too sad in all its forty places. Change it here, run put, done.
@@ -316,7 +316,7 @@ def lips(home, only):
                 if not q.get("file") or first >= n or q["stop"] <= s["first"]: continue
                 if name not in heard:
                     (v, real), said = sound.of_line(film, {**q, "says": q["text"]}), sound.words_of(film, q); heard[name] = sound.loudness(v, film.fps), said if real else None
-                    if not real or not said: look.append(f"{name}: " + ("there is no recording" if not real else "nobody has measured its words, so its letters are spread over the line (voice.py does it)"))
+                    if not real or not said: look.append(f"{name}: " + ("there is no recording" if not real else "nobody has measured its words, so its letters are spread over the line (recordings.py does it)"))
                 e, said = heard[name]; said = [(w, a + first, z + first) for w, a, z in said or ()]
                 m = acting.mouths(q["text"], sound.stretches(e, first), lambda t: float(e[int(min(max(t - first, 0), len(e) - 1))]), n, words=said or None)
                 talk.setdefault(q["who"], set()).update(m); at = lambda t: m.get(int(t) // 2 * 2, ("rest", 1.))[0]; seals = [t for t in m if m[t][0] == "seal"]

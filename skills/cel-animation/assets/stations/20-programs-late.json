@@ -1,0 +1,17 @@
+{
+ "note": "Programs that measure what is finished: the printed film, any film (gates/printed.py), and the questions the film machine asks about its own table (gates/asked.py).",
+ "gates": [
+  {"id": "asked", "run": "gates/asked.py:shots", "station": "shot", "per": "shot", "class": "head, frame, place, things", "own films only": true, "needs": ["table", "takes", "places"], "back": "plan", "finds": "a head that the frame cuts or that has another size than planned, a thing in the air, a drawing that is missing, a body that jumps between two takes"},
+  {"id": "goeson", "run": "gates/asked.py:cuts", "station": "shot", "per": "cut", "class": "continuity", "own films only": true, "needs": ["table"], "with": "film", "back": "plan", "finds": "somebody or something is gone, elsewhere or in another posture than when this place was last seen, also after a look at another place"},
+  {"id": "fidget", "run": "gates/asked.py:fidget", "station": "shot", "per": "shot", "class": "acting", "own films only": true, "needs": ["table", "takes"], "back": "motion", "finds": "somebody who does not stop moving while another one speaks"},
+  {"id": "stands", "run": "gates/printed.py:stands", "station": "scene", "per": "shot", "class": "life", "needs": ["print"], "back": "motion", "finds": "a shot in which nothing moves for too long, and the shots that make the whole film stand still"},
+  {"id": "drawings", "run": "gates/printed.py:drawings", "station": "scene", "per": "shot", "class": "movement", "needs": ["print"], "back": "motion", "finds": "movement on too few drawings, the look of a cut-out"},
+  {"id": "toomuch", "run": "gates/printed.py:toomuch", "station": "scene", "per": "shot", "class": "movement", "needs": ["print"], "back": "motion", "finds": "three things that move all the time, no rest at all, a camera that never stops"},
+  {"id": "samecut", "run": "gates/printed.py:samecut", "station": "scene", "per": "cut", "class": "cuts", "needs": ["print"], "back": "plan", "finds": "a cut to nearly the same picture"},
+  {"id": "slide", "run": "gates/printed.py:slide", "station": "scene", "per": "shot", "class": "movement", "needs": ["print"], "back": "motion", "finds": "a drawing that is pushed, a figure that goes along without bending"},
+  {"id": "glimpse", "run": "gates/printed.py:pops", "station": "scene", "per": "shot", "class": "movement", "needs": ["print"], "back": "drawing", "finds": "something that is there for one or two pictures only, or gone at once"},
+  {"id": "stray", "run": "gates/printed.py:stray", "station": "scene", "per": "shot", "class": "cuts", "needs": ["print"], "back": "scene", "finds": "a picture of another shot, a black one, a shot of three pictures, a shot or a picture printed twice"},
+  {"id": "lights", "run": "gates/printed.py:lights", "station": "scene", "per": "shot", "class": "light", "needs": ["print"], "back": "place", "finds": "flashes that harm people with photosensitive epilepsy, light that pumps, paper and lines that tremble"},
+  {"id": "ranges", "run": "gates/printed.py:ranges", "station": "scene", "per": "film", "class": "cuts, life, camera", "needs": ["print"], "back": "plan", "finds": "numbers of the whole film outside those of professional films, with the shots that push them there"}
+ ]
+}

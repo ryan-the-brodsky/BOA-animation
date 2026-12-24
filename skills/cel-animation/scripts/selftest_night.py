@@ -367,7 +367,7 @@ def weather():
 
 # -------------------------------------------------------------------- a program of somebody's own prints
 def own_program():
-    import io, os
+    import contextlib, io, os
     had, said = os.environ.pop("MallocLargeCache", None), []
     for switch in (None, "0"):
         if switch: os.environ["MallocLargeCache"] = switch
@@ -575,7 +575,7 @@ def things_in_hands(home):
         who.row, who.size, who.tucked, who.key, who.arms = row, 100, {}, lambda f: (0, "arms"), lambda f: side[0].upper()
         bones = dict(zip((f"{side} shoulder", f"{side} elbow", f"{side} wrist", "grip"), way))
         who.at_frame = lambda name, f, which="right": [bones.get(name, (900, 900))] if name != "grip" or which == side else [(900, 900)]
-        who.shot = Some(things=[Some(holder=who, seen=lambda f: True, row={"which": "right", "covers": covers}, key=lambda f: 1, plates={1: plate_of(lambda c: c.drawRect(sk.Rect.MakeLTRB(*paper), sk.Paint(Color=0xffffffff)))})])
+        who.shot = Some(things=[Some(holder=who, seen=lambda f: True, row={"which": "right", "covers": covers}, key=lambda f: 1, laid=lambda f: plate_of(lambda c: c.drawRect(sk.Rect.MakeLTRB(*paper), sk.Paint(Color=0xffffffff))))])
         a = who.tuck(0, plate_of(lambda c: c.drawPath(path, sk.Paint(Color=0xff808080, Style=sk.Paint.kStroke_Style, StrokeWidth=14)))).image.toarray()[..., 3]
         return lambda *points: [bool(a[y, x] > 127) for x, y in points]
     arm = ((130, 60), (130, 150), (60, 150), (60, 80))

@@ -7,12 +7,12 @@ One word in the film's `about.json` says how good the film must be now: `"mode":
 | For | story, cuts, staging, timing, voices | the usual work | a second pass over an approved film, for a night |
 | You see | grey figures with voices, 960 wide | everything drawn, 1920 wide | the same, 1920 wide |
 | Helpers, Claude | Sonnet, medium (a guess) | Sonnet, high | Opus, high |
-| Helpers, GPT | Sol, low (a guess) | Sol, medium | Sol, high (only medium was measured) |
+| Helpers, GPT | Sol, low (a guess) | Sol, medium | Sol, high |
 | Swarm | off | `light` after a redraw, `normal` before a scene is printed | `full` |
 | Critics | off, programs only | medium | large |
 | May change | everything | what is not approved | drawings only |
 
-Google's models were never measured: write your own choice into the table. The mode starts no helper. Whoever directs starts them with the model and effort it names. Print, swarm and critics read it by themselves; in `normal`, `critics.json` decides about the critics.
+Google's models were never measured: write your own choice into the table. The mode starts no helper; whoever directs does, with the model and effort it names. Print, swarm, critics and the line read it by themselves.
 
 ## What was measured
 
@@ -27,10 +27,12 @@ One shot of six seconds: somebody hangs up a telephone. One client judged withou
 | Claude Fable 5.2, high | 35 | 284,000 | a little worse |
 | GPT 6.3 Astra, medium | 29 | 151,000 | a little worse |
 | GPT 6 Luna, medium | 2.4 | 27,000 | failed: 2.2 new drawings a second, nothing moved for 77 % of the time |
+| GPT 6.2 Sol, high | 21.5 | 329,000 | like the good ones (seen by us only, on a free computer) |
+| Claude Opus 5.6, xhigh | 43 | 383,000 | the worst arm (seen by us only) |
 
-**One shot and one judge are little.** Opus was not better than Sonnet here, so a second pass may bring less than you hope. The comparison decides, shot by shot.
+**One shot and one judge are little.** Neither Opus nor more effort drew better here, so a second pass may bring less than you hope. The comparison decides, shot by shot.
 
-**Do the same with a hard, typical shot of your film.** Each model gets the same brief and its own copy of the folder. Name the clips by letters, let the client choose, note minutes and tokens.
+**Do the same with a hard shot of your film.** Each model gets the same brief and its own copy. Let the client choose blind, note minutes and tokens.
 
 ## Another setting
 
@@ -39,8 +41,6 @@ For all films: `assets/modes.json`. For one film, in its `about.json`, only the 
 ```json
 "modes": {"high-res": {"swarm": "normal", "helpers": {"claude": {"effort": "medium"}}}}
 ```
-
-The level under `checkers` is what the swarm uses. `cel mode` changes it with the mode and says so.
 
 ## The second pass
 
@@ -58,5 +58,5 @@ Shots that share a drawing are decided together, because it is one file.
 
 - **It cannot repair the story.** Cuts, staging, timing, voices and sound are locked. `report` names what differs, it does not prevent it.
 - **No 4K.** The printer was never tested above 1920.
-- The hours are calculated from one shot. Nobody has taken a whole film through it.
+- The hours are calculated from one shot; no whole film went through it.
 - `pair` misses changes smaller than about 30 pixels at 1920. It calls them equal, and the old drawing stays.

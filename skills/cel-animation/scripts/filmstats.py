@@ -32,8 +32,9 @@ spots under 0.4% of the picture and thin scratches are left out (so a small mout
 """
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()
-import argparse, csv, json, math, os, subprocess, sys
+import argparse, csv, hashlib, json, math, os, subprocess, sys
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 import cv2
 import numpy as np
 import heat
@@ -81,8 +82,9 @@ def look_at_copy(film, a, b):
     w, h, fps, dur, sar = probe(film); b = min(b, dur)
     ww, hh = int(round(w * sar * H / h / 2)) * 2, H
     top = np.zeros((hh, ww), np.uint8)
-    for t in np.linspace(a + .03 * (b - a), a + .95 * (b - a), 24):
-        for g in read(film, 'null', ww, hh, t, .09, True): top = cv2.max(top, g); break
+    pool = ThreadPoolExecutor(4)
+    for g in pool.map(lambda t: next(read(film, 'null', ww, hh, t, .09, True), None), np.linspace(a + .03 * (b - a), a + .95 * (b - a), 24)):
+        if g is not None: top = cv2.max(top, g)
     rows, cols = np.flatnonzero(np.percentile(top, 90, 1) > 32), np.flatnonzero(np.percentile(top, 90, 0) > 32)
     y0, y1, x0, x1 = rows[0], rows[-1] + 1, cols[0], cols[-1] + 1
     crop = 'null'
@@ -93,8 +95,7 @@ def look_at_copy(film, a, b):
     W = int(round(H * aspect / 2)) * 2
     # noise and repeats, from 30 places of 21 pictures
     noise, slot = [], []
-    for t in np.linspace(a + .02 * (b - a), a + .97 * (b - a), 30):
-        g = [cv2.GaussianBlur(x, (3, 3), 0) for x in read(film, crop, W, H, t, 21 / fps, True)]
+    for g in pool.map(lambda t: [cv2.GaussianBlur(x, (3, 3), 0) for x in read(film, crop, W, H, t, 21 / fps, True)], np.linspace(a + .02 * (b - a), a + .97 * (b - a), 30)):
         noise += [block_noise(outside(x, y)) for x, y in zip(g, g[1:])]
         m = [float(np.abs(x.astype(np.int16) - y).mean()) for x, y in zip(g, g[1:])]
         if len(m) >= 20 and np.median(m) > .5:
@@ -308,21 +309,26 @@ class Shot:
         for k in range(len(mv)):
             r = mv[k]; st = [q[1] if q[1] is not None else 0 for q in r]
             mv[k] = dict(first=r[0][0], pictures=r[-1][0] - r[0][0] + 1, drawings=len(r), area=round(float(np.max([q[3] for q in r])), 2), path=round(float(sum(st)), 2), steps=' '.join('%.2f' % q for q in st), told=round(float(np.mean([q[2] for q in r if q[2] is not None] or [0])), 2), cam=int(any(q[4] for q in r)))
-        return dict(first=s.first, how=s.how, n=n, seconds=L, new_any=int(sum(s.new)), new_drawn=int(drawn.sum()), still=int(still.sum()), small=int(small.sum()), one=int((~quiet & (kind[:, 0] <= 1)).sum()), two=int((~quiet & (kind[:, 0] == 2)).sum()), three=int((~quiet & (kind[:, 0] >= 3)).sum()), places=float(kind[:, 0].sum()), wide=len(s.wide), same=int(n - drawn.sum()), rests=rests, moves=moves, cam_n=int(sum(m['len'] for m in moves if m['kind'] != 'shake') * fps), shake_n=int(sum(m['len'] for m in moves if m['kind'] == 'shake') * fps), gaps=gaps, mv=mv)
+        line = ''.join('.' if a else '-' if b else str(min(9, int(k))) for a, b, k in zip(still, small, kind[:, 0]))      # picture by picture: . nothing moves, - something small, otherwise how many places
+        return dict(first=s.first, how=s.how, line=line, n=n, seconds=L, new_any=int(sum(s.new)), new_drawn=int(drawn.sum()), still=int(still.sum()), small=int(small.sum()), one=int((~quiet & (kind[:, 0] <= 1)).sum()), two=int((~quiet & (kind[:, 0] == 2)).sum()), three=int((~quiet & (kind[:, 0] >= 3)).sum()), places=float(kind[:, 0].sum()), wide=len(s.wide), same=int(n - drawn.sum()), rests=rests, moves=moves, cam_n=int(sum(m['len'] for m in moves if m['kind'] != 'shake') * fps), shake_n=int(sum(m['len'] for m in moves if m['kind'] == 'shake') * fps), gaps=gaps, mv=mv)
 
 
 # ---------------------------------------------------------------- the cuts
 class Alike:
     def __init__(s): s.o = cv2.SIFT_create(1400, contrastThreshold=.02); s.c = {}
+    def points(s, im):
+        """(places of the points, their descriptions: whole numbers from 0 to 255)"""
+        k, p = s.o.detectAndCompute(im, None); return np.float32([q.pt for q in k]).reshape(-1, 2), None if p is None else p.astype(np.uint8)
     def f(s, k, jpg):
-        if k not in s.c: s.c[k] = s.o.detectAndCompute(cv2.imdecode(jpg, 0), None)
+        if k not in s.c: s.c[k] = s.points(cv2.imdecode(jpg, 0))
         return s.c[k]
     def __call__(s, a, b, W, z=1):
         (k, p), (l, q) = a, b
         if p is None or q is None or len(k) < 12 or len(l) < 12: return 0., 1., 0.
-        m = [x for x, y in cv2.BFMatcher().knnMatch(p, q, k=2) if x.distance < .78 * y.distance]
+        p, q = p.astype(np.float32), q.astype(np.float32); d = (p * p).sum(1)[:, None] + (q * q).sum(1) - 2 * (p @ q.T)      # exact, the numbers are whole; ten times as fast as a matcher
+        row = np.arange(len(p)); near = d.argmin(1); one = d[row, near]; d[row, near] = np.inf; m = np.flatnonzero(np.sqrt(one).astype(float) < .78 * np.sqrt(d.min(1)).astype(float))
         if len(m) < 10: return 0., 1., 0.
-        P, Q = z * np.float32([k[x.queryIdx].pt for x in m]), z * np.float32([l[x.trainIdx].pt for x in m]); M, ok = cv2.estimateAffinePartial2D(P, Q, method=cv2.RANSAC, ransacReprojThreshold=5)
+        P, Q = z * k[m], z * l[near[m]]; M, ok = cv2.estimateAffinePartial2D(P, Q, method=cv2.RANSAC, ransacReprojThreshold=5)
         if M is None: return 0., 1., 0.
         ok = ok.ravel() > 0
         if ok.sum() < 8: return 0., 1., 0.
@@ -335,27 +341,48 @@ def boundaries(film, F, a, length):
     A cut: this picture cannot be found in the one before, though its neighbours find each other.
     A dissolve: the pictures between are the mix of both ends. A fade: through black.
     A jump in place is no cut: the outlines stay, only the light, a pose or a colour jumps."""
-    fps = F['fps']; S, big, cand, u, t = [], None, {}, [], 0
-    al = Alike(); al.o = cv2.SIFT_create(700, contrastThreshold=.015); hw = int(round(F['W'] / 4)) * 2
-    for x in read(film, F['vf'], hw, 180, a, length):
-        s = cv2.resize(x, (64, 36), interpolation=cv2.INTER_AREA); e = 0. if not S else float(cv2.absdiff(s, S[-1]).mean()); v = unexplained(S[-1], s) if e > 3.5 else 0.
+    s = Seam(F['W'])
+    for x in read(film, F['vf'], s.w, 180, a, length): s.feed(x)
+    cuts, place = [], []
+    for i in sorted(s.cand):
+        k = s.kind(i)
+        if k: (place if k == 'place' else cuts).append(i)
+    soft = slow(s.S, cuts)
+    return sorted([(i, i, 'cut') for i in cuts if not any(p <= i <= q for p, q, _ in soft)] + soft), place, len(s.S)
+
+
+class Seam:
+    """Fed with tiny pictures (Seam.w x 180) in order: where one of them cannot be found in the one before, and whether that is a cut or a jump in place."""
+    def __init__(s, W):
+        s.w = int(round(W / 4)) * 2; s.S, s.u, s.cand, s.big = [], [], {}, None
+        s.al = Alike(); s.al.o = cv2.SIFT_create(700, contrastThreshold=.015)
+
+    def feed(s, x):
+        q = cv2.resize(x, (64, 36), interpolation=cv2.INTER_AREA); e = 0. if not s.S else float(cv2.absdiff(q, s.S[-1]).mean()); v = unexplained(s.S[-1], q) if e > 3.5 else 0.
         if v > 5:
-            cand[t] = in_place(big, x)
-            if not cand[t]:                                          # is it the same camera, only something very fast in front of it?
-                q = al(al.o.detectAndCompute(big, None), al.o.detectAndCompute(x, None), 2 * hw, 2); cand[t] = q[0] > .10 and .95 < q[1] < 1.053 and q[2] < .04
-        S.append(s); u.append(v); big = x.copy(); t += 1
-    cuts, place, u = [], [], np.array(u)
-    for i in sorted(cand):
-        near = np.sort(np.r_[u[max(0, i - 6):i], u[i + 1:i + 7]])
-        clear = len(near) >= 3 and u[i] > 2.6 * near[len(near) // 2] + 3 and u[i] > 1.25 * near[-2]
+            t = len(s.S); s.cand[t] = in_place(s.big, x)
+            if not s.cand[t]:                                        # is it the same camera, only something very fast in front of it?
+                z = s.al(s.al.points(s.big), s.al.points(x), 2 * s.w, 2); s.cand[t] = z[0] > .10 and .95 < z[1] < 1.053 and z[2] < .04
+        s.S.append(q); s.u.append(v); s.big = x.copy()
+
+    def kind(s, i):
+        """'cut', 'place' (a jump in place) or None. It has to know six pictures after i, if there are so many."""
+        S, u, t = s.S, np.array(s.u[max(0, i - 6):i + 7]), len(s.S); m = i - max(0, i - 6)
+        near = np.sort(np.r_[u[:m], u[m + 1:]])
+        clear = len(near) >= 3 and u[m] > 2.6 * near[len(near) // 2] + 3 and u[m] > 1.25 * near[-2]
         if not clear:                                               # a cut in the middle of fast action: both sides hold together better than they fit each other
-            if u[i] < 20 or i < 6 or i + 5 >= t or u[i] < u[max(0, i - 3):i + 4].max(): continue
+            if u[m] < 20 or i < 6 or i + 5 >= t or u[m] < u[max(0, m - 3):m + 4].max(): return None
             inner = max(unexplained(S[i - 6], S[i - 1]), unexplained(S[i - 3], S[i - 1]), unexplained(S[i], S[i + 5]), unexplained(S[i], S[i + 2]))
-            if min(unexplained(S[p], S[q]) for p in (i - 1, i - 6) for q in (i, i + 5)) < 1.25 * inner: continue
+            if min(unexplained(S[p], S[q]) for p in (i - 1, i - 6) for q in (i, i + 5)) < 1.25 * inner: return None
         # a flash comes back to the picture before within 5 pictures
-        if any(unexplained(S[i - 1], S[k]) < .35 * u[i] for k in range(i + 1, min(t, i + 6))) or any(unexplained(S[k], S[i]) < .35 * u[i] for k in range(max(0, i - 6), i - 1)): continue
-        (place if cand[i] else cuts).append(i)
-    lum = np.array([float(np.percentile(q, 98)) for q in S]); mean = np.array([float(q.mean()) for q in S]); dark = lum < 26; soft = []; i = 0
+        if any(unexplained(S[i - 1], S[k]) < .35 * u[m] for k in range(i + 1, min(t, i + 6))) or any(unexplained(S[k], S[i]) < .35 * u[m] for k in range(max(0, i - 6), i - 1)): return None
+        return 'place' if s.cand[i] else 'cut'
+
+
+def slow(S, cuts):
+    """[(first picture, last, 'dissolve' or 'fade')] of tiny pictures in order"""
+    soft, i, t = [], 0, len(S)
+    lum = np.array([float(np.percentile(q, 98)) for q in S]); mean = np.array([float(q.mean()) for q in S]); dark = lum < 26
     while i < t:                                                    # fades through black
         if not dark[i]: i += 1; continue
         j = i
@@ -382,15 +409,19 @@ def boundaries(film, F, a, length):
     for q in soft:                                                   # two halves of one long change
         if one and q[0] - one[-1][1] < 24: one[-1] = (one[-1][0], max(q[1], one[-1][1]), 'fade' if 'fade' in (q[2], one[-1][2]) else 'dissolve')
         else: one.append(q)
-    soft = one
-    b = [(i, i, 'cut') for i in cuts if not any(p <= i <= q for p, q, _ in soft)] + soft
-    return sorted(b), place, t
+    return one
 
 
-def measure(film, name, a, b, out, sheet, watch=None, old=None):
+def measure(film, name, a, b, out, sheet, watch=None, old=None, edges=None):
+    """edges: the first picture of every shot but the first, if somebody knows them better than this program (a storyboard, a list made by hand)"""
     F = look_at_copy(film, a, b); W, fps = F['W'], F['fps']; F['from'], F['name'], F['film'] = a, name, os.path.basename(film); F['old'] = F['old'] if old is None else old == 'old'; length = F['dur'] - a if (a or b < 1e8) else None
     print('%s: %dx%d, %.3f pictures a second in the file%s; working picture %dx%d; noise %.1f, threshold %.1f%s' % (name, F['w'], F['h'], F['fps_file'], ', every fifth is a repeat: brought back to %.3f' % fps if F['pulled'] else '', W, H, F['noise'], F['grey'], ', scanned print: small spots left out' if F['old'] else ''), flush=True)
     bound, place, total = boundaries(film, F, a, length); print('  %d changes of shot: %s' % (len(bound), ', '.join('%d %s' % (sum(q[2] == k for q in bound), k) for k in ('cut', 'dissolve', 'fade'))), flush=True)
+    if edges is not None:
+        k = .8 if F['pulled'] else 1; soft = [q for q in bound if q[2] != 'cut']; bound = []
+        for e in sorted({round(e * k) for e in edges}):
+            q = next((q for q in soft if q[0] <= e <= q[1]), (e, e, 'cut')); bound += [q] if q not in bound and 0 < e < total else []
+        place = [q for q in place if not any(p <= q <= r for p, r, _ in bound)]
     start = [0] + [q[1] for q in bound]; stop = [q[0] for q in bound] + [total]; mid = [0] + [(q[0] + q[1]) / 2 for q in bound] + [total]; stop = [max(p + 1, q) for p, q in zip(start, stop)]; jump = set(place)
     src = read(film, F['vf'], W, H, a, length); shots, pics, buf, k, shot, t, shut = [], {}, deque(), 0, None, 0, []
     def jpg(x): return cv2.imencode('.jpg', x, [1, 86])[1]
@@ -417,24 +448,32 @@ def measure(film, name, a, b, out, sheet, watch=None, old=None):
     return F
 
 
-def compose(pics, shots, F, last=90., many=14):
+def compose(pics, shots, F, last=90., many=14, known=None):
     """what every change of shot does to the picture, and to which earlier picture it goes back.
-    pics: number of the shot -> [first picture, last picture] as jpg; looks back over the last 90 seconds or 14 shots"""
+    pics: number of the shot -> [first picture, last picture] as jpg; looks back over the last 90 seconds or 14 shots
+    known: {two pictures: how alike}, from the last time, filled here"""
+    known = {} if known is None else known; name = {(i, k): hashlib.md5(np.asarray(p[k]).tobytes()).hexdigest()[:16] for i, p in pics.items() for k in (0, 1)}; used = {}
     al, cuts, feats, small, W, fps, a = Alike(), [], {}, {}, F['W'], F['fps'], F['from']
+    old = {z[k:k + 16] for z in known for k in (0, 16)}; todo = [q for q in name if name[q] not in old]      # points of new pictures, several at a time
+    with ThreadPoolExecutor(max(1, (os.cpu_count() or 2) // 2)) as pool: al.c.update(zip(todo, pool.map(lambda q: Alike().points(cv2.imdecode(pics[q[0]][q[1]], 0)), todo)))
     def ft(i, k):
         if (i, k) not in feats: feats[i, k] = al.f((i, k), pics[i][k])
         return feats[i, k]
+    def pair(p, q):
+        z = name[p] + name[q]
+        used[z] = known[z] if z in known else [float(v) for v in al(ft(*p), ft(*q), W)]
+        return used[z]
     def lay(i, k):
         if (i, k) not in small: small[i, k] = cv2.GaussianBlur(cv2.resize(cv2.imdecode(pics[i][k], 1), (32, 18), interpolation=cv2.INTER_AREA), (3, 3), 0).astype(np.float32).ravel()
         return small[i, k]
     def like(p, q): return float(np.corrcoef(p, q)[0, 1]) if min(p.std(), q.std()) > 1 else 0.
     group = list(range(len(shots)))
     for i in range(1, len(shots)):
-        same, size, shift = al(ft(i - 1, 1), ft(i, 0), W); back, who = 0., -1; B = lay(i, 0); layout = like(lay(i - 1, 1), B)
+        same, size, shift = pair((i - 1, 1), (i, 0)); back, who = 0., -1; B = lay(i, 0); layout = like(lay(i - 1, 1), B)
         for j in range(i - 2, max(-1, i - many), -1):
             if (shots[i]['first'] - shots[j]['first']) / fps > last: break
             for k in (1, 0):
-                q = al(ft(j, k), ft(i, 0), W); Z = lay(j, k)
+                q = pair((j, k), (i, 0)); Z = lay(j, k)
                 if q[0] > .16 and .8 < q[1] < 1.25 and q[2] < .2 and q[0] > back: back, who = q[0], j
                 elif back < .16 and B.std() > 12 and like(Z, B) > .93 and np.abs(Z - B).mean() < 14: back, who = .16, j
             if back > .3: break
@@ -445,6 +484,7 @@ def compose(pics, shots, F, last=90., many=14):
         T = shots[i]['first'] / fps + a
         cuts.append(dict(cut=i, time='%d:%05.2f' % (T // 60, T % 60), before_s=round(shots[i - 1]['seconds'], 2), after_s=round(shots[i]['seconds'], 2), how=shots[i]['how'], what=what, same=round(same, 2), size=round(size, 2), shift=round(shift, 2), layout=round(layout, 2), back=round(back, 2), back_to=who if who >= 0 else '', setup=group[i]))
         for k in [k for k in feats if k[0] < i - many]: feats.pop(k); al.c.pop(k, None)
+    known.clear(); known.update(used)
     return cuts, group
 
 

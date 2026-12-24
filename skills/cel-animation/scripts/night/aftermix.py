@@ -193,7 +193,7 @@ def words(home, file, new=None, leave=(), film=None):
         rest = around(w)
         said, without = spoken(film)
         if without:
-            print(f"LOOK  {without} lines have no words with times beside them: scripts/voice.py cut writes them. They are not in this list")
+            print(f"LOOK  {without} lines have no words with times beside them: scripts/recordings.py cut writes them. They are not in this list")
         if not said:
             raise Wrong("there is no line with the times of its words")
         before = [over(q, voice, rest) for q in said]
@@ -268,7 +268,7 @@ def scene(home, file, first, stop, new, film=None):
     print(f"{new}: the pictures {first} to {stop} are new, everything else is the same, sample for sample. Raised by {20 * np.log10(up):+.2f} dB as the whole film, read off {len(same)} half seconds; the limiter takes {abs(held):.1f} dB at most")
     print(f"   what sounds different: {', '.join(at(p) for p in other[:20]) + ' s' + (f' and {len(other) - 20} more' if other[20:] else '') if other else 'nothing'} (half seconds from there)")
     d.told, d.mixed = dict(raised=20 * np.log10(up)), (g, x, y)
-    d.over(g, x), d.holes(g, x)
+    d.over(g, x)
     here = {s.name for s in film.shots if s.start < stop and s.end > first}
     said = [f"shot {s}, picture {f}: {t}" for s, f, t in d.said if s in here]
     said += [f"shot {s}, picture {f}: nobody hears {q}, it lies under {by}. From \"loud\": {need} on one does" for s, f, q, _, by, need in d.covered() if s in here]

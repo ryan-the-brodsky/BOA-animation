@@ -206,7 +206,7 @@ def body_line(b, who, opt=()):
     if not d:
         return ""
     u, big = usual(b, d, opt), d.get("film_head", 1)
-    t = [{"m": "man", "f": "woman"}.get(str(d.get("sex", ""))[:1], ""), f"{d['height']:.2f} m" if "height" in d else "", f"{d['kg']:g} kg" if "kg" in d else "", *build(d)]
+    t = [({"m": "boy", "f": "girl"} if d.get("age", 40) < 16 else {"m": "man", "f": "woman"}).get(str(d.get("sex", ""))[:1], ""), f"{d['height']:.2f} m" if "height" in d else "", f"{d['kg']:g} kg" if "kg" in d else "", *build(d)]
     if u.get("head"):
         t.append(f"{d['height'] / u['head'] / big:.1f} heads tall as drawn")
     if big > 1.02:

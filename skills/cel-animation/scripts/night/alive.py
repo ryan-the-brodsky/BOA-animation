@@ -337,13 +337,16 @@ def _cut(p, u):
     return a, b
 
 
-def bent(d, bones, stays=()):
-    """A drawing of a take, drawn anew: every point of every line on the moved body, the pen as wide as before. bones(i): the body i pictures ago. stays: "L", "R", the hands that lie on something."""
-    if "_kinds" not in d:                                      # once for each drawing: which points belong to what, and the text between them
+def bent(d, bones, stays=(), lines=True):
+    """A drawing of a take, drawn anew: every point of every line on the moved body, the pen as wide as before. bones(i): the body i pictures ago. stays: "L", "R", the hands that lie on something.
+    lines=False: only its joints, grips and the points of the face, forty times as fast."""
+    if not lines and "_body" not in d:
+        d["_body"] = bend.Body(d, np)
+    if lines and "_kinds" not in d:                                      # once for each drawing: which points belong to what, and the text between them
         paths, d["_ops"], kinds = bend.by_parts(d)
         d["_kinds"] = [(kinds.get(i), bend.NUMBER.split(p), np.array([float(x) for x in bend.NUMBER.findall(p)]).reshape(-1, 2)) for i, p in enumerate(fine(q, .22 * d["head"]) for q in paths)]
-        d["_body"] = bend.Body(d, np)
-    b, K = d["_body"], d["_kinds"]
+        d["_body"] = d.get("_body") or bend.Body(d, np)
+    b, K = d["_body"], d["_kinds"] if lines else []
     texts = [None] * len(K)
     for kind in {k for k, _, _ in K}:
         mine = [i for i, q in enumerate(K) if q[0] == kind]
@@ -356,7 +359,7 @@ def bent(d, bones, stays=()):
             texts[i] = "".join(x for pair in zip(text, (f" {y:g}" for y in v)) for x in pair) + text[-1]
     limb = lambda n: n.split()[0][0].upper() if n.split()[-1] in ("elbow", "wrist") else None
     one = lambda p, kind=None: _through(b, p, bones, kind, kind in tuple(stays))[0].tolist()
-    return {**{k: v for k, v in d.items() if k not in ("_kinds", "_body", "_paths", "_ops")}, "paths": texts, "ops": d["_ops"], "face": {**d["face"], "points": {n: one(p) for n, p in d["face"]["points"].items()}},
+    return {**{k: v for k, v in d.items() if k not in ("_kinds", "_body", "_paths", "_ops")}, **({"paths": texts, "ops": d["_ops"]} if lines else {}), "face": {**d["face"], "points": {n: one(p) for n, p in d["face"]["points"].items()}},
             "joints": {n: one(p, limb(n)) for n, p in d["joints"].items()}, "grip": {n: one(p[:2], n[0].upper()) for n, p in d["grip"].items()}}
 
 
@@ -501,6 +504,16 @@ class Life:
         try:
             return by.bent(bend, d, bones(0), stays, [bones(i) for i in range(1, 6)])
         except ValueError:
+            return None
+
+    def spots(self, person, i, f, mirror, stays):
+        """What drawing() would say about the joints and grips of drawing i on picture f, or None. Nothing is drawn."""
+        d = person["drawings"][i]
+        if d.get("_tight"):
+            return None
+        try:
+            return bent(d, self.bones(f, float(d["face"].get("turn") or 0), -1 if mirror else 1), stays, lines=False)
+        except (ValueError, KeyError):
             return None
 
     def drawing(self, home, name, person, i, f, mirror, zoom, front, stays):

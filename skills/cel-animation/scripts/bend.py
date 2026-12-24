@@ -175,7 +175,7 @@ def make(file, quick=False):
     origin = np.array(old["origin"], float); k = float(p["head"]); key = str(p["rows"][i])
     put = lambda who, t: {n: [round(float(v), 3) for v in (b.go(origin + np.array(q) * k, bent(t), n[0].upper() if n.endswith("hand") else None, c.get("hands") == "stay")[0] - origin) / k] for n, q in old["points"][who][key].items()}
     others = {w: q for w, q in old["people"].items() if w != c["who"]}; j = {w: takes.number(q["rows"], p["rows"][i]) for w, q in others.items()}
-    new = {**old, "people": {c["who"]: {**p, "rows": at, "drawings": made}, **{w: {**q, "rows": [0], "drawings": [q["drawings"][j[w]]]} for w, q in others.items()}}, "air": None, "rest": end, "length": end + int(rows[-1]["hold"]),
+    new = {**old, "people": {c["who"]: {**p, "rows": at, "drawings": made}, **{w: {**q, "rows": [0], "drawings": [q["drawings"][j[w]]]} for w, q in others.items()}}, "air": None, "notes": None, "chart": chart.stamp(file), "rest": end, "length": end + int(rows[-1]["hold"]),
            "points": {c["who"]: {str(t): put(c["who"], t) for t in at}, **{w: {"0": old["points"][w][str(q["rows"][j[w]])]} for w, q in others.items()}},
            "posture": {c["who"]: {str(t): old["posture"][c["who"]][key] for t in at}, **{w: {"0": old["posture"][w][str(q["rows"][j[w]])]} for w, q in others.items()}}}
     folder = home / "takes"

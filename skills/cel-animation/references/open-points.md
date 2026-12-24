@@ -17,7 +17,7 @@ Contents: [hands and arms](#hands-and-arms) · [charts](#charts) · [held things
 
 ## Charts
 
-- `chart.py check` passes poses that `make` refuses: only `make` knows the joints.
+- `chart.py check` passes poses that `make` refuses: only the body knows its joints. The gates `body`, `natural` and `movement` of the studio line ask it before anything is drawn (`references/line.md`).
 - A gesture that touches nothing comes 2 to 4 pictures late (`free` in `chart.py`).
 - `begins` takes over the end of a walk or of a path, not the end of a chart made of poses. It says so.
 - `share` cannot steer the turn of a head alone.
@@ -51,7 +51,7 @@ Contents: [hands and arms](#hands-and-arms) · [charts](#charts) · [held things
 - A print keeps every painted place: 1.5 GB after two shots. Until then: print a few shots at a time, `night.py print FILM 03 04`.
 - The video encoder takes as many threads as it finds and keeps pictures for each of them, 450 MB. Three are enough.
 - Whoever is drawn by your own code gets a head at rest, and it is thrown away for the one with the right face. Only for people with `lives` it is left out.
-- A living body in ink is drawn as a whole to learn where one joint is (`at_frame` in `night/film.py`).
+- `night.py alive` does not see the clip on a drawn screen: a shot in which only the clip moves counts as a still one.
 - The music gives way to a whole line, not to each word (`gains()` in `night/sound.py`). `night/aftermix.py words` puts that right in the finished mix; the mix itself could do it.
 - A smear comes from the distance alone. A hand that is raised calmly gets one too: `"smear": "off"`.
 

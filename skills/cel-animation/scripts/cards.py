@@ -1,0 +1,496 @@
+#!/usr/bin/env python3
+"""One narrow question, many small cards, small checkers who know nothing else. swarm.py does this for arms, hands and necks; this is for every other question. line.py calls it by itself.
+
+  cards.py list                        the questions there are, what each one finds, how well it was found with planted faults
+  cards.py make  FILM [SHOT ...] [WORDS]   makes the cards that were never asked or have changed since, writes the pages, says what they cost
+  cards.py run   FILM [WORDS]          starts the checkers. No Claude Code? Give each page in FILM/out/line/ask/tasks to a helper of your own with nothing but "Read PAGE and do exactly what it says."
+  cards.py judge FILM                  what they found. What only one of them named goes to another one, among healthy cards, before anybody has to repair it
+  cards.py listened FILM FILE.json     a person has answered on the page out/line/ask/listen.html: takes the file that the page has saved
+  cards.py exam  FORM [WORDS]          is the checker any good? Planted faults and healthy cards, mixed. Prints how many it finds and how often it cries wolf
+
+WORDS   only=pose,seam     these questions alone          tokens=300000   at most so many at a time, what is worst and stands longest first
+        light normal full  one, two or three checkers for every card, none of whom knows the others        model=sonnet  effort=medium  at_once=5
+The usual words stand in about.json, "checkers", as for the swarm.
+
+A question is assets/forms/NAME.json: {"id", "finds": one line, "class", "about": what the checker is told, "per", "many": cards on a page, "ask": [{"id", "ask", "answers": [["healthy answer", 0],
+["the fault", 2, "sentence for the repair"], ...]}]}. Instead of "answers": "choices": true and "wrong": 2, if every card brings its own answers: one is right, the program knows which, the checker does not.
+The program that makes its cards is gates/NAME.py: cards(material, pieces, folder) -> [{"key", "shot", "file", "say": what the checker may know, "seconds", "choices": {question: [answers]},
+"right": {question: number} or "weights": {question: [weight of each answer]}, with "say" in the form or "says": {question: [sentence of each answer]}, "tell": {question: "a better sentence for the repair than: It should be ..."}}], and planted(folder) -> [(card, {question: numbers of the answers that are right, given that the fault is there, or "either": then this answer does not count})] for the exam.
+"ear": true in the form: the card is a sound or a clip. No small checker can hear, so outside.py sends it, but only if about.json says who may have it: "ears": {"who": "a critic of critics.json that can watch a clip",
+"yes": "who allowed it, and when"}. Without that nothing leaves this computer: the questions wait on out/line/ask/listen.html for a person with ears. A card with "twin" (the same thing in the other order) counts only if both say the same.
+Weights: 0 healthy, 1 look, 2 fault, 3 serious. Ends with 0 = OK, 1 = LOOK, 2 = CANNOT RUN."""
+if __name__ == "__main__":                                     # the Python that has the packages
+    import right_python; right_python.go()
+import hashlib
+import html
+import importlib
+import importlib.machinery
+import importlib.util
+import json
+import random
+import shutil
+import sys
+import tempfile
+from collections import Counter, defaultdict
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+import swarm
+from material import Material, Wrong, read, sha, write
+
+FORMS = HERE.parent / "assets" / "forms"
+RULES = ["## How to work", "- First this page, then ALL pictures in one single turn, one Read call for each. Then write the answers. Nothing else.",
+         "- The name of a picture is printed above it. Write each answer under the name that you read in the picture itself, not by its place in the row.",
+         "- Every picture is a question of its own. Say what is drawn, not what is probably meant. Nobody told you which ones are good: there may be many faults, or none.",
+         "- Cannot tell? There is an answer for that. Do not guess.", ""]
+HEARD = ["## How to work", "- Listen to each file twice, from beginning to end. Every file is a question of its own.", "- Say what you hear, not what is probably meant. Nobody told you which ones are good: there may be many faults, or none.",
+         "- Cannot tell? There is an answer for that. Do not guess.", ""]
+WRONG, NAMED = 2, "somebody who knew nothing said"
+
+
+def forms(only=()):
+    F = {f.stem: read(f) for f in sorted(FORMS.glob("*.json"))}
+    if bad := [n for n, q in F.items() if not q]:
+        raise Wrong(f"assets/forms/{bad[0]}.json cannot be read")
+    if unknown := set(only) - set(F):
+        raise Wrong(f"there is no question called {', '.join(sorted(unknown))}. There are: {', '.join(F) or 'none'}")
+    return {n: q for n, q in F.items() if not only or n in only}
+
+
+class _Gates:
+    """Lets one gate import another by its name, but only when nobody else has a file of that name: the drawing kit, the 3D stage and the film machine have a timing, a drawn and a places of their own."""
+
+    @staticmethod
+    def find_spec(name, path=None, target=None):
+        return importlib.machinery.PathFinder.find_spec(name, [str(HERE / "gates")]) if path is None else None
+
+
+if not any(getattr(f, "__name__", "") == "_Gates" for f in sys.meta_path):
+    sys.meta_path.append(_Gates)
+_programs = {}
+
+
+def program(name):
+    """The program of a gate, by its file and not by its name alone: scripts/stage and scripts/night have files of the same names."""
+    f = HERE / "gates" / f"{name}.py"
+    if not f.exists():
+        return importlib.import_module(name)
+    if name not in _programs:
+        spec = importlib.util.spec_from_file_location(f"gate_{name}", f)
+        _programs[name] = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_programs[name])
+    return _programs[name]
+
+
+def words(home, W):
+    only = [x for w in W if w.startswith("only=") for x in w[5:].split(",")]
+    s, rest = swarm.settings(Path(home).resolve(), [w for w in W if not w.startswith("only=")])
+    return s, rest, only
+
+
+def answers_of(form, card, q):
+    """[(text, weight, sentence)] of one question as this card shows it: with its own answers in an order that says nothing."""
+    if not q.get("choices"):
+        return [(a[0], a[1], a[2] if len(a) > 2 else a[0]) for a in q["answers"]]
+    C, right = card["choices"][q["id"]], card.get("right", {}).get(q["id"])
+    order = list(range(len(C)))
+    random.Random(sha(card["key"], q["id"])).shuffle(order)
+    if (w := card.get("weights", {}).get(q["id"])) is not None:      # the program knows what each answer means, for example which of four pictures is the one that is asked about
+        said = card.get("says", {}).get(q["id"])               # a sentence for each answer, if the card brings them; otherwise "say" of the form
+        return [(C[i], w[i], (said[i] if said else q.get("say", C[i])) if w[i] else "") for i in order]
+    out = [(C[i], 0 if right is None or i == right else q.get("wrong", WRONG), "" if right is None or i == right else f"{NAMED}: {C[i]}. " + card.get("tell", {}).get(q["id"], f"It should be: {C[right]}")) for i in order]
+    return out + [("something else, or I cannot tell", q.get("cannot", 1) if right is not None else q.get("unnamed", 0), f"nobody can tell. It should be: {C[right]}" if right is not None else q.get("say", ""))]
+
+
+# -------------------------------------------------------------------- the pages
+def page(d, name, form, mine):
+    ear, thing = form.get("ear"), "file" if form.get("ear") else "picture"
+    T = [f"# {form.get('title', form['id'])}", "", form["about"], "", *(HEARD if ear else RULES)]
+    if form.get("example"):
+        shutil.copy(FORMS.parent / form["example"], d / "cuts" / Path(form["example"]).name)
+        T += ["## Example", str(d / "cuts" / Path(form["example"]).name), ""]
+    own = any(q.get("choices") for q in form["ask"])
+    T += ["## The questions" + (f", the same for every {thing}" if not own else "")]
+    for n, q in enumerate(form["ask"], 1):
+        T += [f"{n}. {q['ask']}"] + ([] if q.get("choices") else [f"   {chr(65 + m)} {a[0]}" for m, a in enumerate(answers_of(form, None, q))])
+        if q.get("choices"):
+            T += [f"   The answers stand beside each {thing}."]
+    T += ["", f'For every {thing}: ["what you {"hear" if ear else "see"} there, at most 10 words", ' + ", ".join(f'"{n}"' for n in range(1, len(form["ask"]) + 1)) + "], with the letter of your answer in the place of each number.",
+          "", "## What to write", '{"NAME": ["...", "A", ...], ...}, one line for each picture, with the names as in the list.',
+          "Your whole answer is this one JSON object and nothing else." if ear else f"Write this one JSON object with the Write tool into {d / 'answers' / (name + '.json')}. Then reply with one line: how many pictures.", "", "## Files" if ear else "## Pictures"]
+    for c in mine:
+        T.append(f"- {c['id']}: {Path(c['file']).name if ear else c['file']}" + (f"  ({c['say']})" if c.get("say") else ""))
+        for n, q in enumerate(form["ask"], 1):
+            if q.get("choices"):
+                T += [f"   {n}: " + "   ".join(f"{chr(65 + m)} {a[0]}" for m, a in enumerate(answers_of(form, c, q)))]
+    for x in ("tasks", "answers", "ears"):
+        (d / x).mkdir(parents=True, exist_ok=True)
+    (d / ("ears" if ear else "tasks") / f"{name}.md").write_text("\n".join(T) + "\n", encoding="utf-8")
+
+
+COURT = [("it is so", 2), ("it was meant that way, but only somebody who has read the lines below knows it: in the picture itself one does not see it", 2),
+         ("it is so, and everybody sees at once in the picture why: a mirror, twins, a picture that wipes or closes, another place or another hour after a cut, an explosion", 0), ("it is not so: what is claimed is not there", 0), ("nobody can tell from this picture", 1)]
+CLAIMS = 8                                                     # on one page
+
+
+def claims_page(d, name, mine, M):
+    """The last look before somebody gets an order: a stronger reader hears the claim AND what the film wants there. The narrow questions know nothing of the film, so they stumble over every mirror and every pair of twins."""
+    T = ["# Is it really so?", "", "Checkers who saw nothing but one picture claim that something is wrong in a drawn film. Each knew one question and nothing of the story. Some claims are right, many are not. You decide, one by one: open the picture, "
+         "look for exactly what is claimed, and decide by what is drawn. Below each claim stands what the film wants there. The audience never reads that. Use it for one thing only: to see whether the checker mistook something that is plain in the picture. "
+         "It is no excuse: \"that glow is her magic\" does not help if the glow does not look like magic, and \"she is at the door now\" does not help if nobody saw her go. "
+         "But the way may lie where we looked at somebody else: whoever was seen three seconds ago, with another face in between, may have got up or crossed the room meanwhile. The seconds stand below.", "", *RULES]
+    if M and (own := M.about.get("special")):
+        T += ["## What is special in this film, and meant", *(f"- {x}" for x in own), ""]
+    T += ["## The question, the same for every picture", "1. Is the claim right?", *(f"   {chr(65 + i)} {a}" for i, (a, _) in enumerate(COURT)), "", 'For every picture: ["what you see there that decides it, at most 12 words", "1"], with the letter of your answer in the place of the number.',
+          "", "## What to write", '{"NAME": ["...", "A"], ...}, one line for each picture, with the names as in the list.', f"Write this one JSON object with the Write tool into {d / 'answers' / (name + '.json')}. Then reply with one line: how many pictures.", "", "## Pictures"]
+    S = {q["shot"]: i for i, q in enumerate(M.shots())} if M else {}
+    for c in mine:
+        T += [f"- {c['id']}: {c['file']}", f"   The claim: {c['court']['say']}"]
+        if c["shot"] in S:
+            i, L = S[c["shot"]], M.shots()
+            told = lambda q: (q["because"] or q["what"] or "?").rstrip(".") + "".join(f'; {x["who"]}: "{x["says"]}"' for x in q["says"][:2])
+            if i:
+                T.append("   How long the shots before it last: " + ", ".join(f"{L[j]['shot']} {L[j]['n'] / M.fps:.1f} s" + (f" ({', '.join(L[j]['people'][:4])})" if L[j]["people"] else "") for j in range(max(0, i - 3), i)))
+            T += [f"   What the film wants in shot {c['shot']}, scene \"{L[i]['scene']}\": {told(L[i])[:300]}"] + [f"   {w}: {told(L[j])[:200]}" for w, j in (("The shot before", i - 1), ("The shot after", i + 1)) if 0 <= j < len(L)]
+    for x in ("tasks", "answers"):
+        (d / x).mkdir(parents=True, exist_ok=True)
+    (d / "tasks" / f"{name}.md").write_text("\n".join(T) + "\n", encoding="utf-8")
+
+
+def cost(d, names):
+    import cv2
+    n = 0
+    for x in names:
+        if not (d / "tasks" / f"{x}.md").exists():             # for the ear: not for our checkers
+            continue
+        n += swarm.SMALL + swarm.PAGE + len((d / "tasks" / f"{x}.md").read_text(encoding="utf-8")) // 4
+        for line in (d / "tasks" / f"{x}.md").read_text(encoding="utf-8").partition("## Pictures")[2].splitlines():
+            if line.startswith("- ") and ": " in line:
+                f = Path(line.partition(": ")[2].partition("  (")[0])
+                if f.exists():
+                    h, w = cv2.imread(str(f)).shape[:2]
+                    k = min(1., 1568 / max(h, w))
+                    n += int(h * w * k * k / 750) + 60
+    return n
+
+
+def named(file, name):
+    """The name of a card stands in the card too. Without it a checker with twelve pictures sometimes writes the answer for one beside its neighbour."""
+    import cv2
+    a = cv2.imread(str(file))
+    if a is None:                                              # a sound has no edge to write on
+        return
+    wide = 12 * len(name) + 16
+    a = cv2.copyMakeBorder(a, 30, 0, 0, max(0, wide - a.shape[1]), cv2.BORDER_CONSTANT, value=(255, 255, 255))
+    cv2.putText(a, name, (8, 21), cv2.FONT_HERSHEY_SIMPLEX, .6, (150, 60, 0), 2, cv2.LINE_AA)
+    cv2.imwrite(str(file), a, [cv2.IMWRITE_JPEG_QUALITY, 90] if str(file).lower().endswith((".jpg", ".jpeg")) else [])
+
+
+def folder(home):
+    d = Path(home) / "out" / "line" / "ask"
+    (d / "cuts").mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def make(home, W=(), M=None, book=None, stock=None):
+    """stock: {form name: [cards]} from an exam; otherwise the programs in gates make them out of the film."""
+    s, shots, only = words(home, list(W))
+    d, F = folder(home), forms(only)
+    B, rounds = read(d / "book.json") or {}, swarm.ROUNDS[s["level"]]
+    if not rounds:
+        print("OK the checkers are off in this film: nobody but you looks. Say so in the report")
+        return 0
+    fresh, again, skipped = defaultdict(list), defaultdict(list), []
+    none = read(d / "none.json") or {}                         # {form: {piece: print}}: pieces in which there is nothing to ask about. Else they would stay open for ever
+    for name, form in F.items():
+        if stock is None:
+            M = M or Material(home)
+            P = M.pieces(form["per"], shots)
+            old, open_ = B.get(name, {}), []
+            for p in P:                                        # a card that was looked at stays looked at, until its piece changes
+                known = [c for c in old.values() if c["piece"] == p.key]
+                if none.get(name, {}).get(p.key) == p.print:
+                    continue
+                if not known or any(c["print"] != p.print for c in known) or not all(Path(c["file"]).exists() or c["seen"] for c in known):
+                    open_.append(p)
+            made = program(name).cards(M, open_, d / "cuts") if open_ else []
+            prints = {p.key: p.print for p in P}
+            gone = {p.key for p in open_}
+            B[name] = {k: c for k, c in old.items() if c["piece"] not in gone}
+            for c in made:
+                c.setdefault("piece", c["key"])
+                c.update(print=prints.get(c["piece"], ""), hash=sha(Path(c["file"]).read_bytes(), c.get("say"), c.get("choices")))
+            have = {c["piece"] for c in made}
+            none[name] = {**{k: v for k, v in none.get(name, {}).items() if k not in have}, **{k: prints[k] for k in gone - have}}
+        else:
+            made, B[name] = stock.get(name, []), {}
+            for c in made:
+                c.setdefault("piece", c["key"])
+                c.update(print="", hash=sha(Path(c["file"]).read_bytes(), c.get("say"), c.get("choices")))
+        same = {c["hash"]: c for c in B[name].values()}
+        for c in made:
+            c.update(id=f"{name}-{sha(name, c['key'])[:6]}", seen=list(same.get(c["hash"], {}).get("seen", ())), shot=str(c.get("shot", c["key"])))
+            B[name][c["key"]] = c
+            named(c["file"], c["id"])
+        for c in B[name].values():
+            if len(c["seen"]) < rounds and not c.get("asked"):
+                fresh[name].append(c)
+            elif c.get("doubt") and not c.get("asked"):
+                again[name].append(c)
+    number = 1 + max([int(f.stem.rsplit("-r", 1)[1].split("-")[0]) for x in ("tasks", "ears") for f in (d / x).glob("*-r*.md")] or [0])
+    names, spent, waits = [], 0, 0
+    for name, form in F.items():
+        size = form.get("many", 24)
+        turns = [sorted(fresh[name], key=lambda c: -c.get("seconds", 0))] if fresh[name] else []
+        for t, todo in enumerate(turns):
+            for r in range(max(rounds - min(len(c["seen"]) for c in todo), 1)):
+                part = [c for c in todo if len(c["seen"]) + r < rounds]
+                random.Random(number * 31 + r).shuffle(part)      # the second one sees them in another order
+                for k in range(0, len(part), size):
+                    names.append((name, f"{name}-r{number}-{'abc'[r]}{k // size + 1}", part[k:k + size]))
+        if again[name]:                                        # doubtful ones among healthy ones, so that nobody can guess why he is asked
+            healthy = [c for c in B[name].values() if c["seen"] and not c.get("doubt") and c.get("ok") and Path(c["file"]).exists()]
+            random.Random(number).shuffle(healthy)
+            part = again[name] + healthy[:max(6, len(again[name]))]
+            random.Random(number + 1).shuffle(part)
+            for k in range(0, len(part), size):
+                names.append((name, f"{name}-r{number}-x{k // size + 1}", part[k:k + size]))
+    court = [c for name in F for c in B[name].values() if c.get("court") and not c["court"]["said"] and not c["court"]["page"] and Path(c["file"]).exists()]
+    if court and stock is None:
+        M = M or Material(home)
+        court.sort(key=lambda c: (next((i for i, q in enumerate(M.shots()) if q["shot"] == c["shot"]), 0), c["id"]))
+    names = [("", f"claims-r{number}-j{k // CLAIMS + 1}", court[k:k + CLAIMS]) for k in range(0, len(court), CLAIMS)] + names
+    todo = []
+    for form, n, mine in names:
+        claims_page(d, n, mine, M) if not form else page(d, n, F[form], mine)
+        price = cost(d, [n])
+        if todo and spent + price > s["tokens"]:
+            (d / ("ears" if form and F[form].get("ear") else "tasks") / f"{n}.md").unlink()
+            waits += len(mine)
+            continue
+        spent += price
+        todo.append(n)
+        for c in mine:
+            if not form:
+                c["court"]["page"] = n
+                continue
+            c.setdefault("pages", []).append(n)
+            c["asked"] = True
+    write(d / "book.json", B)
+    write(d / "none.json", none)
+    many = sum(len({c["key"] for _, n, m in names if n in todo for c in m if f == _}) for f in F for _ in [f])
+    print(f"OK {len(todo)} pages with {many} cards" + (": " + ", ".join(f"{k} {len({c['key'] for q, n, m in names if q == k and n in todo for c in m})}" for k in F if any(q == k and n in todo for q, n, _ in names)) if todo else "")
+          + (f". {len(court)} claims go to a stronger reader" if court else "") + f". About {spent:,} tokens" + (f". {waits} more cards wait, they do not fit into tokens={s['tokens']}" if waits else ""))
+    return 0
+
+
+def run(home, W=()):
+    s, _, _ = words(home, list(W))
+    d, left = folder(home), ears(home)
+    if left:
+        import outside
+        outside.listen(home, d, left)
+        if left := ears(home):
+            print(f"   {len(left)} pages of questions wait for somebody who can hear: {people(d, left)}")
+    if left and not any(read(d / "answers" / f"{f.stem}.json") is None for f in (d / "tasks").glob("*.md")):
+        return 1
+    return swarm.run(d, s)
+
+
+def ears(home):
+    """The pages for the ear that nobody has answered: [(name, its cards)]"""
+    d = folder(home)
+    B = read(d / "book.json") or {}
+    return [(f.stem, [c for q in B.values() for c in q.values() if f.stem in c.get("pages", ())]) for f in sorted((d / "ears").glob("*.md")) if not (d / "answers" / f"{f.stem}.json").exists()
+            and any(f.stem in c.get("pages", ()) for q in B.values() for c in q.values())]
+
+
+def people(d, left):
+    """The same questions on one page for a person: listen, choose, save."""
+    F, T = forms(), []
+    for name, cards_ in left:
+        form = F[name.rsplit("-r", 1)[0]]
+        T.append(f"<h2>{html.escape(form.get('title', form['id']))}</h2><p>{html.escape(form['about'])}</p>")
+        for c in cards_:
+            tag = "video" if Path(c["file"]).suffix == ".mp4" else "audio"
+            T.append(f"<section data-page='{name}' data-card='{c['id']}'><{tag} controls preload='none' src='cuts/{html.escape(Path(c['file']).name)}'></{tag}>" + (f"<p>{html.escape(c['say'])}</p>" if c.get("say") else ""))
+            for n, q in enumerate(form["ask"]):
+                T.append(f"<fieldset><legend>{html.escape(q['ask'])}</legend>" + "".join(f"<label><input type='radio' name='{name}-{c['id']}-{n}' value='{chr(65 + m)}'> {html.escape(a[0])}</label>" for m, a in enumerate(answers_of(form, c, q))) + "</fieldset>")
+            T.append("</section>")
+    f = d / "listen.html"
+    f.write_text("<!doctype html><html lang='en'><meta charset='utf-8'><meta name='viewport' content='width=device-width'><title>Please listen</title><style>body{font:17px/1.5 system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem;color:#222;"
+                 "background:#fff}section{border-top:1px solid #ddd;padding:1rem 0}label{display:block;padding:.3rem 0}fieldset{border:0;padding:0;margin:.6rem 0}legend{font-weight:600}video,audio{width:100%}button{font:inherit;padding:.6rem 1.2rem}</style>"
+                 "<h1>Please listen</h1><p>Use headphones. Nobody tells you which ones are good. What you leave open is asked again.</p>" + "".join(T) + "<p><button>Save my answers</button></p><script>document.querySelector('button').onclick=()=>{const o={};"
+                 "document.querySelectorAll('section').forEach(s=>{const a=[...s.querySelectorAll('fieldset')].map(f=>(f.querySelector('input:checked')||{}).value);if(a.every(Boolean))(o[s.dataset.page]=o[s.dataset.page]||{})[s.dataset.card]=['',...a]});"
+                 "const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(o)]));l.download='listened.json';l.click()}</script></html>", encoding="utf-8")
+    return f
+
+
+def listened(home, file):
+    d, A = folder(home), read(file)
+    open_ = {n for n, _ in ears(home)}
+    if not isinstance(A, dict) or not set(A) <= open_:
+        raise Wrong(f"{file} is not what the page listen.html of this film saves, or its questions are answered already")
+    for n, a in A.items():
+        write(d / "answers" / f"{n}.json", a)
+    print(f"OK the answers of {sum(map(len, A.values()))} files are in. Then: judge, or line.py round")
+    return 0
+
+
+# -------------------------------------------------------------------- the judge
+def judge(home, quiet=False):
+    """-> {form: {key: result}}. One checker who names a fault is a doubt; two are a fault; one against two is a look."""
+    d, F, out = folder(home), forms(), defaultdict(dict)
+    B, left = read(d / "book.json") or {}, 0
+    for name, book in B.items():
+        if name not in F:
+            continue
+        ask = F[name]["ask"]
+        for c in book.values():
+            for n in list(c.get("pages", ())):
+                a = read(d / "answers" / f"{n}.json")
+                a = a.get(c["id"]) if isinstance(a, dict) else None
+                if not (d / "answers" / f"{n}.json").exists():
+                    continue
+                c["pages"].remove(n)
+                if isinstance(a, list) and len(a) > len(ask) and all(isinstance(x, str) for x in a):
+                    c["seen"].append({"by": n, "sees": a[0][:120], "said": [x.strip()[:1].upper() for x in a[1:len(ask) + 1]]})
+                else:
+                    left += 1
+            c["asked"] = bool(c.get("pages"))
+            if not c["seen"]:
+                continue
+            votes = defaultdict(list)                          # (question) -> the weights and sentences of all who looked
+            for v in c["seen"]:
+                for q, x in zip(ask, v["said"]):
+                    A = answers_of(F[name], c, q)
+                    i = ord(x) - 65 if x else 99
+                    votes[q["id"]].append((A[i][1], A[i][2], v["sees"]) if 0 <= i < len(A) else (1, "no clear answer", v["sees"]))
+            worst, says, doubt = 0, [], False
+            for q, V in votes.items():
+                bad = [v for v in V if v[0] >= 2]
+                if len(bad) >= 2 and len(bad) * 2 > len(V):
+                    worst = max(worst, max(v[0] for v in bad))
+                    says += [bad[0][1] + (f" ({bad[0][2]})" if bad[0][2] else "")]
+                elif len(bad) == 1 and len(V) < 3 or len(bad) * 2 == len(V) and bad:
+                    doubt = True
+                    says += [bad[0][1] + (f" ({bad[0][2]})" if bad[0][2] else "")]
+                elif bad or any(v[0] == 1 for v in V):
+                    w = bad or [v for v in V if v[0] == 1]
+                    if bad or len(w) * 2 > len(V):
+                        worst = max(worst, 1)
+                        says += [w[0][1] + (f" ({w[0][2]})" if w[0][2] else "")]
+            if not F[name].get("measured", {}).get("found"):       # nobody knows how much this question finds and how often it cries wolf: it may make a remark, never an order
+                worst = min(worst, 1)
+            say, waits, by = "; ".join(dict.fromkeys(says))[:400], False, f"{len(c['seen'])} checkers"
+            if worst > 1 and not doubt and not F[name].get("ear"):      # nobody gets an order before a stronger reader, who knows what the film wants there, has said that it is so
+                q = c.get("court")
+                if not q or q["of"] != sha(c["hash"], say):
+                    q = c["court"] = {"of": sha(c["hash"], say), "say": say, "page": "", "said": "", "why": ""}
+                if q["page"] and (d / "answers" / f"{q['page']}.json").exists():
+                    a = (read(d / "answers" / f"{q['page']}.json") or {}).get(c["id"])
+                    if isinstance(a, list) and len(a) > 1 and str(a[1]).strip()[:1].upper() in "ABCDE"[:len(COURT)]:
+                        q.update(why=str(a[0])[:160], said=str(a[1]).strip()[:1].upper())
+                    else:
+                        left += 1
+                    q["page"] = ""
+                if q["said"]:
+                    worst = COURT[ord(q["said"]) - 65][1]
+                    by += " and a judge"
+                    say += f" [the judge: {q['why']}]" if q["why"] else ""
+                else:
+                    waits = True
+            elif c.get("court"):
+                c.pop("court")
+            c["doubt"], c["ok"] = doubt, not worst and not doubt
+            out[name][c["key"]] = {"piece": c["piece"], "shot": c["shot"], "print": c["print"], "ok": None if doubt or waits or c["asked"] else worst < 1, "weight": 0 if doubt or waits else worst, "say": say if worst or doubt else "",
+                                   "picture": c["file"], "by": by, "sees": [v["sees"] for v in c["seen"]][:3]}
+    for name, R in out.items():                                # the same two things in the other order: whoever always says "the first" has said nothing
+        for k, r in R.items():
+            if (t := B[name][k].get("twin")) and not (t in R and (R[t]["weight"] or R[t]["ok"] is None)) and (r["weight"] or r["ok"] is None):
+                r.update(weight=0, ok=True if t in R else None, say="")
+                B[name][k].update(doubt=False, ok=True)
+    write(d / "book.json", B)
+    if not quiet:
+        R = [(n, k, r) for n, q in out.items() for k, r in q.items()]
+        for n, k, r in sorted(R, key=lambda x: -x[2]["weight"]):
+            if r["weight"]:
+                print(f"{('', 'look ', 'FAULT', 'FAULT')[r['weight']]} {n:10} {k}: {r['say']}   {r['picture']}")
+        two = sum(bool(c.get("doubt")) or bool(c.get("court") and not c["court"]["said"]) for q in B.values() for c in q.values())
+        print(f"{len(R)} cards were looked at, {sum(r['weight'] > 1 for _, _, r in R)} faults, {sum(r['weight'] == 1 for _, _, r in R)} to look at" + (f". {two} wait for another look: make and run once more" if two else "")
+              + (f". {left} answers were missing" if left else ""))
+    return out
+
+
+# -------------------------------------------------------------------- is the checker any good?
+def exam(name, W=()):
+    """Planted faults among healthy cards. Nothing of the film; a folder of its own that is thrown away, except the sheet."""
+    form = forms([name])[name]
+    if not hasattr(program(name), "planted"):
+        raise Wrong(f"gates/{name}.py has no planted(folder): nobody can say how much this question finds")
+    home = Path(tempfile.mkdtemp(prefix=f"exam-{name}-"))
+    ear, W = [w[5:] for w in W if w.startswith("ears=")], [w for w in W if not w.startswith("ears=")]      # ears=NAME: these sounds, made from the example film, may go to this critic
+    write(home / "about.json", {"title": "exam", "checkers": {"level": "light", "tokens": 10 ** 7}, **({"ears": {"who": ear[0], "yes": "an exam with sounds of the example film"}} if ear else {})})
+    truth, stock = {}, []
+    for c, t in program(name).planted(folder(home) / "cuts"):
+        stock.append(c)
+        truth[c["key"]] = t
+    make(home, [f"only={name}", *W], stock={name: stock})
+    if run(home, W) == 2:
+        return 2
+    judge(home, quiet=True)
+    B, hit, wolf, miss = read(folder(home) / "book.json")[name], [], [], []
+    if not any(c["seen"] for c in B.values()):
+        print(f"LOOK {name}: nobody has answered, so nobody knows how much this question finds. {folder(home)}")
+        return 1
+    for k, c in B.items():
+        for v in c["seen"]:
+            for q, x in zip(form["ask"], v["said"]):
+                A, want = answers_of(form, c, q), truth[k].get(q["id"])
+                i = ord(x) - 65 if x else 99
+                named = 0 <= i < len(A) and A[i][1] >= 2
+                if want == "either":                           # the planted fault touches this question too: no answer to it is wrong
+                    continue
+                if want:                                       # a fault was planted for this question
+                    (hit if named else miss).append((k, A[i][0] if 0 <= i < len(A) else x, v["sees"]))
+                elif named:
+                    wolf.append((k, A[i][0], v["sees"]))
+    healthy = sum(1 for k, c in B.items() for v in c["seen"] for q in form["ask"] if not truth[k].get(q["id"]))
+    for t, L in ("MISSED", miss), ("CRIED WOLF", wolf):
+        for x in L:
+            print(f"  {t}: {x[0]}: {x[1]} ({x[2]})")
+    print(f"{'OK' if len(hit) >= .8 * (len(hit) + len(miss)) and len(wolf) <= .1 * max(1, healthy) else 'LOOK'} {name}: {len(hit)} of {len(hit) + len(miss)} planted faults found, {len(wolf)} false alarms in {healthy} healthy answers"
+          f". Cards and answers: {folder(home)}")
+    return 0
+
+
+def show():
+    for n, q in forms().items():
+        e = q.get("measured", {})
+        print(f"{n:12} {q.get('station', ''):8} {q['finds']}" + (f"   [{e['found']} found, {e['wolf']} false alarms, {e['model']}]" if e else "   [never examined]"))
+    return 0
+
+
+def main(W):
+    if W == ["list"]:
+        return show()
+    if len(W) < 2 or W[0] not in ("make", "run", "judge", "exam", "listened"):
+        print(__doc__)
+        return 2
+    if W[0] == "listened" and len(W) == 3:
+        return listened(Path(W[1]).resolve(), W[2])
+    if W[0] == "exam":
+        return exam(W[1], W[2:])
+    if W[0] == "judge":
+        R = judge(Path(W[1]).resolve())
+        return int(any(r["weight"] or r["ok"] is None for q in R.values() for r in q.values()))
+    return {"make": make, "run": run}[W[0]](Path(W[1]).resolve(), W[2:])
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except (Wrong, swarm.Wrong) as e:
+        sys.exit(print(f"CANNOT RUN: {e}") or 2)

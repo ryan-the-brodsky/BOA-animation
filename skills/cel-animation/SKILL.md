@@ -5,15 +5,30 @@ description: "Make, direct, repair and check hand-drawn 2D cel animation that is
 
 # Cel animation, drawn in code
 
-Every picture is a drawing made by a program: ink line, flat paint, held until something changes. The film goes through **one chain**, and each link has a form and a program that refuses what is not ready:
+Every picture is a drawing made by a program: ink line, flat paint, held until something changes. A film goes through **one line of stations**, and at each of them it is looked at by somebody who did not make it:
 
-**storyboard → timing chart → grey figure → drawn person → film machine → checks**
+**plan → people → pose → drawing → motion → place → shot → sound → scene**
 
-Most faults are decided before anything is drawn, and there they cost a minute. Never skip a link.
+Most faults are decided before anything is drawn, and there they cost a minute.
+
+## The studio line: how every job runs
+
+You are the **conductor**. You need not remember what can go wrong, the line does:
+
+```
+FILM/cel line round FILM     measures what is new or changed, asks small checkers one narrow question each, writes the orders
+FILM/cel line done FILM      refuses while anything is open, then writes the report
+```
+
+1. Call `line round`. On an empty film its first orders are the storyboards, then the grey movements, the drawings, the places, the sound.
+2. Give each page in `FILM/out/line/orders` to a helper of its own with nothing but *"Read PAGE and do exactly what it says."* In Claude Code: `drawer`, `planner`, `sound-maker` of this plugin, several at once. Without helpers do the pages yourself, one after the other.
+3. Again, until `line done` says OK. What changed is looked at again by itself, nothing is paid for twice.
+
+Before the first round, and whenever a gate, the client or two gates against each other puzzle you: `references/line.md`. It also says how a remark of the client becomes a gate, so that nobody has to make it twice.
 
 ## The seven systems
 
-One page each. Read it when you get there.
+One page each. The orders name the one that is needed.
 
 | Page | Decides |
 |---|---|
@@ -25,32 +40,26 @@ One page each. Read it when you get there.
 | `systems/6-acting-and-voice.md` | what one wants, faces, voices, sound |
 | `systems/7-print.md` | checks, readers, handing over |
 
-**The measured limits on one screen,** studios beside ours: `references/numbers.md`.
-
-**If two pages contradict each other, these seven win,** then the programs, then `references/`.
+**The measured limits on one screen,** studios beside ours: `references/numbers.md`. **If two pages contradict each other, these seven win,** then the programs, then `references/`.
 
 ## A new film, from an empty folder
 
-FILM is your folder, for example `film`. All programs lie in `scripts/` of this skill. Step 0 puts a short way to them into your folder: where a page says `chart.py make X`, type `FILM/cel chart make X`. What every file looks like: `assets/example-film`. **Copy its form, not its standard:** too little moves in it.
-
-**How much is drawn.** Every movement from beginning to end: 12 new drawings a second for whoever moves, and after the fastest moment a new one at least every second picture for 16 pictures. Over the whole picture 16 to 20 a second, as in the studios: something is always alive somewhere. With 12 our client said "not fluid". Nothing moves for at most 15 % of the film. So plan, for 6 seconds of talk, one movement that counts and one to three small ones, and in every wide picture something with its own cause: wind, water, traffic, light. `scripts/filmstats.py` measures it.
+FILM is your folder. All programs lie in `scripts/` of this skill; step 0 puts a short way to them into your folder: where a page says `chart.py make X`, type `FILM/cel chart make X`. What every file looks like: `assets/example-film`. **Copy its form, not its standard:** too little moves in it.
 
 | | Do | Done when |
 |---|---|---|
-| 0 | `python3 scripts/start.py machine setup FILM`: once, about a minute. It brings four packages from the internet (250 MB) into `FILM/.venv`; every program finds them there by itself. Then `python3 scripts/start.py film FILM "Title"` | both say OK or ready |
-| 1 | **Story.** One page: who wants what, what stands in the way, what is different at the end. Few places (2 or 3), few people (2 to 4), every scene one sentence. Leave out what the story does not need | each scene changes something for somebody |
+| 0 | `python3 scripts/start.py machine setup FILM`: once, about a minute. It brings four packages from the internet (250 MB) into `FILM/.venv`; every program finds them there. Then `python3 scripts/start.py film FILM "Title"` | both say OK or ready |
+| 1 | **Story.** One page: who wants what, what stands in the way, what is different at the end. Few places (2 or 3), few people (2 to 4), every scene one sentence | each scene changes something for somebody |
 | 2 | **Voices.** Write the lines, record or make them, `sounds/`. No voices? The machine mumbles in their place | you know how long every line is |
 | 3 | **People.** `cast/NAME.json`, a sheet of each (`chart.py new pose NAME-sheet NAME FILM`, `make`, `large`). Page 3. Painted cartoon: `scripts/toon/Toon.md` | seen large, the client said yes |
-| 4 | **Storyboards.** One file for each scene, with cuts, states, lines. Pages 1, 2, 6 | `board.py check FILM` says OK; it also counts the drawings and the minutes they cost |
-| 5 | **The whole film in grey.** `board.py film FILM`, `night.py sheet FILM`, `night.py print FILM`. Everything not yet drawn has a stand-in, so give every movement its `take` name in the storyboard already now | you have seen the film from beginning to end, and moved shots |
-| 6 | **Places,** the ones for most shots first. `places.py shelf` has fifteen floor plans; one plan gives every direction of the camera. Page 5. Painted cartoon: `Toon.md` | sheet: feet on the ground, nothing grows out of heads |
-| 7 | **Movements.** For each: chart, `check`, `test`, correct, two readers, then `make`. Page 4 | the rough clip convinces without colours |
-| 8 | **Faces** and reactions. Page 6 | understood without sound |
-| 9 | **Check, the swarm, print, readers, repair.** Page 7 | no line of `check` without an answer; `filmstats.py` lies in the range of the studios; both readers understand the story |
+| 4 | **The line.** Storyboards first, all of them. Then the whole film in grey, `night.py print FILM`: watch it, move shots, show it to the client | nothing in the story has to change any more |
+| 5 | **Round after round,** the places for most shots first | `line done` says OK, and a stranger understands it |
 
-`start.py where FILM` tells what comes next. After every change of a storyboard run `board.py film FILM` again. Never edit `film.json` by hand.
+After every change of a storyboard `board.py film FILM`. Never edit `film.json` by hand. `mode.py FILM sketch` keeps a film grey and cheap until the story is right.
 
-**A film of five minutes:** 6 to 10 scenes, 45 to 70 shots, 20 to 30 set-ups, 40 to 80 movements with a chart, half of them small. If time gets short, make a shorter film; never hurry a movement. Let `make` run in the background while you write the next chart. Finished drawings are kept.
+**How much is drawn.** Every movement from beginning to end: 12 new drawings a second for whoever moves, and after the fastest moment a new one at least every second picture for 16 pictures. Over the whole picture 16 to 20 a second, as in the studios: something is always alive somewhere. With 12 our client said "not fluid". Nothing moves for at most 15 % of the film. So plan, for 6 seconds of talk, one movement that counts and one to three small ones, and in every wide picture something with its own cause: wind, water, traffic, light.
+
+**A film of five minutes:** 6 to 10 scenes, 45 to 70 shots, 20 to 30 set-ups, 40 to 80 movements with a chart, half of them small. If time gets short, make a shorter film; never hurry a movement.
 
 **Time, honestly.** A stranger with this skill made 30 seconds (six shots, 183 drawings) alone in 81 minutes. A drawing in ink takes 3 to 4 seconds on a free computer. Five minutes are 1,500 to 2,500 drawings: two to four hours of computing and, with four or five helpers, about a day (calculated, not tried).
 
@@ -76,7 +85,7 @@ FILM is your folder, for example `film`. All programs lie in `scripts/` of this 
 4. **Another picture or no cut.** Never cut because a shot is long or a movement is hard.
 5. **A row of poses, never one drawing on its way.** Trunk, preparation, breakdown, tail.
 6. **One place for one truth.** Colours in the cast file, times in the chart, states in the storyboard. Nothing is typed twice.
-7. **A stranger decides.** The maker no longer sees it. Every arm, hand, neck goes through `scripts/swarm.py`, after every redraw (`references/joint-swarm.md`).
+7. **A stranger decides.** The maker no longer sees it. Whoever drew it never checks it, and no gate is passed by words.
 
 ## Ask the client only this
 
@@ -109,16 +118,16 @@ All commands: `scripts/README.md`. Texts to hand out to helpers: `assets/templat
 
 ## Working with helpers
 
-Give out links of the chain, not scenes: one helper boards, one paints places, one makes charts. All work on the same FILM folder, each on their own files, and everything that draws or prints goes through the queue, `scripts/wait_turn.py`; `--job=SHOT` is their clock, 45 minutes a shot. A brief is one page: the shot, the page of the system, the files, and "look at the strip, large, before you hand it in". A reader never sees the brief.
+One page, one helper, one piece. All work on the same FILM folder, each on their own files, and everything that draws or prints goes through the queue, `scripts/wait_turn.py`; `--job=SHOT` is their clock, 45 minutes a shot. A checker never sees an order.
 
 ## If something does not work
 
 - `CANNOT RUN` and `LOOK` say what is missing. Read all of it before you change anything. Known gaps: `references/open-points.md`.
 - The programs do not know a case of yours? Put the reason in `meant` (storyboard) or `without` (chart), as a sentence of the story.
 - Three tries and the movement is still wrong: stage it differently. Another angle, the moment before or after, the face of the one who sees it.
-- New kind of fault? Ask which of the seven systems should have stopped it, and add the test there.
+- New kind of fault? It is a hole in the line: `cel line missed`, `references/line.md`.
 - On a new computer run `scripts/selftest_boards.py draw` and `scripts/selftest_night.py` once.
 
 ## Handing over
 
-Where to watch it; what is new; what was checked and how; what is not good yet, with the time; **what nobody has watched or heard**; what it cost. `assets/templates/report.md`.
+`cel line done` writes what was checked and by whom. Add: where to watch it; what is new; what is not good yet, with the time; **what nobody has watched or heard**; what it cost. `assets/templates/report.md`.

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""voice.py: recorded lines, from the take to the film. For a person at a microphone, and for a voice made by a program.
+"""recordings.py: recorded lines, from the take to the film. For a person at a microphone, and for a voice made by a program.
 
-  voice.py measure SOUND ...            how a voice speaks, in numbers: pitch, melody, pace, pauses, effort, loudness
-  voice.py measure SHEET [LINE ...]     the same for every line in every take that has it, side by side, beside the ruler
-  voice.py cut SHEET [LINE ...]         every line a file of its own, all with one loudness; words.json with the time of every word; pictures to look at
-  voice.py reel SHEET FOLDER            one file for each scene, for the client's ears, and reel.json with the place of every line in it
-  voice.py heard SHEET FOLDER           compares a transcript of each reel (scene-1.json beside scene-1.mp3) with the text, and takes its word times, which are better
+  recordings.py measure SOUND ...            how a voice speaks, in numbers: pitch, melody, pace, pauses, effort, loudness
+  recordings.py measure SHEET [LINE ...]     the same for every line in every take that has it, side by side, beside the ruler
+  recordings.py cut SHEET [LINE ...]         every line a file of its own, all with one loudness; words.json with the time of every word; pictures to look at
+  recordings.py reel SHEET FOLDER            one file for each scene, for the client's ears, and reel.json with the place of every line in it
+  recordings.py heard SHEET FOLDER           compares a transcript of each reel (scene-1.json beside scene-1.mp3) with the text, and takes its word times, which are better
 
 SHEET is a JSON file, one for each voice, for example FILM/sounds/ann.json. Paths count from its folder:
   {"raw": "raw", "out": "voice", "like": ["easy-1", "easy-2"], "not like": ["cross-1"],
@@ -21,7 +21,7 @@ loud   in LUFS, -16 as usual, a whisper about 3 less. ride: some words louder or
 after  the pause behind the line in the reel, 0.6 to 1.2 seconds
 times  {"forty-one.": [1.72, null]}: where a word begins and ends in the finished file, if a red line in the pictures stands wrong. null: as measured
 
-In a storyboard the line then says "file": "voice/s1-01.wav", and boardtime.py knows its words. Page: references/voices.md. Test: selftest_voice.py
+In a storyboard the line then says "file": "voice/s1-01.wav", and boardtime.py knows its words. Page: references/voices.md. Test: selftest_recordings.py
 Ends with 0 = done, 1 = something to look at, 2 = cannot run."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()
@@ -42,6 +42,7 @@ from scipy.ndimage import minimum_filter1d
 from scipy.signal import butter, resample_poly, sosfilt, sosfiltfilt
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ears import syllables
 from night.waves import RATE, energy, lufs, soft
 
 FF = os.environ.get("FFMPEG", "ffmpeg")
@@ -75,12 +76,6 @@ def spoken(line):
 
 def tokens(text):
     return [w for w in re.sub(r"(\.\.\.|\u2026)(?=\w)", r"\1 ", text).split() if plain(w)]
-
-
-def syllables(word):
-    w = re.sub(r"[^a-z]", "", word.lower()).replace("some", "sum").replace("every", "evry")
-    n = len(re.findall(r"[aeiouy]+", w))
-    return max(1, n - (n > 1 and w.endswith("e") and not w.endswith(("le", "ee")))) if w else 0
 
 
 def word_list(answer):
@@ -389,7 +384,7 @@ def measure(T, a, b, text=None):
         effort = float(10 * np.log10(hi[loud].sum() / lo[loud].sum()))
     else:
         effort = 0.
-    beats = sum(map(syllables, tokens(text))) if text else 0
+    beats = syllables(text) if text else 0
     run = np.abs(np.diff(12 * np.log2(np.maximum(f, 1))))[(f[1:] > 0) & (f[:-1] > 0)]
     return dict(sec=b - a, pitch=float(np.median(v)), melody=float(np.subtract(*np.percentile(half, [90, 10]))), end=float(np.median(half[-12:])) if len(half) > 24 else 0., jumps=int((run > 3).sum()),
                 pace=beats / max(.1, b - a - sum(pauses)), pause=max(pauses, default=0.), effort=effort, loud=loudness(x), clipped=int((np.abs(x) > .985).sum()))
@@ -635,7 +630,7 @@ class Sheet:
         except ValueError as e:
             raise Wrong(f"{file} is no JSON: {e}") from None
         if not isinstance(d, dict) or not d.get("lines"):
-            raise Wrong(f"{file} has no \"lines\". The form stands at the top of voice.py")
+            raise Wrong(f"{file} has no \"lines\". The form stands at the top of recordings.py")
         home, self.d = self.file.resolve().parent, d
         self.raw, self.out, self.all = home / d.get("raw", "voice/raw"), home / d.get("out", "voice"), d["lines"]
         ids = [q.get("id") for q in self.all]
@@ -835,7 +830,7 @@ def do_reel(args):
         for line in lines:
             f = s.out / f"{line['id']}.wav"
             if not f.exists():
-                raise Wrong(f"{f} is not there yet. First: voice.py cut {args[0]}")
+                raise Wrong(f"{f} is not there yet. First: recordings.py cut {args[0]}")
             y = sound(f)
             pause = np.zeros(int((float(np.clip(line.get("after", .75), .6, 1.2)) - LEAD - TAIL) * RATE))
             places.append(dict(id=line["id"], at=round(at, 3), to=round(at + len(y) / RATE, 3), take=s.chosen(line), text=line["text"]))
@@ -864,7 +859,7 @@ def do_heard(args):
     s, folder = Sheet(args[0]), Path(args[1])
     told = read(folder / "reel.json")
     if not told:
-        raise Wrong(f"there is no reel.json in {folder}. First: voice.py reel {args[0]} {folder}")
+        raise Wrong(f"there is no reel.json in {folder}. First: recordings.py reel {args[0]} {folder}")
     known, words, look, n, lines = read(s.out / "heard.json"), read(s.out / "words.json"), [], 0, {q["id"]: q for q in s.all}
     for name, reel in told.items():
         f, played = folder / f"{name}.json", folder / reel["file"]

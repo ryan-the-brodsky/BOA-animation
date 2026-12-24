@@ -28,9 +28,10 @@ if __name__ == "__main__":
 import numpy as np
 
 from .noises import NOISES, Words
-from .waves import band, chance, db, echo, stereo, strong
+from .waves import band, chance, db, echo, grains, lay, one, stereo, strong, thump
 
 VOICE = -20.                                                   # LUFS of the voices before the film gets its loudness
+HIT = 7.                                                       # dB: a blow that matters over the voices, in its loudest half second
 LOUDEST = 6.                                                   # the loud moments of speech lie so much over its average: 0 dB of a noise is as loud as they are
 
 EVERY = dict(soft=(-6, 0, 2600, 0), hard=(4, 0, 0, 0), far=(-10, 160, 2200, .45), near=(3, 0, 0, 0), high=(0, 0, 0, 0), low=(0, 0, 0, 0), heavy=(3, 0, 0, 0), light=(-4, 0, 0, 0))      # dB, not under Hz, not over Hz, echo
@@ -86,6 +87,28 @@ def sort(name, how=""):
     said = [w for w in mine if w not in more.split()]          # what was said counts more than what the other name brought along
     mine = said + [w for w in more.split() if not any(w in ws.split() and set(ws.split()) & set(said) for ws in groups.values())]
     return name, mine, every
+
+
+def blow(name, how="", told=None, own=False):
+    """Is this a blow that matters? Then it lies over the voices. "hit": true or false in the row of the sound decides; otherwise a hit, an explosion, something heavy that falls, a window that breaks, if it is not soft or far."""
+    if told is not None or own:
+        return bool(told)
+    name, mine, every = sort(name, how)
+    return not {"soft", "far", "light"} & {*mine, *every} and (name in ("hit", "explosion") or name == "fall" and "heavy" in mine + every or name == "break" and "window" in mine)
+
+
+def weighty(y, moment, number, kit=True, name="", how=""):
+    """A blow with weight below 120 Hz and with what flies about after it. A recording keeps what it has."""
+    if not kit:
+        return y
+    r, face = chance("blow", name, number), "face" in str(how).lower().split() or "slap" in f"{name} {how}".lower()
+    y = lay(stereo(one(y)), (moment, (.35 if face else .9) * stereo(thump(.95, 105, 46, .04, .13))), (moment + .05, (.05 if face else .3) * stereo(one(grains(r, .8, 200, (.002, .02), 900, 8000, [(0, 1), (.3, .6), (.8, 0)])))))
+    y = one(y)
+    for drive in (1.3, 2, 3, 4.5):                             # pressed together until it is loud for half a second and not only in one peak, which the ceiling would cut off
+        z = np.tanh(drive * y)
+        if np.abs(z).max() * db(VOICE + HIT - strong(z, .5)) < db(-2.):
+            break
+    return z.astype("f4")
 
 
 _made = {}

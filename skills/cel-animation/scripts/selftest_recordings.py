@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Proves voice.py on a speaker made of hum, hiss and bursts: here the true time of every sound is known. Nobody's voice is in it. About half a minute.
-  selftest_voice.py [FOLDER]     FOLDER keeps the material, to look at the pictures"""
+"""Proves recordings.py on a speaker made of hum, hiss and bursts: here the true time of every sound is known. Nobody's voice is in it. About half a minute.
+  selftest_recordings.py [FOLDER]     FOLDER keeps the material, to look at the pictures"""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()
 import contextlib
@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 from scipy.signal import butter, sosfilt
 
-import voice as V
+import recordings as V
 
 R, rng, bad = V.RATE, np.random.default_rng(5), []
 FORM = dict(a=(730, 1090, 2440), e=(530, 1840, 2480), i=(390, 1990, 2550), o=(570, 840, 2410), u=(440, 1020, 2240), m=(250, 900, 2100))
@@ -274,7 +274,7 @@ def main(home):
         ok(what, code == 2 and text.startswith("CANNOT RUN") and want in text, text.strip().splitlines()[-1][:110])
     ok("a line that is not on the sheet, and no sheet at all", run("cut", S, "s9-99")[0] == 2 and run("cut", home / "nothing.json")[0] == 2)
     ok("without anything it explains itself", run()[0] == 0 and "SHEET is a JSON file" in run()[1])
-    print(f"\n{len(bad)} faults" if bad else "\nOK: voice.py does what it says.")
+    print(f"\n{len(bad)} faults" if bad else "\nOK: recordings.py does what it says.")
     return 1 if bad else 0
 
 
