@@ -185,9 +185,15 @@ def table(r, w):
     return soft(lay(*y), .0003, .08), 0
 
 
-@noise_(-7, "contact", 1., how="shut open")
+@noise_(-7, "contact", 1., how="shut open burst")
 def drawer(r, w):
-    """a drawer with things in it. shut: it runs, and meets the frame on the picture. open: begins on the picture"""
+    """a drawer with things in it. shut: it runs, and meets the frame on the picture. open: begins on the picture. burst: it flies open by itself, and is out on the picture"""
+    if w["how"] == "burst":
+        d = .11
+        run = one(spread(noise(r, d), [(0, 380), (d, 1500)], 1., [(0, .3), (d * .8, 1), (d, .6)]))
+        stop = lay(.9 * thump(.25, 175, 96, .012, .04), ring(.3, near(r, [198, 352, 610, 1040, 1720]), .10, [1, 1, .8, .5, .3]), .9 * tick(r, .1, 500, 6000, .005))
+        jump = lay(*[(q, u(r, .1, .38) * ring(.15, near(r, [2300, 3700, 5900], .2), u(r, .03, .09))) for q in np.sort(r.uniform(.01, .33, 11))])      # everything in it jumps
+        return soft(lay(.45 * run, (d, one(stop)), (d, jump), (d + .13, .22 * ring(.2, near(r, [210, 370, 640]), .07))), .002, .06), d
     shut = w["how"] == "shut"
     d = .30 if shut else .42
     t = T(d)
@@ -278,10 +284,26 @@ def kettle(r, w):
 
 
 # ==================================================================== paper and cloth
-@noise_(-12, "begins", 1.6, how="sheet crumple tear fold envelope down")
+@noise_(-12, "begins", 4., how="sheet crumple tear fold envelope down slide storm")
 def paper(r, w):
-    """paper. sheet: taken or turned. crumple, tear, fold, envelope. down: laid on a table, on the picture"""
+    """paper. sheet: taken or turned. crumple, tear, fold, envelope. down: laid on a table, on the picture. slide: one is pushed over a desk. storm: a whole pile flies through the room"""
     how = w["how"]
+    if how == "slide":
+        d = min(w.sec or .46, 2.)
+        t = T(d)
+        y = one(spread(noise(r, d), [(0, 1500), (d * .45, 5200), (d, 2200)], .75, [(0, 0), (d * .12, .5), (d * .45, 1), (d * .8, .5), (d, 0)]))
+        bend = one(band(noise(r, d), 350, 1900)) * np.exp(-((t - d * .8) / (d * .13)) ** 2) * (1 + .7 * np.sin(TAU * 31 * t))
+        return soft(lay(y + .5 * bend, (d * .9, .35 * tick(r, .08, 500, 4200, .006))), .012, .04), 0
+    if how == "storm":
+        d = w.sec or 2.6
+        y = [(0, wide(.5 * one(spread(noise(r, min(1., d)), [(0, 300), (.3, 1300), (min(1., d), 450)], .8, [(0, 0), (.12, 1), (min(1., d), 0)]))))]
+        for i in range(int(16 * d)):                           # each sheet flaps, slower and slower, and one or two scrape along the wall
+            a, long = min(d - .3, r.exponential(d * .3)), u(r, .25, .7)
+            t = T(long)
+            flap = np.abs(np.sin(np.pi * (u(r, 13, 22) * t - 5 * t ** 2 + r.random()))) ** 3
+            z = band(noise(r, long), 500, 7000) * flap * np.hanning(len(t)) + .5 * grains(r, long, 60, (.002, .009), 900, 8000)
+            y.append((max(0, a), pan(one(z) * u(r, .15, .7), u(r, -.9, .9))))
+        return soft(lay(*y), .01, .2), 0
     if how == "down":
         return soft(lay(.8 * tick(r, .2, 300, 3500, .012), .3 * grains(r, .2, 120, (.002, .008), 1200, 8000, [(0, 1), (.2, .1)])), .001, .05), 0
     d = min(w.sec or dict(sheet=.42, crumple=.9, tear=.55, fold=.35, envelope=.7)[how], 1.5)
@@ -295,6 +317,25 @@ def paper(r, w):
     if how == "fold":
         y = lay(y, (d * .6, .5 * one(band(noise(r, .12), 1500, 7000) * np.hanning(size(.12)))))
     return soft(y, .012, .08), 0
+
+
+@noise_(-8, most=8., lasts=True, how="stop slide squash")
+def cardboard(r, w):
+    """cardboard: a cut-out, a box, a figure that moves like one. stop: it stands, small and dry. slide: pushed over other cardboard, begins on the picture, for as long as "for". squash: a flat piece gets a blow and crackles"""
+    how = w["how"]
+    if how == "slide":
+        d = w.sec or .9
+        t = T(d)
+        go = line(t, (0, .3), (min(.07, d * .2), 1), (d * .8, .85), (d, .55)) * (1 + .16 * np.clip(wobble(r, t, 9), -2, 2))      # a hand pushes it, not a machine
+        ribs = np.cumsum(41 * go) / RATE                       # the waves inside the board run over an edge
+        knock = np.diff(np.floor(ribs), prepend=0) * r.uniform(.4, 1.2, len(t))
+        rub = band(noise(r, d), 480, 4200) * np.clip(go, 0, 2) ** 1.5 * (.5 + .5 * np.abs(np.sin(np.pi * ribs)))
+        return soft(.7 * one(rub) + .75 * one(through(knock, near(r, [235, 405, 700, 1160]), .025, [1, .9, .6, .35])), .008, .025), 0
+    if how == "squash":
+        d = .32
+        crackle = grains(r, d, 300, (.001, .006), 900, 8500, [(0, 1), (.05, .8), (.14, .25), (d, 0)])
+        return soft(lay(.9 * one(tick(r, .1, 280, 2400, .008)), .75 * one(crackle), .3 * thump(.12, 190, 120, .008, .02)), .0006, .07), 0
+    return soft(lay(tick(r, .08, 350, 2700, .0045), .7 * thump(.12, 185, 112, .008, .02), .6 * ring(.12, near(r, [255, 432, 765, 1190]), .04, [1, .9, .6, .35]), (.021, .18 * tick(r, .05, 600, 3000, .004))), .0004, .04), 0
 
 
 @noise_(-7, "contact", 1.2, how="shut page drop down")
@@ -991,10 +1032,44 @@ def magic(r, w):
     return echo(soft(y * line(t, (0, 0), (.05, 1), (d * .7, .8), (d, 0)), .01, .2), .8, .25, 5000), 0
 
 
-@noise_(-6, most=2., how="pop spring slide drum")
+def bung(r, how="cork"):
+    """A bung leaves a hole: a short tone that jumps up (or down: plop), and a puff of air."""
+    k, t = u(r, .88, 1.14), T(.16)
+    a, b, long = dict(cork=(430, 980, .017), glove=(330, 760, .024), plop=(620, 270, .030))[how]
+    tone = lambda m, long: np.sin(TAU * np.cumsum(m * k * (b + (a - b) * np.exp(-t / .011))) / RATE) * np.exp(-t / long)
+    return lay((tone(1, long) + .3 * tone(2.6, long * .5)) * (1 - np.exp(-t / .0006)), .5 * tick(r, .05, 900, 7000, .0016), .28 * thump(.12, 210, 130, .008, .02), (.004, .12 * tick(r, .1, 500, 3500, .018)))
+
+
+@noise_(-6, most=2., how="pop spring slide drum cork glove plop boing twang rise iris")
 def comic(r, w):
-    """for a joke: pop, spring, slide (a whistle that falls, begins on the picture), drum (two beats and a cymbal)"""
+    """for a joke: pop, cork (a pop with air in it: something is suddenly there), glove (rubber holds, holds, and lets go on the picture), plop; spring, boing (it sways longer), twang (a ruler on the edge of a desk); slide, rise (a slide whistle, begins on the picture), iris (it falls while the picture closes, and the small pop lies on the picture); drum (two beats and a cymbal)"""
     how = w["how"]
+    if how in ("cork", "plop"):
+        return soft(bung(r, how), .0003, .03), 0
+    if how == "glove":
+        s = .17
+        q = T(s)
+        hold = through(np.diff(np.floor(np.cumsum(line(q, (0, 55), (s, 190))) / RATE), prepend=0) * r.uniform(.5, 1.1, len(q)), [540, 1150, 2300], .006, [1, .7, .4]) * line(q, (0, .1), (s, 1))
+        return soft(lay(.30 * one(hold), (s, one(bung(r, "glove")))), .004, .03), s
+    if how == "twang":
+        t = T(.8)
+        ph = np.cumsum(line(t, (0, 62), (.45, 175), (.8, 230)) * u(r, .95, 1.06)) / RATE
+        return soft(lay(one(through(np.exp(-(ph % 1) * 9) - .11, near(r, [260, 520, 1080, 1900]), .012, [1, 1, .7, .5])) * np.exp(-t / .24), .5 * tick(r, .05, 700, 6000, .002)), .0005, .1), 0
+    if how == "boing":
+        t = T(1.25)
+        f0 = 98 * u(r, .94, 1.07) * (1 + .22 * np.exp(-t / .05))
+        sway = np.cumsum(line(t, (0, 8.6), (1.25, 6.2))) / RATE        # the coils open and close: the mouth of the sound moves up and down
+        mouth = 760 * 2 ** (.95 * np.cos(TAU * sway) * np.exp(-t / .75) + .15)
+        ph = np.cumsum(f0 * (1 + .03 * np.sin(TAU * sway))) / RATE
+        y = sum((np.exp(-(np.log2(h * f0 / mouth) / .42) ** 2) + .16 / h) * np.sin(TAU * h * ph + h * h * .13) for h in range(1, 34))
+        steel = ring(1.25, near(r, [1310, 2070, 3180, 4650]), [.5, .35, .25, .15], [.5, .4, .3, .2]) * (.6 + .4 * np.cos(TAU * sway))
+        return soft(lay(one(y) * np.exp(-t / .34), .16 * steel, .45 * tick(r, .05, 800, 7000, .002)), .0005, .15), 0
+    if how in ("rise", "iris"):
+        d = .7 if how == "rise" else 1.15
+        t, hi, lo = T(d), 2150 * u(r, .97, 1.03), 460
+        x = ease(t / d) if how == "rise" else 1 - ease((t / d) ** .85)
+        y = pipe(r, lo * (hi / lo) ** x, ease(t / .03) * (1 - ease((t - d + .05) / .05)) * line(t, (0, 1), (d * .7, .85), (d, .6)))
+        return (soft(y, .01, .04), 0) if how == "rise" else (soft(lay(.8 * one(y), (d + .02, .95 * one(bung(r)))), .01, .04), d + .02)
     if how == "pop":
         t = T(.09)
         return soft(np.sin(TAU * u(r, .92, 1.09) * np.cumsum(line(t, (0, 420), (.03, 1150), (.09, 1300))) / RATE) * np.exp(-t / .018), .001, .02), 0
@@ -1009,3 +1084,496 @@ def comic(r, w):
     tom = lambda f: lay(thump(.3, f * 1.5, f, .02, .07), .6 * tick(r, .15, 250, 4500, .02), .5 * ring(.2, [f * 1.6, f * 2.3], .12))
     cymbal = one(band(noise(r, 1.2), 4200, 12000)) * np.exp(-T(1.2) / .28) + .15 * ring(1.2, near(r, [3150, 4470, 5930, 7810], .05), .8)
     return soft(lay(tom(190), (.16, tom(150)), (.40, lay(.75 * cymbal, .7 * tom(85)))), .0004, .3), 0
+
+
+# ==================================================================== a cartoon studio: what is drawn with, what rolls, what snaps
+def strokes(r, sec, rate=(12, 17), light=0.):
+    """A pencil that runs to and fro. The hiss is loudest and brightest where the hand is fastest, there and back sound different, and the desk hums along. light: 0 a hard pencil near by, 1 a light hand."""
+    t = T(sec)
+    n = int(sec * 5) + 3
+    f = np.interp(t, np.linspace(0, sec, n), r.uniform(*rate, n))
+    ph = np.cumsum(f) / RATE
+    k = ph.astype(int)
+    many = k[-1] + 2
+    fast_ = np.sin(np.pi * (ph % 1)) ** .8
+    each = r.lognormal(0, .28, many)[k] * np.interp(t, np.linspace(0, sec, n * 2), r.uniform(.6, 1.1, n * 2))
+    back = (k % 2).astype(float)
+    hiss, dark = band(noise(r, sec), 1500, 8500), band(noise(r, sec), 420, 2300)
+    y = each * fast_ * ((1.05 - .45 * back) * hiss * (.35 + .65 * fast_) + (.55 + .5 * back) * dark)
+    turns = np.zeros(len(t))
+    for i in np.flatnonzero(np.diff(k)):                       # where it turns, the point knocks on the wood
+        if r.random() < .75:
+            turns[i] = r.lognormal(-.4, .5)
+    wood = through(turns + .02 * y, near(r, [235, 390, 610, 980, 1650]), .035, [1, 1, .8, .6, .4])
+    return one(one(y) + (.95 - .6 * light) * one(wood))
+
+
+@noise_(-11, "begins", 60., True, how="scribble stroke draw write many sharpen")
+def pencil(r, w):
+    """a pencil. scribble: like mad. stroke: one long line. draw: line after line, calmly. write: letters and words. many: a hall full of them. sharpen: it is turned in a sharpener. All begin on the picture"""
+    how = w["how"]
+    if how in ("draw", "write"):
+        d, q, left = min(w.sec or (2.2 if how == "draw" else 1.), 60.), 0., int(r.integers(3, 7))
+        y = np.zeros(size(d + .7))
+        while q < d - .06:
+            if how == "write":                                 # a letter: down, up, round. A word, a breath, the next word
+                long, gap, left = u(r, .08, .19), u(r, .012, .05), left - 1
+                z = strokes(r, long, (9, 15), .5)
+                if not left:
+                    gap, left = u(r, .17, .32), int(r.integers(2, 8))
+            else:                                              # a line: slow at both ends
+                long, gap = u(r, .22, .6), u(r, .05, .3)
+                z = spread(noise(r, long), [(0, 1500), (long * .45, u(r, 2800, 4300)), (long, 1900)], .8)
+                z = one(z) + .25 * one(through(z, near(r, [240, 400, 640]), .03))
+            long = min(long, d - q)
+            z = one(z[:size(long)]) * np.hanning(size(long)) ** .45 * u(r, .6, 1.)
+            z = lay(z, .3 * tick(r, .04, 700, 5000, .002))     # the point comes down on the desk
+            i = size(q)
+            y[i:i + len(z)] += z[:len(y) - i]
+            q += long + gap
+        return soft(y[:size(d)], .001, .02), 0
+    if how == "stroke":
+        d = min(w.sec or .5, 3.)
+        t = T(d)
+        y = spread(noise(r, d), [(0, 1800), (d * .4, 4200), (d, 2300)], .8, [(0, 0), (.02, .5), (d * .4, 1), (d * .85, .6), (d, 0)]) * (1 + .3 * wobble(r, t, 140))
+        return soft(lay(.35 * tick(r, .05, 700, 5000, .002), one(y) + .25 * one(through(y, [240, 400, 640], .03)), (d - .012, .2 * tick(r, .05, 900, 6000, .002))), .001, .03), 0
+    if how == "sharpen":
+        d, y, q = min(w.sec or 2.2, 20.), [], 0.
+        while q < d - .3:
+            long = u(r, .26, .34)
+            t = T(long)
+            teeth = np.interp(np.cumsum(line(t, (0, 45), (long * .5, 85), (long, 50))) / RATE % 1, [0, .15, 1], [0, 1, 0])
+            y.append((q, u(r, .7, 1.1) * one(spread(noise(r, long), [(0, 1500), (long * .5, 3300), (long, 1700)], .6, [(0, 0), (.04, .7), (long * .6, 1), (long, 0)]) * (.4 + .6 * teeth))))
+            y.append((q + u(r, .05, .2), .22 * grains(r, .12, 60, (.001, .004), 1500, 9000)))
+            q += long + u(r, .10, .16)
+        y = lay(*y)
+        return soft(y + .5 * one(through(y, near(r, [520, 870, 1340]), .02)) * np.abs(y).max(), .004, .05), 0
+    if how == "many":
+        d = w.sec or 4.
+        out = np.zeros((size(d), 2))
+        for i in range(7):                                     # seven who draw: a breath, a burst, a breath. Each of them sits at four desks
+            y, a = np.zeros(size(d)), -u(r, 0, 2.)
+            while a < d:
+                long = u(r, .35, 2.4)
+                z = strokes(r, long, (3, 7) if r.random() < .55 else (8, 13), .8) * np.hanning(size(long)) ** .3
+                i0, z = max(0, size(a) if a > 0 else 0), z[size(-a):] if a < 0 else z
+                z = z[:len(y) - i0]
+                y[i0:i0 + len(z)] += z
+                a += long + u(r, .1, .9)
+            for desk in range(4):
+                far = (desk + u(r, 0, 1)) / 4
+                out += pan(np.roll(band(y, 200, 9000 - 6500 * far), int(r.integers(len(y)))) * (1.15 - .9 * far), u(r, -.85, .85))
+        return soft(out / np.abs(out).max(), .05, .05), 0
+    d = w.sec or 3.
+    t = T(d)
+    y = strokes(r, d)
+    for _ in range(max(1, int(d * 1.3))):                      # here and there one stroke that nearly tears the paper
+        a = u(r, .1, max(.11, d - .2))
+        y[size(a):size(a) + size(.1)] += (.55 * one(band(noise(r, .1), 900, 7500)) * np.hanning(size(.1)))[:max(0, len(y) - size(a))]
+    paper_ = band(noise(r, d), 260, 1200) * (.35 + .65 * np.abs(np.sin(np.pi * 3.3 * t))) * .10
+    return soft(y + paper_, .004, .03), 0
+
+
+@noise_(-7, "begins", 12., True, how="steps floor unroll")
+def scroll(r, w):
+    """a long roll of paper that runs away. steps: over the floor and down some steps. floor: only rolls. unroll: it falls open"""
+    how = w["how"]
+    d = w.sec or dict(steps=4.2, floor=2.5, unroll=1.1)[how]
+    t = T(d)
+    if how == "unroll":
+        run = spread(noise(r, d), [(0, 900), (d * .8, 3600), (d, 1500)], .9, [(0, 0), (.05, .5), (d * .8, 1), (d, 0)]) * (.5 + .5 * np.abs(np.sin(np.pi * np.cumsum(line(t, (0, 7), (d, 24))) / RATE)))
+        return soft(lay(one(run), (d * .86, .8 * lay(tick(r, .15, 350, 4500, .010), .5 * thump(.15, 190, 120, .01, .03)))), .01, .08), 0
+    turns = np.cumsum(line(t, (0, 2.5), (d * .5, 6.5), (d, 8.5))) / RATE
+    lump = .35 + .65 * np.abs(np.sin(np.pi * turns)) ** 2      # a roll is never quite round
+    hiss = one(band(noise(r, d), 900, 6500)) * lump * line(t, (0, .1), (d * .15, .55), (d * .75, .5), (d, 0))
+    core = one(through(noise(r, d) * lump, near(r, [205, 370, 590, 930]), .03)) * line(t, (0, .15), (d * .2, .7), (d * .8, .45), (d, 0))
+    y = [(0, .55 * hiss + .5 * core)]
+    if how == "steps":
+        q, gap, k = d * .24, .40, 1.
+        while q < d - .25:                                     # every step a hollow blow and a slap of paper, faster and faster, further and further away
+            y.append((q, k * lay(.9 * ring(.25, near(r, [168, 292, 455, 700, 1130]), .07, [1, 1, .8, .6, .4]), .9 * tick(r, .2, 500, 5200, .014), .4 * thump(.2, 150, 90, .012, .035))))
+            y.append((q + u(r, .05, .08), .3 * k * tick(r, .1, 900, 6000, .012)))
+            q, gap, k = q + gap * u(r, .93, 1.07), max(.17, gap * .86), k * .86
+    y = lay(*y)[:len(t) + size(.2)]
+    far = np.clip((np.arange(len(y)) / RATE - d * .35) / (d * .65), 0, 1)[:len(y)]
+    y = y * (1 - .6 * far) * (1 - far) + band(y, 0, 1700) * far * (1 - .5 * far)
+    return soft(y, .02, .35), 0
+
+
+@noise_(-3, most=1., how="once twice")
+def stamp(r, w):
+    """a rubber stamp on a paper on a desk. twice: first the pad, then the paper, which lies on the picture"""
+    blow = lay(.75 * thump(.3, 185, 88, .012, .045), .9 * ring(.35, near(r, [142, 236, 372, 588, 905]), .10, [1, 1, .8, .5, .35]), 1.2 * tick(r, .2, 420, 3600, .010), .35 * tick(r, .1, 1800, 8000, .003),
+               (.012, .3 * ring(.12, near(r, [1180, 2240]), .04)), *[(u(r, .03, .12), u(r, .04, .12) * ring(.12, near(r, [2500, 3900, 5700], .15), .06)) for _ in range(4)])
+    lift = lambda: .16 * lay(tick(r, .06, 900, 5000, .008), (.02, .6 * tick(r, .05, 1500, 7000, .004)))      # the rubber lets go of the paper
+    y = np.tanh(1.5 * one(blow))
+    if w["how"] == "once":
+        return soft(lay(y, (.21, lift())), .0004, .06), 0
+    pad = lay(.5 * thump(.15, 160, 110, .012, .03), .5 * tick(r, .12, 260, 1900, .018))
+    return soft(lay((0, .5 * pad), (.13, .6 * lift()), (.42, y), (.64, lift())), .0004, .06), .42
+
+
+@noise_(4, most=1.6, how="desk floor glove")
+def mallet(r, w):
+    """a large wooden mallet, as in a cartoon: the air before it, and the blow on the picture. desk (it jumps, and everything on it), floor (boards), glove (it hits something soft)"""
+    on, d0 = w["how"], .20
+    air = .32 * one(spread(noise(r, d0), [(0, 300), (d0 * .8, 1500), (d0, 900)], .6, [(0, 0), (d0 * .8, 1), (d0, .25)]))
+    head = ring(.5, near(r, [224, 388, 655, 985, 1480, 2110], .02), [.19, .16, .12, .08, .06, .04], [1, 1, .85, .6, .45, .3], r, beat=.006)      # the hollow note of a thick piece of wood
+    if on == "glove":
+        y = lay(.9 * thump(.35, 170, 72, .02, .06), .35 * head, 1.4 * tick(r, .2, 240, 1500, .022), (.015, .3 * one(reed(np.cumsum(260 * np.exp(-T(.22) / .16)) / RATE, 8, 1.)) * np.exp(-T(.22) / .06)))
+    else:
+        body = dict(desk=[118, 187, 291, 432, 640, 960], floor=[88, 136, 214, 342, 540])[on]
+        y = lay(.8 * thump(.5, 150, 58, .02, .07), 1.0 * head, .9 * ring(.6, near(r, body), dict(desk=.22, floor=.34)[on], 1 / np.arange(1, len(body) + 1) ** .25), 1.2 * tick(r, .2, 380, 5200, .007))
+        if on == "desk":                                       # pencils, a cup and a lamp land again
+            y = lay(y, *[(q, u(r, .08, .26) * ring(.2, near(r, [1350, 2150, 3300, 5200], .22), u(r, .04, .12), [1, .8, .5, .3])) for q in np.sort(np.r_[u(r, .10, .13), r.uniform(.11, .42, 9)])], (.13, .3 * ring(.2, near(r, [160, 270, 420]), .08)))
+    return soft(lay(air, (d0, np.tanh(1.7 * one(y)))), .02, .12), d0
+
+
+def disc(r, sec, modes, t60, first, top, power=.72, rough=.25):
+    """A round plate that falls over: it touches the ground on one side, then on the next, faster and faster, flatter and flatter, until it lies. The blows come at a rate of (time left) ** -power."""
+    y, q = [], 0.
+    modes = near(r, modes, .02)
+    while q < sec - .012:
+        left = (sec - q) / sec
+        k = left ** .55 * r.lognormal(0, rough * .5)
+        shade = .55 + .45 * np.cos(TAU * (np.arange(len(modes)) * .37 + 1.7 * q / sec * 3 + r.uniform(-.06, .06)))      # another place of the rim, other tones
+        dead = .35 + .65 * left                                # the flatter it lies the less it rings
+        z = lay(ring(float(np.max(t60)) * 1.1 * dead, modes, np.asarray(t60) * dead, shade / np.arange(1, len(modes) + 1) ** .25, r, beat=.003), .55 * tick(r, .05, 900, 9000, .0025), .35 * thump(.1, 230, 150, .01, .02))
+        y.append((q, k * z))
+        q += min(1 / first, 1 / min(top, first * max(left, 1e-4) ** -power)) * u(r, .94, 1.06)
+    hum = T(sec)                                               # the air between plate and ground
+    left = np.clip(1 - hum / sec, 1e-4, 1)
+    y.append((0, .10 * np.sin(TAU * np.cumsum(170 + 130 * (1 - left)) / RATE) * left ** .5 * np.abs(np.sin(np.pi * np.cumsum(np.minimum(top, first * left ** -power)) / RATE))))
+    y.append((sec, .30 * lay(.8 * thump(.12, 200, 120, .01, .025), ring(.2, modes, .05, 1 / np.arange(1, len(modes) + 1) ** .3), .7 * tick(r, .08, 700, 7000, .004))))
+    return lay(*y)
+
+
+HUBCAP = np.array([326, 512, 771, 1042, 1423, 1890, 2515, 3340, 4470, 6010])
+
+
+@noise_(-4, "begins", 14., True, how="roll fall")
+def hubcap(r, w):
+    """a hub cap that comes off a car. roll: it hits the ground, rolls, sways, falls over faster and faster, and lies still at the end of "for" (5 seconds). fall: only the last part"""
+    d = w.sec or (5. if w["how"] == "roll" else 2.6)
+    t60 = np.linspace(.62, .16, 10)
+    if w["how"] == "fall":
+        return soft(disc(r, d, HUBCAP, t60, 2.7, 30), .0005, .1), 0
+    long = min(2.9, d * .56)                                   # the falling takes so long
+    a = d - long
+    t = T(a + .05)
+    drop = lambda k: k * lay(ring(.7, near(r, HUBCAP, .02), t60, 1 / np.arange(1, 11) ** .3, r, beat=.004), .7 * tick(r, .08, 900, 9000, .003), .4 * thump(.12, 210, 130, .01, .025))
+    turns = np.cumsum(line(t, (0, 2.9), (a * .6, 2.5), (a + .05, 1.7))) / RATE
+    dent = np.exp(-((turns % 1 - .5) / .09) ** 2) + .4 * np.exp(-(((turns + .37) % 1 - .5) / .05) ** 2)      # it is not round any more
+    grit = noise(r, a + .05) * (.35 + dent * 1.2) * (1 + .5 * wobble(r, t, 45))
+    roll = one(through(band(grit, 150, 6000), near(r, HUBCAP, .02), t60 * .45, 1 / np.arange(1, 11) ** .2)) + .30 * one(band(grit, 700, 5000))
+    roll *= line(t, (0, .5), (a * .35, 1), (a * .8, .85), (a + .05, .55))
+    return soft(lay((0, drop(.9)), (.19, drop(.45)), (.31, drop(.25)), (.05, .62 * roll[size(.05):]), (a, .95 * disc(r, long, HUBCAP, t60, 2.7, 30))), .0005, .1), 0
+
+
+COIN = np.array([3120, 4980, 7240, 9350, 11900])
+
+
+@noise_(-9, "begins", 6., True, how="flip spin")
+def coin(r, w):
+    """a coin, or a head that turns like one. flip: the thumb, then it whirrs through the air and is caught at the end of "for" (.7 seconds). spin: it turns on a table and settles, 2.2 seconds"""
+    c = near(r, COIN, .03)
+    if w["how"] == "spin":
+        d = w.sec or 2.2
+        t = T(d)
+        whirr = one(band(noise(r, d), 1400, 7500)) * (.5 + .5 * np.cos(TAU * np.cumsum(line(t, (0, 19), (d, 9))) / RATE)) ** 2 * line(t, (0, .5), (d * .4, .35), (d * .55, 0), (d, 0))
+        return soft(lay(.6 * ring(.5, c, [.45, .35, .25, .2, .15], [1, .8, .6, .4, .3], r), .5 * whirr, (d * .42, .9 * disc(r, d * .58, COIN * .74, np.array([.30, .24, .18, .14, .1]), 6., 46, .66))), .0004, .05), 0
+    d = w.sec or .7
+    t = T(d + .1)
+    turn = np.cumsum(line(t, (0, 15), (d * .5, 11), (d, 13))) / RATE       # it flashes each time a flat side comes round
+    side = .30 + .70 * np.abs(np.cos(np.pi * turn)) ** 3
+    sing = ring(d + .1, c, np.array([1.5, 1.1, .8, .55, .35]) * max(1., d), [1, .9, .7, .5, .3], r, beat=.002) * side
+    air = one(band(noise(r, d + .1), 700, 4200)) * side * line(t, (0, .3), (d * .5, 1), (d, .4), (d + .1, 0))
+    y = lay(.55 * one(sing) * line(t, (0, 1), (d - .01, .7), (d, 0)), .30 * air, .6 * tick(r, .05, 1500, 11000, .0015), (d, .5 * lay(tick(r, .1, 350, 3000, .010), .5 * thump(.1, 210, 140, .01, .02))))
+    return soft(y, .0004, .04), 0
+
+
+@noise_(-7, most=1.2, how="up down pushed")
+def sign(r, w):
+    """a wooden sign on a stick. up: it shoots up, and stands on the picture. down: it is put on the floor. pushed: somebody presses it down again with one finger, begins on the picture"""
+    how = w["how"]
+    board = lambda k, t60=.07: k * lay(ring(.2, near(r, [310, 545, 880, 1410, 2160], .04), t60, [1, 1, .7, .5, .3]), .7 * tick(r, .08, 600, 5500, .003), .35 * thump(.12, 190, 120, .01, .025))
+    if how == "pushed":
+        d = .75
+        t = T(d)
+        rub = through(np.diff(np.floor(np.cumsum(line(t, (0, 70), (d * .5, 42), (d, 24))) / RATE), prepend=0) * r.uniform(.5, 1.2, len(t)), [430, 820, 1500], .014, [1, .8, .5])
+        return soft(lay(one(rub) * line(t, (0, .2), (.1, 1), (d * .8, .7), (d, 0)), (d * .95, board(.6, .05))), .01, .05), 0
+    d = .24
+    air = one(spread(noise(r, d), [(0, 260), (d * .7, 1500), (d, 700)], .7, [(0, 0), (d * .7, 1), (d, .15)]))
+    if how == "down":
+        return soft(lay(.4 * air, (d, board(1.)), (d + .09, board(.25))), .01, .06), d
+    t = T(.42)                                                 # the board shakes in the hand
+    shake = one(band(noise(r, .42), 200, 1100)) * np.abs(np.sin(np.pi * 15 * t)) ** 2 * np.exp(-t / .12)
+    return soft(lay(.85 * air, (d, board(.95)), (d, .3 * shake), (d + .02, .15 * ring(.25, near(r, [95, 190, 285]), .15))), .01, .08), d
+
+
+@noise_(-6, "contact", 1.2, how="up wave")
+def flag(r, w):
+    """a small flag on a stick. up: it snaps open, the crack lies on the picture. wave: to and fro, begins on the picture"""
+    if w["how"] == "wave":
+        d = min(w.sec or 1., 1.2)
+        t = T(d)
+        go = np.abs(np.sin(np.pi * 3.2 * t))
+        return soft(one(band(noise(r, d), 300, 2800) * go ** 2 * (1 + .6 * np.sin(TAU * 27 * t)) + .5 * band(noise(r, d), 1500, 6000) * go ** 6), .03, .15), 0
+    d, long = .17, .5
+    t = T(long)
+    air = one(spread(noise(r, d), [(0, 500), (d, 2600)], .6, [(0, 0), (d * .85, 1), (d, .7)]))
+    crack = lay(1.2 * tick(r, .12, 750, 9000, .0045), .7 * thump(.1, 330, 190, .008, .018), (.007, .6 * tick(r, .08, 1200, 8000, .003)))
+    beat = np.cumsum(line(t, (0, 24), (long, 11))) / RATE
+    after = one(band(noise(r, long), 280, 3000)) * np.abs(np.sin(np.pi * beat)) ** 2 * np.exp(-t / .13)
+    return soft(lay(.5 * air, (d, one(crack)), (d + .015, .42 * after)), .01, .08), d
+
+
+@noise_(-8, most=3., how="snip cut")
+def scissors(r, w):
+    """scissors. snip: once, in the air. cut: three long snips through paper. The first closing lies on the picture"""
+    def snip(long, paper_):
+        t = T(long)
+        steel = band(noise(r, long), 2600, 12000) * (.5 + .5 * (np.cumsum(line(t, (0, 95), (long, 160))) / RATE % 1)) * line(t, (0, .1), (long * .9, 1), (long, .6))
+        blade = through(steel, near(r, [2720, 4150, 6080, 8300]), .035, [1, .9, .7, .5])
+        y = .5 * one(blade) + .28 * one(steel) + (.8 * grains(r, long, 420, (.001, .005), 900, 7500, [(0, .3), (long * .8, 1), (long, .5)])[:len(t)] if paper_ else 0)
+        shut = lay(ring(.2, near(r, [1960, 2870, 4420, 6310]), [.11, .10, .07, .05], [1, .9, .6, .4], r), .7 * tick(r, .05, 1500, 9000, .0018), .25 * thump(.06, 420, 280, .008, .014))
+        return lay(.75 * y, (long, .8 * shut))
+    first = .14 if w["how"] == "snip" else .26
+    y = [(0, snip(first, w["how"] == "cut"))]
+    if w["how"] == "cut":
+        q = first + .16
+        for k in (.9, 1.05):
+            y += [(q - .10, .18 * one(band(noise(r, .09), 2500, 9000) * np.hanning(size(.09)))), (q, k * snip(.25, True))]
+            q += .25 + u(r, .15, .19)
+    return soft(lay(*y), .004, .05), first
+
+
+@noise_(-6, most=.8, how="snap stretch")
+def elastic(r, w):
+    """an elastic band: an eye shade that is put on. It is pulled, and it snaps on the picture. stretch: only pulled, begins on the picture"""
+    s = .28 if w["how"] == "snap" else .6
+    q = T(s)
+    f = line(q, (0, 48), (s * .8, 150), (s, 165)) * (1 + .06 * wobble(r, q, 30))
+    pull = one(through(np.diff(np.floor(np.cumsum(f) / RATE), prepend=0) * r.uniform(.4, 1.2, len(q)), near(r, [610, 1240, 2350]), .009, [1, .8, .45])) * line(q, (0, 0), (.04, .5), (s, 1))
+    if w["how"] == "stretch":
+        return soft(pull, .01, .05), 0
+    t = T(.3)
+    f = 172 * (1 + 1.1 * np.exp(-t / .018)) * u(r, .95, 1.06)
+    twang = one(reed(np.cumsum(f) / RATE, 12, .9)) * np.exp(-t / .045)
+    slap = lay(1.1 * tick(r, .1, 600, 8000, .0045), .5 * thump(.12, 240, 140, .01, .025), .6 * twang)
+    return soft(lay(.26 * pull * line(q, (0, 1), (s - .03, 1), (s, 0)), (s, one(slap))), .008, .05), s
+
+
+@noise_(1, "begins", 30., True, how="open shut")
+def gate(r, w):
+    """the great door of a film stage, steel, on wheels: it is released, it groans, it rolls over its rails, and stands at the end of "for" (6 seconds)"""
+    d = w.sec or 6.
+    t = T(d)
+    speed = line(t, (0, 0), (min(.35, d * .1), 0), (min(1.6, d * .35), 1), (d - min(.8, d * .2), .9), (d, .15))
+    panel = near(r, [96, 163, 248, 371, 540, 806, 1190, 1730], .03)
+    way = np.cumsum(speed) / RATE
+    grind = noise(r, d) * (.35 + .65 * np.abs(np.sin(TAU * 1.9 * way)) ** 2) * (1 + .35 * wobble(r, t, 60))
+    roll = one(through(band(grind, 90, 3200), panel, .11, [.8, 1, 1, 1, .9, .7, .5, .4])) * speed ** 1.3
+    gear = one(reed(np.cumsum(118 * (.35 + .65 * speed)) / RATE, 22, .75) * (1 + .3 * np.sin(TAU * 11.8 * way))) * np.clip(speed * 1.4, 0, 1)
+    y = [(0, roll + .15 * band(gear, 180, 2600))]
+    k = 0
+    for x in np.arange(.35, way[-1], .62):                     # the joints of the rail: two wheels each
+        a = float(np.interp(x, way, t))
+        for dq, g in (0, 1.), (.085, .75):
+            y.append((min(d - .05, a + dq), g * u(r, .35, .55) * lay(.7 * thump(.2, 130, 78, .012, .04), ring(.35, near(r, [208, 365, 590, 1010, 1660]), .14, [1, 1, .8, .6, .4]), .5 * tick(r, .08, 600, 5000, .004))))
+    lock = lay(.9 * thump(.4, 140, 66, .015, .06), ring(.9, near(r, [131, 243, 398, 655, 1080, 1790, 2850]), [.6, .55, .45, .35, .25, .18, .12], [.8, 1, 1, .8, .6, .4, .25], r, beat=.004), 1.1 * tick(r, .1, 500, 6500, .005))
+    y.append((0, .95 * lock))
+    for a, long in ((min(.4, d * .1), min(.9, d * .25)), (d * .55, min(.7, d * .2))):       # it has not been oiled since 1931
+        q = T(long)
+        jerks = squeak(r, long, 74, 128, .1)
+        y.append((a, .42 * one(through(jerks, near(r, [330, 565, 910, 1480, 2290]), .06, [.7, 1, .9, .6, .35])) * np.sin(np.pi * q / long) ** .7))
+    y.append((d, (.8 if w["how"] == "open" else 1.5) * lock))
+    y = lay(*y)
+    return echo(soft(wide(np.tanh(1.3 * one(y)), 13, .3), .0008, .3), 2.1, .30, 2600), 0
+
+
+@noise_(-15, "begins", 600., True, how="run start stop")
+def projector(r, w):
+    """a film projector: 24 pictures in a second go through its gate. start: it runs up. stop: it runs down, and the end of the film flaps"""
+    how = w["how"]
+    d = w.sec or dict(run=4., start=2.4, stop=2.6)[how]
+    t = T(d)
+    speed = np.ones(len(t)) if how == "run" else line(t, (0, 0), (.12, .05), (min(1.2, d * .6), 1), (d, 1)) if how == "start" else line(t, (0, 1), (.4, 1), (min(1.7, d * .7), .12), (min(1.9, d * .75), 0), (d, 0))
+    ph = np.cumsum(24. * speed) / RATE
+    kinds = [lay(.8 * ring(.05, near(r, [1480, 2350, 3700], .02), .016, [1, .8, .5]), .8 * tick(r, .05, 900, 7000, .0028), .30 * thump(.05, 260, 170, .008, .012)) for _ in range(4)]      # the claw pulls the film down
+    soft_ = [.42 * lay(ring(.04, near(r, [980, 1720], .02), .014), .6 * tick(r, .04, 600, 4500, .004)) for _ in range(4)]
+    out = np.zeros(len(t) + RATE // 4)
+    for shift, many, k0 in (0., kinds, 1.), (.46, soft_, .8):
+        for j, i in enumerate(np.flatnonzero(np.diff(np.floor(ph + shift), prepend=0) > 0)):
+            z = many[int(r.integers(4))]
+            out[i:i + len(z)] += z * k0 * r.uniform(.82, 1.08) * (.4 + .6 * speed[i])
+    out = out[:len(t)]
+    mesh = np.sin(TAU * 16 * ph) * (1 + .3 * np.sin(TAU * ph)) + .5 * np.sin(TAU * 32 * ph + 1)
+    motor_ = .6 * np.sin(TAU * 5 * ph) + .5 * np.sin(TAU * 10 * ph + .7) + .3 * np.sin(TAU * 15 * ph + 2)
+    fan = band(noise(r, d), 220, 2400) / 1.
+    rub = band(noise(r, d), 1800, 8000) * (.5 + .5 * np.sin(TAU * ph)) ** 2
+    y = one(out) + .10 * mesh * speed + .13 * motor_ * speed + .055 * fan * (.3 + .7 * speed) + .045 * rub * speed
+    if how == "stop":
+        for q in np.arange(min(1.5, d * .58), d - .1, .15):
+            y = lay(y, (q + u(r, 0, .02) + .25 * (q / d) ** 6, .55 * lay(tick(r, .08, 700, 5500, .007), .4 * thump(.06, 260, 180, .008, .014))))[:len(t)]
+    if how != "run":
+        y = lay(y, (0 if how == "start" else min(1.9, d * .75), .7 * click(r, [520, 1100, 2300], .05, 1., .12)))
+    return soft(y, .003, .02 if how == "run" else .12), 0
+
+
+@noise_(-18, "begins", 600., True, how="many one")
+def cricket(r, w):
+    """crickets on a warm evening. many: a field of them. one: a single one, near, as when nobody laughs"""
+    d = w.sec or 4.
+    t = T(d)
+
+    def sing(f, gap, pulses, ph):
+        x = (t / gap + ph)
+        k = x.astype(int)
+        q = (x % 1) * gap                                      # each chirp: some strokes of the wing, 28 a second
+        beat = 30.
+        on = (q < pulses / beat) * np.sin(np.pi * np.clip((q * beat) % 1 / .72, 0, 1)) ** 1.2 * (.65 + .35 * np.minimum(1, q * beat / 2))
+        each = r.uniform(.8, 1.1, k.max() + 2)[k]
+        tone = f * (1 - .012 * ((q * beat) % 1)) * r.uniform(.997, 1.003, k.max() + 2)[k]
+        a = np.cumsum(tone) / RATE
+        return on * each * (np.sin(TAU * a) + .10 * np.sin(TAU * 2 * a) + .03 * np.sin(TAU * 3 * a))
+    if w["how"] == "one":
+        return soft(sing(4350 * u(r, .97, 1.03), .86, 4, .02) + .015 * band(noise(r, d), 2000, 9000), .01, .05), 0
+    out = np.zeros((len(t), 2))
+    for i in range(9):
+        far = i / 9
+        out += pan(sing(u(r, 3900, 4900), u(r, .55, 1.15), int(r.integers(3, 5)), r.random()) * (1 - .82 * far), u(r, -.9, .9))
+    return soft(out + .03 * stereo(band(noise(r, d), 2500, 7000)), .05, .05), 0
+
+
+@noise_(-10, "begins", 6., how="tune call")
+def whistle(r, w):
+    """somebody whistles. tune: four notes to themself. call: through the fingers, so that everybody looks up"""
+    if w["how"] == "tune":
+        return whistled(r, [(0, 1319), (.24, 1568), (.48, 1760), (1.04, 1568)], 1.6), 0
+    t = T(.62)
+    f = line(t, (0, 1500), (.10, 2750), (.26, 2850), (.31, 1900), (.42, 2900), (.62, 1500)) * (1 + .003 * wobble(r, t, 60))
+    a = line(t, (0, 0), (.03, .8), (.24, 1), (.29, .5), (.36, 1), (.52, .8), (.62, 0))
+    ph = np.cumsum(f) / RATE
+    y = np.sin(TAU * ph + .5 * np.sin(TAU * ph)) + .16 * np.sin(TAU * 2 * ph) + .22 * one(spread(noise(r, .62), [(float(q), float(np.interp(q, t, f))) for q in np.linspace(0, .62, 16)], .10))
+    return echo(soft(a * y, .008, .05), .6, .16, 5000), 0
+
+
+def pipe(r, f, a, breath_=.10, odd=.22, shiver=.010):
+    """A small pipe, or two lips: f is its pitch and a its strength, for every sample. odd: a stopped pipe has every other overtone, two lips have hardly any."""
+    t = np.arange(len(f)) / RATE
+    f = f * (1 + shiver * np.sin(TAU * 6.3 * t) * np.clip((t - .12) / .3, 0, 1)) * (1 + .002 * wobble(r, t, 25))
+    ph = np.cumsum(f) / RATE
+    air = noise(r, t[-1] + .01)[:len(t)]
+    y = np.sin(TAU * ph) + odd * np.sin(TAU * 3 * ph + .4) + odd * .25 * np.sin(TAU * 5 * ph + 1.) + .04 * np.sin(TAU * 2 * ph)
+    return a * (y + breath_ * 1.4 * one(band(air, 700, 7000)) + breath_ * 2.2 * one(spread(air, [(float(q), float(np.interp(q, t, f))) for q in np.linspace(0, t[-1], 24)], .16)))
+
+
+ease = lambda x: (lambda q: q * q * (3 - 2 * q))(np.clip(x, 0, 1))
+
+
+def whistled(r, notes, end):
+    """A person whistles a tune of their own: [(second, Hz)], and the second at which the breath ends. For sounds/code.py of a film."""
+    t = T(end + .12)
+    f, a = np.full(len(t), float(notes[0][1])), np.zeros(len(t))
+    for (b, g), (e, _) in zip(notes, [*notes[1:], (end, 0)]):
+        f = f * (g / f[-1]) ** ease((t - b + .02) / .05)       # the lips slide from note to note
+        a += ease((t - b) / .035) * (1 - ease((t - e + .055) / .05)) * (.8 + .2 * np.sin(np.pi * np.clip((t - b) / (e - b), 0, 1)))
+    return echo(soft(pipe(r, f, a, .06, .015, .006), .01, .1), .5, .12, 4000)
+
+
+@noise_(0, "contact", 5., how="on row off")
+def spotlight(r, w):
+    """a large lamp of a film stage. on: the switch falls, the lamp hums and the glass sings a little. row: one, two, and then all the others. off"""
+    def lamp(k, high=1.):
+        clonk = lay(.8 * thump(.35, 150, 74, .014, .05), ring(.7, near(r, np.array([172, 305, 494, 820, 1370, 2260]) * high), [.42, .4, .3, .22, .15, .1], [.8, 1, 1, .7, .5, .3], r, beat=.004), 1.2 * tick(r, .08, 700, 7000, .0035), (.028, .5 * click(r, [720, 1450, 2600], .06, 1., .12)))
+        return k * one(clonk)
+    if w["how"] == "off":
+        return echo(soft(lamp(1., .92), .0004, .1), 1.4, .28, 2600), 0
+    t = T(1.1)
+    hum = sum(a * np.sin(TAU * f * t + p) for f, a, p in ((120, .5, 0), (240, 1, 1), (360, .7, 2), (480, .4, .5), (720, .25, 1.5), (1200, .12, 0))) * line(t, (0, 0), (.02, .5), (.25, 1), (.6, .5), (1.1, 0))
+    glass_ = lay(*[(u(r, .1, .9), u(r, .2, 1) * ring(.3, near(r, [3900, 5650], .1), .12)) for _ in range(4)])
+    lit = lambda k, h=1.: lay(lamp(k, h), .07 * k * hum, .035 * k * glass_)
+    if w["how"] == "on":
+        return echo(soft(lit(1.), .0004, .2), 1.4, .28, 2600), 0
+    y, q, gap = [], 0., .62
+    for i in range(11):
+        y.append((q, pan(lit(u(r, .6, .85) if i else .9, u(r, .86, 1.16)), 0 if i < 1 else u(r, -.8, .8))))
+        q, gap = q + gap, max(.055, gap * .66)
+    return echo(soft(lay(*y), .0004, .2), 1.6, .30, 2600), 0
+
+
+@noise_(-7, most=1.4, how="in shut")
+def slot(r, w):
+    """a slot in a wall with a flap of brass, for letters or drawings. in: a paper comes through and the flap falls, on the picture. shut: only the flap"""
+    flap = lambda k: k * lay(ring(.35, near(r, [690, 1240, 1985, 3120, 4700], .03), [.13, .12, .09, .07, .05], [1, .9, .8, .5, .3], r), .8 * tick(r, .06, 900, 7500, .0025), .35 * thump(.1, 230, 150, .01, .02))
+    drop = lay(flap(1.), (.055, flap(.38)), (.095, flap(.17)))
+    if w["how"] == "shut":
+        return soft(drop, .0004, .05), 0
+    d = .34
+    slide = one(spread(noise(r, d), [(0, 1700), (d * .5, 5200), (d, 2600)], .7, [(0, 0), (.05, .6), (d * .6, 1), (d, .2)]) + .25 * grains(r, d, 160, (.002, .008), 900, 7000)[:size(d)])
+    return soft(lay(.2 * flap(1.), (.02, .55 * slide), (d, .9 * drop)), .001, .05), d
+
+
+@noise_(-9, "begins", 20., True, how="write line wipe")
+def chalk(r, w):
+    """chalk on a blackboard. write: letters. line: one long line, it squeals a little. wipe: a felt goes over it"""
+    how = w["how"]
+    board = lambda y: y + .8 * one(through(y, near(r, [310, 520, 840, 1300]), .02)) * np.abs(y).max()
+    if how == "wipe":
+        d = min(w.sec or .9, 6.)
+        t = T(d)
+        return soft(one(band(noise(r, d), 260, 2400) * np.abs(np.sin(np.pi * 2.6 * t)) ** .8), .02, .08), 0
+    if how == "line":
+        d = min(w.sec or .7, 4.)
+        t = T(d)
+        y = one(spread(noise(r, d), [(0, 2400), (d * .5, 3600), (d, 2700)], .7)) * (1 + .5 * wobble(r, t, 90)) * line(t, (0, 0), (.02, 1), (d * .9, .8), (d, 0))
+        cry = np.sin(TAU * np.cumsum(2950 + 260 * wobble(r, t, 9)) / RATE) * np.exp(-((t - d * .62) / (d * .10)) ** 2)
+        return soft(board(lay(.6 * tick(r, .05, 700, 6000, .003), y + .16 * cry)), .001, .04), 0
+    d, y, q = w.sec or 1.6, [], 0.
+    while q < d - .12:                                         # knock, stroke, knock, stroke
+        long = u(r, .05, .17)
+        z = one(band(noise(r, long), 1600, 7500)) * np.hanning(size(long)) ** .5 * u(r, .35, .75)
+        y += [(q, u(r, .6, 1.) * lay(tick(r, .05, 700, 6500, .0024), .4 * ring(.06, near(r, [900, 1750]), .02))), (q + .006, z)]
+        q += long + u(r, .03, .11) + (u(r, .12, .25) if r.random() < .16 else 0)
+    return soft(board(lay(*y)), .0005, .04), 0
+
+
+@noise_(-7, most=1.2, how="clack limit fall")
+def mannequin(r, w):
+    """a jointed figure of wood. clack: a limb falls into its place. limit: a joint that does not go any further, somebody pulls (it creaks) and it knocks on the picture. fall: all of it"""
+    wood = lambda k, h=1.: k * lay(ring(.16, near(r, np.array([760, 1290, 2080, 3150]) * h, .05), [.06, .05, .035, .025], [1, .9, .6, .35]), .7 * tick(r, .05, 1000, 7000, .002), .25 * thump(.06, 330, 230, .008, .014))
+    if w["how"] == "clack":
+        return soft(lay(wood(1.), (u(r, .07, .1), wood(.35, 1.12))), .0004, .04), 0
+    if w["how"] == "fall":
+        return soft(lay(*[(q, wood(k, u(r, .7, 1.3))) for q, k in zip(np.sort(np.r_[0, r.uniform(.02, .7, 13)]), np.r_[1, r.uniform(.25, .9, 13)])], .5 * thump(.2, 180, 110, .012, .03)), .0004, .06), 0
+    d = .5
+    t = T(d)
+    pull = one(through(np.diff(np.floor(np.cumsum(line(t, (0, 26), (d * .8, 74), (d, 90))) / RATE), prepend=0) * r.uniform(.5, 1.3, len(t)), near(r, [470, 860, 1530, 2400]), .02, [1, 1, .7, .4])) * line(t, (0, .1), (d * .85, 1), (d, .3))
+    return soft(lay(.45 * pull, (d, wood(1., .8)), (d + .07, wood(.3))), .01, .05), d
+
+
+@noise_(-6, "contact", 60., True, how="hammer saw nail")
+def workshop(r, w):
+    """somebody builds a stage. hammer: on boards, three to six blows. nail: it goes in, every blow a little higher. saw: to and fro. The first blow lies on the picture"""
+    how = w["how"]
+    if how == "saw":
+        d, y, q, i = w.sec or 2.6, [], 0., 0
+        while q < d - .2:
+            long = u(r, .30, .36)
+            t = T(long)
+            teeth = np.cumsum(line(t, (0, 60), (long * .5, 210), (long, 70))) / RATE % 1
+            z = one(spread(noise(r, long), [(0, 900), (long * .5, 2600), (long, 1000)], .8) * (.35 + .65 * teeth)) * np.sin(np.pi * t / long) ** .7
+            y.append((q, (1. if i % 2 == 0 else .6) * (z + .5 * one(through(z, near(r, [340, 610, 1050]), .02)))))
+            q, i = q + long + .04, i + 1
+        return soft(lay(*y), .01, .05), 0
+    d = w.sec or (1.7 if how == "hammer" else 1.6)
+    y, q, i, gap = [], 0., 0, u(r, .36, .44)
+    while q < d - .15 or i < 1:
+        k = u(r, .75, 1.)
+        if how == "nail":
+            y.append((q, k * lay(ring(.3, near(r, np.array([1480, 2420, 3900]) * (1 + .07 * i), .01), .10, [1, .7, .4], r), .9 * tick(r, .06, 900, 8000, .003), .4 * thump(.12, 240, 150, .01, .025))))
+        else:
+            y.append((q, k * lay(.6 * thump(.25, 190, 108, .012, .04), ring(.35, near(r, [246, 402, 655, 1080, 1760], .03), [.13, .11, .08, .05, .04], [1, 1, .8, .6, .4]), 1. * tick(r, .08, 600, 6000, .004))))
+        q, i = q + gap * u(r, .95, 1.06), i + 1
+    return soft(lay(*y), .0004, .06), 0

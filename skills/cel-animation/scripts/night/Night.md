@@ -86,7 +86,7 @@ This is a whole film:
 | `clip` | a real film on the drawn screen of the place: `{"clip": "clips/landing.mp4", "look": "tv", "start": 20}`, with the words of `toon/screen.py`. It is laid in whenever the shot is printed, and into every single picture of `frame` and `sheet` |
 | `says` | `who`, `says`, `at` (frame), `file` (a recording in `sounds`; with a `words.json` beside it, as `scripts/voice.py cut` writes it, the lips follow every single word and are still with the last one), `loud`, `pan` |
 | `sounds` | `sound`, `how`, `at` (the picture of the contact, or a list of them), `for` (how many pictures, if it lasts), `loud` (1 is usual), `pan` (-1 left, 1 right). They may run over the cut. Names and words: `soundkit.py list` |
-| `music` | `music` (the mood), `at`, `for`, `hits` (counted from its own beginning), `leave` (ring, fade, stop), `how`, `loud`. It may run over cuts |
+| `music` | `music` (the mood), `at`, `for`, `hits` (counted from its own beginning; `[48, "hush"]` says what happens there), `leave` (ring, fade, stop), `how`, `loud`. It may run over cuts. For a cartoon twelve moods with an orchestra and one tune, the film's own in `sounds/theme.json`: `soundkit.py list`. A recording `sounds/music/NAME.wav` is asked for by its name, like a mood; `players.py` makes such recordings from written notes, with real instruments |
 | `gone` | who or what has left: `["ben"]`. Then the checks do not miss them |
 | `meant` | a warning that is meant so, with the reason: `{"still": "the silence is the joke"}` |
 | `note` | for people |

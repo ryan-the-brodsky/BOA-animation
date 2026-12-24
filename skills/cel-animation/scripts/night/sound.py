@@ -24,6 +24,15 @@ from .waves import F, HOP, RATE, db, echo, energy, lufs, one, pan, strong
 LUFS, CEILING = -20., -2.                                      # the finished film: its loudness, and its highest peak in dB
 UNDER_MUSIC, UNDER_NOISE = 14., 8.                             # so many dB a voice stands over music and over noises
 FADE = .4                                                      # seconds: one room goes, the next one comes
+EAR = (100, 200, 300, 400, 510, 630, 770, 920, 1080, 1270, 1480, 1720, 2000, 2320, 2700, 3150, 3700, 4400, 5300, 6400, 7700, 9500)      # Hz: the bands into which an ear sorts what it hears
+STILL, LOOK = -66., .12                                        # softer than this (dB) in one band is under the noise of a living room; a noise is judged by its best LOOK seconds
+
+
+def bands(v):
+    """How strong a short piece is in every band of the ear, left and right."""
+    e = np.abs(np.fft.rfft(v * np.hanning(len(v))[:, None], axis=0)) ** 2 * (16 / 3) / len(v) ** 2
+    i = np.searchsorted(np.fft.rfftfreq(len(v), 1 / RATE), EAR)
+    return np.stack([e[a:b].sum(0) for a, b in zip(i[:-1], i[1:])])
 
 
 def tool(name):
@@ -168,6 +177,7 @@ class Desk:
 
     def __init__(self, film, first=0, last=None):
         self.film, self.track, self.says, self.said = film, dict(voice=[], noise=[], music=[], room=[]), [], []
+        self.names = []                                        # which noise of the track is which: (its number there, shot, row, its moment in seconds)
         self.at = lambda f: int(round(f * RATE / film.fps))
         self.n = self.at(film.n)
         self.first, self.last = first, film.n if last is None else last            # for a clip only what is heard in it is made
@@ -244,11 +254,18 @@ class Desk:
     def noises(self):
         film = self.film
         for s in film.shots:
-            r = room_of(film, s.row["place"])
+            r, laid, twice = room_of(film, s.row["place"]), set(), []
             for i, q in enumerate(s.sounds):
                 f, name = q.get("at", 0), q["sound"]
                 if not self.near(s.start + f, s.start + f + q.get("for", 0)):
                     continue
+                same = name, q.get("how", ""), f, q.get("pan", 0.)
+                if same in laid:                               # one pair of feet does not step twice at once
+                    twice.append(f)
+                    if len(twice) == 1:
+                        self.note(s, f, f"the noise {name} stands here twice, on the same picture. It is heard once. Two rows \"feet of\" the same person in one scene? One row takes the steps of all its shots")
+                    continue
+                laid.add(same)
                 sec, side, v = q["for"] / film.fps if "for" in q else None, q.get("pan", 0.), own(film.home, name)
                 if v is not None:
                     moment, v = 0., v * F(db(VOICE + LOUDEST - 3 - max(strong(v[:20 * RATE]), -60)))
@@ -262,6 +279,7 @@ class Desk:
                     hall = rooms.walls(r) if r else None
                     v = echo(v, *hall).astype(F) if hall and len(v) < 20 * RATE else v
                 self.lay("noise", v, self.at(s.start + f) - int(moment * RATE), q.get("loud", 1.), side)
+                self.names.append((len(self.track["noise"]) - 1, s, q, moment))
 
     def music(self):
         film = self.film
@@ -283,12 +301,12 @@ class Desk:
                 talk = [((x - t0) / RATE, (y - t0) / RATE) for x, y, *_ in self.says if y > t0 and x < t0 + sec * RATE]
                 hits = [(h[0] / film.fps, h[1]) if isinstance(h, (list, tuple)) else h / film.fps for h in q.get("hits", ()) if h not in late]
                 try:
-                    v = music.compose(q["music"], sec, hits, q.get("leave", "ring"), q.get("how", ""), talk)
+                    v = music.compose(q["music"], sec, hits, q.get("leave", "ring"), q.get("how", ""), talk, home=film.home)
                 except music.Unknown as e:
                     self.note(s, q.get("at", 0), str(e))
                     continue
                 radio = "radio" in q.get("how", "")
-                level = VOICE + (-12 if radio else music.MOODS[music.mood_of(q["music"])]["level"])
+                level = VOICE + (-12 if radio else music.level_of(q["music"], film.home))
                 self.lay("room" if radio else "music", v, t0, float(db(level + 20)) * q.get("loud", 1.), q.get("pan", 0.))
 
     # ---------------------------------------------------------------- the mix
@@ -333,6 +351,7 @@ class Desk:
             for k in ("music", "noise", "room"):
                 out[i:j] += self.part(k, first + i, first + j) * np.interp(np.arange(i, j), steps, g[k]).astype(F)[:, None]
         over = self.over(g, first)
+        self.holes(g, first)
         want, raised = getattr(film, "loudness", LUFS), 0.
         most = 9 + max(0, want - LUFS) if whole else 4         # a film with only a quiet room in it stays quiet
         for x in range(3):                                     # to its loudness, and once more after the peaks were held down
@@ -347,7 +366,7 @@ class Desk:
                 break
         now = lufs(energy(out, n))
         top = float(20 * np.log10(max(out.max(), -out.min()) + 1e-9)) if n else -99.
-        self.told = dict(loudness=now, peak=top, over=over, raised=raised)
+        self.told, self.mixed = dict(loudness=now, peak=top, over=over, raised=raised), (g, first, last)
         if whole and now < -70:
             self.note(film.shots[0], 0, "the film is silent")
         elif whole and abs(now - want) > 1.5:
@@ -369,6 +388,54 @@ class Desk:
             if d < 6:
                 self.note(s, q.get("at", 0), f"the line of {q['who']} stands only {d:.0f} dB over the rest: move or soften what sounds under it")
         return sorted(out)
+
+    def covered(self):
+        """After the mix: the noises that nobody hears. Each one is taken out and held against everything else in the same moment, in the bands of an ear and in the better of the two ears.
+        Its three best bands must stand over the rest. [(shot, picture, noise, loud, what covers it, from which "loud" on one hears it)]"""
+        (g, first, last), long, out = self.mixed, int(LOOK * RATE), []
+        steps, still = np.arange(len(g["music"])) * HOP + HOP / 2, 10 ** ((STILL - self.told["raised"]) / 10)
+        for i, shot, q, moment in self.names:
+            a, b, give = self.track["noise"][i]
+            hit, best, looks = a + int(moment * RATE), None, ()
+            if first <= hit < last:                            # a blow is judged where it falls, a noise that lasts wherever one hears it best
+                end = max(a, min(b, last) - long)
+                looks = np.linspace(a, end, int(np.clip((end - a) / RATE / .06, 1, 60))) if "for" in q else [hit - RATE // 250]
+            for u in looks:
+                u = max(first, int(u))
+                w = min(u + long, last)
+                if w - u < RATE // 100:
+                    continue
+                down = {k: np.interp(np.arange(u, w) - first, steps, g[k]).astype(F)[:, None] for k in g}
+                own, x, y = np.zeros((w - u, 2), F), max(a, u), min(b, w)
+                if x < y:
+                    own[x - u:y - u] = give(x, y)
+                rest = {k: self.part(k, u, w) * down.get(k, F(1)) for k in self.track}
+                own *= down["noise"]
+                rest["noise"] -= own
+                over = 10 * np.log10((bands(own) + 1e-14) / (bands(sum(rest.values())) + still)).max(1)
+                three = np.argsort(over)[::-1][:3]
+                if best is None or over[three].mean() > best[0]:
+                    best = float(over[three].mean()), float(over.max()), int((over > 0).sum()), three, rest
+            if best is None or best[1] >= 8 or best[1] >= 0 and best[2] > 1 and best[0] >= 0:
+                continue
+            e = {k: float(bands(v)[best[3]].sum()) for k, v in best[4].items()}
+            by = max(e, key=e.get)
+            by = {"voice": "a voice", "music": "the music", "noise": "another noise", "room": "the room"}[by] if e[by] > still else "nothing, it is only too soft"
+            loud = q.get("loud", 1.)
+            out.append((shot.name, q.get("at", 0), f"{q['sound']} {q.get('how', '')}".strip(), loud, by, round(float(loud * db(3.5 - best[0])) + .05, 1)))
+        return out
+
+    def holes(self, g, first):
+        """Where in the middle of the film nothing at all sounds, not even a room: that is no pause, it is a hole, and everybody hears it. One note for all of them, at the longest."""
+        still = self.e["voice"] + sum(self.e[k] * g[k] ** 2 for k in g) < 1e-8
+        q = np.flatnonzero(np.diff(np.concatenate([[0], still.astype(int), [0]])))
+        out = sorted(((b - a, a) for a, b in zip(q[::2], q[1::2]) if b - a >= 50 and a > 0 and b < len(still)), reverse=True)
+        if out:
+            long, a = out[0]
+            f = int((first + a * HOP) * self.film.fps / RATE) + 1
+            s = next((s for s in self.film.shots if s.start <= f < s.end), self.film.shots[-1])
+            self.note(s, f - s.start, f"nothing at all sounds for {long * HOP / RATE:.1f} seconds, not even a room" + (f" (and in {len(out) - 1} more places)" if out[1:] else "")
+                      + f': give the place {s.row["place"]} the tone of its neighbours (about.json, rooms). Is the hole the joke? Then leave it')
 
 
 def limit(y):
@@ -425,12 +492,12 @@ def ask(film, shot):
         try:
             for h in q.get("hits", ()):
                 h, what = h if isinstance(h, (list, tuple)) else (h, None)
-                if what not in (None, "hush"):
-                    music.mood_of(what)
+                music.hit_of(q["music"], what, film.home)
                 if not 0 < h < q["for"]:
                     out.append((f, "late", f"the music {q['music']} has a hit on its picture {h}, but it lasts from 0 to {q['for']}"))
-            music.mood_of(q["music"])
-            music.said_of(q.get("how", ""), q.get("leave", "ring"))
+            music.mood_of(q["music"], film.home), music.said_of(q.get("how", ""), q.get("leave", "ring"))
+            if (said := music.misfit(film.home, q["music"], q["for"] / film.fps, [(h[0] if isinstance(h, (list, tuple)) else h) / film.fps for h in q.get("hits", ())])):
+                out.append((f, "late", said))
         except music.Unknown as e:
             out.append((f, "missing", str(e)))
         if shot.start + f + q["for"] > film.n:

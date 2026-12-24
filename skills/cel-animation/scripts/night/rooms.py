@@ -43,12 +43,14 @@ ROOMS = {
     "car": (WALL, 1.5, -41, (.15, .08, 2500), "motor", []),
     "ship": (AIR, 1, -42, (1.1, .22, 3500), "ship", [(3, "beep", "one", -45, 2500), (1.5, "lift", "doors", -45, 1200), (2, "switch", "button", -45, 4000)]),
     "hospital": (AIR, 1, -43, (.9, .20, 4500), "lamp", [(3, "beep", "one", -44, 2500), (3, "step", "tile, trainers", -42, 3000), (1, "lift", "doors", -44, 1500)]),
+    "studio": (AIR, 1.5, -44, (1.9, .28, 3200), "people 14", [(8, "workshop", "hammer", -39, 2600), (3, "workshop", "saw", -41, 2600), (5, "paper", "sheet", -43, 4000), (5, "pencil", "stroke", -43, 4500), (3, "step", "stone", -42, 3000), (1.5, "spotlight", "off", -43, 1500), (2, "mannequin", "clack", -44, 3000)]),
+    "screening": (WALL, 1, -44, (.5, .12, 2600), "projector", [(2, "chair", "creak", -45, 2500), (1, "beam", "creak", -47, 1800)]),
     "none": (None, 0, -99, None, None, []),
 }
 SAME = {"quiet room": "room", "quiet": "room", "bedroom": "room", "living room": "room", "flat": "room", "bakery": "shop", "restaurant": "cafe", "bar": "cafe", "church": "hall", "station": "hall", "museum": "hall", "tunnel": "corridor", "stairs": "corridor",
         "stairwell": "corridor", "basement": "cellar", "cave": "cellar", "street": "street day", "city": "street day", "town": "street day", "square": "street day", "city night": "street night", "night": "street night", "street evening": "street night",
         "garden": "park", "meadow": "park", "wood": "forest", "beach": "sea", "rain": "rain outside", "space ship": "ship", "spaceship": "ship", "space station": "ship", "laboratory": "ship", "train carriage": "train", "carriage": "train", "bus": "car",
-        "winter": "snow", "ward": "hospital", "country": "country night", "silence": "none", "nothing": "none"}
+        "winter": "snow", "ward": "hospital", "film studio": "studio", "stage": "studio", "workshop": "studio", "cinema": "screening", "screening room": "screening", "country": "country night", "silence": "none", "nothing": "none"}
 
 
 def find(words):
@@ -100,6 +102,9 @@ def _hum(r, n, what):
                 y[a:a + len(b)] += b
         y[:RATE] += y[n:]
         return 1.4 * level(y[:n]) + .8 * coloured(r, n, CITY, 3)
+    if kind == "projector":                                    # behind a wall with a small window
+        y = NOISES["projector"]["make"](r, Words(NOISES["projector"]["groups"], ["run"], n / RATE + 1.))[0]
+        return 1.3 * level(circular(band(y, 90, 1500), n, size(.6)))
     if kind == "motor":
         return 1.6 * level(circular(motor(r, n / RATE + 1., 24, .04), n, size(.9)))
     if kind == "ship":

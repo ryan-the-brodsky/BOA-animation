@@ -771,10 +771,17 @@ def measure(home, planned):
 
 
 def silent(home):
-    """A noise of a storyboard that neither the film nor the kit has: otherwise only the print would say it, in the middle of the night."""
-    from night import sound, soundkit
+    """A noise or a piece of music of a storyboard that neither the film nor the kit has: otherwise only the print would say it, in the middle of the night."""
+    from night import music, sound, soundkit
     said = []
     for f in sorted((home / 'boards').glob('*.json')):
+        fps = load(f).get('fps', 24)
+        for q in load(f).get('music', ()):
+            try:
+                music.mood_of(q['music'], home), music.said_of(q.get('how', ''), q.get('leave', 'ring'))
+                for h in q.get('hits', ()): music.hit_of(q['music'], h[1] if isinstance(h, list) else None, home)
+                if (e := music.misfit(home, q['music'], (q['to'] - q['from']) / fps, [((h[0] if isinstance(h, list) else h) - q['from']) / fps for h in q.get('hits', ())])): said.append(f"{f.name}, music from {q['from']}: {e}")
+            except music.Unknown as e: said.append(f"{f.name}, music from {q.get('from')}: {e}")
         for q in load(f).get('sounds', ()):
             if sound.own(home, q['sound']) is not None: continue
             try: soundkit.sort(q['sound'], q.get('how', ''))

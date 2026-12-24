@@ -28,6 +28,9 @@
 | `night/soundkit.py list [NAME]`, `film FILM`, `write OUT.wav WORDS`, `tape OUT.wav`, `sheet OUT.png`, `test` | Noises, rooms and music made by code: their names, the sound of a film without a print, one sound as a file, everything once for a listener, pictures of them, the self test |
 | `selftest_alive.py` | People who talk and listen (`"lives"`, `night/alive.py`): measures the example shot of two people, and plants cut-out figures. About a minute |
 | `voice.py measure SOUND …`, `measure SHEET`, `cut SHEET [LINE …]`, `reel SHEET FOLDER`, `heard SHEET FOLDER` | Recorded lines, from the take to the film: how each take is said in numbers, beside the ones the client liked; every line cut out, equally loud, with the time of each word; one file for each scene to listen to; a transcript against the text. `references/voices.md` |
+| `night/megaphone.py IN.wav OUT.wav [--how cone, electric, telephone, radio, wall] [--much .55] [--room .28] [--echo .8]` | A recorded line through something, as loud as before |
+| `night/orchestra.py tune` | Only after a player of the cartoon orchestra was changed: measures anew how loud each of them is |
+| `night/players.py fit FILM [CUE ...]`, `play MOOD or CUE.py OUT.wav`, `midi MOOD or CUE.py OUT.mid`, `fonts` | Real instruments: the film's own music (`FILM/sounds/cues`) is played out of a sound font, cut to the storyboard; or its notes go on as a MIDI file |
 | `selftest_hands.py [OUT.jpg]` | Draws the hand at rest from eight sides for three bodies and counts tips that run into a spike and fingers that stand alone. After every change of the hands |
 | `selftest_boards.py [draw]` | Plants faults in storyboards and charts, and proves that they are found. With `draw` it also draws a movement |
 
