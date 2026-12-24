@@ -1,0 +1,44 @@
+{
+ "id": "doinggrey",
+ "station": "pose",
+ "back": "pose",
+ "per": "take",
+ "class": "i",
+ "from": "normal",
+ "needs": [
+  "takes"
+ ],
+ "many": 12,
+ "title": "What is this person doing?",
+ "finds": "a grey pose that is read as something else than what the storyboard wants, and a hand held up for no reason",
+ "about": "Each picture shows a grey figure: the first plan of a drawing for a film, one person at one moment. Things that the person holds or touches are missing. Look at the whole body: legs, trunk, head, and where each hand is.",
+ "ask": [
+  {
+   "id": "doing",
+   "ask": "Which of these descriptions fits this body best?",
+   "choices": true,
+   "wrong": 2,
+   "cannot": 2
+  },
+  {
+   "id": "hand",
+   "ask": "Look at each hand that does not simply hang or lie somewhere. What is it there for?",
+   "answers": [
+    [
+     "no hand is raised, or none is to be seen",
+     0
+    ],
+    [
+     "each raised hand touches, holds, supports or shows something, or makes a gesture that has a name",
+     0
+    ],
+    [
+     "a hand is held in the air and I cannot say what for",
+     2,
+     "a hand is held in the air for no reason one can see: let the arm hang or rest, or give it a gesture that has a name"
+    ]
+   ]
+  }
+ ],
+ "note": "The question of doing.json on grey figures. Not examined by itself yet: cards.py exam doinggrey"
+}

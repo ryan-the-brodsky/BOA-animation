@@ -1,0 +1,125 @@
+{
+ "id": "seam",
+ "station": "drawing",
+ "per": "person",
+ "class": "c",
+ "from": "normal",
+ "needs": [
+  "takes"
+ ],
+ "many": 16,
+ "title": "One figure, or pieces?",
+ "finds": "parts that lie on one another like cut paper: a closed line, a gap, a step or a loose corner at shoulder, cuff, waist, neck and hair",
+ "about": "Each picture shows three places of one drawn person, cut out large and marked A, B and C. In a good drawing the parts of a body grow out of each other. Parts that were made one by one and laid on top of each other give themselves away where they meet. Look at the middle of each place, and follow the dark outline on both sides of it.",
+ "ask": [
+  {
+   "id": "a",
+   "ask": "Place A: what do you see where the parts meet?",
+   "answers": [
+    [
+     "the outline of the figure runs on without a break; folds, a hem, a cuff or a neckline that go round the body are all right",
+     0
+    ],
+    [
+     "one part has an outline of its own that closes it off, and it lies on the next one like cut paper",
+     2,
+     "one part is closed off by a line of its own and lies on the figure like cut paper: draw both parts as one, with an outline that runs through"
+    ],
+    [
+     "there is a gap: one sees the background between two parts that belong together",
+     2,
+     "there is a gap between two parts that belong together: draw them as one"
+    ],
+    [
+     "the outline jumps: on one side of a cut everything is shifted to the side",
+     2,
+     "the outline makes a step, as if one part had been shifted: draw both parts as one, with an outline that runs through"
+    ],
+    [
+     "a loose corner, hook or scrap sticks out that belongs to nothing",
+     2,
+     "a loose corner or scrap sticks out at the place where two parts meet: take it away and draw the outline through"
+    ],
+    [
+     "nothing to be seen here, empty, or I cannot tell",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "b",
+   "ask": "Place B: what do you see where the parts meet?",
+   "answers": [
+    [
+     "the outline of the figure runs on without a break; folds, a hem, a cuff or a neckline that go round the body are all right",
+     0
+    ],
+    [
+     "one part has an outline of its own that closes it off, and it lies on the next one like cut paper",
+     2,
+     "one part is closed off by a line of its own and lies on the figure like cut paper: draw both parts as one, with an outline that runs through"
+    ],
+    [
+     "there is a gap: one sees the background between two parts that belong together",
+     2,
+     "there is a gap between two parts that belong together: draw them as one"
+    ],
+    [
+     "the outline jumps: on one side of a cut everything is shifted to the side",
+     2,
+     "the outline makes a step, as if one part had been shifted: draw both parts as one, with an outline that runs through"
+    ],
+    [
+     "a loose corner, hook or scrap sticks out that belongs to nothing",
+     2,
+     "a loose corner or scrap sticks out at the place where two parts meet: take it away and draw the outline through"
+    ],
+    [
+     "nothing to be seen here, empty, or I cannot tell",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "c",
+   "ask": "Place C: what do you see where the parts meet?",
+   "answers": [
+    [
+     "the outline of the figure runs on without a break; folds, a hem, a cuff or a neckline that go round the body are all right",
+     0
+    ],
+    [
+     "one part has an outline of its own that closes it off, and it lies on the next one like cut paper",
+     2,
+     "one part is closed off by a line of its own and lies on the figure like cut paper: draw both parts as one, with an outline that runs through"
+    ],
+    [
+     "there is a gap: one sees the background between two parts that belong together",
+     2,
+     "there is a gap between two parts that belong together: draw them as one"
+    ],
+    [
+     "the outline jumps: on one side of a cut everything is shifted to the side",
+     2,
+     "the outline makes a step, as if one part had been shifted: draw both parts as one, with an outline that runs through"
+    ],
+    [
+     "a loose corner, hook or scrap sticks out that belongs to nothing",
+     2,
+     "a loose corner or scrap sticks out at the place where two parts meet: take it away and draw the outline through"
+    ],
+    [
+     "nothing to be seen here, empty, or I cannot tell",
+     0
+    ]
+   ]
+  }
+ ],
+ "measured": {
+  "found": "13 of 13",
+  "wolf": "0 of 38",
+  "model": "sonnet medium",
+  "on": "2026-12-23",
+  "note": "haiku, effort low, found 6 of 13 with 6 false alarms in 38: not good enough"
+ }
+}

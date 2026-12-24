@@ -113,7 +113,7 @@ class Material:
                 people = row.get("people") or u.get("people") or []
                 now = lambda f_: {**posture, **{c["who"]: c["to"] for c in changes if c["at"] <= f_}}
                 out.append(dict(shot=name, scene=f.stem, first=at, n=n, setup=s.get("setup"), place=row.get("place") or u.get("place"), reason=s.get("reason", ""), because=s.get("because", ""),
-                                what=u.get("what", ""), sentence=b.get("sentence", ""), kind=b.get("kind", ""), angle=u.get("angle"), alive=s.get("alive", ()), row=row, people=[p["who"] for p in people if "who" in p],
+                                what=u.get("what", ""), sentence=b.get("sentence", ""), kind=b.get("kind", ""), angle=u.get("angle"), alive=[[a[0] - first, *a[1:]] if isinstance(a, (list, tuple)) and a else a for a in s.get("alive", ())], row=row, people=list(dict.fromkeys(p["who"] for p in people if "who" in p)),
                                 takes={p["who"]: p["take"] for p in people if p.get("take")}, all_takes=[(p["who"], p["take"]) for p in people if p.get("take") and "who" in p], says=[{"who": q["who"], "says": q["text"], "at": q["first"] - first, "for": q["stop"] - q["first"]}
                                 for q in b.get("lines", ()) if first <= q["first"] < s["stop"]], begins=now(first + 2), ends=now(s["stop"] - 1)))
                 at += n
@@ -121,7 +121,7 @@ class Material:
         for name, row in rows.items():                         # a table that was written by hand
             if name not in seen:
                 out.append(dict(shot=name, scene=str(row.get("scene", "film")), first=at, n=int(row["frames"]), setup=None, place=row.get("place"), reason="", because=row.get("note", ""), what="", sentence="",
-                                kind="", angle=None, alive=(), row=row, people=[p["who"] for p in row.get("people", ())], takes={p["who"]: p["take"] for p in row.get("people", ()) if p.get("take")},
+                                kind="", angle=None, alive=(), row=row, people=list(dict.fromkeys(p["who"] for p in row.get("people", ()))), takes={p["who"]: p["take"] for p in row.get("people", ()) if p.get("take")},
                                 all_takes=[(p["who"], p["take"]) for p in row.get("people", ()) if p.get("take")],
                                 says=[{"who": q["who"], "says": q["says"], "at": q.get("at", 0), "for": 0} for q in row.get("says", ())], begins={}, ends={}))
                 at += int(row["frames"])
@@ -140,14 +140,16 @@ class Material:
         stamp, kept = [self.movie.stat().st_size, self.movie.stat().st_mtime_ns], read(self.out / "movie.json") or {}
         fps = filmstats.probe(str(self.movie))[2]
         table = self.home / "shots.csv"
-        if kept.get("stamp") != stamp:
+        if kept.get("stamp") != stamp or not (self.out / "movie.npy").exists():
+            self.out.mkdir(parents=True, exist_ok=True)
             small = np.stack(list(filmstats.read(str(self.movie), "null", 64, 36)))
             if not table.exists():
                 edges = [0, *(i for i, _ in filmcheck.find_cuts(list(small))), len(small)]
                 table.write_text("shot,first,stop,scene,who,says,what\n" + "".join(f"{k:03d},{a},{b},,,,\n" for k, (a, b) in enumerate(zip(edges, edges[1:]), 1)), encoding="utf-8")
-            kept = {"stamp": stamp, "n": len(small), "small": np.stack([cv2.cvtColor(p, cv2.COLOR_BGR2GRAY) for p in small])[:, ::2, ::2].reshape(len(small), -1).tolist() if len(small) < 60000 else []}
+            np.save(self.out / "movie.npy", np.stack([cv2.cvtColor(p, cv2.COLOR_BGR2GRAY) for p in small])[:, ::2, ::2].reshape(len(small), -1))
+            kept = {"stamp": stamp, "n": len(small)}
             write(self.out / "movie.json", kept)
-        small, prints = np.array(kept["small"], np.int16), read(self.out / "prints.json") or {}
+        small, prints = np.load(self.out / "movie.npy").astype(np.int16), read(self.out / "prints.json") or {}
         rows, at = [], 0
         with open(table, encoding="utf-8", newline="") as t:
             for r in csv.DictReader(t):
@@ -164,6 +166,12 @@ class Material:
         write(self.out / "prints.json", prints)
         self._files = rows, float(fps)
         return self._files
+
+    def small(self):
+        """Of a foreign film: every picture as a row of 576 grey points (32 x 18), for measuring where something changes."""
+        import numpy as np
+        self._foreign()
+        return np.load(self.out / "movie.npy")
 
     # ---------------------------------------------------------------- fingerprints
     def _content(self, f):

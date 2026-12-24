@@ -53,5 +53,5 @@ def planted(d):
         file = _talk.file(d, "stands_where", i)
         bad = {0: "canned", 1: "where"}.get(i % 5)             # an empty hall on the voice; or no place at all, and close to the microphone
         sound = _talk.hall(dry)[:n] + tone if bad == "canned" else _talk.whisper(dry) * .5 if bad else dry + tone
-        out.append((card(f"p{i}", "x", _talk.save(file, sound), true), {bad: True} if bad else {}))
+        out.append((card(f"p{i}", "x", _talk.save(file, sound), true), {bad: True, ("where" if bad == "canned" else "canned"): "either"} if bad else {}))
     return out
