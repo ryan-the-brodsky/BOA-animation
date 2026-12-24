@@ -49,6 +49,26 @@ old = {**SUIT, "body": {"who": "old man"}, "coat": {"kind": "uniform", "colour":
 p = [q for q in parts(necks.shown(old, 180, {}, size=520)[0], *WHITE) if q[2] > 290]
 ok("no window in the back of the uniform where the neck bends forward", not p, p)
 
+print("A shape that cannot be cut")
+import skia
+import cutsafe
+circle, box, plain, tries = skia.Path().addCircle(50, 50, 30), skia.Path().addRect(skia.Rect.MakeLTRB(50, 0, 100, 100)), cutsafe._op, []
+
+
+def fails(a, b, how, often=2):
+    tries.append(b)
+    if len(tries) <= often:
+        raise RuntimeError("Failed to apply op")
+    return plain(a, b, how)
+
+
+cutsafe._op = fails
+half = skia.Op(circle, box, skia.PathOp.kDifference_PathOp)
+ok("is tried again, a hundredth of a point beside", len(tries) == 3 and abs(half.computeTightBounds().right() - 50) < .1, (len(tries), half.computeTightBounds().right()))
+cutsafe._op = lambda a, b, how: fails(a, b, how, 99)
+ok("and if nothing helps, the drawing goes on", skia.Op(circle, box, skia.PathOp.kDifference_PathOp).computeTightBounds().right() > 79)
+cutsafe._op = plain
+
 print("A wide skirt")
 work = Path(tempfile.mkdtemp(prefix="clothes-"))
 (work / "cast").mkdir()

@@ -16,7 +16,7 @@ STAGE = Path(__file__).resolve().parent
 for p in (str(STAGE), str(STAGE.parent)):
     if p not in sys.path: sys.path.insert(0, p)
 import body as B, fast
-import plain
+import plain, cutsafe      # (cutsafe: a shape that Skia cannot cut does not stop the work)
 
 INK = '1c1715'
 
