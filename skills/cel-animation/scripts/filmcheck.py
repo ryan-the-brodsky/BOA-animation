@@ -19,6 +19,7 @@
   filmcheck.py movie   FILE [frames=N fps=24 size=1920x1080 loud=-14 peak=-1 captions=yes sound=no]
   filmcheck.py same    FILE PART [PART ...]
   filmcheck.py changed OLD NEW [SHOTS.csv] OUT.csv OUT.jpg [top=24 from=N to=N offset=0]
+  filmcheck.py changed OLD NEW OUT.csv OUT.jpg near=yes [top=8 from=N to=N offset=0]      one shot after a repair, picture by picture
   filmcheck.py blind   SOURCE OUTDIR FRAMES [w= box=x,y,w,h key=FILE.csv shuffle=yes]
   filmcheck.py first   SOURCE OUTDIR [words=FILM.srt|WORDS.csv about="scene 3 of 7" ask=MINE.txt shots=LIST.csv every=N from=N to=N w=470 cols=4 rows=5 key=FILE.md]
 
@@ -1891,21 +1892,26 @@ def same(args):
 
 def changed(args):
     """Two versions of one film: which shots do not look the same any more? Frame numbers are those of the new version."""
-    pos, opt = options(args, ("shots", "top", "from", "to", "offset", "fps"))
+    pos, opt = options(args, ("shots", "top", "from", "to", "offset", "fps", "near"))
     if len(pos) == 5:
         opt["shots"] = pos.pop(2)
     if len(pos) != 4:
         stop("changed needs: OLD NEW [SHOTS.csv] OUT.csv OUT.jpg")
+    near = opt.get("near") == "yes"
+    if near and "shots" in opt:
+        stop("near=yes looks at one shot after a repair, picture by picture. It needs no shot list; from= and to= name the piece.")
     A, B, out, jpg = Source(pos[0], opt.get("fps")), Source(pos[1], opt.get("fps")), out_file(pos[2], ".csv"), out_file(pos[3], ".jpg", ".jpeg", ".png")
-    if out.exists() and not out.read_text(errors="replace").startswith("first,stop,changed,"):
+    if out.exists() and not out.read_text(errors="replace").startswith("picture,points," if near else "first,stop,changed,"):
         stop(f"'{out}' exists and is not a list of changes. It could be your shot list, so it is not overwritten. The order is: OLD NEW SHOTS.csv OUT.csv OUT.jpg")
     part, k = "from" in opt or "to" in opt, number(opt, "offset", 0, int)
-    if part and "shots" not in opt:
+    if part and "shots" not in opt and not near:
         stop("from= and to= need a shot list, because the cuts are found in the whole film. Make one with 'shots'.")
     lo = max(number(opt, "from", B.numbers[0], int), B.numbers[0], A.numbers[0] + k)
     hi = min(number(opt, "to", B.numbers[-1] + 1, int), B.numbers[-1] + 1, A.numbers[-1] + 1 + k)
     if lo >= hi:
         stop("the two versions have no frames in common there.")
+    if near:
+        return changed_near(A, B, out, jpg, lo, hi, k, number(opt, "top", 8, int))
     w = 320
     grey = lambda im: cv2.cvtColor(im, cv2.COLOR_BGR2GRAY).astype(np.float32)
     N, D, at, T = [], [], [], []
@@ -1951,6 +1957,46 @@ def changed(args):
     line = f"{many} of {seen} shots look{'s' * (many == 1)} different: {total} of {len(N)} pictures. {'It is' if many == 1 else 'They are' if many <= n else f'The {n} with the most are'} on {jpg}: old and new." if G else f"no shot looks different ({len(N)} pictures compared)."
     return tell(G, line, rows, "whether a change is better, and whether it was meant. Ask at every shot: did somebody work on it? If nobody did, a shared part has changed. It misses changes smaller than about 30 pixels of a 1920 wide picture, and it does not listen to the sound.", B,
                 [f"All {many} are in {out}."] if many > len(rows) else [])
+
+
+def changed_near(A, B, out, jpg, lo, hi, k, top):
+    """One shot after a repair: every picture that is not the same any more, how much of it and where, and the largest changes cut out, old above new. It sees a thumb and a thin line."""
+    w = min(960, B.w)
+    h, r, seen, G = B.size(w)[1], B.w / w, 0, []
+    for (f, a), (g, b) in zip(A.read(w, h, lo - k, hi - k), B.read(w, h, lo, hi)):
+        if f + k != g:
+            stop(f"a picture is missing near frame {g}. Both versions must be complete to be compared.")
+        m, seen = cv2.blur(cv2.absdiff(a, b).max(2), (3, 3)) > 26, seen + 1
+        if m.sum() > 60 * (w / 1920) ** 2:                     # less is the noise of packing
+            y, x = np.nonzero(m)
+            G.append(dict(picture=g, points=round(int(m.sum()) * (1920 / w) ** 2), left=int(x.min() * r), top=int(y.min() * r), width=round((x.max() - x.min() + 1) * r), height=round((y.max() - y.min() + 1) * r)))
+    if not seen:
+        stop("not one picture could be read.")
+    with open(out, "w", newline="") as fh:
+        c = csv.DictWriter(fh, "picture,points,left,top,width,height".split(","))
+        c.writeheader()
+        c.writerows(G)
+    if A.count != B.count:
+        B.notes.append(f"the old version has {A.count} pictures, the new one {B.count}")
+    if not G:
+        if jpg.exists():
+            jpg.unlink()
+        return tell(G, f"{seen} pictures, and all look the same in both versions.", (), "whether the repair is in at all. If something was changed here, this is the old print.", B)
+    pick = []
+    for q in sorted(G, key=lambda q: -q["points"]):            # a drawing often stands for two pictures: one of them is enough
+        if len(pick) < top and all(abs(q["picture"] - p["picture"]) > 1 for p in pick):
+            pick.append(q)
+    cells = []
+    for q in sorted(pick, key=lambda q: q["picture"]):
+        f, side = q["picture"], int(min(max(1.5 * q["width"], 1.5 * q["height"], .22 * B.w), B.w, B.h))      # with something round it, so that one knows where one is
+        box = [min(max(0, a + n // 2 - side // 2), full - side) for a, n, full in ((q["left"], q["width"], B.w), (q["top"], q["height"], B.h))] + [side, side]
+        old, now = A.grab([f - k], 460, [int(v * A.w / B.w) for v in box])[f - k], B.grab([f], 460, box)[f]
+        cells.append(np.vstack([label(fit(old, 460, 460).copy(), f"old {f - k}"), np.full((3, 460, 3), 90, np.uint8), label(now.copy(), f"new {f}")]))
+    ps = pages(jpg, cells, min(4, len(cells)), 4)
+    rows = [f"picture {q['picture']}: {q['points']} points, box={q['left']},{q['top']},{q['width']},{q['height']}" for q in G[:12]]
+    return tell(G, f"{len(G)} of {seen} pictures differ: {brief([q['picture'] for q in G])}. The largest changes are on {files(ps)}, old above new.", rows,
+                "whether it is better. Ask at every box: was this ordered? A change beside the place that was repaired is one that nobody wanted. Both versions must be packed alike, else every edge differs a little.", B,
+                [f"All {len(G)} are in {out}."] if len(G) > len(rows) else [])
 
 
 # ------------------------------------------------------------------ pictures for a reader who knows nothing

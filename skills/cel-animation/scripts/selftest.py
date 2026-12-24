@@ -286,6 +286,18 @@ def main(d):
     c, s = ask("changed", clean, d / "lost.mp4", d / "ch2.csv", d / "ch2.jpg")
     check("changed: says when the versions are not equally long", c == 1 and "168 pictures, the new one 167" in s, s)
 
+    # one shot after a repair
+    speck = lambda f: cv2.circle(table(f), (300, 100), 4, (30, 30, 240), -1) if 20 <= f < 23 else table(f)
+    movie(d / "before.mp4", (table(f) for f in range(48))), movie(d / "after.mp4", (speck(f) for f in range(48)))
+    c, s = ask("changed", d / "before.mp4", d / "after.mp4", d / "near.csv", d / "near.jpg", "near=yes")
+    r = [{q: int(v) for q, v in x.items()} for x in csv.DictReader(open(d / "near.csv"))]; im = cv2.imread(str(d / "near.jpg"))
+    check("changed near=yes: finds a dot of eight pixels on three pictures, and where", c == 1 and "3 of 48 pictures differ: 20-22" in s and all(abs(q["left"] - 296) < 5 and abs(q["top"] - 96) < 5 and q["width"] < 16 for q in r), s)
+    check("changed near=yes: cuts it out, large, each drawing once", im is not None and im.shape[1] == 2 * 464, im is not None and im.shape)
+    c, s = ask("changed", d / "before.mp4", d / "before.mp4", d / "near.csv", d / "near.jpg", "near=yes")
+    check("changed near=yes: content with the same shot, and the old sheet is gone", c == 0 and "all look the same" in s and not (d / "near.jpg").exists(), s)
+    c, s = ask("changed", d / "before.mp4", d / "after.mp4", d / "ch1.csv", d / "near.jpg", "near=yes")
+    check("changed near=yes: does not write over a list of another kind", c == 2 and "not overwritten" in s, s)
+
     # cuts
     c, s = ask("shots", clean, d / "shots.csv")
     rows = list(csv.DictReader(open(d / "shots.csv")))
