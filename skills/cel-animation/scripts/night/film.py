@@ -438,7 +438,7 @@ class Taken(Person):
     def __init__(self, shot, row, order, number):
         self.spot_of(shot.film, row)
         self.start = int(row.get("from", 0))
-        self.moved = {}                                        # the last drawings of a body that lives
+        self.moved, self.points = {}, {}                       # the last drawings of a body that lives; where its joints were, for every picture that was asked about
         self.counter, self.holds = None, []                    # the table this person stands behind; (from, until, sides) of what the hands hold
         super().__init__(shot, {**row, "at": head_at(shot, row)} if "head" not in row else row, order, number)
 
@@ -461,9 +461,7 @@ class Taken(Person):
             if (i, own["_l"]) not in self.moved:
                 while len(self.moved) > 5:
                     self.moved.pop(next(iter(self.moved)))
-                told, hands = self.told["drawings"][i], self.life.hands
-                stays = "LR" if hands == "stay" else "" if hands == "go" else alive.lay(told) + "".join(w[0].upper() for w in ("left", "right") if self.counter and self.high(0, w))
-                d = self.life.drawing(self.shot.film.home, self.row["take"], self.told, i, own["_l"], bool(self.row.get("mirror")), self.size / self.told["head"] * self.shot.out, (), stays)
+                d = self.life.drawing(self.shot.film.home, self.row["take"], self.told, i, own["_l"], bool(self.row.get("mirror")), self.size / self.told["head"] * self.shot.out, (), self.stays(i))
                 self.moved[i, own["_l"]] = (d, Face(d)) if d else None
             if self.moved[i, own["_l"]]:
                 return self.moved[i, own["_l"]]
@@ -527,11 +525,27 @@ class Taken(Person):
         d = self.told["drawings"][self.number(f)]
         return (self.whole["origin"][1] - d["joints"]["hips middle"][1]) / self.told["head"] * 1.7 / self.told.get("tall", 1.7)
 
+    def stays(self, i):
+        """The hands of drawing i that do not go with the breath, because they lie on something."""
+        hands = self.life.hands
+        return "LR" if hands == "stay" else "" if hands == "go" else alive.lay(self.told["drawings"][i]) + "".join(w[0].upper() for w in ("left", "right") if self.counter and self.high(0, w))
+
+    def spots(self, f):
+        """The joints and grips on frame f. Of a body that lives only these points are moved, not its lines: whoever asks where a hand is, asks for every picture."""
+        i = self.number(f)
+        if not self.life:
+            return self.told["drawings"][i]
+        k = i, self.life.at[min(max(f, 0), self.shot.n - 1)]
+        if k not in self.points:
+            self.points[k] = self.life.spots(self.told, *k, bool(self.row.get("mirror")), self.stays(i)) or self.told["drawings"][i]
+        return self.points[k]
+
     def at_frame(self, name, f, which="right"):
         """A place of the drawing that lies there on frame f."""
-        d = self.drawing({"_d": self.number(f), **({"_l": self.life.at[min(max(f, 0), self.shot.n - 1)]} if self.life else {})})[0]
-        m = self.matrix(d)
-        v = [[d.side * d.told["grip"][which][0], d.told["grip"][which][1]]] if name == "grip" else [[d.side * d.told["joints"][name][0], d.told["joints"][name][1]]] if name in d.told["joints"] else d.places.get(name)
+        told, side = self.spots(f), -1 if self.row.get("mirror") else 1
+        p = told["grip"][which] if name == "grip" else told["joints"].get(name)
+        d = self.drawing({"_d": self.number(f), **({"_l": self.life.at[min(max(f, 0), self.shot.n - 1)]} if self.life else {})})[0] if p is None else None
+        m, v = self.matrix(d), d.places.get(name) if p is None else [[side * p[0], p[1]]]
         if v is None:
             return None
         q = [m.mapXY(float(p[0]), float(p[1])) for p in v]
