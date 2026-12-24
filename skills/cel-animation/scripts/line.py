@@ -110,14 +110,31 @@ def printed(M):
 
 
 def shown(M, s):
-    """Does the printed film show this shot as it is now? The strip of a shot keeps the stamp of what it was made of. Without strips (a film from somewhere else) the file is believed."""
+    """Does the printed film show this shot as it is now? If the strip has the stamp of today, yes. Otherwise (another version of the skill, a film from somewhere else) six pictures are drawn and laid beside the print."""
     if not M.made:
         return True
-    known, f = M.__dict__.setdefault("_shown", {}), printed(M)
-    if s not in known:
+    f, known = printed(M), M.__dict__.setdefault("_shown", read(M.out / "shown.json") or {})
+    k = sha(M._shot_print(M.shot(s)), file_mark(M, f))
+    if known.get(s, [""])[0] != k:
         T = sorted((M.home / "out" / "strips").glob(f"{s}_*.txt"), key=lambda t: t.stat().st_mtime)
-        known[s] = not T or T[-1].stat().st_mtime <= f.stat().st_mtime + 2 and T[-1].read_text() == M.machine.stamp(M.machine.shot(s), int(T[-1].stem.rpartition("_")[2]))
-    return known[s]
+        same = bool(T) and T[-1].stat().st_mtime <= f.stat().st_mtime + 2 and T[-1].read_text() == M.machine.stamp(M.machine.shot(s), int(T[-1].stem.rpartition("_")[2]))
+        known[s] = [k, same or _alike(M, s, f)]
+        write(M.out / "shown.json", known)
+    return known[s][1]
+
+
+def _alike(M, s, f):
+    import cv2
+    import filmcheck
+    import numpy as np
+    q = M.shot(s)
+    F = sorted({round((q["n"] - 1) * i / 5) for i in range(6)})
+    now, then = M.pictures([(s, x) for x in F], 480), filmcheck.Source(f).grab([q["first"] + x for x in F], 480)
+    for x in F:
+        a, b = now[s, x], then.get(q["first"] + x)
+        if b is None or (np.abs(cv2.blur(a, (5, 5)).astype(np.int16) - cv2.blur(b, (5, 5))).max(2) > 24).mean() > .001:
+            return False
+    return True
 
 
 def mark(M, g, p):
@@ -227,7 +244,7 @@ def standing(M, S, G):
                 c = "-"
             elif not there(M, g, p):
                 c = "."
-                open_.append((n, p.key, "not made yet"))
+                open_.append((n, p.key, "not made yet, or the print is older than the drawings (night.py print)" if "print" in g.get("needs", ()) else "not made yet"))
             elif r is None or r.get("print") != mark(M, g, p) or r.get("open"):
                 c = "o"
                 open_.append((n, p.key, "new or changed" if not r or not r.get("open") else "one checker doubts it"))

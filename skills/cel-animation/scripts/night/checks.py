@@ -65,8 +65,8 @@ def sorted_out(found, first=5):
 
 
 class Finding:
-    def __init__(self, shot, frame, kind, text):
-        self.shot, self.frame, self.kind, self.text = shot, int(frame), kind, text
+    def __init__(self, shot, frame, kind, text, sure=True):
+        self.shot, self.frame, self.kind, self.text, self.sure = shot, int(frame), kind, text, sure
 
     def __str__(self):
         return f"shot {self.shot}, picture {self.frame} [{self.kind}]: {self.text}"
@@ -289,8 +289,8 @@ def one_shot(film, s):
         say(f, "join", text)
     if quiet := only_faces(s):
         a, b = quiet
-        who = max((p for p in s.persons if isinstance(p, Taken) and p.there(a)), key=lambda p: p.size, default=None)
-        say(a, "body", f"from picture {a} to {b} ({(b - a) / film.fps:.1f} seconds) only faces move. In a long picture a body changes every two to four seconds: one leans in, nods, breathes out, shifts the weight. The cheapest is a bend, one second of work: chart.py new bend {who.who if who else 'WHO'}-nods {who.who if who else 'WHO'} FILM, \"of\": \"{who.row['take'] if who else 'TAKE'}\", and in the storyboard \"then\": [[{a + int(2.5 * film.fps)}, \"{who.who if who else 'WHO'}-nods\"]]")
+        who = max((p for p in s.persons if isinstance(p, Taken) and p.there(a) and not p.life), key=lambda p: p.size, default=None)
+        say(a, "body", f"from picture {a} to {b} ({(b - a) / film.fps:.1f} seconds) {'only faces move' if not any(p.life for p in s.persons) else f'the body of {who.who if who else chr(63)} does not move, only the others live'}. In a long picture a body changes every two to four seconds: one leans in, nods, breathes out, shifts the weight. The cheapest is a bend, one second of work: chart.py new bend {who.who if who else 'WHO'}-nods {who.who if who else 'WHO'} FILM, \"of\": \"{who.row['take'] if who else 'TAKE'}\", and in the storyboard \"then\": [[{a + int(2.5 * film.fps)}, \"{who.who if who else 'WHO'}-nods\"]]")
     for a, text in resting_hands(s):
         say(a, "hand", text)
     cut = cut_heads(s)
@@ -431,7 +431,7 @@ class Seen:
     """What one shot tells the next one: who was where."""
 
     def __init__(self, s):
-        self.name, self.place = s.name, s.row["place"]
+        self.name, self.place, self.scene, self.since = s.name, s.row["place"], s.name[:-2] if s.name.isdigit() else "", None
         c = s.camera
         back = lambda q: ((q[0] - c.w / 2) / c.k + c.x, (q[1] - c.h / 2) / c.k + c.y)
         self.spots = {p.who: ("person", back(p.head_now(s.n - 1)) if isinstance(p, Taken) else p.at, p.away) for p in s.persons if p.there(s.n - 1)}
@@ -461,20 +461,28 @@ class Seen:
         self.who = sorted(p.who for p in s.persons)
 
 
-def between(film, before, s, known):
-    """What happens at the cut. known: every spot that this scene has shown so far."""
-    now, out = Seen(s), []
+def between(film, before, s, known, places=None):
+    """What happens at the cut. known: every spot that this place has shown so far. places: {place: (the last shot there, its spots, who was seen elsewhere since)} of this scene. After a look at another
+    place the comparison is made with the last picture of this one, however long ago: what stood on the table then stands there now. Whoever was seen elsewhere in between may have moved there."""
+    now, out, elsewhere = Seen(s), [], set()
+    if places is not None:
+        for k in [k for k, (q, *_) in places.items() if q.scene != now.scene]:      # a new scene: another day, perhaps
+            del places[k]
+        if (before is None or before.place != now.place) and now.place in places:
+            before, known, elsewhere = places[now.place]
+            now.since = before.name
+    later = now.since is not None                              # somebody may have gone while we looked elsewhere: a question. A thing cannot
     w, h, c, head = film.w, film.h, s.camera, s.place.head
-    say = lambda f, kind, text: out.append(Finding(s.name, f, kind, text))
+    say = lambda f, kind, text, sure=True: out.append(Finding(s.name, f, kind, text, sure))
     if before is None or before.place != now.place:
         return now, dict(now.spots), out
-    if before.main and now.first and before.main[0] == now.first[0] and .8 < now.first[1] / before.main[1] < 1.25:
+    if not later and before.main and now.first and before.main[0] == now.first[0] and .8 < now.first[1] / before.main[1] < 1.25:
         say(0, "same", f"{now.first[0]} is {now.first[1] / before.main[1]:.2f} times as large as at the end of shot {before.name}. Do not cut at all: let shot {before.name} go on. Or make the head at least 1.5 times larger or smaller")
     for who, (a, _) in now.hips.items():
         b = before.hips.get(who)
-        if b and abs(a - b[1]) > .8:
-            say(0, "posture", f"the hips of {who} are {b[1]:.1f} heads over the ground at the end of shot {before.name} and {a:.1f} here. Show how {who} got there: a take, not a cut")
-    for who, (a, _) in now.limbs.items():                      # a cut must not swallow the beginning of a movement
+        if b and abs(a - b[1]) > .8 and who not in elsewhere:
+            say(0, "posture", f"the hips of {who} are {b[1]:.1f} heads over the ground at the end of shot {before.name} and {a:.1f} here. Show how {who} got there: a take, not a cut", not later)
+    for who, (a, _) in now.limbs.items() if not later else ():      # a cut must not swallow the beginning of a movement
         b = before.limbs.get(who, ({}, {}))[1]
         far = {k: float(np.linalg.norm(np.subtract(a[k], b[k]))) for k in a if k in b}
         if far and max(far.values()) > MOVED and not any(q.kind == "posture" and who in q.text for q in out):
@@ -484,18 +492,28 @@ def between(film, before, s, known):
     for name, (kind, at, away) in known.items():
         x, y = c.spot(*at)
         it = name if kind == "person" else f"the {name}"
+        if name in now.spots and name in elsewhere:
+            continue
         if name in now.spots:
             there = now.begin.get(name, now.spots[name][1])
             t = next((t for t in s.things if t.name == name), None)
             far = float(np.hypot(there[0] - at[0], there[1] - at[1])) / head
             if far > .8 and not (t and (t.path or t.holder)) and name not in left and name not in now.comes:
-                say(0, "jumps", f"{it} is {far:.1f} heads away from where shot {before.name} left {'them' if kind == 'person' else 'it'}")
+                say(0, "jumps", f"{it} is {far:.1f} heads away from where shot {before.name} left {'them' if kind == 'person' else 'it'}", not later or kind != "person")
         elif name not in left:
             hidden = any(abs(x - q[0]) < .95 * q[2] and y > q[1] - .5 * q[2] for q in (head_of(s, p, 0) for p in s.persons))
             if .03 * w < x < .97 * w and .03 * h < y < .97 * h and not hidden:
-                say(0, "gone", f"{it} was there in the shots before. This picture shows the spot, and it is empty. Put {it} in, or say who left: \"gone\": [\"{name}\"]")
+                say(0, "gone", f"{it} was there in the shots before. This picture shows the spot, and it is empty. Put {it} in, or say who left: \"gone\": [\"{name}\"]", not later or kind != "person")
     spots = {n: v for n, v in {**known, **now.spots}.items() if n not in left}
     return now, spots, out
+
+
+def remember(places, now, known):
+    """This place as it was left, for the next time it is seen; and for all others: whom one has met here since."""
+    for k, (_, _, met) in places.items():
+        if k != now.place:
+            met |= set(now.spots) | set(now.begin)
+    places[now.place] = now, known, set()
 
 
 def moves_of(s, who):
@@ -515,24 +533,31 @@ def moves_of(s, who):
 BODY = 5., .035            # seconds without a change of a body, before the program asks for one; heads a joint travels to count as one (since the last change, so a slow nod counts too)
 
 
+def body_steps(s, p):
+    """The pictures of a shot on which the body of this person has moved by more than a trifle since the last such picture."""
+    out, rows, old = [], p.told["rows"], 0
+    at = lambda d: {**{k: d["joints"][k] for k in ("left shoulder", "right shoulder", "hips middle") if k in d["joints"]}, **{f"{w} hand": d["grip"][w] for w in d["grip"]}, "head": np.mean([d["face"]["points"]["crown"], d["face"]["points"]["chin"]], 0)}
+    for i in range(1, len(rows)):
+        g = p.start + rows[i]
+        if 0 < g < s.n and p.there(g):
+            u, v = (at(p.told["drawings"][j]) for j in (old, i))
+            if max((float(np.hypot(*np.subtract(u[k], v[k]))) for k in u if k in v), default=0.) > BODY[1] * p.told["head"]:
+                out.append(int(g))
+                old = i
+    return out
+
+
 def only_faces(s):
-    """The longest time in which nobody's body moves although somebody is seen: (first, last) or None. Eyes, brows and mouths do not count, nor what the camera does."""
+    """The longest time in which nobody's body moves although somebody is seen: (first, last) or None. Eyes, brows and mouths do not count, nor what the camera does.
+    Whoever "lives" moves by himself and is not asked; the others in the same picture are."""
     seen, f = False, {0, s.n}
     for p in s.persons:
         if not isinstance(p, Taken) or p.size * s.camera.k < .08 * s.film.h and p.size < .08 * s.film.h:
             continue
-        if p.life:                                             # a body that lives by itself
-            return None
+        if p.life:                                             # a body that lives by itself says nothing about the one beside it
+            continue
         seen = True
-        rows, old = p.told["rows"], 0
-        for i in range(1, len(rows)):
-            g = p.start + rows[i]
-            if 0 < g < s.n and p.there(g):
-                a, b = (p.told["drawings"][j] for j in (old, i))
-                at = lambda d: {**{k: d["joints"][k] for k in ("left shoulder", "right shoulder", "hips middle") if k in d["joints"]}, **{f"{w} hand": d["grip"][w] for w in d["grip"]}, "head": np.mean([d["face"]["points"]["crown"], d["face"]["points"]["chin"]], 0)}
-                u, v = at(a), at(b)
-                if max((float(np.hypot(*np.subtract(u[k], v[k]))) for k in u if k in v), default=0.) > BODY[1] * p.told["head"]:
-                    f.add(int(g)); old = i
+        f |= set(body_steps(s, p))
     for t in s.things:
         f |= {int(k[0]) for k in t.path if 0 <= k[0] < s.n}
     f = sorted(f)
@@ -581,7 +606,7 @@ def touched(d, w, head):
 
 
 def events(s):
-    """The pictures of a shot on which something new begins: a line, a look, a movement, a thing, a sound."""
+    """The pictures of a shot on which something new is seen: a line begins or ends, a look, a movement, a thing. A noise is nothing new in the picture."""
     f = {0}
     for q in s.row.get("says", ()):
         f.add(q.get("at", 0))
@@ -593,7 +618,7 @@ def events(s):
             t = Taken.__new__(Taken)
             t.spot_of(s.film, q)
             f |= {q.get("from", 0) + r for r in t.told["rows"]}
-    f |= {q.get("at", 0) for q in s.sounds} | {q.get("from", 0) for q in s.row.get("effects", ())}
+    f |= {q.get("from", 0) for q in s.row.get("effects", ())}
     if "to" in s.row or "follow" in s.row:
         f |= set(range(*map(int, s.row.get("ease", (0, s.n - 1))), 12))
     return sorted(int(x) for x in f if 0 <= x < s.n) + [s.n]
@@ -627,12 +652,13 @@ def pace(film, large):
 
 def check(film, only=None):
     """All warnings, and those that the table calls meant."""
-    found, seen, before, known = [], [], None, {}
+    found, seen, before, known, places = [], [], None, {}, {}
     for s in film.shots:
         s.layout(SMALL)                                        # who is where: that is enough for a shot that nobody asked about
         if only is None or s.name in only:
             found += one_shot(film, s)
-        before, known, new = between(film, before, s, known)
+        before, known, new = between(film, before, s, known, places)
+        remember(places, before, known)
         seen.append(before)
         found += new if only is None or s.name in only else []
         s.forget()
