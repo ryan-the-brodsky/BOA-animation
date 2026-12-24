@@ -104,11 +104,12 @@ if __name__ == "__main__":
         paint(sys.argv[1] in ("stub", "sheet"))
 """, encoding="utf-8")
 
-        def run(how, **more):
+        def run(how, *words, **more):
             env = {k: v for k, v in os.environ.items() if k not in ("STAGE_TURN", "TOON_NOW")}
-            return subprocess.run([sys.executable, "-B", str(f), how], env={**env, **more}, capture_output=True, text=True, timeout=60).stdout
+            return subprocess.run([sys.executable, "-B", str(f), how, *words], env={**env, **more}, capture_output=True, text=True, timeout=60).stdout
         a, b, w = run("stub"), run("stub", TOON_NOW="1"), run("worker")
         check("whoever loads the pen waits in line, once. TOON_NOW=1 and a worker go past", (a, b, w) == ("in line, painting", "painting", "painting"), (a, b, w))
+        check("who only asks for help does not wait", (h := run("stub", "--help")) == "painting", h)
         check("after wait_turn.py nobody waits a second time", (r := run("real", STAGE_TURN="1")) == "painting", r)
         check("a sheet lets others go first between two drawings", (r := run("sheet")).startswith("in line, paintingothers first, others first, "), r)
 

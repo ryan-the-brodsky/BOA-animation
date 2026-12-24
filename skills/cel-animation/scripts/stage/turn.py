@@ -9,6 +9,7 @@ from pathlib import Path
 FILE = None
 SINCE = time.time()                                                   # from here on this program has been at work
 LONG = 180                                                            # so many seconds nobody asks a program to let others go first
+HALF = 2                                                              # so many half-finished jobs may wait at a time: they keep their memory, 160 to 430 MB each
 MINE = 'STAGE_TURN'                                                   # tells programs started from here that the turn is already taken
 EXPRESS = 'STAGE_FIRST'                                               # STAGE_FIRST=1 before a command: it goes to the head of the queue. Only for the one piece everybody waits for
 LINE = 'STAGE_LINE'                                                   # STAGE_LINE=FOLDER: a line of its own, for tests
@@ -36,7 +37,7 @@ def take(what='the stage', again=False):
     at = time.time() - 1e6 * bool(os.environ.get(EXPRESS))
     if again and len(T := waiting(p)) >= len(seats): at = min(at, when(T[len(seats) - 1]) + 1e-6)
     said = None; last = 0; mine = p.with_name('.turn-%017.6f-%d' % (at, os.getpid()))
-    try: mine.touch()                                                 # a ticket: who came first goes first
+    try: mine.write_text('half finished' * again)                     # a ticket: who came first goes first
     except OSError: pass
     try:
         while True:
@@ -80,6 +81,16 @@ def waiting(p):
     return T
 
 
+def others(p):
+    """Does somebody wait whom a long job should let go first?"""
+    T = waiting(p); return bool(T) and sum(map(half, T)) < HALF
+
+
+def half(ticket):
+    try: return ticket.stat().st_size > 0
+    except OSError: return False                                      # its turn has just come
+
+
 def give_back():
     global FILE
     if FILE: FILE.close(); FILE = None; os.environ.pop(MINE, None)
@@ -90,8 +101,8 @@ def next_please():
     global SINCE
     who, _, p = os.environ.get(MINE, '').partition('@'); mp = sys.modules.get('multiprocessing')
     if time.time() - SINCE < LONG or not (FILE or p) or mp and mp.parent_process(): return      # a worker does not decide this
-    if FILE and waiting(Path(FILE.name)): give_back(); take(again=True)
-    elif p and waiting(Path(p)):
+    if FILE and others(Path(FILE.name)): give_back(); take(again=True)
+    elif p and others(Path(p)):
         ask = Path(p).with_name(f'.turn.{who}'); ask.touch()
         while ask.exists() and alive(who): time.sleep(.2)
         ask.unlink(missing_ok=True)

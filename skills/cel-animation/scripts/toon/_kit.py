@@ -13,8 +13,8 @@ KNOWN = dict(pen="wash", style="of_film", timing="span")       # by this one kno
 
 def queue():
     """Small tries that went past wait_turn.py once brought a computer to a standstill, so whoever loads the pen waits by himself.
-    It goes on at once after wait_turn.py, below a program that has its place, and for something that paints nothing: TOON_NOW=1 python ..."""
-    if os.environ.get("TOON_NOW") or multiprocessing.parent_process():      # a worker that waited here would hold up the program it works for
+    It goes on at once after wait_turn.py, below a program that has its place, for --help, and for something that paints nothing: TOON_NOW=1 python ..."""
+    if os.environ.get("TOON_NOW") or {"-h", "--help"} & set(sys.argv[1:]) or multiprocessing.parent_process():      # a worker that waited here would hold up the program it works for
         return
     sys.path.insert(0, str(SCRIPTS / "stage"))
     try:

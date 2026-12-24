@@ -54,7 +54,7 @@ def main():
             ALL.append(subprocess.Popen([*before, sys.executable, "-B", "-c", WORK, str(d), copy, name, go, more], env={**env, **e}, stdout=subprocess.PIPE, text=True))
             return ALL[-1]
 
-        def scene(first, *others, **how):
+        def scene(first, *others, full=False, **how):
             """The first one is at work until all others have their tickets, each before the next one comes. -> the order, what they said, the first one"""
             for f in ("log", "go"): (d / f).unlink(missing_ok=True)
             a, P = start(first, how.pop("more", ""), "go", **how), {}
@@ -64,6 +64,7 @@ def main():
             if first == "crash":
                 gone = subprocess.Popen([sys.executable, "-c", ""]); gone.wait(); (line / f".turn-{0:017.6f}-{gone.pid}").touch()
             if first == "holds": end(start("inside", STAGE_TURN="1"))
+            if full: [t.write_text("half finished") for t in line.glob(".turn-*")]
             (d / "go").touch(); said = {n: end(p) for n, p in P.items()}; end(a)
             L = [x for x in log() if x[-6:] != "inside"]
             L == [f"{w} {x[3:]}" for x in L[::2] for w in ("in", "out")] or check("never two at once", False, L)
@@ -79,6 +80,8 @@ def main():
         wait = [sys.executable, "-B", str(d / "two" / "wait_turn.py")]
         order, _, a = scene("long", "a", "b", more="again", before=wait)
         check("the same after wait_turn.py, which holds the place for its program", order == "long a long b" and a.returncode == 0, order)
+        order, *_ = scene("long", "a", "b", more="again", before=wait, full=True)
+        check("but not when two half-finished jobs wait already: they keep their memory", order == "long long a b", order)
         order, *_ = scene("long", "a", more="soon", before=wait)
         check("in its first minutes a program keeps its place", order == "long long a", order)
         order, *_ = scene("long", more="again")
