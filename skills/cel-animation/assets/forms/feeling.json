@@ -1,0 +1,46 @@
+{
+ "id": "feeling",
+ "station": "drawing",
+ "per": "person",
+ "class": "m",
+ "from": "normal",
+ "needs": [
+  "takes"
+ ],
+ "many": 28,
+ "title": "A face",
+ "finds": "a face that shows another feeling than the storyboard wants, and an open mouth that is only a black hole",
+ "about": "Each picture shows one face out of a drawn film, at one moment. Look at the brows, the lids, the corners of the mouth. Then look into the mouth.",
+ "ask": [
+  {
+   "id": "feels",
+   "ask": "What does this person feel? Choose what fits best.",
+   "choices": true,
+   "wrong": 2,
+   "cannot": 1
+  },
+  {
+   "id": "mouth",
+   "ask": "What do you see of the mouth?",
+   "answers": [
+    [
+     "it is closed, covered or not in the picture",
+     0
+    ],
+    [
+     "it is open only a little: a line or a small gap",
+     0
+    ],
+    [
+     "it is open, and one sees teeth or a tongue in it",
+     0
+    ],
+    [
+     "it is wide open and nothing is in it: one dark patch, without teeth and without a tongue",
+     2,
+     "the open mouth is an empty black hole: draw the upper teeth as one light band, and the tongue"
+    ]
+   ]
+  }
+ ]
+}

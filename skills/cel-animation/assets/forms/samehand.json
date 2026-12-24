@@ -1,0 +1,87 @@
+{
+ "id": "samehand",
+ "station": "scene",
+ "back": "drawing",
+ "per": "shot",
+ "class": "c",
+ "from": "normal",
+ "needs": [
+  "takes"
+ ],
+ "many": 14,
+ "title": "Which one comes from another film?",
+ "finds": "a figure that falls out of the film: like a 3D model, painted, clumsy, with another line than all the others",
+ "about": "Each picture shows five cut-outs, A to E, out of drawn films. Most of them, perhaps all, were drawn for one film by one hand. Who or what is shown, clothes, size, pose, place, light and colours differ from shot to shot and mean nothing. Compare only HOW they are drawn: the line (thickness, ends, corners), how shade is laid on, how much detail, how bodies, limbs, hands and faces are built.",
+ "ask": [
+  {
+   "id": "hand",
+   "ask": "Which one was most likely drawn by somebody else? In the first field write what is different about it.",
+   "answers": [
+    [
+     "A",
+     2,
+     "it falls out of the film"
+    ],
+    [
+     "B",
+     2,
+     "it falls out of the film"
+    ],
+    [
+     "C",
+     2,
+     "it falls out of the film"
+    ],
+    [
+     "D",
+     2,
+     "it falls out of the film"
+    ],
+    [
+     "E",
+     2,
+     "it falls out of the film"
+    ],
+    [
+     "I see no difference in the way they are drawn",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "second",
+   "ask": "Is there a second one that was not drawn like the rest?",
+   "answers": [
+    [
+     "A",
+     2,
+     "it falls out of the film"
+    ],
+    [
+     "B",
+     2,
+     "it falls out of the film"
+    ],
+    [
+     "C",
+     2,
+     "it falls out of the film"
+    ],
+    [
+     "D",
+     2,
+     "it falls out of the film"
+    ],
+    [
+     "E",
+     2,
+     "it falls out of the film"
+    ],
+    [
+     "no",
+     0
+    ]
+   ]
+  }
+ ]
+}

@@ -15,6 +15,7 @@ A question is assets/forms/NAME.json: {"id", "finds": one line, "class", "about"
 ["the fault", 2, "sentence for the repair"], ...]}]}. Instead of "answers": "choices": true and "wrong": 2, if every card brings its own answers: one is right, the program knows which, the checker does not.
 The program that makes its cards is gates/NAME.py: cards(material, pieces, folder) -> [{"key", "shot", "file", "say": what the checker may know, "seconds", "choices": {question: [answers]},
 "right": {question: number}}], and planted(folder) -> [(card, {question: numbers of the answers that are right, given that the fault is there, or "either": then this answer does not count})] for the exam.
+A question that no single card can answer: its program has tally(book of its cards) -> {name: result}, and planted(folder) -> (cards, {name: was it spoiled?}). gates/samehand.py shows it.
 Weights: 0 healthy, 1 look, 2 fault, 3 serious. Ends with 0 = OK, 1 = LOOK, 2 = CANNOT RUN."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()
@@ -69,7 +70,7 @@ def answers_of(form, card, q):
     order = list(range(len(C)))
     random.Random(sha(card["key"], q["id"])).shuffle(order)
     out = [(C[i], 0 if right is None or i == right else q.get("wrong", WRONG), "" if right is None or i == right else f"{NAMED}: {C[i]}. It should be: {C[right]}") for i in order]
-    return out + [("something else, or I cannot tell", q.get("cannot", 1), f"nobody can tell. It should be: {C[right]}" if right is not None else "")]
+    return out + [("something else, or I cannot tell", q.get("cannot", 1) if right is not None else 0, f"nobody can tell. It should be: {C[right]}" if right is not None else "")]
 
 
 # -------------------------------------------------------------------- the pages
@@ -252,6 +253,10 @@ def judge(home, quiet=False):
             c["doubt"], c["ok"] = doubt, not worst and not doubt
             out[name][c["key"]] = {"piece": c["piece"], "shot": c["shot"], "print": c["print"], "ok": None if doubt or c["asked"] else worst < 1, "weight": worst if not doubt else 0, "say": "; ".join(dict.fromkeys(says))[:400],
                                    "picture": c["file"], "by": f"{len(c['seen'])} checkers", "sees": [v["sees"] for v in c["seen"]][:3]}
+        if hasattr(program(name), "tally"):                    # a question that is answered by many cards together
+            out[name] = program(name).tally(book)
+            for c in book.values():
+                c["doubt"], c["ok"] = False, True
     write(d / "book.json", B)
     if not quiet:
         R = [(n, k, r) for n, q in out.items() for k, r in q.items()]
@@ -273,13 +278,24 @@ def exam(name, W=()):
     home = Path(tempfile.mkdtemp(prefix=f"exam-{name}-"))
     write(home / "about.json", {"title": "exam", "checkers": {"level": "light", "tokens": 10 ** 7}})
     truth, stock = {}, []
-    for c, t in program(name).planted(folder(home) / "cuts"):
+    many = hasattr(program(name), "tally")
+    if many:                                                   # what is spoiled is not a card but what lies on several of them
+        stock, spoiled = program(name).planted(folder(home) / "cuts")
+    for c, t in () if many else program(name).planted(folder(home) / "cuts"):
         stock.append(c)
         truth[c["key"]] = t
     make(home, [f"only={name}", *W], stock={name: stock})
     if run(home, W) == 2:
         return 2
-    judge(home, quiet=True)
+    found = judge(home, quiet=True)
+    if many:
+        R = found[name]
+        hit, wolf = [k for k, b in spoiled.items() if b and R[k]["weight"] > 1], [k for k, b in spoiled.items() if not b and R[k]["weight"] > 1]
+        for k, r in sorted(R.items(), key=lambda q: -q[1]["picked"][0]):
+            print(f"  {'spoiled' if spoiled[k] else 'healthy'} {k}: picked {r['picked'][0]} of {r['picked'][1]}, weight {r['weight']}   {'; '.join(r['sees'])[:160]}")
+        n = sum(spoiled.values())
+        print(f"{'OK' if len(hit) >= .8 * n and len(wolf) <= .1 * (len(spoiled) - n) else 'LOOK'} {name}: {len(hit)} of {n} planted faults found, {len(wolf)} false alarms among {len(spoiled) - n} healthy ones. Cards and answers: {folder(home)}")
+        return 0
     B, hit, wolf, miss = read(folder(home) / "book.json")[name], [], [], []
     for k, c in B.items():
         for v in c["seen"]:
