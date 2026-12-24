@@ -310,9 +310,9 @@ def main(W):
     if W[0] == "exam":
         return exam(W[1], W[2:])
     if W[0] == "judge":
-        R = judge(W[1])
+        R = judge(Path(W[1]).resolve())
         return int(any(r["weight"] or r["ok"] is None for q in R.values() for r in q.values()))
-    return {"make": make, "run": run}[W[0]](W[1], W[2:])
+    return {"make": make, "run": run}[W[0]](Path(W[1]).resolve(), W[2:])
 
 
 if __name__ == "__main__":
