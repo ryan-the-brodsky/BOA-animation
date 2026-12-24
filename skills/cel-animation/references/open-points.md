@@ -66,8 +66,7 @@ Contents: [hands and arms](#hands-and-arms) · [charts](#charts) · [held things
 
 Each of them was made by hand for one film. They need no painting, only the bones of the finished takes, and a second or two for all of them.
 
-- A hand turns over, or an elbow jumps to the other side, from one drawing to the next.
-- An arm or a held thing covers the face.
+- A held thing covers the face. For arms and hands there is `toon/handcheck.py`.
 - The hand has another shape than the thing it holds needs.
 - A thing jumps when it goes from a hand to a path of its own.
 - A flinch comes before or after the blow that causes it.

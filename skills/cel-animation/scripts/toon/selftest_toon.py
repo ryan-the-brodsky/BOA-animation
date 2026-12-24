@@ -462,6 +462,101 @@ def order():
     check("a person whose arms hang is not even built for the question", one_piece.order(lambda: under.append(1) or [], stands) == {} and not under and one_piece.order(lambda: under.append(1) or over("head", "armL"), behind) != {} and under == [1])
 
 
+def handcheck():
+    """handcheck.py: a quiet take has no finding, and every planted fault is found, on its picture and on its hand. Only numbers, nothing is painted."""
+    import copy
+    import gzip
+    import json
+    from types import SimpleNamespace
+
+    from night import by
+    from toon import handcheck as H
+    base = rig.load("arms up")                                 # the left palm looks at us, its fingers point up
+    hand, elbow = [b for b in base.P if b.endswith(".L") and b.startswith(("wrist", "finger", "metacarpal"))], ["lowerarm01.L", "lowerarm02.L"]
+    joints = {f"{side} {j}": f"{b}.{s}" for b, j in (("upperarm01", "shoulder"), ("lowerarm01", "elbow"), ("wrist", "wrist"), ("upperleg01", "hip")) for s, side in (("R", "right"), ("L", "left"))}
+    place = lambda right, up, near: np.array([right, -up, near], float) @ base.C      # metres of the picture -> of the room
+
+    def moved(bones, right=0., up=0., near=0., r=base):
+        r = copy.deepcopy(r)
+        for b in bones:
+            r.P[b] = r.P[b] + place(right, up, near)
+        return r
+
+    def turned(bones, about, axis, degrees):
+        r, M = copy.deepcopy(base), cv2.Rodrigues(np.asarray(axis, float) / np.linalg.norm(axis) * np.radians(degrees))[0]
+        for b in bones:
+            r.P[b], r.G[b] = base.P[about] + M @ (r.P[b] - base.P[about]), M @ r.G[b]
+        return r
+
+    def take(rigs, face=None):
+        body = SimpleNamespace(H=rigs[0].H, J=rigs[0].J, T=rigs[0].T)
+        rows = [dict(rig=by.pack("ann", {}, r.G, r.P, r.cam, body), joints={n: r.see(r.P[b]).tolist() for n, b in joints.items()}, face=face or {}) for r in rigs]
+        return dict(length=2 * len(rigs), people={"ann": dict(head=100 * base.k, rows=[2 * i for i in range(len(rigs))], drawings=rows)})
+
+    found = lambda rigs, **more: [(kind, s, a, z) for kind, _, s, a, z, *_ in H.check("", "", take(rigs, **more))]
+    once = lambda r: [base] * 5 + [r] + [base] * 6            # one drawing of twelve, on twos: picture 10
+
+    def planted(name, rigs, want, **more):
+        got = found(rigs, **more)
+        check(f"{name} is found where it was planted", want in got and all(s == want[1] for _, s, *_ in got), got)
+
+    check("a quiet take has no finding", found([base] * 12) == [], found([base] * 12))
+    along, across = base.P["finger3-1.L"] - base.P["wrist.L"], base.P["finger2-1.L"] - base.P["finger5-1.L"]
+    over = turned(hand, "wrist.L", along, 180)
+    planted("a palm that turns over and back", once(over), ("turns over", "L", 10, 10))
+    planted("a hand that rolls round and back", once(turned(hand, "wrist.L", along, 80)), ("rolls", "L", 10, 10))
+    planted("a hand that goes from palm to back without a drawing from the edge", [base] * 6 + [over] * 6, ("no edge", "L", 10, 12))
+    away = once(moved(hand, right=.3))
+    planted("a hand that is somewhere else for one drawing", away, ("leaps", "L", 10, 10))
+    planted("a wrist bent too far", [base] * 4 + [turned(hand, "wrist.L", across, 100)] * 4 + [base] * 4, ("folded", "L", 8, 14))
+    fore = base.P["wrist.L"] - base.P["lowerarm01.L"]
+    planted("a forearm that points at us", [base] * 4 + [turned(hand + elbow, "lowerarm01.L", np.cross(fore, place(0, 0, 1)), 90)] * 4 + [base] * 4, ("at the camera", "L", 8, 14))
+    planted("an elbow that leaps while the hand is quiet", once(moved(elbow, right=.1)), ("elbow jumps", "L", 10, 10))
+    nose = base.P["head"] + place(0, 0, .14)
+    points = {"nose tip": base.see(nose).tolist(), "mouth": base.see(nose + place(0, -.05, 0)).tolist()}
+    go = base.C @ (nose + place(0, 0, .1) - base.P["finger3-2.L"])
+    planted("a hand that covers the nose", [moved(hand, go[0], -go[1], go[2])] * 12, ("on the face", "L", 0, 22), face={"points": points})
+    planted("a head tilted too far", [base] * 12, ("head", "", 0, 22), face={"up": 70})
+
+    def crossed(left):
+        """Both forearms cross before the chest. left: so many metres the left one is nearer to us."""
+        r = copy.deepcopy(base)
+        for s, way in (("L", 1), ("R", -1)):
+            near = .3 + (left / 2 if s == "L" else -left / 2)
+            e, w = (base.P["spine02"] + place(way * x, y, near) for x, y in ((.2, -.15), (-.12, 0.)))
+            go = w - r.P["wrist." + s]
+            for b in [b for b in r.P if b.endswith("." + s) and b.startswith(("wrist", "finger", "metacarpal"))]:
+                r.P[b] = r.P[b] + go
+            r.P["lowerarm01." + s], r.P["lowerarm02." + s] = e, (e + w) / 2
+        return r
+    got = found([crossed(.02)] * 5 + [crossed(-.02)] + [crossed(.02)] * 6)
+    check("two crossed arms that change places for one drawing are found", ("changes places", "", 10, 10) in got, got)
+    check("and crossed arms that keep their places are not", not any(k == "changes places" for k, *_ in found([crossed(.02)] * 12)))
+    got = found([moved(hand, right=.15 * (-1) ** i) for i in range(12)])
+    check("a hand that scribbles does not leap", not any(k == "leaps" for k, *_ in got), got)
+    kinds = {}
+    for n in ("point", "relaxed"):                             # one finger, and an open hand, from four sides and with the picture upright, lying and upside down
+        r = rig.load(file=HERE / "bench-hands.json.gz")[n]
+        for side in range(0, 360, 90):
+            for roll in range(0, 360, 90):
+                q, a = r.around(side), np.radians(roll)
+                q.C = np.array([[np.cos(a), np.sin(a), 0], [-np.sin(a), np.cos(a), 0], [0, 0, 1]]) @ q.C
+                kinds.setdefault(n, set()).update(k for k, *_ in found([q] * 3))
+    check("a finger that points with the thumb underneath, and one raised finger seen from the back, are named; an open hand is neither", {"thumb below", "from the back"} <= kinds["point"] and not {"thumb below", "from the back"} & kinds["relaxed"], kinds)
+    with tempfile.TemporaryDirectory() as d:
+        for f in ("takes", "charts"):
+            os.mkdir(os.path.join(d, f))
+        q = take(away)
+        q["people"]["bob"] = dict(rows=[0], drawings=[{}])     # somebody of the stage in ink: no bones
+        with gzip.open(os.path.join(d, "takes", "waves.json.gz"), "wt") as f:
+            json.dump(q, f)
+        run = lambda *more: subprocess.run([sys.executable, "-B", str(HERE / "handcheck.py"), d, *more], capture_output=True, text=True)
+        a, b, c = run(), run("waves", "--numbers", "--from", "10", "--to", "10"), run("nobody")
+        check("the program names picture, hand and whoever it cannot judge", a.returncode == 0 and "waves 10 (2 pictures) ann, left hand: the hand is 30 cm away" in a.stdout and "SKIPPED: 1 people" in a.stdout, a.stdout + a.stderr)
+        check("--numbers says in words what a hand does", b.returncode == 0 and b.stdout.count("\n") == 3 and "left hand  palm" in b.stdout, b.stdout + b.stderr)
+        check("a take that is not there is no clean bill", c.returncode == 2, c.stdout + c.stderr)
+
+
 def page():
     """The person in Toon.md, people/tom.py: what stands there can be drawn."""
     from toon.sheet import place
@@ -475,7 +570,7 @@ def page():
     same_everywhere("the person of Toon.md", lambda c: (place(c, r, 320, 320), [d(c) for _, d in own["parts"](r, 3)]), w=320, h=320)
 
 
-PARTS = {"pen": pen, "queue": queue, "rig": _rig, "sheet": sheet, "poses": poses, "letters": letters, "gouache": gouache, "cloth": cloth, "brush": _things, "figure": _figure, "piece": piece, "order": order, "page": page}
+PARTS = {"pen": pen, "queue": queue, "rig": _rig, "sheet": sheet, "poses": poses, "letters": letters, "gouache": gouache, "cloth": cloth, "brush": _things, "figure": _figure, "piece": piece, "order": order, "handcheck": handcheck, "page": page}
 
 
 def main(names):

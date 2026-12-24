@@ -166,6 +166,8 @@ So nothing changes in the places: `HEAD` stays the head of a real grown-up, 23 c
 
 **The stage does not know your large head.** It leads an arm close past the head of the body, and in your drawing the sleeve lies across the eyes. `chart.py test` and `make` say by themselves on which pictures, and how far the elbow or the hand must go outwards. If it is meant, say why in the chart: `"without": {"head": "..."}`. All takes at once, without painting: `one_piece.py FILM tom --bones`.
 
+**A hand that turns over for two pictures** is seen in the film and not on the strip. `python3 scripts/toon/handcheck.py FILM` reads the bones of all takes and asks: does a palm flicker, does a hand or an elbow leap, is a wrist bent too far, does a forearm point at us, do two arms change places, does a hand lie on the nose? Each answer names the picture and what the chart says there. It is a question: look at the drawing before you change the chart.
+
 ### Squash, stretch, smears
 
 A body on bones moves correctly and stiffly. `"rubber": 1` in the cast file makes it one of rubber. 0, or nothing, is off, and not a hair changes. `0.3` is a person whom one must still know, 7 percent at most. `1` goes from 0.8 to 1.25 times its height, and the egg of a head comes a little late.
