@@ -18,5 +18,12 @@
    "choices": true,
    "wrong": 2
   }
- ]
+ ],
+ "measured": {
+  "found": "10 of 12",
+  "wolf": "1 of 18",
+  "model": "gemini-4-hydrogen-high",
+  "on": "2026-12-24",
+  "real film": "the client's complaint of its kind was named both times it was asked, 1 of 17 other lines as well"
+ }
 }
