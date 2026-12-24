@@ -59,7 +59,7 @@ def floor(clean, home):
 
 def upright(folder):
     """A head that the upper edge cuts, known from the height in the cast file before anybody is drawn."""
-    home = Path(folder) / "film"; (home / "cast").mkdir(parents=True); (home / "boards").mkdir()
+    home = Path(folder) / "upright"; (home / "cast").mkdir(parents=True); (home / "boards").mkdir()
     (home / "cast" / "ben.json").write_text(json.dumps({"body": {"who": "man", "height": 1.8}}), encoding="utf-8")
     b = json.loads((FILM / "boards" / "1-stop.json").read_text(encoding="utf-8")); u = b["setups"]["A"]; x, y = next(q["stands"] for q in u["people"] if q["who"] == "ben")
     crown = y - 1800; u["camera"] = [x, crown + 115 + 3600 * 9 / 32, 3600]; said = words(b, home / "boards"); ok("found: the upper edge cuts half a head", "upper edge cuts 50 % of the head of ben" in said, said)
