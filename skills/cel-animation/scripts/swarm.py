@@ -60,6 +60,7 @@ WHY = {"comes in": "arms that come in", "goes out": "arms that go out", "moves":
 SIZE = {"arm": 700, "hand": 560, "neck": 640, "follow": 560, "points": 800}              # the longest side of a picture for a checker
 EDGE = 44                                                      # white frame with a ruler, for reading points
 MOST = 48                                                      # pictures for one checker; with more it gets careless
+FEW, TOGETHER = 10, 24                                         # people with fewer pictures than this share a page, about so many pictures on it
 USUAL = {"level": "light", "tokens": 300000, "effort": "medium", "model": "sonnet", "neck_effort": "low", "neck_model": "opus", "at_once": 5}
 ROUNDS = {"off": 0, "light": 1, "normal": 2, "full": 3}
 START, SMALL = 49000, 5000                                     # tokens before a checker has looked at anything: a usual helper, the small one of this skill
@@ -160,24 +161,24 @@ def ruler(i):
     h, w = i.shape[:2]
     o = np.full((h + 2 * EDGE, w + 2 * EDGE, 3), 255, "u1")
     o[EDGE:EDGE + h, EDGE:EDGE + w] = i
-    for k in range(0, max(h, w) + 1, 50):
+    for k in range(50, max(h, w) + EDGE + 1, 50):               # the numbers count from the corner of the whole file: a reader who measures the file and one who reads the ruler say the same
         n = 14 if k % 100 == 0 else 7
-        if k <= w:
+        if k <= EDGE + w:
             for a, b in ((EDGE - n, EDGE), (EDGE + h, EDGE + h + n)):
-                cv2.line(o, (EDGE + k, a), (EDGE + k, b), (0, 0, 0), 2)
-        if k <= h:
+                cv2.line(o, (k, a), (k, b), (0, 0, 0), 2)
+        if k <= EDGE + h:
             for a, b in ((EDGE - n, EDGE), (EDGE + w, EDGE + w + n)):
-                cv2.line(o, (a, EDGE + k), (b, EDGE + k), (0, 0, 0), 2)
+                cv2.line(o, (a, k), (b, k), (0, 0, 0), 2)
         if k % 100:
             continue
         t = str(k)
         s = cv2.getTextSize(t, 0, .5, 1)[0][0]
-        if k <= w:
+        if k <= EDGE + w:
             for y in (22, EDGE + h + 34):
-                cv2.putText(o, t, (EDGE + k - s // 2, y), 0, .5, (0, 0, 0), 1, cv2.LINE_AA)
-        if k <= h:
+                cv2.putText(o, t, (k - s // 2, y), 0, .5, (0, 0, 0), 1, cv2.LINE_AA)
+        if k <= EDGE + h:
             for x in (2, EDGE + w + 16):
-                cv2.putText(o, t, (x, EDGE + k + 5), 0, .45, (0, 0, 0), 1, cv2.LINE_AA)
+                cv2.putText(o, t, (x, k + 5), 0, .45, (0, 0, 0), 1, cv2.LINE_AA)
     return o
 
 
@@ -320,12 +321,123 @@ def film(d, home, shots, every=6, hold=8):
     print(f"{len(J)} pictures with {len(R)} people out of {len(chosen)} shots" + (" (" + ", ".join(f"{C[w]} {t}" for w, t in WHY.items() if C[w]) + ")" if C else "") + (f"\nNobody looks at these, they have no finished drawing yet: {'; '.join(sorted(other))}" if other else ""))
 
 
+NECKLINES = {"shirt": "collar", "blouse": "collar", "pullover": "round", "tshirt": "round", "dress": "round"}      # what the wardrobe sews if the cast file says nothing
+
+
+def neckline(look):
+    """closed, round or open, from the words of the cast file; None if nobody can know."""
+    top = look.get("top") or {}
+    kind = str(top.get("neck") or NECKLINES.get(top.get("kind"), ""))
+    return "closed" if kind == "high" or kind == "collar" and look.get("tie") else "open" if kind in ("collar", "v", "wide") else "round" if kind == "round" else None
+
+
+def neck_of(d, look):
+    """The neck of a drawing of this skill, measured on what is painted: chin, crown, where the skin ends below the chin ("cloth"), its two sides where it is narrowest ("neck_l", "neck_r"), and the neckline. Points of the
+    take. What hair, hand or collar hides stays unknown."""
+    import skia as sk
+    P, j, skin = d["face"]["points"], d["joints"], str(look.get("skin", "")).lower()
+    if not (P.get("chin") and P.get("crown")) or not skin or "paths" not in d:
+        return {}
+    chin, crown, T = np.array(P["chin"], float), np.array(P["crown"], float), float(d["head"])
+    out = {"chin": chin.tolist(), "hair_top": crown.tolist(), "neckline": neckline(look)}
+    if "neck" not in j or "skull on neck" not in j:
+        return out
+    k, x0, y0, n = 100 / T, chin[0] - 1.6 * T, chin[1] - .8 * T, 330      # a map of what is seen round the neck: 1 = skin that belongs to the body, 2 = face, 0 = everything else
+    s, bare = sk.Surface.MakeRasterN32Premul(n, n), sk.Surface.MakeRasterN32Premul(n, n)      # bare: the same skin without anything over it
+    c, shade, last = s.getCanvas(), set(), False
+    for q in (c, bare.getCanvas()):
+        q.clear(0xff000000)
+        q.scale(k, k)
+        q.translate(-x0, -y0)
+    paths = [_sk_path(t, sk) for t in d["paths"]]
+    first = next((i for i, o in enumerate(d["ops"]) if o[1] == "fill"), 0)      # before it: the outline of the whole figure
+    for part, how, clip, shape, colour, _ in d["ops"][first:]:
+        if how != "fill":
+            continue
+        colour = str(colour).lower()
+        if part == "body" and colour == skin and clip is None:
+            what, last = 1, True
+        elif part == "body" and clip is not None and last and (not shade or colour in shade or len(shade) < 1):
+            shade.add(colour)
+            what = 1
+        else:
+            what, last = 2 if part == "face" and (colour == skin or clip is not None) else 0, False
+        if clip is not None and what == 0 and part != "hair" and colour not in shade:
+            if part in ("face", "mouth") or part.startswith(("eye", "iris", "brow")):
+                continue                                       # drawn on the face
+        c.save()
+        if clip is not None:
+            c.clipPath(paths[clip], sk.ClipOp.kIntersect, False)
+        c.drawPath(paths[shape], sk.Paint(Color=(0xff000000, 0xff0000ff, 0xff00ff00)[what]))
+        c.restore()
+        if what == 1 and clip is None:
+            bare.getCanvas().drawPath(paths[shape], sk.Paint(Color=0xff0000ff))
+    whole = bare.makeImageSnapshot().toarray(colorType=sk.ColorType.kBGRA_8888_ColorType)[..., 0] > 128
+    m = s.makeImageSnapshot().toarray(colorType=sk.ColorType.kBGRA_8888_ColorType)
+    neck = m[..., 0] > 128
+    at = lambda q: ((np.asarray(q, float) - (x0, y0)) * k)
+    x, y = (int(round(v)) for v in at(chin))
+    col = [bool(neck[r, x]) for r in range(min(n - 1, y + 3), min(n, y + 160))]
+    if any(col[:14]):                                          # the skin goes on right below the chin, with at most the line of the jaw between
+        a = col.index(True)
+        z = next((i for i in range(a, len(col)) if not col[i]), len(col))
+        out["cloth"] = [float(chin[0]), float(y0 + (min(n - 1, y + 3) + z) / k)]
+    a, b = at(j["skull on neck"]), at(j["neck"])
+    way = (b - a) / max(1e-6, np.linalg.norm(b - a))
+    side, cuts = np.array([-way[1], way[0]]), []
+    inside = lambda q: 0 <= q[0] < n and 0 <= q[1] < n
+    for t in np.linspace(.35, 1.1, 26):
+        o = a + (b - a) * t
+        q = o.round().astype(int)
+        if not inside(q) or not whole[q[1], q[0]]:
+            continue
+        ends, free = [], 1
+        for w in (-1, 1):
+            r = 0
+            while inside(e := (o + side * w * (r + 1)).round().astype(int)) and whole[e[1], e[0]]:
+                r += 1
+                free += bool(neck[e[1], e[0]])
+            ends.append(o + side * w * r)
+        if free < .6 * np.linalg.norm(ends[1] - ends[0]):      # jaw, hair or collar lie over it: nobody sees how wide the neck is here
+            continue
+        cuts.append(ends)
+    bent = np.degrees(np.arctan2(abs(chin[0] - crown[0]), chin[1] - crown[1])) > 15       # the head hides one side of the neck
+    if len(cuts) > 3 and not bent:                                          # the narrowest place, but no corner in which the column runs out
+        cuts.sort(key=lambda e: np.linalg.norm(e[1] - e[0]))
+        l, r = sorted((e / k + (x0, y0)).tolist() for e in cuts[len(cuts) // 4])
+        out.update(neck_l=l, neck_r=r)
+    return out
+
+
+def _sk_path(text, sk):
+    p = sk.Path()
+    if text.startswith("E"):
+        p.setFillType(sk.PathFillType.kEvenOdd)
+    for v, nums in re.findall(r"([MLQCZ])([^MLQCZ]*)", text):
+        q = [float(x) for x in re.findall(r"-?\d*\.?\d+(?:e-?\d+)?", nums)]
+        {"M": p.moveTo, "L": p.lineTo, "Q": p.quadTo, "C": p.cubicTo, "Z": p.close}[v](*q)
+    return p
+
+
 def _joints_of(p, shot, f, F, place):
     """Joints of one person on one picture and the box round them, or None if neither an arm nor the neck is to be seen."""
     m = shot.camera.matrix(p.away, shot.camera.u(f))
     big = m.getScaleX() * p.size
     x, y = place(m, p.head_now(f))
     out = {"hair_top": [x, y - .56 * big], "chin": [x, y + .47 * big]}
+    try:
+        d = p.drawing({"_d": p.number(f), **({"_l": p.life.at[min(max(f, 0), shot.n - 1)]} if p.life else {})})[0]
+        on, neck = p.matrix(d), neck_of(d.told, p.told["look"])
+        for k, v in neck.items():
+            if k == "neckline":
+                out[k] = v
+            else:
+                q = on.mapXY(d.side * v[0], v[1])
+                out[k] = place(m, (q.x(), q.y()))
+        if out.get("neck_l") and out["neck_l"][0] > out["neck_r"][0]:
+            out["neck_l"], out["neck_r"] = out["neck_r"], out["neck_l"]
+    except (KeyError, TypeError, ValueError):                  # a drawing from another program: head and joints are enough
+        pass
     for w in SIDES:
         q = {j: (p.at_frame(f"{w} {j}", f) or [None])[0] for j in JOINTS[:3]}
         q = {j: place(m, v) if v else None for j, v in q.items()}
@@ -439,7 +551,7 @@ def points(d):
         i = cut(_picture(d, r), r["box"], SIZE["points"])[0]
         cv2.imwrite(str(d / "cuts" / f"{r['person']}-{r['picture']}-points.jpg"), ruler(i), [cv2.IMWRITE_JPEG_QUALITY, 90])
     for n, a in enumerate(range(0, len(R), 40)):
-        names.append(f"points-{n + 1}")
+        names.append(f"places-{n + 1}")
         _page(d, names[-1], [
             "# The places of the joints", "",
             "Each picture shows one person in a frame with rulers. Read the places of the joints from the rulers: [x, y], x from the ruler above, y from the ruler at the left.", "", *RULES, "## What to write",
@@ -467,8 +579,8 @@ def _picture(d, r):
 def joints(d, R):
     """{(picture, person): places}, in pixels of the picture: from joints.json, or from the pages of the points."""
     J = {(str(n), w): a for n, q in (read(d / "joints.json") or {}).items() for w, a in q.items()}
-    for f in sorted((d / "answers").glob("points-*.json")):
-        A = read(f, {})
+    for f in sorted([*(d / "answers").glob("points-*.json"), *(d / "answers").glob("places-*.json")]):
+        A, e = read(f, {}), EDGE if f.stem.startswith("places") else 0      # points: older pages, whose rulers began at the picture
         for r in R:
             v = A.get(f"{r['person']}-{r['picture']}")
             if not v or (r["picture"], r["person"]) in J:
@@ -478,7 +590,7 @@ def joints(d, R):
             k = SIZE["points"] / max(min(x1, i.shape[1]) - x0, min(y1, i.shape[0]) - y0)
             v = (list(v) + [None] * 14)[:14]
             line = dict(zip("ABC", NECK)).get(str(v.pop() or "").strip()[:1].upper())
-            v = [[q[0] / k + x0, q[1] / k + y0] if isinstance(q, list) and len(q) == 2 and None not in q else None for q in v]
+            v = [[(q[0] - e) / k + x0, (q[1] - e) / k + y0] if isinstance(q, list) and len(q) == 2 and None not in q else None for q in v]
             J[r["picture"], r["person"]] = {"hair_top": v[0], "chin": v[1], "right": dict(zip(JOINTS, v[2:6])), "left": dict(zip(JOINTS, v[6:10])), **dict(zip(("cloth", "neck_l", "neck_r"), v[10:])), "neckline": line}
     return J
 
@@ -589,7 +701,8 @@ def make(d, s):
         return 0
     (d / "cuts").mkdir(exist_ok=True)
     known, groups, hidden, twins, only = len(book), defaultdict(list), [], 0, s.get("only")
-    page_of = lambda b: "follow" if b["kind"] == "follow" else f"{only}s" if only else "necks" if b["kind"] == "neck" else b["person"]       # necks have a stronger reader, so pages of their own; one kind alone: several people share a page
+    shared = {}                                                # people of whom there are only a few pictures share a page: every new checker costs tokens before it has looked at anything
+    page_of = lambda b: "follow" if b["kind"] == "follow" else f"{only}s" if only else "necks" if b["kind"] == "neck" else shared.get(b["person"], b["person"])       # necks have a stronger reader, so pages of their own; one kind alone: several people share a page
     for r in R:
         a, found = J.get((r["picture"], r["person"])), set()
         big = _picture(d, r)
@@ -615,6 +728,10 @@ def make(d, s):
         hidden += [f"{r['person']} {r['picture']} {w}" for w in SIDES if ("arm", w) not in found and not r["why"]]
     # the most doubtful first, then what stands longest; what does not fit into the budget waits
     stands = {(r["person"], r["picture"]): 1e6 if r["why"] in ("comes in", "goes out") else r["stands"] for r in R}      # where an arm comes in or goes out nobody else looks, and it is one small picture
+    few, full = Counter(b["person"] for g in groups for b in groups[g] if b["kind"] in ("arm", "hand")), 0
+    for w, n in few.items():
+        if n < FEW and len(few) > 2:
+            shared[w], full = f"several{1 + (full + n) // TOGETHER}", full + n
     first = sorted((g for g in groups if groups[g]), key=lambda g: (-len(measured(J.get((g[1], g[0])), g[2])), -stands.get((g[0], g[1]), 1)))
     fresh, seen = [], 0.
     for g in first:
@@ -626,6 +743,7 @@ def make(d, s):
         seen += more
     taken = {id(b) for b in fresh}
     later = [b for b in book[known:] if id(b) not in taken]
+    (d / "waits.json").write_text(json.dumps(sorted({(b["picture"], b["person"]) for b in later})), encoding="utf-8")
     for b in later:
         (d / "cuts" / b["file"]).unlink(missing_ok=True)
     book = [b for b in book if b["round"] != number or id(b) in taken]
@@ -840,6 +958,7 @@ def judge(d):
         state = "FAULT" if len(strong) > 1 or strong and weak or any(weight > 2 for weight, *_ in L) else "look" if strong or weak >= 1.5 else "one weak sign"
         out.append(dict(state=state, picture=n, person=w, side=s, checkers=len({g for _, g, _, _ in L} - {"measured"}),
                         signs=" | ".join(dict.fromkeys(f"{kind}: {text}" for _, _, kind, text in sorted(L, key=lambda x: -x[0]))), also=" ".join(x for x in seen.get((n, w, s), []) if x != n)))
+    (d / "missing.json").write_text(json.dumps(sorted({m.split(": ", 1)[1] for m in missing})), encoding="utf-8")
     out.sort(key=lambda r: (LOOKS[r["state"]], r["person"], r["picture"], r["side"]))
     with open(d / "faults.csv", "w", encoding="utf-8", newline="") as h:
         c = csv.DictWriter(h, ["state", "picture", "person", "side", "checkers", "signs", "also"])
@@ -865,6 +984,27 @@ def judge(d):
     if n:
         print(f"Now look at {d / 'faults-1.jpg'}" + (f" to faults-{n}.jpg" if n > 1 else "") + " yourself, large. About one name in ten is a good drawing. If you want to call a named drawing good, enlarge it first and write down why")
     return 1 if bad or missing else 0
+
+
+def told(d, pieces, back):
+    """The findings of the judge as results of the studio line, for people in shots (material.Piece): FAULT is a fault, look a look. Who waits for a place in the budget, or got no answer, stays open."""
+    with open(d / "faults.csv", encoding="utf-8", newline="") as h:
+        F = [r for r in csv.DictReader(h)] if (d / "faults.csv").exists() else []
+    waits = {(a.rpartition("_")[0], w) for a, w in read(d / "waits.json", [])}
+    lost, book = read(d / "missing.json", []), read(d / "asked.json", [])
+    waits |= {(n.rpartition("_")[0], b["person"]) for b in book for n in (b["picture"], *b["also"]) if f"{b['key']}-{b['kind']}" in lost}
+    asked = {(n.rpartition("_")[0], b["person"]) for b in book for n in (b["picture"], *b["also"])}
+    seen, out = {(r["picture"].rpartition("_")[0], r["person"]) for r in rows(d)}, {}
+    for p in pieces:
+        k = p.shots[0], p.about["who"]
+        mine = [r for r in F if r["person"] == k[1] and r["state"] in ("FAULT", "look") and any(n.rpartition("_")[0] == k[0] for n in (r["picture"], *r["also"].split()))]
+        mine.sort(key=lambda r: LOOKS[r["state"]])
+        say = "; ".join(f"{'neck' if r['side'] == 'neck' else r['side'] + ' arm and hand'} on picture {next(n for n in (r['picture'], *r['also'].split()) if n.rpartition('_')[0] == k[0]).rpartition('_')[2]}: {r['signs']}" for r in mine[:6])
+        pic = next((str(f) for r in mine for b in book if (b["person"], b["side"], b["picture"]) == (r["person"], r["side"], r["picture"]) if (f := d / "cuts" / b["file"]).exists()), "")
+        out[p.key] = {"weight": 2 if mine and mine[0]["state"] == "FAULT" else 1 if mine else 0, "say": f"{k[1]}: {say}" if mine else "", "numbers": {"faults": sum(r["state"] == "FAULT" for r in mine), "looks": sum(r["state"] == "look" for r in mine)},
+                      "picture": pic, "back": back, "print": p.print, "shots": p.shots, "by": f"checkers ({len({g for b in book if b['person'] == k[1] for g in b['pages']})} pages)" if k in asked else "nobody: neither arm, hand nor neck is to be seen",
+                      "open": k in waits or k in seen and k not in asked}
+    return out
 
 
 def sheets(d, book, L, wide=460, across=4, down=3):

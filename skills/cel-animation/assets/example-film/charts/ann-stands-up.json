@@ -15,7 +15,7 @@
   {"at": 8, "is": "breakdown", "share": 0.61, "name": "feet are back, the trunk begins to tip, hands still lie"},
   {"at": 10, "is": "between", "share": 0.81},
   {"at": 12, "is": "between", "share": 0.95},
-  {"at": 14, "is": "windup", "name": "head forward and down, hips still sit", "pose": {"pose": "sit", "on": 0.45, "right hand": {"to": [-0.38, -0.1, 0.455], "shape": "relaxed", "palm": "down"}, "left hand": {"to": "left knee", "off": [0, 0.1, 0.02]}, "spine": {"bend": 36}, "head": {"nod": 10, "turn": 10}, "left foot": {"to": [0.12, -0.26]}, "right foot": {"to": [-0.12, -0.2]}}},
+  {"at": 14, "is": "windup", "name": "head forward and down, hips still sit", "pose": {"pose": "sit", "on": 0.45, "right hand": {"to": [-0.38, -0.1, 0.455], "shape": "relaxed", "palm": "down"}, "left hand": {"to": "left thigh", "off": [0, 0.05, 0], "shape": "relaxed"}, "spine": {"bend": 36}, "head": {"nod": 10, "turn": 10}, "left foot": {"to": [0.12, -0.26]}, "right foot": {"to": [-0.12, -0.2]}}},
   {"at": 16, "is": "between", "share": 0.02},
   {"at": 18, "is": "between", "share": 0.08},
   {"at": 20, "is": "between", "share": 0.17},

@@ -13,7 +13,7 @@
   filmcheck.py slides  SOURCE [SHOTS.csv] OUT.csv OUT.jpg [top=12]
   filmcheck.py stiff   SOURCE [SHOTS.csv] OUT.csv OUT.jpg [top=12 from=N to=N]
   filmcheck.py life    SOURCE [SHOTS.csv] OUT.jpg [w=480 cols=4 rows=5]
-  filmcheck.py flicker SOURCE [SHOTS.csv] [top=8]
+  filmcheck.py flicker SOURCE [SHOTS.csv] [top=8 out=OUT.csv]
   filmcheck.py holds   SOURCE [SHOTS.csv] [min=2.0]
   filmcheck.py accents SOUND [LINES.csv] [OUT.csv] [fps=24 from=N to=N]
   filmcheck.py movie   FILE [frames=N fps=24 size=1920x1080 loud=-14 peak=-1 captions=yes sound=no]
@@ -1534,7 +1534,7 @@ class Shimmer:
 
 
 def flicker(args):
-    pos, opt = options(args, ("shots", "top", "fps"))
+    pos, opt = options(args, ("shots", "top", "fps", "out"))
     if len(pos) == 2:
         opt["shots"] = pos.pop()
     if len(pos) != 1:
@@ -1560,7 +1560,7 @@ def flicker(args):
     for n, a, b in B[:4]:
         rows.append(f"UNSAFE for some viewers: {n} big light changes, up or down, within one second (more than 6), frames {N[a]}-{N[b]} ({clock(src, N[a])})")
     # 2. the whole picture gets lighter and darker in turn
-    shaky = set()
+    shaky, pumps = set(), []
     for a, b, name in L:
         i, j = idx.get(a), idx.get(b)
         if i is None or j is None or j - i < 6:
@@ -1570,6 +1570,7 @@ def flicker(args):
         if Z := [z for z in busiest(turns(m, 2.5), span) if z[0] >= 4]:
             x, y = min(z[1] for z in Z), max(z[2] for z in Z)
             shaky.add(a)
+            pumps.append((N[i + x], N[i + y], Z[0][0]))
             rows.append(f"strobing: the light of the whole picture turns up or down {Z[0][0]} times in a second, frames {N[i + x]}-{N[i + y]} ({clock(src, N[i + x])}), shot {name}")
     # 3. small places that tremble
     spots, whole, blinded = [], [], 0
@@ -1607,6 +1608,12 @@ def flicker(args):
     more += [f"Busiest second: {max(E)} big light changes; up to 6 (three flashes) counts as safe."] if not B else []
     more += [f"{blinded} seconds were left out of the search for trembling lines, because the whole picture moves there."] if blinded else []
     left = len(spots) - sum(x.startswith("trembling") for x in rows)
+    if "out" in opt:
+        with open(out_file(opt["out"], ".csv"), "w", newline="") as fh:
+            c = csv.writer(fh)
+            c.writerow("kind,first,last,strength,x,y,width,height".split(","))
+            c.writerows([["unsafe", N[a], N[b], n_, "", "", "", ""] for n_, a, b in B] + [["strobing", *q, "", "", "", ""] for q in pumps] + [["all trembles", a, b - 1, round(v, 3), "", "", "", ""] for v, a, b, _ in whole]
+                        + [["trembles", a, b - 1, round(v, 1), *box] for v, a, b, _, box, _ in spots])
     return tell(rows, f"{len(rows)} place{'s' * (len(rows) > 1)} where something flickers or trembles." if rows else "no dangerous light changes, no strobing, no trembling lines found.", rows + ([f"and {left} weaker ones"] if left > 0 else []),
                 "whether a part is meant to be still. Rain, smoke, water, a talking mouth and hand-made line boil also tremble. It is no certified test for photosensitive viewers: red flashes and fine stripes are not measured.", src, more)
 
@@ -2084,6 +2091,20 @@ def everything(args):
         r = subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "night" / "night.py"), "moves", str(home), str(src.path)], capture_output=True, text=True)
         return int(r.returncode == 1), (r.stdout + (r.stderr[-400:] if r.returncode == 2 else "")).strip()
 
+    def other(name, *a):
+        """A measuring program that stands beside this one."""
+        r = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve().parent / name), *map(str, a)], capture_output=True, text=True)
+        if r.returncode not in (0, 1):
+            raise RuntimeError(f"{name}: {(r.stdout + r.stderr).strip()[-600:]}")
+        return r.returncode, r.stdout.strip()
+
+    def numbers():
+        code, text = other("filmstats.py", src.path, "--name", "numbers", "--out", out, "--sheet")
+        far = [x for x in text.splitlines() if "OUTSIDE" in x]
+        return int(bool(far)), (f"{len(far)} numbers lie outside what professional films do:\n" + "\n".join(far) if far else "every number lies inside what professional films do") + \
+            f"\nAll numbers: numbers.shots.csv, numbers.cuts.csv, numbers.moves.csv; the pictures: `numbers.cuts.jpg`, `numbers.shots.jpg`. Which shots have to change: line.py round, with {{\"movie\": \"{src.path.name}\"}} in about.json" + \
+            ("" if sec >= 60 else "\nA film of less than a minute: the shares of its few shots say little")
+
     code, text = part("shots", src.path, out / "shots.csv")
     said.append(("Cuts", text))
     found += code
@@ -2105,6 +2126,9 @@ def everything(args):
     if len(L) > 1:
         asked.insert(0, ("The two sides of every cut", side.submit(part, "joins", src.path, cut, out / "cuts.jpg", "w=760", "cols=1", "rows=3")))
     if src.kind == "movie":
+        asked += [("Flashes that harm people with photosensitive epilepsy", side.submit(other, "flashtest.py", src.path)),
+                  ("Light that pumps, paper that jumps: `strobe.jpg`", side.submit(other, "strobe.py", src.path, f"sheet={out / 'strobe.jpg'}")),
+                  ("Cuts, life, camera and movement beside professional films", side.submit(numbers))]
         asked.insert(0, ("The file", side.submit(part, "movie", src.path)))
     try:
         for q in quiet:

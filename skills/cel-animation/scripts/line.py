@@ -4,20 +4,22 @@
   line.py FILM                         where everything stands: one row for each shot, one letter for each station, and what is open
   line.py round FILM [SHOT ...] [WORDS]    one whole round: the programs measure what is new or changed, small checkers answer one narrow question each, what one of them doubts is asked again, then the orders
   line.py orders FILM                  one page of work for one helper each, for the first station at which a piece is stopped. Give each to a helper of its own with nothing but "Read PAGE and do exactly what it says."
-  line.py gate FILM SHOT ... [station=NAME] [only=GATE]    the programs alone, for these shots: for the drawer, before handing in. Costs nothing
+  line.py gate FILM SHOT ... [station=NAME] [until=NAME] [only=GATE]    the programs alone, for these shots: for the drawer, before handing in. Costs nothing
   line.py done FILM                    may it be handed over? Refuses while a gate is open or a fault stands, and writes what was checked and by whom: FILM/out/line/report.md
   line.py missed FILM SHOT "WORDS"     the client found something that no gate had named: what did each gate say about this shot? Keeps the words, so that a gate can be made of them (references/line.md)
   line.py list                         every station and every gate, what it finds and who looks
 
-WORDS   those of cards.py (tokens=300000, light, normal, full, model=, effort=, at_once=), only=GATE,GATE   station=NAME   free: only the programs, no checkers
+WORDS   those of cards.py (tokens=300000, light, normal, full, model=, effort=, at_once=), only=GATE,GATE   station=NAME   until=NAME: up to this station   free: only the programs, no checkers
 Letters  + passed   x fault   ? somebody has to look   o open: new or changed since it was looked at   . not made yet   - left out, with a reason
 A gate that is wrong about one piece: FILM/line.json {"waive": {"GATE KEY": "why, in at least four words"}, "off": {"GATE": "why"}}. Every one of them is printed in the report.
-The stations and gates are assets/stations/*.json; a program gate is gates/NAME.py: look(material, pieces) -> {key: {"weight": 0 to 3, "say": "one sentence", "numbers": {}, "picture": file}}.
+A film with a machine of its own says there also how a repair goes: "how": {"drawing": ["first ...", "then ..."], "all": [...]}. These steps stand in the orders instead of ours; {film} {shots} {unit} {skill} are filled in.
+The stations and gates are assets/stations/*.json; a program gate is gates/NAME.py: look(material, pieces), or "run": "gates/FILE.py:FUNCTION" -> {key: {"weight": 0 to 3, "say": "one sentence", "numbers": {}, "picture": file}}.
+Words of a gate in the table: "looks at": ["charts/{key}.json"] files that open it again when they change; "quick": it takes no time, so it is measured whenever somebody asks; "empty": it also looks
+at a film without a shot; "beside": its work need not wait for the drawings. A result may say "units": ["2-kitchen"], the pieces of work it is about, one order for each.
 Ends with 0 = everything passed, 1 = something is open, 2 = CANNOT RUN."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()
 import csv
-import importlib
 import json
 import os
 import subprocess
@@ -29,16 +31,16 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-for p in (HERE, HERE / "gates"):
-    if str(p) not in sys.path:
-        sys.path.insert(0, str(p))
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
 import cards
 import mode
 import swarm
-from material import Material, Wrong, read, write
+from material import Material, Piece, Wrong, read, sha, write
 
 TABLES, MODES = HERE.parent / "assets" / "stations", ("sketch", "normal", "high-res")
-UNIT = {"film": "the whole film", "scene": "scene", "shot": "shot", "take": "take", "place": "place"}
+EARS = "waits for ears"                                        # how a gate begins its "open" when only somebody who can hear, or a program that writes down speech, can close it
+UNIT = {"film": "the whole film", "person": "person", "scene": "scene", "shot": "shot", "take": "take", "place": "place"}
 
 
 # -------------------------------------------------------------------- the table
@@ -48,8 +50,10 @@ def table():
     if not T or None in T:
         raise Wrong(f"a table in {TABLES} is missing or cannot be read")
     S, G = [s for t in T for s in t.get("stations", ())], {g["id"]: {"kind": "program", **g} for t in T for g in t.get("gates", ())}
+    if twice := [n for n, k in Counter([g["id"] for t in T for g in t.get("gates", ())] + list(cards.forms())).items() if k > 1]:
+        raise Wrong(f"two gates have the same name: {', '.join(twice)}")
     for n, q in cards.forms().items():
-        G[n] = {"id": n, "kind": "narrow", "station": q["station"], "per": q["per"], "class": q.get("class", ""), "finds": q["finds"], "back": q.get("back", q["station"]), "from": q.get("from", "normal"), "needs": q.get("needs", [])}
+        G[n] = {"id": n, "kind": "narrow", "station": q["station"], "per": q["per"], "class": q.get("class", ""), "finds": q["finds"], "back": q.get("back", q["station"]), "from": q.get("from", "normal"), "needs": q.get("needs", []), "ear": q.get("ear", False)}
     order = [s["id"] for s in S]
     for g in G.values():
         for k in "station", "back":
@@ -59,12 +63,14 @@ def table():
 
 
 def words(W):
-    out, rest = {"only": [], "station": None, "free": False}, []
+    out, rest = {"only": [], "station": None, "until": None, "free": False}, []
     for w in W:
         if w.startswith("only="):
             out["only"] += w[5:].split(",")
         elif w.startswith("station="):
             out["station"] = w[8:]
+        elif w.startswith("until="):
+            out["until"] = w[6:]
         elif w == "free":
             out["free"] = True
         else:
@@ -87,27 +93,97 @@ def wanted(M, G, w):
     level, off = MODES.index(mode.of(M.home)[0]) if M.made else 1, own(M)[1]
     if unknown := (set(w["only"]) | set(off)) - set(G):
         raise Wrong(f"there is no gate {', '.join(sorted(unknown))}. line.py list")
-    return {n: g for n, g in G.items() if MODES.index(g.get("from", "sketch")) <= level and n not in off and (not w["only"] or n in w["only"]) and (not w["station"] or g["station"] == w["station"])
-            and (M.made or not g.get("own films only"))}
+    order = [s["id"] for s in table()[0]]
+    for k in "station", "until":
+        if w[k] and w[k] not in order:
+            raise Wrong(f"there is no station {w[k]}. There are: {', '.join(order)}")
+    near = lambda g: not w["until"] or w["until"] in (g["station"], g["back"]) or not g.get("beside") and order.index(g["station"]) < order.index(w["until"])
+    return {n: g for n, g in G.items() if near(g) and MODES.index(g.get("from", "sketch")) <= level and n not in off and (not w["only"] or n in w["only"]) and (not w["station"] or g["station"] == w["station"])
+            and not g.get("foreign films only" if M.made else "own films only")}
+
+
+def pieces(M, g, shots=()):
+    """The pieces of a gate, each with the fingerprint of everything this gate looks at."""
+    P = M.pieces(g["per"], shots)
+    if not P and g["per"] == "film" and g.get("empty"):
+        P = [Piece("film", [], "no shot yet")]
+    for p in P if g.get("looks at") else ():
+        files = {f for k in g["looks at"] for f in M.home.glob(k.replace("{key}", p.key).replace("{who}", p.about.get("who", "-")))}
+        p.print = sha(p.print, [[f.name, M._content(f)] for f in sorted(files)])
+    return P
 
 
 def there(M, g, p):
     """Is everything there that this gate has to look at?"""
     for k in g.get("needs", ()):
-        if k == "takes" and not all(M.take_file(t).exists() for s in p.shots for _, t in M.shot(s)["all_takes"]) or k == "table" and M.made and not (M.home / "film.json").exists() \
-                or k == "print" and not printed(M):
+        if k == "takes" and not all(M.take_file(t).exists() for s in p.shots for _, t in M.shot(s)["every"]) or k == "table" and M.made and not (M.home / "film.json").exists() \
+                or k == "print" and not (printed(M) and all(shown(M, s) for s in p.shots)):
             return False
     return True
 
 
 def printed(M):
-    """The finished film, if there is one."""
-    F = [M.movie] if not M.made else sorted((f for f in (M.home / "out").glob("*.mp4") if not f.name.startswith(("preview", "sketch"))), key=lambda f: f.stat().st_mtime)
-    return F[-1] if F and F[-1].exists() else None
+    """The finished film, if there is one: the newest file that has as many pictures as the table. A clip of two shots is not the film."""
+    if "_print" not in M.__dict__:
+        import filmcheck
+        F = [M.movie] if not M.made else sorted((f for f in (M.home / "out").glob("*.mp4") if not f.name.startswith(("preview", "sketch"))), key=lambda f: -f.stat().st_mtime)
+        n = sum(s["n"] for s in M.shots()) if M.made and F else 0
+        M._print = next((f for f in F if f.exists() and (not n or abs(filmcheck.Source(f).count - n) <= 1)), None)
+    return M._print
+
+
+def shown(M, s):
+    """Does the printed film show this shot as it is now? If the strip has the stamp of today, yes. Otherwise (another version of the skill, a film from somewhere else) six pictures are drawn and laid beside the print."""
+    if not M.made:
+        return True
+    f, known = printed(M), M.__dict__.setdefault("_shown", read(M.out / "shown.json") or {})
+    k = sha(M._shot_print(M.shot(s)), file_mark(M, f))
+    if known.get(s, [""])[0] != k:
+        T = sorted((M.home / "out" / "strips").glob(f"{s}_*.txt"), key=lambda t: t.stat().st_mtime)
+        same = bool(T) and T[-1].stat().st_mtime <= f.stat().st_mtime + 2 and T[-1].read_text() == M.machine.stamp(M.machine.shot(s), int(T[-1].stem.rpartition("_")[2]))
+        known[s] = [k, same or _alike(M, s, f)]
+        write(M.out / "shown.json", known)
+    return known[s][1]
+
+
+def _alike(M, s, f):
+    import cv2
+    import filmcheck
+    import numpy as np
+    q = M.shot(s)
+    F = sorted({round((q["n"] - 1) * i / 5) for i in range(6)})
+    now, then = M.pictures([(s, x) for x in F], 480), filmcheck.Source(f).grab([q["first"] + x for x in F], 480)
+    for x in F:
+        a, b = now[s, x], then.get(q["first"] + x)
+        if b is None or (np.abs(cv2.blur(a, (5, 5)).astype(np.int16) - cv2.blur(b, (5, 5))).max(2) > 24).mean() > .001:
+            return False
+    return True
+
+
+def mark(M, g, p):
+    """What a program's result holds for. A gate that measures the print: for this file too. A gate with "with": "film" looks at the other shots as well."""
+    more = []
+    if g["kind"] == "program" and "print" in g.get("needs", ()) and (f := printed(M)):
+        more.append(file_mark(M, f))
+    if g["kind"] == "program" and g.get("with") == "film":
+        more.append(M.__dict__.setdefault("_whole", [q.print for q in M.pieces("shot")]))
+    return sha(p.print, more) if more else p.print
+
+
+def file_mark(M, f):
+    """The fingerprint of a movie by its content, quickly: its length and sixty-four samples."""
+    known = M.__dict__.setdefault("_marks", {})
+    if f not in known:
+        n = f.stat().st_size
+        with open(f, "rb") as h:
+            known[f] = sha(n, [h.read(65536) for k in range(64) if h.seek(n * k // 64) is not None])
+    return known[f]
 
 
 # -------------------------------------------------------------------- looking
 def results(M, n):
+    if n in M.__dict__.get("fresh", {}):
+        return M.fresh[n]
     return read(M.out / "gates" / f"{n}.json") or {}
 
 
@@ -115,17 +191,30 @@ def one(home, name, shots):
     """One program gate, in a process of its own: what has changed since it looked is measured again."""
     M = Material(home)
     g = table()[1][name]
-    P, R = M.pieces(g["per"], shots), results(M, name)
-    todo = [p for p in P if R.get(p.key, {}).get("print") != p.print and there(M, g, p)]
-    if todo:
-        got = importlib.import_module(g.get("run", name).removesuffix(".py").split("/")[-1]).look(M, todo)
-        for p in todo:
-            q = got.get(p.key) or {}
-            R[p.key] = {"weight": int(q.get("weight", 0)), "say": q.get("say", ""), "numbers": q.get("numbers", {}), "picture": str(q.get("picture") or ""), "back": q.get("back", g["back"]), "print": p.print,
-                        "shots": p.shots, "by": "program"}
-    keep = {p.key for p in M.pieces(g["per"])}
+    todo, R = look(M, name, g, shots)
+    keep = {p.key for p in pieces(M, g)}
     write(M.out / "gates" / f"{name}.json", {k: r for k, r in R.items() if k in keep}, indent=0)
     return len(todo)
+
+
+def look(M, name, g, shots=()):
+    P, R = pieces(M, g, shots), results(M, name)
+    todo = [p for p in P if (R.get(p.key, {}).get("print") != mark(M, g, p) or R[p.key].get("open")) and there(M, g, p)]      # an open one waits for something that may have come
+    if todo:
+        file, _, what = g.get("run", name).partition(":")      # "gates/printed.py:stands" is the function stands of that file
+        got = getattr(cards.program(file.removesuffix(".py").split("/")[-1]), what or "look")(M, todo)
+        for p in todo:
+            q = got.get(p.key) or {}
+            R[p.key] = {"weight": int(q.get("weight", 0)), "say": q.get("say", ""), "numbers": q.get("numbers", {}), "picture": str(q.get("picture") or ""), "back": q.get("back", g["back"]), "print": mark(M, g, p),
+                        "shots": q.get("shots", p.shots), "by": "program", **{x: q[x] for x in ("units", "open") if x in q}}
+    return todo, R
+
+
+def refresh(M, G):
+    """The quick gates, measured now and kept in the memory: where a film stands is true without a round, and asking leaves no result in its folder."""
+    for n, g in G.items():
+        if g.get("quick"):
+            M.__dict__.setdefault("fresh", {})[n] = look(M, n, g)[1]
 
 
 def programs(M, G, shots, at_once=0):
@@ -145,12 +234,47 @@ def programs(M, G, shots, at_once=0):
     return broken
 
 
+def stops(M):
+    """Shots that are drawn or planned again anyway: nobody looks at them now. A voice that is missing stops no question about a drawing."""
+    S, G = table()
+    last = max([i for i, s in enumerate(S) if s.get("unit") == "take"], default=len(S))
+    early = {s["id"] for s in S[:last + 1]}
+    return {s for n, g in G.items() for r in results(M, n).values() if r["weight"] > 2 and r["say"] and (r.get("back") or g["back"]) in early for s in r.get("shots", ())}
+
+
+def checkers(M, G, shots, W):
+    """The swarm: arms, hands and necks of everybody whose drawings nobody has looked at yet. Its faults.csv becomes the results of the gate "swarm"."""
+    if "swarm" not in G or not M.made:
+        return
+    s, rest = swarm.settings(M.home, W)
+    if not swarm.ROUNDS[s["level"]]:
+        return print("   the checkers are off in this film: nobody looks at arms, hands and necks")
+    g, R, stopped = G["swarm"], results(M, "swarm"), stops(M)
+    P = [p for p in pieces(M, g, shots) if there(M, g, p) and not stopped & set(p.shots)]
+    todo = [p for p in P if R.get(p.key, {}).get("print") != p.print or R[p.key].get("open")]
+    if not todo:
+        return
+    d, names = M.home / "out" / "swarm", sorted({x for p in todo for x in p.shots})
+    if (d / "people.csv").exists():                            # a shot whose pictures are there and whose drawings have not changed need not be painted once more
+        names = sorted({x for p in todo for x in p.shots if R.get(p.key, {}).get("print") != p.print})
+    if names or not (d / "people.csv").exists():
+        swarm.film(d, M.home, names)
+    swarm.make(d, s)
+    if any(read(d / "answers" / f"{f.stem}.json") is None for f in (d / "tasks").glob("*.md")):
+        swarm.run(d, s)
+    if (d / "asked.json").exists() and read(d / "asked.json"):
+        swarm.judge(d)
+    R.update(swarm.told(d, todo, g["back"]))
+    keep = {p.key for p in pieces(M, g)}
+    write(M.out / "gates" / "swarm.json", {k: r for k, r in R.items() if k in keep}, indent=0)
+
+
 def questions(M, G, shots, W):
     """The narrow questions: make, run, judge, and once more for what only one checker named."""
     mine = [n for n, g in G.items() if g["kind"] == "narrow"]
     if not mine:
         return
-    stopped = {s for n, g in table()[1].items() for r in results(M, n).values() if r["weight"] > 2 and r["say"] for s in r.get("shots", ())}      # these are drawn again anyway: nobody looks at them now
+    stopped = stops(M)
     ready = [s["shot"] for s in M.shots() if s["shot"] not in stopped and (not shots or s["shot"] in shots)]
     if not ready:
         return print("   no question to the checkers yet: every shot is stopped at a program")
@@ -160,10 +284,13 @@ def questions(M, G, shots, W):
         if swarm.ROUNDS[s["level"]] and who.make(M, ready, at, int(s["tokens"])) == 0 and swarm.run(who.folder(M), s) < 2:
             who.take(M)
             M = Material(M.home)
+    before = None
     for turn in range(3):
         cards.make(M.home, [f"only={','.join(mine)}", *W, *ready], M)
-        if not any(read(cards.folder(M.home) / "answers" / f"{f.stem}.json") is None for f in (cards.folder(M.home) / "tasks").glob("*.md")):
+        ears = [x for x, _ in cards.ears(M.home)]
+        if not any(read(cards.folder(M.home) / "answers" / f"{f.stem}.json") is None for f in (cards.folder(M.home) / "tasks").glob("*.md")) and ears in ([], before):
             break
+        before = ears
         if cards.run(M.home, W) == 2:
             break
         cards.judge(M.home, quiet=True)
@@ -186,6 +313,8 @@ def questions(M, G, shots, W):
         for p in M.pieces(G[n]["per"], ready) if n in book else ():      # its program found nothing in this piece that one could ask about: that is an answer, not an open question
             if p.key not in asked and there(M, G[n], p):
                 R[p.key].update(print=p.print, shots=p.shots, back=G[n]["back"], by="nothing to ask")
+            elif G[n].get("ear") and p.key not in R and p.key in asked:
+                R[p.key].update(print=p.print, shots=p.shots, back=G[n]["back"], by="nobody", open=f"{EARS}: {cards.folder(M.home) / 'listen.html'}")
         write(M.out / "gates" / f"{n}.json", {**{k: v for k, v in results(M, n).items() if k in prints[n]}, **R}, indent=0)
 
 
@@ -196,23 +325,24 @@ def standing(M, S, G):
     rank, used = " -+.o?x", set()
     for n, g in G.items():
         R = results(M, n)
-        for p in M.pieces(g["per"]):
+        for p in pieces(M, g):
             r, name = R.get(p.key), f"{n} {p.key}"
             if name in waive:
                 used.add(name)
                 c = "-"
             elif not there(M, g, p):
                 c = "."
-                open_.append((n, p.key, "not made yet"))
-            elif r is None or r.get("print") != p.print or r.get("open"):
+                open_.append((n, p.key, "waits for the print, or the print is older than the drawings (night.py print)" if "print" in g.get("needs", ()) else "waits for what is not made yet"))
+            elif r is None or r.get("print") != mark(M, g, p) or r.get("open"):
                 c = "o"
-                open_.append((n, p.key, "new or changed" if not r or not r.get("open") else "one checker doubts it"))
+                open_.append((n, p.key, "new or changed" if not r or r.get("print") != p.print else r["open"] if isinstance(r["open"], str) else "nobody has looked everywhere yet" if n == "swarm" else "one checker doubts it"))
             else:
                 c = "+?xx"[r["weight"]]
-                if r["weight"]:
-                    faults.append((r["weight"], n, p.key, r))
+            if c not in "-." and r and r.get("print") == p.print and r["weight"]:      # what was found stands, also while somebody still looks at the rest
+                faults.append((r["weight"], n, p.key, r))
+                c = "o" if c == "o" and r["weight"] < 2 else "+?xx"[r["weight"]]
             for s in p.shots:
-                if g["per"] != "film" and rank.index(c) > rank.index(rows[s][g["station"]]):
+                if g["per"] not in ("film", "mix") and rank.index(c) > rank.index(rows[s][g["station"]]):
                     rows[s][g["station"]] = c
     if lost := set(waive) - used:
         print(f"   line.json lets through what does not exist: {', '.join(sorted(lost)[:6])}")
@@ -220,6 +350,7 @@ def standing(M, S, G):
 
 
 def show(M, S, G, most=14):
+    refresh(M, G)
     rows, faults, open_ = standing(M, S, G)
     print(f"{M.about.get('title', M.home.name)}: {len(rows)} shots, mode {mode.of(M.home)[0] if M.made else 'a foreign film'}")
     print("shot    " + "  ".join(s["id"][:7].ljust(7) for s in S))
@@ -247,16 +378,21 @@ def orders(M, S, G):
         f.unlink()
     st, first = {s["id"]: i for i, s in enumerate(S)}, {}
     for w, n, k, r in faults:
-        if w > 1:
-            for s in r["shots"] or [None]:
+        if w > 1 and not G[n].get("beside"):
+            for s in r["shots"]:
                 first[s] = min(first.get(s, 99), st[r.get("back") or G[n]["back"]])
     work = defaultdict(list)
     for w, n, k, r in faults:
         i = st[r.get("back") or G[n]["back"]]
-        mine = [s for s in r["shots"] if first.get(s) == i] if w > 1 else [s for s in r["shots"] if s in first and first[s] == i]
+        beside = G[n].get("beside")                            # waits only for the storyboard, and work beside the drawings goes on beside them
+        mine = [s for s in r["shots"] if (first.get(s) != 0 if beside and w > 1 else first.get(s) == i)]
+        unit = S[i].get("unit", "shot")
+        if "units" in r and w > 1 and (mine or not r["shots"]):
+            for u in r["units"]:
+                work[i, unit, u].append((w, n, k, r))
+            continue
         if not mine and G[n]["per"] != "film":
             continue
-        unit = S[i].get("unit", "shot")
         for u in dict.fromkeys(units(M, unit, s, r, k) for s in (mine if unit != "film" else mine[:1] or [None])):
             work[i, unit, u].append((w, n, k, r))
     helpers = mode.of(M.home)[1]["helpers"] if M.made else {}
@@ -276,35 +412,64 @@ def units(M, unit, s, r, key):
     if unit == "scene":
         return M.shot(s)["scene"]
     if unit == "take":
-        T = M.shot(s)["all_takes"]
-        named = [t for _, t in T if key == t] or [t for w, t in T if key.split("-")[1:2] == [w]]
+        T = M.shot(s)["every"]
+        named = [t for w, t in T if key == t] or [t for w, t in T if key.split("-")[1:2] == [w]]
         return (named or [t for _, t in T] or [f"shot {s}"])[0]
+    if unit == "person":
+        return key if key in M.shot(s)["people"] else (M.shot(s)["people"] or [s])[0]
     if unit == "place":
         return M.shot(s)["place"] or s
     return s if unit == "shot" else "film"
 
 
+def told(M, st, mine):
+    """What the film's own folder says: the client's words for the planner, the people, the place and the light for everybody who draws. In the order itself, because nobody looks for a page that is not named."""
+    b = M.home / "bible"
+    if not (b / "film.md").exists():
+        return [f"The film is called \"{M.about.get('title', M.home.name)}\". What the client wants is not written down: ask whoever gave you this page, or write it into {b / 'film.md'} (bible.py new)."] if st["id"] == "plan" else []
+    if st["id"] in ("plan", "scene", "sound"):
+        L = [x.strip() for x in (b / "film.md").read_text(encoding="utf-8").splitlines() if x.strip() and "(" != x.partition(":")[2].strip()[:1]]
+        cards_ = [f.read_text(encoding="utf-8").splitlines()[0].lstrip("# ") for f in sorted((b / "characters").glob("*/card.md"))]
+        return ["What the client wants, word for word where it says client:"] + [f"  {x.lstrip('# ')}" for x in L] + (["The people: " + "; ".join(cards_)] if cards_ else [])
+    who, where = list(dict.fromkeys(w for s in mine for w in s["people"])), next((s["place"] for s in mine if s["place"]), "") or ""
+    ask = lambda place: subprocess.run([sys.executable, "-B", str(HERE / "bible.py"), "shot", f"{', '.join(who)}; {place}; ; ", "--bible", str(b)], capture_output=True, text=True) if who else None
+    r = ask(where)
+    r = ask("") if r and r.returncode == 2 else r              # the place has no card of its own: then the people alone
+    return ["What the bible of the film says about them:"] + [f"  {x}" for x in r.stdout.splitlines() if x.strip()][:60] if r and r.returncode < 2 and r.stdout.strip() else []
+
+
 def order(M, S, G, st, unit, u, F, helpers):
     shots = [s for s in M.shots() if any(s["shot"] in r["shots"] for *_, r in F)] or M.shots()
-    mine = [s for s in shots if unit == "film" or unit == "scene" and s["scene"] == u or unit == "take" and u in [*(t for _, t in s["all_takes"]), f"shot {s['shot']}"] or unit == "place" and s["place"] == u or s["shot"] == u] or shots
+    mine = [s for s in shots if unit == "film" or unit == "scene" and s["scene"] == u or unit == "take" and u in [*(t for _, t in s["every"]), f"shot {s['shot']}"] or unit == "person" and u in s["people"] or unit == "place" and s["place"] == u or s["shot"] == u]
+    if not mine and not any(r.get("units") for *_, r in F):
+        mine = shots
     names, cel = " ".join(s["shot"] for s in mine), f"{M.home / 'cel'}" if (M.home / "cel").exists() else f"python3 {HERE}/PROGRAM.py"
     fill = lambda t: t.replace("{film}", str(M.home)).replace("{cel}", cel).replace("{unit}", str(u)).replace("{shots}", names).replace("{skill}", str(HERE.parent))
     T = [f"# {st['title']}: {UNIT.get(unit, unit)} {u}" if unit != "film" else f"# {st['title']}: the whole film", "", f"You are the {st['who']}. Film: {M.home}. {st['does']}", "", "## What has to be put right"]
     for n, (w, g, k, r) in enumerate(sorted(F, key=lambda q: -q[0]), 1):
         T.append(f"{n}. {'' if w > 1 else '(only a remark) '}{r['say'] or G[g]['finds']}  [{g} {k}]" + (f"\n   Look at it: {r['picture']}" if r.get("picture") else ""))
-    T += ["", "## What the film wants here"]
+    T += ["", "## What the film wants here"] + ([] if mine or (M.home / "bible" / "film.md").exists() else [f"Nothing is written about it yet. The film is called \"{M.about.get('title', M.home.name)}\". Its scenes so far: {', '.join(dict.fromkeys(s['scene'] for s in M.shots())) or 'none'}. "
+                                                               f"What the client wants stands in {M.home}: about.json, and the folder bible if there is one."])
     for s in mine[:12]:
         i = M.shots().index(s)
         before, after = M.shots()[i - 1] if i else None, M.shots()[i + 1] if i + 1 < len(M.shots()) else None
-        T.append(f"- Shot {s['shot']}, {s['n'] / M.fps:.1f} s, scene \"{s['scene']}\"" + (f" ({s['sentence']})" if s["sentence"] else "") + f". {s['what']}. {s['because']}" + (f". Seen: {', '.join(s['people'])}" if s["people"] else ""))
+        T.append(f"- Shot {s['shot']}, {s['n'] / M.fps:.1f} s, scene \"{s['scene']}\"" + (f" ({s['sentence']})" if s["sentence"] else "") + "".join(f". {x}" for x in dict.fromkeys((s["what"].rstrip("."), s["because"].rstrip("."), f"Seen: {', '.join(s['people'])}" if s["people"] else "")) if x))
         T += [f"  {q['who']} says on picture {q['at']}: \"{q['says']}\"" for q in s["says"]]
         T += [f"  Picture {a[0]}: {a[1]}" for a in s["alive"] if isinstance(a, (list, tuple)) and len(a) > 1]
         for who, q in s["begins"].items():
             if who in s["people"] and q:
                 T.append(f"  {who} {q}" + (f", and {s['ends'][who]} at the end" if s["ends"].get(who) not in (None, q) else ""))
-        T += [f"  Before it: shot {before['shot']}, {before['what'] or before['because']}" for _ in [0] if before] + [f"  After it: shot {after['shot']}, {after['what'] or after['because']}" for _ in [0] if after]
-    T += ["", "## How"] + [f"{n}. {fill(x)}" for n, x in enumerate(st["do"], 1)]
-    T += ["", "## The gate", f"You are finished when this says that these shots have passed: `{fill('{cel} line gate {film} {shots}')}`. It costs nothing, call it as often as you like. After you, others look who do not know what you intended.",
+        T += [f"  {word} it: shot {q['shot']}" + (f", {q['what'] or q['because']}" if q["what"] or q["because"] else "") for word, q in (("Before", before), ("After", after)) if q]
+    T += told(M, st, mine)
+    how = (read(M.home / "line.json", {}) or {}).get("how", {})
+    do = how.get(st["id"]) or how.get("all") or (st["do"] if M.made else [f"This film was not made with this skill, so no program knows where its drawings come from. Find the source of the shot and repair it there, never in the finished picture. "
+                                                                          f"Write down once how that goes, for the next one: {M.home / 'line.json'}, \"how\": {{\"{st['id']}\": [\"first ...\", \"then ...\"]}}", "Read {skill}/references/remake.md."])
+    T += ["", "## How"] + [f"{n}. {fill(x)}" for n, x in enumerate(do, 1)]
+    if not M.made:
+        T += ["", "## The gate", "You are finished when the fault is gone in a picture of the shot at full size and in its neighbours. The next round looks at it again as soon as the film is printed anew. Change nothing else in the film.",
+              f"You have {st.get('minutes', 45)} minutes. Then hand in the best you have.", "", "## Hand in", fill(st["hand in"])]
+        return "\n".join(T) + "\n"
+    T += ["", "## The gate", f"You are finished when this says that {'the storyboards' if st['id'] == 'plan' else 'these shots'} have passed: `{fill('{cel} line gate {film} station=plan' if st['id'] == 'plan' else '{cel} line gate {film} {shots} until=' + st['id'])}`. It costs nothing, call it as often as you like. After you, others look who do not know what you intended.",
           "Repair the cause, never the gate: no limits, no line.json, no words in \"meant\". Change nothing else in the film. If a fault is wrong or cannot be repaired from here, say so in your report and why.",
           f"You have {st.get('minutes', 45)} minutes. Then hand in the best you have.", "", "## Hand in", fill(st["hand in"])]
     if helpers:
@@ -320,10 +485,9 @@ def round_(home, W):
     G = wanted(M, G, w)
     for s in shots:
         M.shot(s)
-    if not M.shots():
-        print("There is no storyboard yet: the first order is for the planner.")
     broken = programs(M, G, shots)
     if not w["free"] and M.shots():
+        checkers(M, G, shots, rest)
         questions(M, G, shots, rest)
     rows, faults, open_ = show(M, S, G)
     made = orders(M, S, G)
@@ -347,13 +511,13 @@ def gate(home, W):
     mine = [q for q in faults if not shots or set(shots) & set(q[3]["shots"])]
     for x, n, k, r in mine:
         print(f"{'FAULT' if x > 1 else 'look '} {n} {k}: {r['say']}" + (f"   {r['picture']}" if r.get("picture") else ""))
-    keys = {(n, p.key) for n, g in G.items() for p in M.pieces(g["per"], shots)}
+    keys = {(n, p.key) for n, g in G.items() for p in pieces(M, g, shots)}
     left = [q for q in open_ if q[:2] in keys]
     for n, k, why in left[:12]:
         print(f"open  {n} {k}: {why}")
     bad = sum(q[0] > 1 for q in mine)
-    print(f"{'OK, passed' if not bad and not left and not broken else 'LOOK'}: {len(keys)} pieces at {len(G)} program gates, {bad} faults, {len(mine) - bad} to look at, {len(left)} open. The narrow questions come with line.py round")
-    return int(bool(bad or left or broken))
+    print(f"{'OK, passed' if not bad and not broken and all(q[2].startswith(EARS) for q in left) else 'LOOK'}: {len(keys)} pieces at {len(G)} program gates, {bad} faults, {len(mine) - bad} to look at, {len(left)} open. The narrow questions come with line.py round")
+    return int(bool(bad or broken or not all(q[2].startswith(EARS) for q in left)))      # what waits for somebody with ears does not hold up the one who hands in
 
 
 def done(home):
@@ -372,6 +536,8 @@ def done(home):
     if (M.home / "missed.csv").exists():
         with open(M.home / "missed.csv", encoding="utf-8", newline="") as h:
             T += ["", "## What the client had to find"] + [f"- {r['shot']}: \"{r['said']}\". " + (f"Now found by: {r['which gate finds it now']}" if r["which gate finds it now"].strip() else "NO GATE FINDS IT YET") for r in csv.DictReader(h)]
+    if (M.out / "anyway.txt").exists():
+        T += ["", "## Printed anyway", *(f"- {x}" for x in (M.out / "anyway.txt").read_text(encoding="utf-8").splitlines())]
     if (M.out / "rounds.csv").exists():
         T += ["", "## The rounds", "", *(f"    {x}" for x in (M.out / "rounds.csv").read_text(encoding="utf-8").splitlines())]
     (M.out / "report.md").write_text("\n".join(T) + "\n", encoding="utf-8")
@@ -444,6 +610,8 @@ def main(W):
     if len(W) == 1:
         M = Material(W[0])
         _, faults, open_ = show(M, S, wanted(M, G, words([])[0]))
+        i = min([S.index(s) for w, n, _, r in faults if w > 1 for s in S if s["id"] == (r.get("back") or G[n]["back"])], default=None)
+        print("next: " + (f"{S[i]['title']}. line.py round {W[0]} writes the pages of work" if i is not None else f"line.py round {W[0]}: somebody has to look" if open_ else f"line.py done {W[0]}"))
         return int(bool(faults or open_))
     print(__doc__)
     return 2

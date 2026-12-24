@@ -25,7 +25,7 @@ import swarm
 from material import Material, Wrong, read, write
 
 WIDE, MANY, MOST = 720, 14, 6                                  # width of a picture on a page, pictures on a page, people in a picture: more than six are a crowd
-SURE = .55                                                     # how much alike a person must be to count as found again (1 = the same). Lower than this it was somebody else in the trials
+SURE = .75                                                     # how much alike a person must be to count as found again (1 = the same). In the example film the right places had .82 and more, somebody who was just getting up .71 at a wrong one
 ABOUT = ["# Where are the people?", "",
          "Each picture is one moment of a drawn film, in a frame with rulers: x from the ruler above, y from the ruler at the left. Write down every person, also those from behind and those who are cut by the edge.",
          f"At most {MOST}, the largest first; the others are a crowd. Animals and things are no people. If there is nobody, write [].", "", "## How to work",
@@ -89,17 +89,18 @@ def make(m, shots=(), at=(.5,), tokens=300000):
     return 0
 
 
-def person(q, k):
+def person(q, k, e=swarm.EDGE):
     """One line of the checker -> what joints.json keeps. None if it cannot be a person."""
     try:
         w, x0, y0, x1, y1, chin, seen, whole = (list(q) + [None] * 8)[:8]
-        x0, y0, x1, y1 = (float(v) * k for v in (x0, y0, x1, y1))
+        x0, y0, x1, y1 = ((float(v) - e) * k for v in (x0, y0, x1, y1))
     except (TypeError, ValueError):
         return None
+    x0, y0 = max(x0, 0.), max(y0, 0.)
     if x1 - x0 < 8 or y1 - y0 < 8:
         return None
     r = lambda v: round(v, 1)
-    chin = float(chin) * k if isinstance(chin, (int, float)) and y0 < chin * k < y1 else None
+    chin = (chin - e) * k if isinstance(chin, (int, float)) and y0 < (chin - e) * k < y1 else None
     x = (x0 + x1) / 2
     return {"box": [r(v) for v in (x0, y0, x1, y1)], "hair_top": [r(x), r(y0)], "chin": [r(x), r(chin)] if chin else None, "right": None, "left": None, "wears": str(w)[:80], "seen": seen if seen in ("front", "side", "back") else "front",
             "whole": whole == "feet"}

@@ -66,6 +66,7 @@ A blow that matters lies 6 to 8 dB over the voices in its loudest half second, w
 
 | Check | Passing |
 |---|---|
+| Every recording, word, shot, piece of music, and the finished file | `line.py gate FILM station=sound`: too soft, cut off, whispered, echo, too fast, the wrong person, a word that is missing. For the words it needs a program that writes down speech (whisper), found by itself or named in `about.json`, `"listener"` |
 | Length | exact to the sample. At 24 frames a second and 48 kHz one frame is 2,000 samples |
 | Every line of dialogue against the original by correlation | shifted by exactly what the table says, level within 0.3 dB |
 | Attack at each hit | within one frame. First try the test on wrong positions: our first version accepted 42 per cent of them |

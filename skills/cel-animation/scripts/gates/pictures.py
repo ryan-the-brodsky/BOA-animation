@@ -97,6 +97,10 @@ class Stage:
         self.add("away2", R["104"], [up, away])
         self.add("watch", R["101"], [{**sit, "from": 9999}, {**ben, "take": "ben-reads-watch", "from": 8}])
         self.add("lonely", R["104"], [{**sit, "from": 9999, "mirror": True}, R["104"]["people"][1], R["104"]["people"][2]])
+        self.reload()
+
+    def reload(self):
+        """After add: the film with the new shots."""
         (self.home / "film.json").write_text(json.dumps(self.table))
         self.m = Material(self.home)
 

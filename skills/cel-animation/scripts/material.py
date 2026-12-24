@@ -3,8 +3,9 @@
 
     m = Material(FILM)               a film of this skill, or any other film: a folder whose about.json says {"movie": "film.mp4"}. Its shots.csv (shot, first, stop, and if you know it scene, who, says,
                                      what) is written by itself from the cuts, without the last four columns
-    m.pieces("shot")                 film, scene, shot, cut (two shots), person (one in one shot) or take -> [Piece]: key, shots, print, seconds, about
-    m.shot("102")                    what the storyboard and the table say about it: scene, first (in the whole film), n, reason, because, sentence, says, people, posture
+    m.pieces("shot")                 film, scene, shot, cut (two shots), person (one in one shot), take, cast (one person in the whole film) or place -> [Piece]: key, shots, print, seconds, about
+                                     for the ear: line (one spoken line), heard (the sound of a shot), sound (the sound of a scene), mix (of the film). Their prints change with the sound files too
+    m.shot("102")                    what the storyboard and the table say about it: scene, first (in the whole film), n, reason, because, sentence, says, people, posture; "every": [(who, take)], all of them, also those that follow one another in one shot
     m.pictures([("102", 12), ...])   -> {("102", 12): picture as BGR}, wide= pixels
     m.people("102", 12)              -> {"ann": {"box": [x0, y0, x1, y1], "joints": {...}, "wears": "..."}} in pixels of a picture 1920 wide; of a foreign film what who.py has read into its joints.json
     card(FILE, [picture, ...])       pictures side by side in one file for a checker
@@ -16,6 +17,7 @@ import csv
 import gzip
 import hashlib
 import json
+import os
 import subprocess
 import sys
 from dataclasses import dataclass, field
@@ -49,7 +51,7 @@ def read(f, other=None):
 def write(f, what, **how):
     f = Path(f)
     f.parent.mkdir(parents=True, exist_ok=True)
-    new = f.with_name(f.name + ".new")
+    new = f.with_name(f"{f.name}.{os.getpid()}.new")           # several gates write at once
     new.write_text(json.dumps(what, ensure_ascii=False, **how), encoding="utf-8")
     new.replace(f)
 
@@ -59,6 +61,16 @@ def sha(*what):
     for w in what:
         h.update(w if isinstance(w, bytes) else json.dumps(w, sort_keys=True, ensure_ascii=False, default=str).encode())
     return h.hexdigest()[:16]
+
+
+def readable(b):
+    """Has this storyboard shots that one can count? If not, the gate "scenes" names it, and the rest of the film goes on."""
+    good = lambda s: isinstance(s, dict) and all(isinstance(s.get(k), (int, float)) for k in ("first", "stop")) and isinstance(b["setups"].get(s.get("setup"), {}), dict)
+    return isinstance(b, dict) and isinstance(b.get("setups"), dict) and isinstance(b.get("shots"), list) and all(map(good, b["shots"])) and all({"who", "first", "stop", "text"} <= set(q) for q in b.get("lines", ()))
+
+
+def every(people):
+    return list(dict.fromkeys((p["who"], p["take"]) for p in people if p.get("take")))
 
 
 class Material:
@@ -100,27 +112,29 @@ class Material:
         raise Wrong(f"there is no shot {name}. There are: {', '.join(s['shot'] for s in self.shots())}")
 
     def _own(self):
+        import board
         rows = {str(r.get("shot", i + 1)): r for i, r in enumerate((read(self.home / "film.json") or {}).get("shots", ()))}
         out, at, seen = [], 0, set()
         for number, (f, b) in enumerate(self.boards(), 1):
+            if not readable(b):                                # the gate "scenes" says so
+                continue
             posture = {w: q.get("posture") for w, q in b.get("states", {}).get("start", {}).items() if isinstance(q, dict)}
             changes = [c for c in b.get("states", {}).get("changes", ()) if c.get("what") == "posture"]
             for i, s in enumerate(b.get("shots", ()), 1):
                 name, u = f"{number}{i:02d}", b.get("setups", {}).get(s.get("setup"), {})
                 row, first, n = rows.get(name, {}), s["first"], s["stop"] - s["first"]
-                people = row.get("people") or u.get("people") or []
+                people = row.get("people") or board.rows_of(u, s, "people", "who")
                 now = lambda f_: {**posture, **{c["who"]: c["to"] for c in changes if c["at"] <= f_}}
-                out.append(dict(shot=name, scene=f.stem, first=at, n=n, setup=s.get("setup"), place=row.get("place") or u.get("place"), reason=s.get("reason", ""), because=s.get("because", ""),
+                out.append({"begins at": first, **dict(shot=name, scene=f.stem, first=at, n=n, setup=s.get("setup"), place=row.get("place") or u.get("place"), reason=s.get("reason", ""), because=s.get("because", ""),
                                 what=u.get("what", ""), sentence=b.get("sentence", ""), kind=b.get("kind", ""), angle=u.get("angle"), alive=[[a[0] - first, *a[1:]] if isinstance(a, (list, tuple)) and a else a for a in s.get("alive", ())], row=row, people=list(dict.fromkeys(p["who"] for p in people if "who" in p)),
-                                takes={p["who"]: p["take"] for p in people if p.get("take")}, all_takes=[(p["who"], p["take"]) for p in people if p.get("take") and "who" in p], says=[{"who": q["who"], "says": q["text"], "at": q["first"] - first, "for": q["stop"] - q["first"]}
-                                for q in b.get("lines", ()) if first <= q["first"] < s["stop"]], begins=now(first + 2), ends=now(s["stop"] - 1)))
+                                takes={p["who"]: p["take"] for p in people if p.get("take")}, every=every(people), says=[{"who": q["who"], "says": q["text"], "at": q["first"] - first, "for": q["stop"] - q["first"]}
+                                for q in b.get("lines", ()) if first <= q["first"] < s["stop"]], begins=now(first + 2), ends=now(s["stop"] - 1))})
                 at += n
                 seen.add(name)
         for name, row in rows.items():                         # a table that was written by hand
             if name not in seen:
                 out.append(dict(shot=name, scene=str(row.get("scene", "film")), first=at, n=int(row["frames"]), setup=None, place=row.get("place"), reason="", because=row.get("note", ""), what="", sentence="",
-                                kind="", angle=None, alive=(), row=row, people=list(dict.fromkeys(p["who"] for p in row.get("people", ()))), takes={p["who"]: p["take"] for p in row.get("people", ()) if p.get("take")},
-                                all_takes=[(p["who"], p["take"]) for p in row.get("people", ()) if p.get("take")],
+                                kind="", angle=None, alive=(), row=row, people=list(dict.fromkeys(p["who"] for p in row.get("people", ()))), takes={p["who"]: p["take"] for p in row.get("people", ()) if p.get("take")}, every=every(row.get("people", ())),
                                 says=[{"who": q["who"], "says": q["says"], "at": q.get("at", 0), "for": 0} for q in row.get("says", ())], begins={}, ends={}))
                 at += int(row["frames"])
         return out
@@ -159,7 +173,7 @@ class Material:
                     prints.setdefault(r["shot"], []).append(old)
                 g = lambda k: (r.get(k) or "").strip()
                 rows.append(dict(shot=r["shot"], scene=g("scene") or "film", first=a, n=b - a, setup=None, place=g("place"), reason="", because=g("what"), what=g("what"), sentence="", kind="", angle=None,
-                                 alive=(), row={}, people=g("who").replace(",", " ").split(), takes={}, all_takes=[], says=[{"who": x.partition(":")[0].strip(), "says": x.partition(":")[2].strip(), "at": 0, "for": 0}
+                                 alive=(), row={}, people=g("who").replace(",", " ").split(), takes={}, every=[], says=[{"who": x.partition(":")[0].strip(), "says": x.partition(":")[2].strip(), "at": 0, "for": 0}
                                  for x in g("says").split("|") if ":" in x], begins={}, ends={}, print=old["id"]))
         write(self.out / "prints.json", prints)
         self._files = rows, float(fps)
@@ -178,6 +192,8 @@ class Material:
         if not f.exists():
             return "none"
         k, s = str(f.relative_to(self.home)) if f.is_relative_to(self.home) else str(f), f.stat()
+        if f.is_dir():
+            return "folder"
         if k not in memory or memory[k][:2] != [s.st_size, s.st_mtime_ns]:
             memory[k] = [s.st_size, s.st_mtime_ns, sha(gzip.open(f).read() if f.suffix == ".gz" else f.read_bytes())]
             self._new = True
@@ -190,9 +206,23 @@ class Material:
         if not self.made:
             return s["print"]
         row = {k: v for k, v in s["row"].items() if k not in ("note", "meant", "says", "sounds", "music")}
-        files = [self.home / "places" / f"{s['place']}{e}" for e in (".json", ".py")] + sorted((self.home / "places").glob(f"{s['place']}.*.png")) + [self.take_file(t) for _, t in s["all_takes"]]
+        files = [self.home / "places" / f"{s['place']}{e}" for e in (".json", ".py")] + sorted((self.home / "places").glob(f"{s['place']}.*.png")) + [self.take_file(t) for _, t in s["every"]]
         files += [self.home / "things" / f"{q.get('thing')}.py" for q in s["row"].get("things", ())]
         return sha(row or [s["n"], s["setup"], s["because"]], [self._content(f) for f in files])
+
+    def recording(self, name):
+        """The file in sounds/ that is meant, or None. The name may have its ending or not, as in the film machine."""
+        d = self.home / "sounds"
+        return next((f for f in [d / str(name), *sorted(d.glob(f"{name}.*"))] if f.is_file() and f.suffix != ".py"), None) if name else None
+
+    def _sound_print(self, s):
+        """Everything that decides how a shot sounds: its picture too, because the size of a head and the landing of a foot do."""
+        if not self.made:
+            return sha(s["print"], s["says"], self._content(self.movie))
+        table, row = read(self.home / "film.json") or {}, s["row"]
+        files = [self.recording(q.get("file") or q.get("sound")) for q in [*row.get("says", ()), *row.get("sounds", ()), *table.get("beds", ())]]
+        return sha(self._shot_print(s), s["says"], [row.get(k) for k in ("says", "sounds", "music", "meant")], [table.get(k) for k in ("voices", "rooms", "beds", "loudness")],
+                   [self._content(f) for f in [*files, self.home / "sounds" / "code.py"] if f])
 
     def pieces(self, per, shots=()):
         S, want = self.shots(), {str(x) for x in shots}
@@ -220,15 +250,36 @@ class Material:
                     out += [Piece(f"{s['shot']}-{w}", [s["shot"]], sha(self._shot_print(s), known), s["n"] / self.fps, {"who": w}) for w in dict.fromkeys(w for v in known.values() for w in v)]
                     continue
                 for who in dict.fromkeys(s["people"]):
-                    row = [p for p in s["row"].get("people", ()) if p.get("who") == who]
-                    out.append(Piece(f"{s['shot']}-{who}", [s["shot"]], sha(row, [self._content(self.take_file(t)) for w, t in s["all_takes"] if w == who] if who in s["takes"] else self._shot_print(s)), s["n"] / self.fps, {"who": who}))
+                    row, mine = [p for p in s["row"].get("people", ()) if p.get("who") == who], [t for w, t in s["every"] if w == who]
+                    out.append(Piece(f"{s['shot']}-{who}", [s["shot"]], sha(row, [self._content(self.take_file(t)) for t in mine] or self._shot_print(s)), s["n"] / self.fps, {"who": who, "takes": mine}))
         elif per == "take":
-            for t in dict.fromkeys(t for s in S for _, t in s["all_takes"]):      # a person may have several takes in one shot
-                mine = [s for s in S if any(t == x for _, x in s["all_takes"])]
-                out.append(Piece(t, [s["shot"] for s in mine], self._content(self.take_file(t)), sum(s["n"] for s in mine) / self.fps, {"who": next(w for w, x in mine[0]["all_takes"] if x == t),
+            for t, who in {t: w for s in S for w, t in s["every"]}.items():
+                mine = [s for s in S if any(t == x for _, x in s["every"])]
+                out.append(Piece(t, [s["shot"] for s in mine], self._content(self.take_file(t)), sum(s["n"] for s in mine) / self.fps, {"who": who,
                                  "file": str(self.take_file(t)), "chart": str(self.home / "charts" / f"{t}.json")}))
+        elif per == "line":
+            for s in S:
+                rows = s["row"].get("says") or s["says"]
+                for i, q in enumerate(rows, 1):
+                    f = self.recording(q.get("file")) if self.made else None
+                    out.append(Piece(f"{s['shot']}-{q['who']}-{i}", [s["shot"]], sha(q, self._content(f) if f else "") if self.made else sha(q, self._sound_print(s)), (q.get("for") or s["n"]) / self.fps,
+                                     {"who": q["who"], "says": q["says"], "at": q.get("at", 0), "file": str(f) if f else "", "row": q}))
+        elif per == "heard":
+            out = [Piece(s["shot"], [s["shot"]], self._sound_print(s), s["n"] / self.fps) for s in S]
+        elif per == "sound":
+            for name in dict.fromkeys(s["scene"] for s in S):
+                mine = [s for s in S if s["scene"] == name]
+                out.append(Piece(name, [s["shot"] for s in mine], sha([self._sound_print(s) for s in mine]), sum(s["n"] for s in mine) / self.fps))
+        elif per == "mix":
+            out = [Piece("film", [s["shot"] for s in S], sha([self._sound_print(s) for s in S]), sum(s["n"] for s in S) / self.fps)] if S else []
+        elif per in ("cast", "place"):
+            of = (lambda s: s["people"]) if per == "cast" else (lambda s: [s["place"]] if s["place"] else [])
+            for k in dict.fromkeys(k for s in S for k in of(s)):
+                mine = [s for s in S if k in of(s)]
+                files = [self.home / "cast" / f"{k}.json"] if per == "cast" else [self.home / "places" / f"{k}{e}" for e in (".json", ".py")] + sorted((self.home / "places").glob(f"{k}.*.png"))
+                out.append(Piece(k, [s["shot"] for s in mine], sha([self._content(f) for f in files]), sum(s["n"] for s in mine) / self.fps, {"who" if per == "cast" else "place": k}))
         else:
-            raise Wrong(f"a piece is film, scene, shot, cut, person or take, not {per!r}")
+            raise Wrong(f"a piece is film, scene, shot, cut, person, take, cast, place, line, heard, sound or mix, not {per!r}")
         if self.__dict__.pop("_new", False):
             write(self.out / "files.json", self._known)
         return [p for p in out if not want or want & set(p.shots)]
@@ -328,7 +379,7 @@ if __name__ == "__main__":
         sys.exit(print(__doc__) or 2)
     try:
         m = Material(sys.argv[1])
-        for per in ("film", "scene", "shot", "cut", "person", "take"):
+        for per in ("film", "scene", "shot", "cut", "person", "take", "cast", "place"):
             P = m.pieces(per)
             print(f"{per:7}{len(P):5}   " + "  ".join(f"{p.key} {p.print[:6]}" for p in P[:6]) + (" ..." if len(P) > 6 else ""))
     except Wrong as e:

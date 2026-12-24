@@ -308,7 +308,8 @@ class Shot:
         for k in range(len(mv)):
             r = mv[k]; st = [q[1] if q[1] is not None else 0 for q in r]
             mv[k] = dict(first=r[0][0], pictures=r[-1][0] - r[0][0] + 1, drawings=len(r), area=round(float(np.max([q[3] for q in r])), 2), path=round(float(sum(st)), 2), steps=' '.join('%.2f' % q for q in st), told=round(float(np.mean([q[2] for q in r if q[2] is not None] or [0])), 2), cam=int(any(q[4] for q in r)))
-        return dict(first=s.first, how=s.how, n=n, seconds=L, new_any=int(sum(s.new)), new_drawn=int(drawn.sum()), still=int(still.sum()), small=int(small.sum()), one=int((~quiet & (kind[:, 0] <= 1)).sum()), two=int((~quiet & (kind[:, 0] == 2)).sum()), three=int((~quiet & (kind[:, 0] >= 3)).sum()), places=float(kind[:, 0].sum()), wide=len(s.wide), same=int(n - drawn.sum()), rests=rests, moves=moves, cam_n=int(sum(m['len'] for m in moves if m['kind'] != 'shake') * fps), shake_n=int(sum(m['len'] for m in moves if m['kind'] == 'shake') * fps), gaps=gaps, mv=mv)
+        line = ''.join('.' if a else '-' if b else str(min(9, int(k))) for a, b, k in zip(still, small, kind[:, 0]))      # picture by picture: . nothing moves, - something small, otherwise how many places
+        return dict(first=s.first, how=s.how, line=line, n=n, seconds=L, new_any=int(sum(s.new)), new_drawn=int(drawn.sum()), still=int(still.sum()), small=int(small.sum()), one=int((~quiet & (kind[:, 0] <= 1)).sum()), two=int((~quiet & (kind[:, 0] == 2)).sum()), three=int((~quiet & (kind[:, 0] >= 3)).sum()), places=float(kind[:, 0].sum()), wide=len(s.wide), same=int(n - drawn.sum()), rests=rests, moves=moves, cam_n=int(sum(m['len'] for m in moves if m['kind'] != 'shake') * fps), shake_n=int(sum(m['len'] for m in moves if m['kind'] == 'shake') * fps), gaps=gaps, mv=mv)
 
 
 # ---------------------------------------------------------------- the cuts
@@ -387,10 +388,16 @@ def boundaries(film, F, a, length):
     return sorted(b), place, t
 
 
-def measure(film, name, a, b, out, sheet, watch=None, old=None):
+def measure(film, name, a, b, out, sheet, watch=None, old=None, edges=None):
+    """edges: the first picture of every shot but the first, if somebody knows them better than this program (a storyboard, a list made by hand)"""
     F = look_at_copy(film, a, b); W, fps = F['W'], F['fps']; F['from'], F['name'], F['film'] = a, name, os.path.basename(film); F['old'] = F['old'] if old is None else old == 'old'; length = F['dur'] - a if (a or b < 1e8) else None
     print('%s: %dx%d, %.3f pictures a second in the file%s; working picture %dx%d; noise %.1f, threshold %.1f%s' % (name, F['w'], F['h'], F['fps_file'], ', every fifth is a repeat: brought back to %.3f' % fps if F['pulled'] else '', W, H, F['noise'], F['grey'], ', scanned print: small spots left out' if F['old'] else ''), flush=True)
     bound, place, total = boundaries(film, F, a, length); print('  %d changes of shot: %s' % (len(bound), ', '.join('%d %s' % (sum(q[2] == k for q in bound), k) for k in ('cut', 'dissolve', 'fade'))), flush=True)
+    if edges is not None:
+        k = .8 if F['pulled'] else 1; soft = [q for q in bound if q[2] != 'cut']; bound = []
+        for e in sorted({round(e * k) for e in edges}):
+            q = next((q for q in soft if q[0] <= e <= q[1]), (e, e, 'cut')); bound += [q] if q not in bound and 0 < e < total else []
+        place = [q for q in place if not any(p <= q <= r for p, r, _ in bound)]
     start = [0] + [q[1] for q in bound]; stop = [q[0] for q in bound] + [total]; mid = [0] + [(q[0] + q[1]) / 2 for q in bound] + [total]; stop = [max(p + 1, q) for p, q in zip(start, stop)]; jump = set(place)
     src = read(film, F['vf'], W, H, a, length); shots, pics, buf, k, shot, t, shut = [], {}, deque(), 0, None, 0, []
     def jpg(x): return cv2.imencode('.jpg', x, [1, 86])[1]

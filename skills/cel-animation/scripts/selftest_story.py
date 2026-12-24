@@ -148,6 +148,22 @@ def sides(R):
     P["people"], P["place"], P["camera"] = copy.deepcopy(R["104"]["people"][1:2]) + copy.deepcopy(R["104"]["people"][:1]), "stop_wide", R["104"]["camera"]
     P["people"][0].update(stands=[1207, 1905]), P["people"][0].pop("leaves", 0), P["people"][1].update(stands=[2633, 1905])
 see("he is on the left and she on the right", "posture_cut", 2, "changed sides", table=sides)
+import camera, pictures, slant
+stage, small = pictures.Stage(), []
+G = stage.get([("101", 100), ("102", 60), ("103", 60), ("104", 178), ("104", 30), ("102", 5)])
+for (shot, f), im in G.items():
+    B = [q["box"] for q in stage.m.people(shot, f).values()]
+    t, n, spread = slant.upright(pictures.fit(im, slant.WIDE), B)
+    ok_ = n < slant.LINES or spread >= slant.AGREE or abs(t) <= slant.LEAN
+    lean = [slant.upright(pictures.fit(camera.turned(im, d), slant.WIDE)) for d in (6, -9)]
+    found = [abs(q[0]) > slant.LEAN and q[1] >= slant.LINES and q[2] < slant.AGREE for q in lean]
+    good = ok_ and (found[1] or shot == "103")               # 103 shows a meadow and one corner of a wall: too little to measure
+    small += [found[0]] * (shot != "103")
+    bad += not good
+    print(f"{'  good' if good else '  BAD '}  slant       shot {shot}, picture {f}: straight as it is, found when the camera leans by 9 degrees" + ("" if good else f"   {t, n, spread} {lean}"))
+stage.close()
+bad += sum(small) < 4
+print(f"{'  good' if sum(small) > 3 else '  BAD '}  slant       6 degrees are found in {sum(small)} of {len(small)}")
 print("ALL GOOD" if not bad else f"{bad} BAD")
 shutil.rmtree(work)
 sys.exit(bool(bad))
