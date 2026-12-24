@@ -1,4 +1,4 @@
-"""Cards for the question "why": the plan of a scene as plain text, up to one shot, before anything is drawn. Does something that came before give the reason for what happens now, and how did it get there?
+"""Cards for the question "why", for films of this skill before they are drawn (whyseen.py asks the pictures): the plan of a scene as plain text, up to one shot, before anything is drawn. Does something that came before give the reason for what happens now, and how did it get there?
 The planner's own "because" is left out: the audience does not hear it either."""
 import sys
 from pathlib import Path
@@ -30,6 +30,8 @@ def sheet(file, before, now):
 
 
 def cards(m, pieces, d):
+    if not m.made:                                             # of a finished film the words are not the audience's: whyseen asks the pictures
+        return []
     S, T, out = m.shots(), {}, []
     for f in dict.fromkeys(s["scene"] for s in S):
         c = Scene(m, f) if m.made else None

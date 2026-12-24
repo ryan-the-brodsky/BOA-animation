@@ -1,0 +1,15 @@
+{"id": "whyseen", "title": "Four shots in a row", "station": "scene", "per": "cut", "class": "i", "back": "plan", "needs": ["takes", "table"], "many": 14,
+ "finds": "people who are suddenly there or elsewhere, and an action or a word without a reason that one has seen or heard",
+ "about": "Each file shows a few shots of a drawn film in their order: small ones, one picture each, and the last one large, at its beginning and later. The words that are spoken stand under each shot. You know nothing else about the film, and nobody can tell you more. Look at the last shot, then go back through the small ones. In the words that you write first, name the person and the number of the shot that tells it, or \"none\".",
+ "ask": [
+  {"id": "how", "ask": "The people at the beginning of the last shot: how did they get there, and into this posture?", "answers": [
+   ["one has seen the way, or the movement that leads there", 0],
+   ["they were there before, in the same place and posture, or the film only looks at them from nearer, farther or another side", 0],
+   ["the film goes to other people, to another place or to another time: these people are in none of the small pictures, and neither is this place. Or there is nobody in the shot", 0],
+   ["a small picture shows the same person elsewhere or in another posture, or it shows this same place without that person, and no shot shows how it came about", 2, "somebody is suddenly there, elsewhere or in another posture, and no picture shows how. Show the way: coming, climbing out, getting up"]]},
+  {"id": "why", "ask": "What somebody does or says in the last shot: where is the reason?", "answers": [
+   ["one can see it in one of the shots", 0],
+   ["the words tell it", 0],
+   ["it needs none: people stand, look, walk, ask or answer as everybody does, or nobody does anything", 0],
+   ["there is none to be seen or heard before it (a cry or an answer that comes before its cause counts too): one would ask \"why does he do that?\" or \"what does she mean?\"", 2, "somebody does or says something, and the reason is neither to be seen nor heard. Show first what it answers to"]]}],
+ "measured": {"found": "8 of 8", "wolf": "0 of 28", "model": "sonnet medium", "real film": "3 of 4 complaints of its kind; 6 of 9 other shots, two or three of them rightly; one checker each", "on": "2026-12-23"}}

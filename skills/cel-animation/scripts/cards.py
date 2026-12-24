@@ -14,7 +14,7 @@ The usual words stand in about.json, "checkers", as for the swarm.
 A question is assets/forms/NAME.json: {"id", "finds": one line, "class", "about": what the checker is told, "per", "many": cards on a page, "ask": [{"id", "ask", "answers": [["healthy answer", 0],
 ["the fault", 2, "sentence for the repair"], ...]}]}. Instead of "answers": "choices": true and "wrong": 2, if every card brings its own answers: one is right, the program knows which, the checker does not.
 The program that makes its cards is gates/NAME.py: cards(material, pieces, folder) -> [{"key", "shot", "file", "say": what the checker may know, "seconds", "choices": {question: [answers]},
-"right": {question: number} or "weights": {question: [weight of each answer]}, with "say" in the form}], and planted(folder) -> [(card, {question: numbers of the answers that are right, given that the fault is there, or "either": then this answer does not count})] for the exam.
+"right": {question: number} or "weights": {question: [weight of each answer]}, with "say" in the form or "says": {question: [sentence of each answer]}}], and planted(folder) -> [(card, {question: numbers of the answers that are right, given that the fault is there, or "either": then this answer does not count})] for the exam.
 Weights: 0 healthy, 1 look, 2 fault, 3 serious. Ends with 0 = OK, 1 = LOOK, 2 = CANNOT RUN."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()
@@ -91,7 +91,8 @@ def answers_of(form, card, q):
     order = list(range(len(C)))
     random.Random(sha(card["key"], q["id"])).shuffle(order)
     if (w := card.get("weights", {}).get(q["id"])) is not None:      # the program knows what each answer means, for example which of four pictures is the one that is asked about
-        return [(C[i], w[i], q.get("say", C[i]) if w[i] else "") for i in order]
+        said = card.get("says", {}).get(q["id"])               # a sentence for each answer, if the card brings them; otherwise "say" of the form
+        return [(C[i], w[i], (said[i] if said else q.get("say", C[i])) if w[i] else "") for i in order]
     out = [(C[i], 0 if right is None or i == right else q.get("wrong", WRONG), "" if right is None or i == right else f"{NAMED}: {C[i]}. It should be: {C[right]}") for i in order]
     return out + [("something else, or I cannot tell", q.get("cannot", 1), f"nobody can tell. It should be: {C[right]}" if right is not None else "")]
 
