@@ -68,7 +68,7 @@ This is a whole film:
 }
 ```
 
-**The film** (you write this into `about.json`, `board.py film` copies it): `title`, `frame` (usual [1920, 1080]; [1280, 720] prints faster), `fps` (24), `voices` (a mumbling voice for each person: `pitch`, `speed`, `loud`), `marks` (where people stand in each place: the middle of the head), `rooms` (the tone of each place: `{"kitchen": "kitchen", "stop": "street night"}`; what is not named gets the one that its name says, or a quiet room), `beds` (a sound under several shots, for example a clock: `sound`, `how`, `from` and `to` as names of shots, `loud`, `pan`, `fade` in seconds), `loudness` (of the voices, or of the whole film if nobody speaks, usual -20 LUFS), `shots`.
+**The film** (you write this into `about.json`, `board.py film` copies it): `title`, `frame` (usual [1920, 1080]; [1280, 720] prints faster), `fps` (24), `voices` (a mumbling voice for each person: `pitch`, `speed`, `loud`), `marks` (where people stand in each place: the middle of the head), `rooms` (the tone of each place: `{"kitchen": "kitchen", "stop": "street night"}`; what is not named gets the one that its name says, or a quiet room), `beds` (a sound under several shots, for example a clock: `sound`, `how`, `from` and `to` as names of shots, `loud`, `pan`, `fade` in seconds), `loudness` (of the voices, or of the whole film if nobody speaks, usual -20 LUFS), `shots`. `made_of` is written by `board.py film`: fingerprints of the storyboards, so that `print` notices an old table.
 
 **A shot:**
 

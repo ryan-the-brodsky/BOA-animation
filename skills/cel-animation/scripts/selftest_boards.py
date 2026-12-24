@@ -102,10 +102,25 @@ def boards(folder):
     low = copy.deepcopy(b); low["setups"]["A"].update(camera=[float(x) for x in number.split(",")]); ok("the camera that the program proposes shows the shoes", "edge cuts" in said and "edge cuts" not in words(low, folder), said)
     b["meant"] = {"edge cuts the feet": "the puddle he stands in is seen in the next picture"}; said = words(b, folder); ok("an exception of the scene with a reason is no fault, and is printed", "MEANT" in said and "FAULT" not in said and "puddle" in said, said)
     b["meant"] = {"edge cuts the feet": "fine"}; ok("\"fine\" is no reason", "REFUSED" in words(b, folder))
+    # nobody talks himself past the check: an empty word, one letter, a word that is in every message, an event without words
+    spoilt = copy.deepcopy(clean); S(spoilt, 1).update(because="", reason="VARIETY"); S(spoilt, 2).update(stop=330); S(spoilt, 3).update(first=330)
+    for key in ("", "a", "the", " .  "):
+        ok(f"found: {key!r} in \"meant\" lets nothing through", "REFUSED" in words({**spoilt, "meant": {key: "the client wants it like this"}}, folder))
+    said = words({**spoilt, "meant": {"reason": "the client wants it like this"}}, folder); ok("found: words that fit several messages let none of them through", "different messages" in said and "MEANT" not in said and "no reason from the list" in said, said)
+    ok("the exact words let one message through", "MEANT" in (said := words({**spoilt, "meant": {"no reason from the list": "the client wants it like this"}}, folder)) and "has no sentence" in said, said)
+    for e in ([200, "x"], [200, ""], [200], [200, "3 4"], 200):
+        b = copy.deepcopy(clean); S(b, 1)["alive"].append(e); ok(f"found: an event without words, {e}", "at least two words" in words(b, folder))
+    b = copy.deepcopy(clean); S(b, 1)["alive"].append([250, "he speaks"]); ok("found: the same event twice", "the same words" in words(b, folder))
+    home = Path(folder) / "stamped"; shutil.copytree(FILM, home); ok("the table of the example fits its storyboard", board.outdated(home) == {}, board.outdated(home))
+    b = copy.deepcopy(clean); S(b, 1)["stop"] += 10; S(b, 2)["first"] += 10; (home / "boards" / "1-stop.json").write_text(json.dumps(b)); ok("found: a table from before the change, without a fingerprint", "102" in str(board.outdated(home)), board.outdated(home))
+    t = json.loads((home / "film.json").read_text()); (home / "boards" / "1-stop.json").write_text(json.dumps(clean)); (home / "film.json").write_text(json.dumps({**t, "made_of": board.stamps(home)})); ok("with a fingerprint: nothing has changed", board.outdated(home) == {})
+    b = copy.deepcopy(clean); S(b, 1)["because"] += ", at last"; (home / "boards" / "1-stop.json").write_text(json.dumps(b)); ok("found: one word of the storyboard has changed", "has changed" in str(board.outdated(home)))
+    c = chart.load(FILM / "charts" / "ann-turns.json"); c["drawings"][-1].pop("hold"); hold = lambda **w: "needs \"hold\"" in " ".join(chart.check({**c, "without": w}))
+    ok("found: an empty \"rest\" in \"without\" lets nothing through, a reason does", hold() and hold(rest="") and hold(rest="  ") and not hold(rest="the next movement begins at once"))
     floor(clean, Path(folder) / "floor")
     b = copy.deepcopy(clean); b.update(meant={"ping-pong": "they really play a game of tennis"}); ok("found: a reason for something that is not there", "Take the row away" in words(b, folder))
     b = copy.deepcopy(clean); f = 3 * [0]
-    b["shots"][-1]["stop"] += 24 * 60; b["shots"][-1]["alive"] = [[k, "something"] for k in range(500, 640 + 24 * 60, 72)]; said = words(b, folder); ok("long pictures in which something happens are no fault", "average shot" in said and not any("average shot" in l and "FAULT" in l for l in said.splitlines()), said)
+    b["shots"][-1]["stop"] += 24 * 60; b["shots"][-1]["alive"] = [[k, f"she takes step {k}"] for k in range(500, 640 + 24 * 60, 72)]; said = words(b, folder); ok("long pictures in which something happens are no fault", "average shot" in said and not any("average shot" in l and "FAULT" in l for l in said.splitlines()), said)
     b = copy.deepcopy(clean); S(b, 3).update(camera={"kind": "follow", "first": 480, "stop": 560, "to": [1, 2, 3]}); ok("found: \"to\" inside the camera", "beside it" in words(b, folder), words(b, folder))
     S(b, 3).update(camera={"kind": "follow", "first": 480, "stop": 560}); ok("found: a camera that follows nobody", "whom does the camera follow" in words(b, folder))
     r = {"who": "ann", "take": "a", "stands": [1, 2], "leaves": 200, "then": [[90, "c"], [40, "b"]]}; ok("takes that follow each other in one shot", [(q["take"], q.get("from"), q.get("enters"), q.get("leaves")) for q in board.rows_of({"people": [r]}, {}, "people", "who")] == [("a", None, None, 40), ("b", 40, 40, 90), ("c", 90, 90, 200)], board.rows_of({"people": [r]}, {}, "people", "who"))

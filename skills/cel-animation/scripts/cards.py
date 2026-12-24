@@ -20,6 +20,8 @@ if __name__ == "__main__":                                     # the Python that
     import right_python; right_python.go()
 import hashlib
 import importlib
+import importlib.machinery
+import importlib.util
 import json
 import random
 import shutil
@@ -29,9 +31,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-for p in (HERE, HERE / "gates"):
-    if str(p) not in sys.path:
-        sys.path.insert(0, str(p))
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
 import swarm
 from material import Material, Wrong, read, sha, write
 
@@ -51,8 +52,29 @@ def forms(only=()):
     return {n: q for n, q in F.items() if not only or n in only}
 
 
+class _Gates:
+    """Lets one gate import another by its name, but only when nobody else has a file of that name: the drawing kit, the 3D stage and the film machine have a timing, a drawn and a places of their own."""
+
+    @staticmethod
+    def find_spec(name, path=None, target=None):
+        return importlib.machinery.PathFinder.find_spec(name, [str(HERE / "gates")]) if path is None else None
+
+
+if not any(getattr(f, "__name__", "") == "_Gates" for f in sys.meta_path):
+    sys.meta_path.append(_Gates)
+_programs = {}
+
+
 def program(name):
-    return importlib.import_module(name)
+    """The program of a gate, by its file and not by its name alone: scripts/stage and scripts/night have files of the same names."""
+    f = HERE / "gates" / f"{name}.py"
+    if not f.exists():
+        return importlib.import_module(name)
+    if name not in _programs:
+        spec = importlib.util.spec_from_file_location(f"gate_{name}", f)
+        _programs[name] = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_programs[name])
+    return _programs[name]
 
 
 def words(home, W):
