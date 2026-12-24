@@ -58,7 +58,7 @@ def look(m, P):
             size = max(q for _, q in V)
             if t.holder is not None and np.mean(hidden) > MOST:
                 say.append(f"pictures {a} to {z}: nobody sees the {name} in the {t.row.get('which', 'right')} hand of {t.row.get('hand')} (at most {100 * max(shown, default=0):.0f} % of it is not covered). Let it look out of the hand: c.grip in things/{t.row['thing']}.py nearer to its end, "
-                           f"or turn the hand in the chart so that one sees what it holds (then say so in the report)")
+                           f"or turn the hand in the chart so that one sees what it holds (then say so in the report). Does it lie on an open palm? Then {{\"hand\": \"{t.row.get('hand')}\", \"which\": \"{t.row.get('which', 'right')}\", \"over\": true}} in \"held\"")
                 back, worst = back or "place", 2
             elif matters and size < SMALL and large.get((told["scene"], name), 0) < SMALL:
                 say.append(f"the {name} matters here (\"{matters.string[max(0, matters.start() - 24):matters.end() + 16].strip()}\") and is {size * 100:.1f} % of the height of the picture, {SMALL * 100:.1f} % is the least that one can read, and no other picture of the scene shows it larger. "

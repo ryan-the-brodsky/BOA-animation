@@ -22,7 +22,7 @@ from .face import Face
 FILM = {"made_of", "title", "frame", "fps", "voices", "marks", "beds", "rooms", "loudness", "shots", "note"}
 SHOT = {"shot", "place", "frames", "camera", "to", "ease", "follow", "depth", "state", "people", "things", "effects", "light", "blur", "says", "sounds", "music", "note", "gone", "meant", "wind", "still", "heat"}
 PERSON = {"who", "take", "posture", "wanted", "only_things", "stands", "arms_over", "from", "drawing", "at", "head", "size", "away", "mirror", "in_front_of", "face", "changes", "state", "blinks", "light", "enters", "leaves", "lives"}
-THING = {"thing", "which", "turns", "name", "on", "x", "y", "at", "hand", "path", "ends", "begins", "size", "away", "mirror", "in_front_of", "behind", "state", "changes", "from", "until", "shadow", "held"}
+THING = {"thing", "which", "turns", "name", "on", "x", "y", "at", "hand", "path", "ends", "begins", "size", "away", "mirror", "in_front_of", "behind", "state", "changes", "from", "until", "shadow", "held", "over"}
 LINE = {"who", "says", "at", "file", "loud", "pan", "near"}
 SOUND = {"sound", "how", "at", "for", "loud", "pan", "hit"}
 MUSIC = {"music", "how", "at", "for", "hits", "leave", "loud", "pan"}
@@ -595,7 +595,7 @@ def phases(shot, row):
     for i, (f, to) in enumerate(row["held"]):                  # somebody goes on with the next take: from there on the thing lies in the hand of that take
         held.append((f, to))
         if isinstance(to, str) and isinstance(f, int):
-            stop = next((g for g, _ in row["held"][i + 1:] if isinstance(g, int)), 10 ** 9)
+            stop = min(next((g for g, _ in row["held"][i + 1:] if isinstance(g, int)), 10 ** 9), row.get("until", 10 ** 9))
             held += [(g, to) for g in sorted({int(p.get("enters", 0)) for p in shot.people_rows if p["who"] == to.rpartition(" ")[0]}) if f < g < stop and not (i + 1 < len(row["held"]) and row["held"][i + 1][0] == "meet")]
     d = recorded(film.home, "things", row["thing"], dict(row.get("state", {})))
     lift = (d.box.bottom() - d.places["grip"][1] if d.places.get("grip") is not None else d.box.height() / 2) * d.heads * place.head / max(d.box.height(), 1e-6)
@@ -1221,7 +1221,7 @@ class Shot:
         for i, t in enumerate(self.things):
             where = t.row.get("in_front_of") or (t.ledge[0] if t.ledge else None)
             if t.holder:
-                t.order = (t.holder.front - .001 if isinstance(t.holder, Taken) else t.holder.order + .002) + i * .00001
+                t.order = (t.holder.front + (.001 if t.row.get("over") else -.001) if isinstance(t.holder, Taken) else t.holder.order + .002) + i * .00001      # "over": it lies on an open palm
                 if getattr(t.holder, "counter", None):
                     items.append(Behind(t, t.holder.order + .002))
             elif t.row.get("behind") in self.persons_by:
