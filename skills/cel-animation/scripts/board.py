@@ -100,6 +100,43 @@ def unknown_words(home, b):
     return out
 
 
+def over_the_cuts(path, b):
+    """A word of "state" (a hat, a badge, a mark on a face) that is another one than at the end of the last shot in which one saw this person in this place, also when that was the scene before: nobody has seen it change. "meanwhile" is no answer, the audience does not read it. Numbers are acting and may go on during a cut. [(shot from 0 on, what is wrong)]"""
+    path = Path(path).resolve(); home = path.parent.parent; files = sorted(path.parent.glob('*.json')) if path.parent.name == 'boards' else []; named = {}
+    def seen(b):                                               # for every shot: who is in it, where, and the words of this person on the first picture and on the last
+        out = []
+        for s in b['shots']:
+            u = b['setups'][s['setup']]; rows = rows_of(u, s, 'people', 'who'); out.append([])
+            for who in dict.fromkeys(q['who'] for q in rows):
+                mine = [q for q in rows if q['who'] == who]; ends = []
+                for q, until in (mine[0], 0), (mine[-1], s['stop'] - s['first'] - 1):
+                    ends.append(dict(q.get('state') or {})); named.setdefault(who, set()).update(ends[-1])
+                    for n, c in sorted(q.get('changes') or (), key=lambda c: c[0]): ends[-1].update(c if n <= until else {})
+                out[-1].append((who, u['place'], *ends))
+        return out
+    def usual(who, word):                                      # nobody says it: the cast file or the code of the figure does
+        sys.path[:0] = [str(Path(__file__).resolve().parent)]
+        from night import by
+        by.film(home)
+        try: q = by.Somebody(who) if by.cast(who).get('by') else None
+        except by.Wrong: return None
+        return q and q.state.get(word, next((p[word].default for p in q.asks.values() if word in p and p[word].default is not p[word].empty), None))
+    show = lambda v: f'"{v}"' if isinstance(v, str) else 'nothing' if v is None else json.dumps(v); before, last, out = [], {}, []
+    for f, g in zip(files, files[1:]):
+        try: before = seen(load(f)) if g == path else before
+        except (Wrong, KeyError, TypeError, ValueError, AttributeError): pass      # that scene is checked by itself
+    for scene, shots in (' of the scene before', before), ('', seen(b)):
+        for i, people in enumerate(shots):
+            for who, place, first, end in people:
+                where, then = last.get((who, place), ('', None))
+                for k in sorted(named[who]) if then is not None and not scene else ():
+                    old, new = (q[k] if k in q else usual(who, k) for q in (then, first))
+                    if (old or None) != (new or None) and any(isinstance(v, (str, bool)) for v in (old, new)):
+                        out.append((i, f'{who}, "{k}": {show(new)} here, but {show(old)} at the end of {where}, and nobody has seen it change. Let one see it ("changes" in one of the two shots), or say the same in both'))
+                last[who, place] = f'shot {i + 1}{scene}', end
+    return out
+
+
 def chosen(rest):
     """What "check" is asked about: (storyboards, films that are meant as a whole). A word after a folder names one of its scenes: 3-market, or only 3."""
     files, scenes, home = [], {}, None
@@ -346,6 +383,7 @@ def check(path):
 
     for x in ledger(b)[0]: fault('states', x)
     for i, x in unknown_words(Path(path).resolve().parent.parent, b): fault(f"{i + 1} {shots[i]['setup']}", x)
+    for i, x in over_the_cuts(path, b): look(f"{i + 1} {shots[i]['setup']}", x)
     for level, i, text in marked(path, b):
         if level == 'SEE': seen_marks.append(f"  must be seen in {i + 1} {shots[i]['setup']}: {text}")
         else: (fault if level == 'FAULT' else look)(f"{i + 1} {shots[i]['setup']}" if i is not None else 'marks', text)

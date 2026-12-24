@@ -115,6 +115,7 @@ def boards(folder):
     low = copy.deepcopy(b); low["setups"]["A"].update(camera=[float(x) for x in number.split(",")]); ok("the camera that the program proposes shows the shoes", "edge cuts" in said and "edge cuts" not in words(low, folder), said)
     b["meant"] = {"edge cuts the feet": "the puddle he stands in is seen in the next picture"}; said = words(b, folder); ok("an exception of the scene with a reason is no fault, and is printed", "MEANT" in said and "FAULT" not in said and "puddle" in said, said)
     b["meant"] = {"edge cuts the feet": "fine"}; ok("\"fine\" is no reason", "REFUSED" in words(b, folder))
+    another_hat(clean, Path(folder) / "hat" / "boards")
     floor(clean, Path(folder) / "floor")
     b = copy.deepcopy(clean); b.update(meant={"ping-pong": "they really play a game of tennis"}); ok("found: a reason for something that is not there", "Take the row away" in words(b, folder))
     b = copy.deepcopy(clean); f = 3 * [0]
@@ -144,6 +145,20 @@ def boards(folder):
     two["states"]["start"]["ann"]["posture"] = "lies"
     before = board.ledger(clean)[1](1e9)
     ok("found: she stands at the end of one scene and lies at the start of the next", any("scene before" in x for x in board.ledger(two, before)[0]))
+
+
+def another_hat(clean, folder):
+    """What somebody wears on the head must not be another thing after a cut, and nobody has seen it change."""
+    folder.mkdir(parents=True); said = lambda b: [x for _, x in board.over_the_cuts(folder / "2-later.json", b)]
+    b = copy.deepcopy(clean); S = b["shots"]; wide, near = (b["setups"][k]["people"][0] for k in "AB")
+    wide["state"], near["state"] = {"hat": "red", "wet": False, "tired": .2}, {"hat": "red", "tired": .6}; q = said(b); ok("a hat that stays on, and more of something, are no question", not q, q)
+    near["state"] = {"hat": "blue"}; q = said(b); ok("found: another hat after the cut, and the old one again after the next", len(q) == 2 and 'ann, "hat": "blue" here, but "red" at the end of shot 1,' in q[0] and '"red" here, but "blue" at the end of shot 3,' in q[1], q)
+    S[2]["people"][0]["changes"] = [[0, {"hat": "red"}], [40, {"hat": "blue"}], [90, {"hat": "red"}]]; q = said(b); ok("a hat that is changed before our eyes is no question", not q, q)
+    wide["state"] = {"hat": "red", "wet": True}; q = said(b); ok("found: she is dry after the cut", len(q) == 2 and '"wet": nothing here, but true at the end of shot 1' in q[0], q)
+    (folder / "2-later.json").write_text("{}", encoding="utf-8"); first = copy.deepcopy(clean); first["setups"]["A"]["people"][0]["state"] = {"hat": "green"}; (folder / "1-stop.json").write_text(json.dumps(first), encoding="utf-8")
+    wide["state"] = near["state"] = {"hat": "red"}; S[2]["people"][0].pop("changes"); b["states"]["meanwhile"] = "an hour has passed"; q = said(b); ok("found: another hat in the next scene, and \"meanwhile\" is no answer", len(q) == 1 and '"red" here, but "green" at the end of shot 4 of the scene before' in q[0], q)
+    b["setups"]["A"]["place"] = b["setups"]["B"]["place"] = "home"; q = said(b); ok("in another place she may wear another hat", not q, q)
+    (folder / "1-stop.json").write_text("{", encoding="utf-8"); q = said(b); ok("a scene before that cannot be read stops nothing", not q, q)
 
 
 def even(c):
