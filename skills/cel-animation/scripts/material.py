@@ -334,6 +334,10 @@ class Material:
                     out[name, f] = cv2.resize(a, (wide, round(a.shape[0] * wide / a.shape[1])), interpolation=cv2.INTER_AREA) if a.shape[1] != wide else a
                 s.forget()
             else:
+                held = self._whole_shot(name, wide, n)
+                if held is not None:
+                    out.update({(name, f): held[f] for f in F if f in held})
+                    continue
                 a, step = self.shot(name)["first"], 90        # in short stretches: a long one would keep hundreds of pictures
                 for k in range(0, len(F), step):
                     P = F[k:k + step]
@@ -351,6 +355,33 @@ class Material:
             if k not in out and (near := [q for q in out if q[0] == k[0]]):
                 out[k] = out[min(near, key=lambda q: abs(q[1] - k[1]))]
         return out
+
+    def _whole_shot(self, name, wide, n):
+        """Of a foreign film: whoever asks a second time for pictures of one shot in one size will ask again, for every moment of a face. Then the whole shot is read in one go and kept until another one is asked for: 3 thousandths
+        of a second for a picture instead of 100, because the video program starts once and not for each of them. None: nobody has asked before, or it would be more than 250 MB."""
+        import numpy as np
+        asked, k = self.__dict__.setdefault("_asked", {}), (name, wide)
+        asked[k] = asked.get(k, 0) + 1
+        reel = self.__dict__.setdefault("_reel", {})
+        if k in reel:
+            return reel[k]
+        w, h = self.__dict__.setdefault("_size", {}).get(wide, (0, 0))
+        if asked[k] < 2 or n > 1200 or not h and wide > 1000:
+            return None
+        if not h:
+            import filmstats
+            W, H = filmstats.probe(str(self.movie))[:2]
+            w, h = self._size[wide] = wide, 2 * round(wide * H / W / 2)
+        if n * w * h * 3 > 250e6:
+            return None
+        a = self.shot(name)["first"]
+        r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-ss", f"{max(0., (a - .5) / self.fps):.5f}", "-i", str(self.movie), "-vf", f"scale={w}:{h}:flags=area", "-fps_mode", "passthrough", "-frames:v", str(n), "-f", "rawvideo", "-pix_fmt", "bgr24", "-"], capture_output=True).stdout
+        if len(r) != n * w * h * 3:                            # the last shot of a film may be shorter than its table says
+            return None
+        for old in [q for q in reel if q[0] != name]:
+            del reel[old]
+        reel[k] = dict(enumerate(np.frombuffer(r, np.uint8).reshape(n, h, w, 3)))
+        return reel[k]
 
     def joints(self):
         """joints.json of a foreign film: who.py writes it, or a program of your own."""

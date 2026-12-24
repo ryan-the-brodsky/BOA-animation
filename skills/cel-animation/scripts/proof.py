@@ -17,6 +17,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [p for p in [str(HERE)] if p not in sys.path]
 import chart
+import desk as table
 
 FPS = 24
 TRUNK, LIMBS = ("head", "spine01", "root"), ("wrist.L", "wrist.R", "foot.L", "foot.R")
@@ -336,103 +337,28 @@ def page(home, desk=False):
     for d in proofs(home):
         own, seen = d["plans"]["plan"], d.get("viewer")
         offer = [k for k in CHOICES if k in ("plan", "other") or k in d["plans"]]
-        cards.append(f'''<article data-name="{e(d["name"])}" data-chart="{e(d["chart"])}"><h2>{e(d["name"].replace("-", " "))}</h2>
+        cards.append(f'''<article data-name="{e(d["name"])}" data-print="{e(d["chart"])}"><h2>{e(d["name"].replace("-", " "))}</h2>
 <p class="why">{e(" and ".join(w.replace("-", " ").title() for w in d["who"]))}{f": {e(d['because'])}" if d["because"] else ""}</p>
 <video src="{e(d["name"])}.mp4" poster="{e(d["name"])}.jpg" width="{d["size"][0]}" height="{d["size"][1]}" muted loop playsinline controls preload="none"></video>
 <p class="v {own["verdict"].replace(" ", "-")}">The plan: {e(own["says"])}. <b>{e(own["verdict"])}</b></p>'''
                      + (f'<p class="seen">{e(seen["by"])} watched it without knowing the plan: {e(seen["movement"])}. {e(seen["why"])}</p>' if seen else "")
                      + ('<p class="old">The chart was changed after this proof was made.</p>' if d["old"] else "")
                      + "".join(f'<p class="old">{e(x)}</p>' for x in d["impossible"][:3])
-                     + '<div class="choice" role="group">' + "".join(f'<button type="button" data-choice="{k}" aria-pressed="false">{CHOICES[k]}</button>' for k in offer)
-                     + '</div><label>A note, if you like<textarea rows="2"></textarea></label></article>')
-    text = (HERE.parent / "assets" / "proof" / "page.html").read_text(encoding="utf-8")
-    text = text.replace("{{TITLE}}", e(title)).replace("{{CARDS}}", "\n".join(cards)).replace("{{DESK}}", "true" if desk else "false").replace("{{KEPT}}", json.dumps(decisions(home), ensure_ascii=False).replace("</", "<\\/") if desk else "{}")
+                     + table.answer({k: CHOICES[k] for k in offer}) + "</article>")
+    said = "Nothing is drawn yet. The grey body moves only on the drawings that are planned, beside the same movement on fewer and on more. The marks below each picture are the drawings. Every clip plays twice at true speed, then once slowly."
+    out = table.page(f"{title}: do the movements work?", said, "\n".join(cards), "movements", decisions(home) if desk else None)
     if not desk:
-        (home / "proofs" / "index.html").write_text(text, encoding="utf-8")
-    return text
+        (home / "proofs" / "index.html").write_text(out, encoding="utf-8")
+    return out
 
 
 def decisions(home):
-    f = home / "proofs" / "decisions.json"
-    return json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    return table.decisions(home / "proofs")
 
 
 def desk(home, patience=60.):
-    """A web server for one person on this computer. It gives away the films of the proofs and takes decisions, nothing else."""
-    import secrets
-    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-    folder, key, last, lock = (home / "proofs").resolve(), secrets.token_urlsafe(9), [time.time()], threading.Lock()
-    names = {d["name"] for d in proofs(home)}
-
-    class Desk(BaseHTTPRequestHandler):
-        def log_message(self, *_):
-            pass
-
-        def say(self, code, body=b"", kind="text/plain; charset=utf-8", **more):
-            self.send_response(code)
-            for k, v in {"Content-Type": kind, "Content-Length": len(body), "Cache-Control": "no-store", **{k.replace("_", "-"): v for k, v in more.items()}}.items():
-                self.send_header(k, str(v))
-            self.end_headers()
-            if self.command != "HEAD":
-                self.wfile.write(body)
-
-        def mine(self):
-            """Only this address with this key: a page of somebody else that is open in the same browser gets nothing."""
-            here = f"127.0.0.1:{self.server.server_port}"
-            return self.headers.get("Host") == here and self.path.startswith(f"/{key}/") and self.headers.get("Origin", f"http://{here}") == f"http://{here}"
-
-        def do_GET(self):
-            if not self.mine():
-                return self.say(404)
-            last[0], name = time.time(), self.path.split("?")[0].removeprefix(f"/{key}/")
-            if name in ("", "index.html"):
-                return self.say(200, page(home, desk=True).encode(), "text/html; charset=utf-8")
-            f = folder / name
-            if f.parent != folder or f.suffix not in (".mp4", ".jpg") or not f.is_file():
-                return self.say(404)
-            b, kind = f.read_bytes(), "video/mp4" if f.suffix == ".mp4" else "image/jpeg"
-            m = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range", ""))
-            if not m or m[1] == m[2] == "":
-                return self.say(200, b, kind, Accept_Ranges="bytes")
-            a = int(m[1]) if m[1] else max(0, len(b) - int(m[2]))
-            z = min(len(b) - 1, int(m[2])) if m[1] and m[2] else len(b) - 1
-            return self.say(206, b[a:z + 1], kind, Accept_Ranges="bytes", Content_Range=f"bytes {a}-{z}/{len(b)}") if a <= z else self.say(416, Content_Range=f"bytes */{len(b)}")
-
-        do_HEAD = do_GET
-
-        def do_POST(self):
-            n = int(self.headers.get("Content-Length") or 0)
-            if not self.mine() or n > 100_000:
-                return self.say(404)
-            last[0] = time.time()
-            if self.path.endswith("/done"):
-                self.say(200, b"ok")
-                threading.Thread(target=self.server.shutdown, daemon=True).start()
-                return
-            try:
-                q = json.loads(self.rfile.read(n))
-                assert q["name"] in names and q.get("choice") in (None, *CHOICES)
-                row = {"choice": q.get("choice"), "note": str(q.get("note", ""))[:4000], "chart": str(q.get("chart", ""))[:80], "at": time.strftime("%Y-%m-%d %H:%M")}
-            except (ValueError, KeyError, TypeError, AssertionError):
-                return self.say(400)
-            with lock:
-                new = folder / "decisions.new"
-                new.write_text(json.dumps({**decisions(home), q["name"]: row}, indent=1, ensure_ascii=False), encoding="utf-8")
-                new.replace(folder / "decisions.json")
-            return self.say(200, b"ok")
-    with ThreadingHTTPServer(("127.0.0.1", 0), Desk) as server:
-        server.daemon_threads = True
-
-        def watch():
-            while time.time() - last[0] < patience * 60:
-                time.sleep(2)
-            server.shutdown()
-        threading.Thread(target=watch, daemon=True).start()
-        print(f"The desk is open: http://127.0.0.1:{server.server_port}/{key}/\nOnly this computer can open it. It closes with \"I am done\", or when nobody has touched it for {patience:.0f} minutes.", flush=True)
-        try:
-            server.serve_forever(.2)
-        except KeyboardInterrupt:
-            pass
+    """The same page from this computer. Every answer is saved at once."""
+    table.serve(home / "proofs", lambda: page(home, desk=True), {d["name"] for d in proofs(home)}, CHOICES, patience)
     return decided(home)
 
 

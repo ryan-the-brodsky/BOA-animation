@@ -25,6 +25,7 @@ import swarm
 from material import Material, Wrong, read, write
 
 WIDE, MANY, MOST = 720, 14, 6                                  # width of a picture on a page, pictures on a page, people in a picture: more than six are a crowd
+STANDS, FITS = 2.5, .97                                        # grey levels of 255 between two pictures of a person who has not moved; as alike as this in the same size, and no other size is tried
 SURE = .75                                                     # how much alike a person must be to count as found again (1 = the same). In the example film the right places had .82 and more, somebody who was just getting up .71 at a wrong one
 ABOUT = ["# Where are the people?", "",
          "Each picture is one moment of a drawn film, in a frame with rulers: x from the ruler above, y from the ruler at the left. Write down every person, also those from behind and those who are cut by the edge.",
@@ -154,8 +155,13 @@ def follow(m, shot, f):
             y1 = min(y1, y0 + max(16, round(.75 * (y1 - y0))))      # legs walk, head and body stay alike
             if x1 - x0 < 6 or y1 - y0 < 8:
                 continue
+            if float(np.abs(a[y0:y1, x0:x1].astype(np.int16) - b[y0:y1, x0:x1]).mean()) < STANDS:      # most drawings stand: nothing to look for
+                out[who] = {**q, "right": None, "left": None, "found": 1.}
+                continue
             best = (-1., 0, 0, 1.)
             for z in (1., .9, 1.11, .8, 1.25):
+                if z != 1. and best[0] > FITS:
+                    break
                 t = cv2.resize(a[y0:y1, x0:x1], None, fx=z, fy=z, interpolation=cv2.INTER_AREA)
                 th, tw = t.shape[:2]
                 if th >= h or tw >= w:                         # as large as the picture: only the middle of it is looked for

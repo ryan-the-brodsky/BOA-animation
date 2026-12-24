@@ -284,9 +284,9 @@ def _flat(F, s, f, box):
     return known[k] < LINES
 
 
-def slide(M, P):
-    """One unchanged drawing that is pushed across the picture, or a large piece that goes along without bending."""
-    F, found, want = Film(M), [], {p.key for p in P}
+def unbent(M, want):
+    """[(shot, weight, first, last, words, box)]: one unchanged drawing that is pushed across the picture, or a large piece that goes along without bending. gates/cutout.py asks an eye what it is."""
+    F, found = Film(M), []
     for kind in "slides", "stiff":
         for q in measured(M, kind):
             for s, a, b in by_shot(M, int(q["first"]), int(q["last"]))[:1]:
@@ -300,7 +300,12 @@ def slide(M, P):
                     what = f"{who}, or a part of {who}," if who else "something"
                     way = f"travels {float(np.hypot(float(q['right']), float(q['down']))):.0f} points as one unchanged drawing" if kind == "slides" else f"({float(q['percent_of_picture']):.0f} % of the picture) goes {q['path']} points {q['direction']} without bending"
                     found.append((s, 2 if part > .25 else 1, a, b, f"{what} {way}", box))
-    return finish("slide", gather(M, P, found, ". A car may do that; a person, an animal or a hand steps, bends and swings, so every drawing is another one"))
+    return found
+
+
+def slide(M, P):
+    """What goes along without bending. In a film of which there is only the file nobody knows whether it is a person or a door."""
+    return finish("slide", gather(M, P, unbent(M, {p.key for p in P}), ". A car may do that; a person, an animal or a hand steps, bends and swings, so every drawing is another one"))
 
 
 def pops(M, P):

@@ -27,6 +27,7 @@ import importlib
 import importlib.machinery
 import importlib.util
 import json
+import os
 import random
 import shutil
 import sys
@@ -135,12 +136,39 @@ COURT = [("it is so", 2), ("it was meant that way, but only somebody who has rea
 CLAIMS = 8                                                     # on one page
 
 
+ROUND = 4                                                      # pictures on either side of the moment
+
+
+def around(M, c, d):
+    """The moment of a claim as a row: four pictures before it and four after it. Two pictures alone cannot say whether somebody jumps or is in the middle of a movement, or whether there is a cut at all: of 22 claims
+    about jumps and cuts that a judge had let stand on two pictures, 11 were wrong in the running film. With this row the judge turned down 9 of the 11, and 4 of the 11 right ones too, three of them one quick movement.
+    None for claims that are not about a moment."""
+    from material import card
+    if M is None:
+        return None
+    a, _, b = c["piece"].partition("-")
+    names = [s["shot"] for s in M.shots()]
+    if b and a in names and b in names:                        # a cut
+        n = M.shot(a)["n"]
+        F = [(a, f) for f in range(max(0, n - ROUND), n)] + [(b, f) for f in range(min(ROUND, M.shot(b)["n"]))]
+    elif c["piece"] in names and c["key"].rpartition("-")[2].isdigit() and c["key"].startswith(f"{c['piece']}-") and c["id"].startswith("pops-"):
+        f, n = int(c["key"].rpartition("-")[2]), M.shot(c["piece"])["n"]
+        F = [(c["piece"], x) for x in range(max(0, f - ROUND), min(n, f + ROUND))]
+    else:
+        return None
+    P = M.pictures(F, 420)
+    P = [P[k] for k in F if k in P]
+    return card(d / "cuts" / f"around-{c['id']}.jpg", P, across=ROUND, letters=[str(i) for i in range(1, len(P) + 1)]) if len(P) > 4 else None
+
+
 def claims_page(d, name, mine, M):
     """The last look before somebody gets an order: a stronger reader hears the claim AND what the film wants there. The narrow questions know nothing of the film, so they stumble over every mirror and every pair of twins."""
     T = ["# Is it really so?", "", "Checkers who saw nothing but one picture claim that something is wrong in a drawn film. Each knew one question and nothing of the story. Some claims are right, many are not. You decide, one by one: open the picture, "
          "look for exactly what is claimed, and decide by what is drawn. Below each claim stands what the film wants there. The audience never reads that. Use it for one thing only: to see whether the checker mistook something that is plain in the picture. "
          "It is no excuse: \"that glow is her magic\" does not help if the glow does not look like magic, and \"she is at the door now\" does not help if nobody saw her go. "
-         "But the way may lie where we looked at somebody else: whoever was seen three seconds ago, with another face in between, may have got up or crossed the room meanwhile. The seconds stand below.", "", *RULES]
+         "But the way may lie where we looked at somebody else: whoever was seen three seconds ago, with another face in between, may have got up or crossed the room meanwhile. The seconds stand below.",
+         "Some claims have a second picture: the same moment in the running film, eight pictures from 1 to 8. It decides. What goes on evenly from picture to picture is a movement and no jump, also a fast one. Where nothing changes from 4 to 5, there is no cut and no jump at all. "
+         "A jump is one step that is much larger than the steps before and after it.", "", *RULES]
     if M and (own := M.about.get("special")):
         T += ["## What is special in this film, and meant", *(f"- {x}" for x in own), ""]
     T += ["## The question, the same for every picture", "1. Is the claim right?", *(f"   {chr(65 + i)} {a}" for i, (a, _) in enumerate(COURT)), "", 'For every picture: ["what you see there that decides it, at most 12 words", "1"], with the letter of your answer in the place of the number.',
@@ -148,6 +176,8 @@ def claims_page(d, name, mine, M):
     S = {q["shot"]: i for i, q in enumerate(M.shots())} if M else {}
     for c in mine:
         T += [f"- {c['id']}: {c['file']}", f"   The claim: {c['court']['say']}"]
+        if row := around(M, c, d):
+            T.append(f"- the same moment in the running film, one picture after the other, a twenty-fourth of a second apart: {row}")
         if c["shot"] in S:
             i, L = S[c["shot"]], M.shots()
             told = lambda q: (q["because"] or q["what"] or "?").rstrip(".") + "".join(f'; {x["who"]}: "{x["says"]}"' for x in q["says"][:2])
@@ -194,6 +224,29 @@ def folder(home):
     return d
 
 
+def _cut(job):
+    home, name, keys, folder_, per, shots = job
+    import cv2
+    cv2.setNumThreads(1)
+    M = Material(home)
+    want = set(keys)
+    return program(name).cards(M, [p for p in M.pieces(per, shots) if p.key in want], Path(folder_))
+
+
+def cut(M, name, P, folder_):
+    """The cards of one question. Many pieces are cut by several processes, each with whole shots of its own: a program may look at all people of a shot together."""
+    shots = list(dict.fromkeys(p.shots[0] if p.shots else "" for p in P))
+    many = min(4, (os.cpu_count() or 4) // 2)
+    if len(shots) < 24 or many < 2 or "" in shots:
+        return program(name).cards(M, P, folder_)
+    from concurrent.futures import ProcessPoolExecutor
+    import multiprocessing
+    part = [shots[i:i + 8] for i in range(0, len(shots), 8)]      # small parts: one shot with six people does not hold up the rest
+    jobs = [(str(M.home), name, [p.key for p in P if p.shots[0] in s], str(folder_), forms([name])[name]["per"], list(s)) for s in map(set, part)]
+    with ProcessPoolExecutor(many, mp_context=multiprocessing.get_context("spawn")) as ex:
+        return [c for q in ex.map(_cut, jobs) for c in q]
+
+
 def make(home, W=(), M=None, book=None, stock=None):
     """stock: {form name: [cards]} from an exam; otherwise the programs in gates make them out of the film."""
     s, shots, only = words(home, list(W))
@@ -215,7 +268,7 @@ def make(home, W=(), M=None, book=None, stock=None):
                     continue
                 if not known or any(c["print"] != p.print for c in known) or not all(Path(c["file"]).exists() or c["seen"] for c in known):
                     open_.append(p)
-            made = program(name).cards(M, open_, d / "cuts") if open_ else []
+            made = cut(M, name, open_, d / "cuts") if open_ else []
             prints = {p.key: p.print for p in P}
             gone = {p.key for p in open_}
             B[name] = {k: c for k, c in old.items() if c["piece"] not in gone}

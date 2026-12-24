@@ -54,7 +54,7 @@ def table():
     if twice := [n for n, k in Counter([g["id"] for t in T for g in t.get("gates", ())] + list(cards.forms())).items() if k > 1]:
         raise Wrong(f"two gates have the same name: {', '.join(twice)}")
     for n, q in cards.forms().items():
-        G[n] = {"id": n, "kind": "narrow", "station": q["station"], "per": q["per"], "class": q.get("class", ""), "finds": q["finds"], "back": q.get("back", q["station"]), "from": q.get("from", "normal"), "needs": q.get("needs", []), "ear": q.get("ear", False)}
+        G[n] = {"id": n, "kind": "narrow", "station": q["station"], "per": q["per"], "class": q.get("class", ""), "finds": q["finds"], "back": q.get("back", q["station"]), "from": q.get("from", "normal"), "needs": q.get("needs", []), "ear": q.get("ear", False), **{k: q[k] for k in ("own films only", "foreign films only") if k in q}}
     order = [s["id"] for s in S]
     for g in G.values():
         for k in "station", "back":
@@ -306,6 +306,11 @@ def questions(M, G, shots, W):
         if cards.run(M.home, W) == 2:
             break
         cards.judge(M.home, quiet=True)
+    enter(M, G, mine, ready)
+
+
+def enter(M, G, mine, ready):
+    """What the checkers have answered so far becomes the results of these gates."""
     found = cards.judge(M.home, quiet=True)
     prints = {n: {p.key: p for p in M.pieces(G[n]["per"])} for n in mine}
     book = read(cards.folder(M.home) / "book.json") or {}

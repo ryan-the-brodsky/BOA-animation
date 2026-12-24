@@ -1,0 +1,14 @@
+{
+ "id": "meal", "title": "Does it reach the mouth?", "station": "shot", "per": "shot", "class": "h", "from": "normal", "back": "motion", "many": 10, "needs": ["takes", "table"],
+ "finds": "somebody who drinks with closed lips, eats beside the mouth, holds a fork up for ever, or kisses the air",
+ "about": "Every card shows eight pictures of a shot in a drawn film, in their order from 1 to 8. Somebody eats, drinks, smokes, blows or kisses there, or is about to. Follow the glass, the cup, the fork, the spoon, the straw or the lips from picture to picture.",
+ "ask": [{"id": "mouth", "ask": "What happens between the thing and the mouth? Take the worst that you see.", "answers": [
+  ["nobody takes anything to a mouth in these pictures", 0],
+  ["it reaches the lips: the rim lies between them, or the mouth opens and closes round the bite", 0],
+  ["it is only on its way to the mouth or away from it, and moves on from picture to picture", 0],
+  ["it is tipped, emptied or bitten off, but the lips stay shut or do not touch it", 2, "somebody eats or drinks and the mouth does not take part: the lips open round the rim or the bite, the head goes along, then one swallows"],
+  ["it touches the cheek, the chin or the nose, or goes through the face", 2, "a glass, a fork or a spoon misses the mouth: bring it between the lips"],
+  ["it is held up near the mouth in nearly all pictures, and nothing comes of it", 2, "somebody holds food or a glass up and neither eats nor puts it down: let them do one or the other"],
+  ["cannot tell", 0]]}],
+ "measured": {"found": "5 of 9 real ones", "wolf": "0 of 40", "model": "sonnet medium", "on": "2026-12-24", "note": "no planted faults: the exam were the faults that readers and a client had written down in an old version of a film of 22 minutes, and stretches of it that every reader had passed"}
+}

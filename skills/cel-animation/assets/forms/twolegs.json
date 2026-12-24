@@ -7,6 +7,7 @@
  "needs": [
   "takes"
  ],
+ "own films only": true,
  "many": 16,
  "title": "Two legs that carry somebody",
  "finds": "a leg that is missing or too many, a leg in pieces or not joined to the hip",

@@ -7,6 +7,7 @@
  "needs": [
   "takes"
  ],
+ "own films only": true,
  "many": 16,
  "title": "One figure, or pieces?",
  "finds": "parts that lie on one another like cut paper: a closed line, a gap, a step or a loose corner at shoulder, cuff, waist, neck and hair",

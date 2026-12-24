@@ -1,0 +1,15 @@
+{
+ "id": "moves", "title": "How does it move?", "station": "scene", "per": "shot", "class": "e", "from": "normal", "back": "motion", "many": 12, "needs": ["table"], "foreign films only": true,
+ "finds": "a figure that is moved like a paper cut-out, an arm that works without its shoulder, a walk that glides, a thing without weight",
+ "about": "Every card shows six pictures of one movement in a drawn film, in their order from 1 to 6. Together they last about a second. Compare picture 1 with picture 6 and then go through the ones between. Look at the OUTLINE of whatever moves most: is it drawn anew, as a body bends, or is it the same shape at another place?",
+ "ask": [{"id": "how", "ask": "What moves most between picture 1 and picture 6, and how? Take the answer that fits best.", "answers": [
+  ["nothing large: only lips, eyes, a hand, small things, or the camera and the background", 0],
+  ["a person or an animal moves as a living body does: it bends, and trunk, shoulders or head take part", 0],
+  ["a person or an animal goes sideways, up, down or round as ONE stiff piece: the same shape at another place, no knee, back or shoulder does the work", 2, "a figure is moved like a paper cut-out. Draw how the body does it: it bends, pushes off, steps, and its outline is another one in every drawing"],
+  ["only an arm works: it reaches far, lifts, throws or pulls, while shoulder, trunk and head stay exactly the same drawing", 2, "only the arm works. Whoever reaches, lifts or throws takes the shoulder, the trunk and the head along, a little earlier than the hand"],
+  ["somebody walks or runs, and the upper body glides along without rising, sinking or turning", 2, "the upper body glides on the legs. With every step hips and shoulders turn against each other, and the head rises and sinks"],
+  ["a thing falls, flies, rolls, opens or is carried as such a thing would", 0],
+  ["a thing moves as it never would: it hangs in the air, goes by itself, stops dead, or is heavy and nobody feels it", 2, "a thing has no weight or no cause: show who or what moves it, let it speed up, land and settle, and let whoever carries it lean against it"],
+  ["cannot tell", 0]]}],
+ "measured": {"found": "31 of 67 real ones: only the arm 10 of 14, stiff walks 8 of 14, slides 7 of 14, lifts 5 of 14, things without weight 1 of 11", "wolf": "1 of 39", "model": "sonnet medium", "on": "2026-12-24", "note": "no planted faults: the exam were the faults that readers and a client had written down in an old version of a film of 22 minutes, and stretches of it that every reader had passed"}
+}
