@@ -28,9 +28,9 @@ def place():
 
 
 def take(what='the stage', again=False):
-    """Waits until nobody else is at work. True if the turn was taken now, False if this program had it already. again: a long job goes on, after as many others as there are places."""
+    """Waits until nobody else is at work. True if the turn was taken now, False if this program had it already. again: a long job gives its place back and takes a new ticket, behind as many others as there are places."""
     global FILE, SINCE, AT
-    if FILE or os.environ.get(MINE): return False
+    if not again and (FILE or os.environ.get(MINE)): return False
     try: import fcntl
     except ImportError: return False                                  # Windows: no queue
     p = place()
@@ -40,6 +40,7 @@ def take(what='the stage', again=False):
     AT = at; said = None; last = 0; mine = p.with_name('.turn-%017.6f-%d' % (at, os.getpid()))
     try: mine.write_text('half finished' * again)                     # a ticket: who came first goes first
     except OSError: pass
+    if again: give_back()                                             # not before the ticket is written: the first of the others takes the place at once, and is then no longer among those who wait
     try:
         while True:
             f = None; n = sum(t.name < mine.name for t in waiting(p))
@@ -109,7 +110,7 @@ def next_please():
     global SINCE
     who, _, p = os.environ.get(MINE, '').partition('@'); mp = sys.modules.get('multiprocessing')
     if time.time() - SINCE < LONG or not (FILE or p) or mp and mp.parent_process(): return      # a worker does not decide this
-    if FILE and others(Path(FILE.name)): give_back(); take(again=True)
+    if FILE and others(Path(FILE.name)): take(again=True)
     elif p and others(Path(p)):
         ask = Path(p).with_name(f'.turn.{who}'); ask.touch()
         while ask.exists() and alive(who): time.sleep(.2)
@@ -120,7 +121,7 @@ def next_please():
 def asked(what):
     """wait_turn.py looks here once a second: has its program called next_please()?"""
     ask = Path(FILE.name).with_name(f'.turn.{os.getpid()}') if FILE else None
-    if ask and ask.exists(): give_back(); take(what, again=True); ask.unlink(missing_ok=True)
+    if ask and ask.exists(): take(what, again=True); ask.unlink(missing_ok=True)
 
 
 @contextlib.contextmanager

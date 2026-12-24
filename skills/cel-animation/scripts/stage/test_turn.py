@@ -22,6 +22,7 @@ turn.take("the test"); work()
 if more == "crash": os._exit(3)
 if more == "again": turn.LONG = 0; turn.next_please(); work()
 if more == "soon": turn.next_please(); work()
+if more == "slow": turn.LONG = 0; place = turn.place; turn.place = lambda: (time.sleep(.6), place())[1]; turn.next_please(); work()      # a busy computer
 """
 
 
@@ -88,6 +89,8 @@ def main():
         check("a crash gives the place back, and nobody waits for a ticket whose program is gone", order == "crash after" and a.returncode == 3, order)
         order, *_ = scene("long", "a", "b", "c", more="again")
         check("next_please(): a long job lets as many others in as there are places, then it goes on", order == "long a long b c", order)
+        order, *_ = scene("long", "a", "b", more="slow")
+        check("... also when the computer is so busy that the first of them is at work before the long job stands in the line again", order == "long a long b", order)
         wait = [sys.executable, "-B", str(d / "two" / "wait_turn.py")]
         order, _, a = scene("long", "a", "b", more="again", before=wait)
         check("the same after wait_turn.py, which holds the place for its program", order == "long a long b" and a.returncode == 0, order)

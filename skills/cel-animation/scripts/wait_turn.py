@@ -72,7 +72,7 @@ if __name__ == "__main__":
                     except subprocess.TimeoutExpired:
                         turn.asked(PLACE)                      # a long program lets others go first between two pieces of its work: turn.next_please()
                         if nap and turn.sooner() and tell(p, signal.SIGSTOP):
-                            at = time.time(); turn.give_back(); turn.take(PLACE, again=True); tell(p, signal.SIGCONT)
+                            at = time.time(); turn.take(PLACE, again=True); tell(p, signal.SIGCONT)
                             print(f"[has slept {(time.time() - at) / 60:.1f} minutes, others went first]", file=sys.stderr, flush=True)
             except BaseException:
                 if nap: tell(p, signal.SIGKILL)
