@@ -32,7 +32,7 @@ Work in this order: **draw, look, change, look again, gate, print.** The gate fi
 | File | What it does |
 |---|---|
 | `style.py` | The look, in one place: colours, thickness of the line, strength of shadow and paper. Three looks: `warm`, `noir` and `cartoon`. A film brings its own in `look.json` |
-| `pen.py` | The tools: `ink` a line, `wash` a flat colour, `form` a thing with a light and a dark side, `glow`, `grade`, `at` (put something somewhere), `inside`, `camera`, `plate` (a background drawn once) |
+| `pen.py` | The tools: `ink` a line, `wash` a flat colour, `form` a thing with a light and a dark side, `glow`, `grade`, `at` (put something somewhere), `inside`, `camera`, `plate` (a background drawn once). The first program makes the paint texture, two seconds, and leaves it in the temporary folder for all others |
 | `timing.py` | `twos`, `span`, `keys`, `hold`, `spring`, `blink`: when things move. `unroll`: tails, ropes and tentacles from pose to pose |
 | `hands.py` | Twenty-one hands: free ones, and hands that hold a glass, a cup, a pen, a sheet, a telephone, a door handle, press a button, shake hands. `python hands.py find "…"` says which one you need |
 | `limbs.py` | Whole arms: shoulder, sleeve, elbow, cuff, hand. All words for an arm are explained at its top |

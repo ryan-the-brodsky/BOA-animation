@@ -437,6 +437,25 @@ def press_tests():
     return out
 
 
+def paint_tests():
+    """The paint texture is kept in a file for the next program: is it the one of the recipe, also when that file is broken?"""
+    out, want, before = [], pen._make_tooth(), tempfile.tempdir
+    with tempfile.TemporaryDirectory() as d:
+        tempfile.tempdir = d
+        try:
+            for what in ("made", "read", "after half a file"):
+                pen._tooth.cache_clear()
+                if what == "after half a file":
+                    f = next(Path(d).iterdir())
+                    f.write_bytes(f.read_bytes()[:9999])
+                if (np.stack(pen._tooth()) != want).any() or len(list(Path(d).iterdir())) != 1:
+                    out.append(f"paint: the texture, {what}, is not the one of the recipe")
+        finally:
+            tempfile.tempdir = before
+            pen._tooth.cache_clear()
+    return out
+
+
 def main():
     t, bad = time.time(), []
     demo = [s.name for s in film.order()]
@@ -453,7 +472,7 @@ def main():
         faults = faults_of(name)
         print(f"  {'BAD ' if faults else 'ok  '} demo: {name:14s} {faults[0][2] if faults else 'nothing found, as it should be'}")
         bad += [name] if faults else []
-    for title, test in (("elbows", elbow_tests), ("walk", walk_tests), ("spine", spine_tests), ("marks", lambda: marks.test(loud=False)), ("timing", timing_tests), ("sound", sound_tests), ("look", look_tests), ("press", press_tests)):
+    for title, test in (("elbows", elbow_tests), ("walk", walk_tests), ("spine", spine_tests), ("marks", lambda: marks.test(loud=False)), ("timing", timing_tests), ("paint", paint_tests), ("sound", sound_tests), ("look", look_tests), ("press", press_tests)):
         v = test()
         print(f"  {'BAD ' if v else 'ok  '} {title:20s} {'; '.join(v) or 'finds its planted faults, leaves the demo alone'}")
         bad += v

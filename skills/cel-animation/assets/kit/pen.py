@@ -334,22 +334,54 @@ def outline(c, v, w=5., color="ink", seed=0, a=1.):
 
 
 # ------------------------------------------------------------------ the paint
-@lru_cache(1)
-def _tooth():
+def _make_tooth():
     """A sheet of cloudy watercolour that repeats without a seam."""
     import cv2
     r, n = np.random.default_rng(5), 768
 
     def soft(sx, sy=None):
         sy = sy or sx
-        a, b = (min(n, math.ceil(4 * s) + 2) for s in (sy, sx))      # as much of the neighbouring sheets as the blur reaches, and no more: 2 seconds instead of 7, before the first stroke of every program
+        a, b = (min(n, math.ceil(4 * s) + 2) for s in (sy, sx))      # as much of the neighbouring sheets as the blur reaches, and no more
         k = cv2.GaussianBlur(np.pad(r.normal(0, 1, (n, n)).astype("f4"), ((a, a), (b, b)), "wrap"), (0, 0), sigmaX=sx, sigmaY=sy)[a:a + n, b:b + n]
         return k / k.std()
     cloud = .62 * soft(46) + .46 * soft(19) + .4 * soft(8.5) + .22 * soft(3.6)
     rim = np.exp(-((cloud / cloud.std() + .35) / .1) ** 2) * np.clip(soft(40), 0, 1.4)
     weave = .62 * soft(7.5, .72) + .62 * soft(.72, 7.5) + .3 * soft(2.1)
     light = 6.4 * cloud / cloud.std() + 1.75 * weave / weave.std() + 1.7 * soft(.7) - 4.2 * rim
-    return tuple(np.ascontiguousarray(q) for q in (light, .7 * soft(60) + .5 * soft(15)))
+    return np.stack([light, .7 * soft(60) + .5 * soft(15)])
+
+
+@lru_cache(1)
+def _tooth():
+    """That sheet. It is the same every time and takes two seconds to make, so the first program keeps it among the temporary files of this user, and all others read it.
+    The file may be deleted at any time. STAGE_KEEP=no: nothing is kept, as with the bodies of the stage."""
+    import hashlib
+    import os
+    import platform
+    import tempfile
+    import cv2
+    recipe = lambda c: (c.co_code, c.co_names, [recipe(q) if hasattr(q, "co_code") else q for q in c.co_consts])
+    how = repr((recipe(_make_tooth.__code__), np.__version__, cv2.__version__, platform.machine()))      # another recipe, another file
+    me = os.getuid() if hasattr(os, "getuid") else 0
+    f, keep = os.path.join(tempfile.gettempdir(), f"paint-sheet-{me}-{hashlib.sha1(how.encode()).hexdigest()[:12]}.npy"), os.environ.get("STAGE_KEEP") != "no"
+    try:
+        if keep and os.stat(f).st_uid == me:
+            a = np.load(f)
+            if a.shape == (2, 768, 768) and a.dtype == "f4":
+                return a[0], a[1]
+    except (OSError, ValueError, EOFError):                    # not there yet, or half a file
+        pass
+    a = _make_tooth()
+    if keep:
+        part = f"{f}.{os.getpid()}"
+        try:
+            with open(part, "wb") as q:
+                np.save(q, a)
+            os.replace(part, f)                                # at once: nobody ever reads half of it
+        except OSError:                                        # no room, or not allowed: then every program makes its own
+            if os.path.exists(part):
+                os.remove(part)
+    return a[0], a[1]
 
 
 @lru_cache(600)
@@ -357,9 +389,11 @@ def _pigment(color, look):
     light, drift = _tooth()
     base = np.array([int(color[i:i + 2], 16) for i in (0, 2, 4)], "f4")
     k = S.wash * (.55 + .45 * base.mean() / 160)
-    im, cloud = np.full(light.shape + (4,), 255, "u1"), light * k
-    for i, warm in enumerate(np.array([1.7, .3, -1.9], "f4")):       # one colour after the other is quicker than all three at once
-        im[..., i] = np.clip(base[i] + cloud + drift * warm * S.wash, 0, 255)
+    im = np.full(light.shape + (4,), 255, "u1")
+    a, b = np.empty((2, *light.shape), "f4")
+    for i, warm in enumerate(np.array([1.7, .3, -1.9], "f4")):       # base + light * k + drift * warm * wash, in the same two sheets all the time: fresh memory for every step takes longer than the sums
+        np.multiply(light, k, a), np.add(base[i], a, a), np.multiply(drift, warm, b), np.multiply(b, S.wash, b)
+        im[..., i] = np.clip(np.add(a, b, a), 0, 255, a)
     return sk.Image.fromarray(im, colorType=sk.ColorType.kRGBA_8888_ColorType).withDefaultMipmaps()
 
 
