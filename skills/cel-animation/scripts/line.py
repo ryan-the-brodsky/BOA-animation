@@ -154,6 +154,12 @@ def questions(M, G, shots, W):
     ready = [s["shot"] for s in M.shots() if s["shot"] not in stopped and (not shots or s["shot"] in shots)]
     if not ready:
         return print("   no question to the checkers yet: every shot is stopped at a program")
+    if not M.made and any(G[n]["per"] == "person" or n in ("space", "doing") for n in mine):      # who is where? Only a film of this skill knows it by itself
+        import who
+        s, _, at = who.words(M.home, W)
+        if swarm.ROUNDS[s["level"]] and who.make(M, ready, at, int(s["tokens"])) == 0 and swarm.run(who.folder(M), s) < 2:
+            who.take(M)
+            M = Material(M.home)
     for turn in range(3):
         cards.make(M.home, [f"only={','.join(mine)}", *W, *ready], M)
         if not any(read(cards.folder(M.home) / "answers" / f"{f.stem}.json") is None for f in (cards.folder(M.home) / "tasks").glob("*.md")):
