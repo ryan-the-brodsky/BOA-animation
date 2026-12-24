@@ -2,10 +2,12 @@
 No program of its own; what the pages look like: assets/desk.html."""
 import html
 import json
+import os
 import re
 import secrets
 import threading
 import time
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -30,6 +32,18 @@ def answer(choices):
     return f'<div class="choice" role="group" aria-label="Your decision">' + "".join(f'<button type="button" data-choice="{k}" aria-pressed="false">{text(v)}</button>' for k, v in choices.items()) + "</div><label>A note, if you like<textarea rows=\"2\"></textarea></label>"
 
 
+@contextmanager
+def alone(file, wait=True):
+    """One program after the other. wait=False: whoever comes second gets BlockingIOError. The system lets go of it when a program ends, however it ends."""
+    with open(file, "w") as h:
+        try:
+            import fcntl
+            fcntl.flock(h, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
+        except ImportError:
+            pass
+        yield
+
+
 def decisions(folder):
     f = Path(folder) / "decisions.json"
     return json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
@@ -38,9 +52,10 @@ def decisions(folder):
 def keep(folder, name, choice, note, stamp):
     """One answer. The file is always whole, also for somebody who reads it at this moment."""
     row = {"choice": choice, "note": str(note or "")[:4000], "print": str(stamp or "")[:80], "at": time.strftime("%Y-%m-%d %H:%M")}
-    new = Path(folder) / "decisions.new"
-    new.write_text(json.dumps({**decisions(folder), name: row}, indent=1, ensure_ascii=False), encoding="utf-8")
-    new.replace(Path(folder) / "decisions.json")
+    with alone(Path(folder) / "decisions.lock"):               # two desks may be open, and somebody answers in the chat meanwhile
+        new = Path(folder) / f"decisions.{os.getpid()}.new"
+        new.write_text(json.dumps({**decisions(folder), name: row}, indent=1, ensure_ascii=False), encoding="utf-8")
+        new.replace(Path(folder) / "decisions.json")
 
 
 def serve(folder, show, names, choices, patience=60.):

@@ -18,6 +18,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
 os.environ["STAGE_TURN"] = "1"
+import desk
 import story
 from material import Material, read
 
@@ -75,6 +76,16 @@ def main():
     ask("POST", f"/{key}/done", {})
     said = p.communicate(timeout=60)[0]
     ok("\"I am done\" closes it and prints the answers as orders", p.returncode == 1 and "she must not look away here" in said and "1 to change" in said, said)
+
+    two = work / "two"
+    two.mkdir(exist_ok=True)
+    P = [subprocess.Popen([sys.executable, "-B", "-c", f"import sys; sys.path.insert(0, {str(HERE)!r}); import desk; [desk.keep({str(two)!r}, f'{w}-{{i}}', 'good', '', '') for i in range(80)]"], stderr=subprocess.DEVNULL) for w in "ab"]
+    codes = [p.wait() for p in P]
+    try:
+        kept = len(desk.decisions(two))
+    except ValueError as x:
+        kept = f"the file is broken: {x}"
+    ok("two desks at once lose no answer", codes == [0, 0] and kept == 160, (codes, kept))
 
     print("What becomes of an answer")
     code, said = run("story", "say", film, b, "out", "we have seen that")
