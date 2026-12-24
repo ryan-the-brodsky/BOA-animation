@@ -2,7 +2,7 @@
 
 Read when you extend this plugin, or when a tool does something strange and you want to know whether that is known. Most of it was met by thirty agents who made one cartoon of five and a half minutes. Not every point was measured again. Whoever cures one takes its line away in the same commit.
 
-Contents: [hands and arms](#hands-and-arms) · [charts](#charts) · [held things, and who is in front](#held-things-and-who-is-in-front) · [storyboards](#storyboards) · [the film machine](#the-film-machine) · [the cartoon look](#the-cartoon-look) · [faces](#faces) · [checks that are still missing](#checks-that-are-still-missing)
+Contents: [hands and arms](#hands-and-arms) · [charts](#charts) · [held things, and who is in front](#held-things-and-who-is-in-front) · [storyboards](#storyboards) · [the film machine](#the-film-machine) · [the cartoon look](#the-cartoon-look) · [faces](#faces) · [checks that are still missing](#checks-that-are-still-missing) · [many helpers](#many-helpers) · [self-tests that are red](#self-tests-that-are-red)
 
 ## Hands and arms
 
@@ -82,3 +82,14 @@ Each of them was made by hand, or by eye, for one film. Most need no painting, o
 - A flinch comes before or after the blow that causes it.
 - An arm ends in the air beside its shoulder. `toon/one_piece.py` asks whether a person is one piece, not whether each arm begins at the trunk. One goal for an elbow, a third of a metre too far forward, had turned the arm over for two pictures.
 - Two painted views of one place do not agree. In the wide one a sign hung on the right, in the near one on the left, because two people had painted them. The lettering of all views could be compared by its side.
+- A figure's hand lies on the picture of a sheet that has to be read. A glove held a drawing exactly where the drawn sleeve ended, and looked like the hand of that arm. Every finger was right, so no check for hands said anything, and two readers could not see what was wrong with the drawing. Wanted: `board.py check` asks about it.
+
+## Many helpers
+
+- A question that needs a yes or a no gets lost in the last line of a long message. A finished repair lay unanswered for three hours. Wanted, in `team.md`: one file of open questions, and no film is called finished while a line in it is open.
+- `wait_turn.py` counts places, not memory. A print and two self-tests ran at once, the swap file grew, and for a moment the disk was full: no program could even start. Wanted: it counts the memory of what is already running, and starts no test while a print holds a place.
+
+## Self-tests that are red
+
+- `stage/test_necks.py`: a man in three quarters has a step of 0.054 heads where the neck comes out behind the ear, and 0.035 is allowed. It was 0.037 before the last changes to collar and neck. Not looked at: does one see it in a film, or is the limit too narrow?
+- `selftest_motion.py`, seen on one Mac with OpenCV 5.1.0: two pictures of one shot are repaired, and other shots count as new too. There OpenCV writes the small film of the test about 1.8 grey levels darker everywhere, and that is more than the comparison allows.
