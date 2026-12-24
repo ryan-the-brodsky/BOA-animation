@@ -25,7 +25,7 @@ import swarm
 from material import Material, Wrong, read, write
 
 WIDE, MANY, MOST = 720, 14, 6                                  # width of a picture on a page, pictures on a page, people in a picture: more than six are a crowd
-SURE = .55                                                     # how much alike a person must be to count as found again (1 = the same). Lower than this it was somebody else in the trials
+SURE = .75                                                     # how much alike a person must be to count as found again (1 = the same). In the example film the right places had .82 and more, somebody who was just getting up .71 at a wrong one
 ABOUT = ["# Where are the people?", "",
          "Each picture is one moment of a drawn film, in a frame with rulers: x from the ruler above, y from the ruler at the left. Write down every person, also those from behind and those who are cut by the edge.",
          f"At most {MOST}, the largest first; the others are a crowd. Animals and things are no people. If there is nobody, write [].", "", "## How to work",
