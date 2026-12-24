@@ -554,6 +554,27 @@ def before_the_body(folder):
         d = json.loads(gzip.decompress((home / "takes" / f"{name}.json.gz").read_bytes()))["people"]["boy"]["drawings"][0]
         what = {"far": "the hand of the far arm lies before the chest", "wool": "a hand is one thing: never the fingers alone through the wool", "back": "a hand on the back, seen from the side, is not before the body", "through": "found: a forearm that goes through the body"}[name]
         ok(what, good(d.get("hands", {})) and (word in out.getvalue()), (d.get("hands"), out.getvalue()))
+    # a fast arm: from the mouth down to a table in ten pictures. The sleeve goes with it, and the person stays one shape
+    fast = [{"at": 0, "is": "start", "name": "at the mouth", "pose": {"pose": "stand", "right hand": own(-.05, .22, 1.50, "down forward")}}, {"at": 2, "is": "between", "share": .15}, {"at": 4, "is": "breakdown", "share": .42, "name": "the elbow is ahead"},
+            {"at": 6, "is": "between", "share": .7}, {"at": 8, "is": "between", "share": .9}, {"at": 10, "is": "contact", "name": "down", "pose": {"pose": "stand", "spine": {"bend": 24}, "right hand": own(-.10, .52, .85, "down")}},
+            {"at": 12, "is": "between", "share": .3}, {"at": 14, "is": "between", "share": .6}, {"at": 16, "is": "between", "share": .85}, {"at": 18, "is": "rest", "name": "it lies", "pose": {"pose": "stand", "spine": {"bend": 21}, "right hand": own(-.10, .50, .88, "down")}}]
+    (home / "charts" / "fast.json").write_text(json.dumps({"who": "boy", "kind": "gesture", "because": "he lays it down", "leaves": "it lies there", "leads": "chest", "follows": {"head": 1, "arm": 2, "hand": 3}, "stops": {"chest": 1, "hand": 3}, "without": {"windup": "it begins at the mouth", "length": "he is quick", "rest": "the next one begins"}, "seen": {"looks": -60}, "drawings": fast}))
+    with contextlib.redirect_stdout(io.StringIO()) as out:
+        chart.make(home / "charts" / "fast.json")
+    if not (home / "takes" / "fast.json.gz").exists():
+        return ok("a sleeve does not stay behind a fast arm", False, out.getvalue())
+    D = json.loads(gzip.decompress((home / "takes" / "fast.json.gz").read_bytes()))["people"]["boy"]["drawings"]
+    ok("a sleeve does not stay behind a fast arm: the person is one shape in every drawing", all(d["apart"] == [] for d in D) and "falls apart" not in out.getvalue(), ([d["apart"] for d in D], out.getvalue()))
+    import dressed
+    keep = dressed.wardrobe.leash
+    dressed.wardrobe.leash = lambda o, net: None               # as it was before: nothing holds the sleeve
+    try:
+        shutil.rmtree(home / "takes")
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            chart.make(home / "charts" / "fast.json")
+    finally:
+        dressed.wardrobe.leash = keep
+    ok("found: a hand that floats without its forearm", "falls apart" in out.getvalue(), out.getvalue())
 
 
 def giving(folder):

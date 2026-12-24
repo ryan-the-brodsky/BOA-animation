@@ -549,7 +549,7 @@ def walked(c, home):
     return out
 
 
-NOTES = {"sunk": "hand is inside the body", "covered": "sinks into the clothes", "pierced": "forearm goes through the body", "short": "forearm points at us", "scoop": "scoops before the belly", "still": "dead stop: in the 16", "after": "arrives and is dead", "largest": "one jump:", "trunk": "the trunk stands still",
+NOTES = {"sunk": "hand is inside the body", "covered": "sinks into the clothes", "apart": "the person falls apart", "pierced": "forearm goes through the body", "short": "forearm points at us", "scoop": "scoops before the belly", "still": "dead stop: in the 16", "after": "arrives and is dead", "largest": "one jump:", "trunk": "the trunk stands still",
          "card": "a paper figure that is pushed", "hang": "nobody stands", "jump": " jumps ", "slip": " but moves ", "thrown": "thrown down", "joint": "Nobody can do that"}      # what is measured on the drawn body, by words of its message
 
 
@@ -1257,7 +1257,10 @@ CLOTH = ("top", "low", "coat", "skirt", "apron", "collar", "belt", "head", "neck
 
 def covered(rows, drawings, c):
     """Hands that are held in front of the body, and the clothes swallow them: the 3D hand is free of the skin, but not of the pullover that hangs before the belly. Known only once it is drawn."""
-    out = []
+    names = {"arm": "hand", "sleeve": "sleeve", "shoe": "shoe", "leg": "leg", "low": "trouser leg", "sock": "foot"}
+    lone = {t: d["apart"] for t, d in zip(rows, drawings) if d.get("apart")}
+    out = [f"the person falls apart on {len(lone)} drawings ({', '.join(map(str, list(lone)[:8]))}{' ...' if len(lone) > 8 else ''}): " + ", ".join(sorted({({"L": "left ", "R": "right "}.get(n[-1], "") + next((v for k, v in names.items() if n.startswith(k)), n)) for q in lone.values() for n in q}))
+           + " with nothing between it and the body. Look at it large; no chart can cure that, so say it to the conductor"] if lone else []
     if str((c.get("without") or {}).get("sunk", "")).strip():
         return out
     for side in ("left", "right"):

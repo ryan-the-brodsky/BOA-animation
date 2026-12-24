@@ -832,10 +832,18 @@ def calm_hand(p, hand, near=0):
     return share
 
 
+def leash(o, net):
+    """How far each point of a garment may stay behind the body: 3 to 6 centimetres on a sleeve (a loose pullover trails more than a shirt), as far as it likes elsewhere. A boy laid a match on a table, and for three drawings his hand
+    floated without a forearm: the sleeve had stayed where the arm had been."""
+    if not hasattr(net, 'wi'): return None
+    W = np.zeros((len(net.V), len(BONES())), 'f4'); np.add.at(W, (np.arange(len(net.V))[:, None], net.wi), net.wt); on = o.armshare(W) > .5
+    return np.where(on, o.g * (.03 + .03 * np.clip(net.loose, 0, 1)), np.inf) if on.any() else None
+
+
 class Dressed:
     """The clothes and the hair of one person in one movement: goes from picture to picture, never backwards."""
     def __init__(s, o, pose, skin, steps=6, eye=None, clear=None):
-        s.o, s.pose, s.skin, s.steps = o, pose, skin, steps; s.soft = {g['name']: wear.Soft(g.get('swings', g['net']), o.solid, **g['soft']) for g in o.garments if not g.get('rigid') and g['net'].loose.max() > 0}; s.hair = wear.Soft(o.cap, o.solid, thick=.004, stiff=(90., 6000.), drag=9.) if o.cap is not None and o.cap.loose.max() > 0 else None; s.t = None
+        s.o, s.pose, s.skin, s.steps = o, pose, skin, steps; s.soft = {g['name']: wear.Soft(g.get('swings', g['net']), o.solid, leash=leash(o, g.get('swings', g['net'])), **g['soft']) for g in o.garments if not g.get('rigid') and g['net'].loose.max() > 0}; s.hair = wear.Soft(o.cap, o.solid, thick=.004, stiff=(90., 6000.), drag=9.) if o.cap is not None and o.cap.loose.max() > 0 else None; s.t = None
 
     def to(s, t):
         if s.t is None: s.t = t - 6.; s.V = {}
@@ -933,8 +941,22 @@ def closed(S, G_of):
             whole_()
             j_, lab, info, _ = cv2.connectedComponentsWithStats(q.mask.astype('u1')); small = np.nonzero((info[:, 4] < 260 * S.u ** 2) | (np.minimum(info[:, 2], info[:, 3]) < 7 * S.u))[0]; bit = np.isin(lab, small[small > 0]); p.mask |= bit; q.mask &= ~bit      # a grazing edge is no look inside
             U = p.mask | q.mask; k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * int(4 * S.u) + 1,) * 2); w = int(4 * S.u) + 2; m = cv2.morphologyEx(cv2.morphologyEx(np.pad(p.mask.astype('u1'), w), cv2.MORPH_OPEN, k), cv2.MORPH_CLOSE, k)[w:-w, w:-w] > 0; near = cv2.dilate(q.mask.astype('u1'), k) > 0; m = np.where(near, m & U, p.mask); q.mask = U & (cv2.dilate((U & ~m).astype('u1'), np.ones((3, 3), 'u1')) > 0); p.mask = m; calm(S) and whole_(); continue      # (the calm border has given narrow strips back to the inside)
-        m = dict((a, b) for a, b in g['pieces'])[n]; ok = g['net'].open[m]; back = q.mask & ~ok[q.tid.clip(0)]
+        m = dict((a, b) for a, b in g['pieces'])[n]; ok = g['net'].open[m]
+        if n.startswith(SLEEVES) and getattr(g['net'], 't_of', None): lower(g['net']); t = g['net'].along[m]; ok = ok & (t > max(.35, float(t.max()) - .45))      # one looks into a sleeve at the hand only: at the shoulder it is sewn on, also when the neckline of a child is close to it
+        back = q.mask & ~ok[q.tid.clip(0)]
         if back.any(): at[n].mask |= back; q.mask &= ~back
+
+
+def scraps(S, least=.012):
+    """Of the back of a collar one sees either a proper piece behind the neck or nothing. A crumb of it, dark and with a line round it, looks like a tab that somebody has forgotten there: it goes to the shirt."""
+    at = {p.name: (i, p) for i, p in enumerate(S.p)}
+    for n in ('top', 'collar'):
+        if n not in at or n + ' inside' not in at: continue
+        (k, p), (i, q) = at[n], at[n + ' inside']
+        if p.mask.shape != q.mask.shape: continue
+        x0, y0, x1, y1 = q.box; X0, Y0, X1, Y1 = max(0, x0), max(0, y0), min(S.W, x1), min(S.H, y1); seen = np.zeros(q.mask.shape, bool); w = np.s_[Y0 - y0:Y1 - y0, X0 - x0:X1 - x0]; seen[w] = S.top[Y0:Y1, X0:X1] == i
+        m, lab, info, _ = cv2.connectedComponentsWithStats(seen.astype('u1')); small = [c for c in range(1, m) if info[c, 4] < least * tall(S) ** 2]
+        if small: bit = np.isin(lab, small); p.mask |= bit; q.mask &= ~bit; S.top[Y0:Y1, X0:X1][bit[w]] = k
 
 
 def behind(S, a, b, slack=.004, size=0):
@@ -1156,7 +1178,7 @@ def in_front(S, p, q, skin):
 
 def lower(net):
     """Which triangles of a garment lie below the elbow. Worked out once for each garment."""
-    if not hasattr(net, 'lower'): t = np.asarray(net.t_of(net.V)); net.lower = t[net.T].min(1) > .92
+    if not hasattr(net, 'lower'): t = np.asarray(net.t_of(net.V)); net.lower = t[net.T].min(1) > .92; net.along = t[net.T].mean(1)
     return True
 
 
@@ -1301,7 +1323,7 @@ def draw(skin, st, view, W, H, unit_, face={}, pen=1.15, sun=drawn.SUN):
     for x in 'LR': S.below('arm' + x, 'sleeve' + x); S.below('sock' + x, 'low' + x); S.below('shoe' + x, 'low' + x); S.below('sleeve' + x + ' inside', 'arm' + x); S.below('low' + x + ' inside', 'shoe' + x, 'sock' + x)
     for a, c in o.rules: [S.below(i, j) for i in (wide(a) or [a]) for j in (wide(c) or [c])]
     S.below('neck', 'head', 'cap'); S.below('head', 'cap'); S.below('cap inside', 'head', 'neck'); S.below('top inside', 'neck'); S.below('top', 'head')
-    S.look(); closed(S, G_of); tucked_in(S, skin.bare); calm(S) and tucked(S); px = view.f / max(.35, float((P['head'] - view.at) @ view.R[2])) * o.h; [behind(S, *q, size=.03 * px * (q[0] == 'collar') + .008 * px * q[0].startswith(('thing', 'strap', 'dial'))) for q in o.hide]; quiet(S, 'head', 'neck', .035 * px); quiet(S, 'top', 'neck', .025 * px); quiet(S, 'collar', 'top', .030 * px); rounded(S, 'collar', .016 * px); S.head = px; filled(S); calm(S) and crumbs(S, px); pile = S.order(); calm(S) and unseen(S, pile); settled(S, pile, px); S.part = 'body'; S.names, S.tint = {}, {}; ops = []; contour = []; again = None; first = {}; bent = {}
+    S.look(); closed(S, G_of); tucked_in(S, skin.bare); calm(S) and tucked(S); px = view.f / max(.35, float((P['head'] - view.at) @ view.R[2])) * o.h; [behind(S, *q, size=.03 * px * (q[0] == 'collar') + .008 * px * q[0].startswith(('thing', 'strap', 'dial'))) for q in o.hide]; quiet(S, 'head', 'neck', .035 * px); quiet(S, 'top', 'neck', .025 * px); quiet(S, 'collar', 'top', .030 * px); rounded(S, 'collar', .016 * px); S.head = px; filled(S); calm(S) and crumbs(S, px); pile = S.order(); calm(S) and scraps(S); calm(S) and unseen(S, pile); settled(S, pile, px); S.part = 'body'; S.names, S.tint = {}, {}; ops = []; contour = []; again = None; first = {}; bent = {}
     def named(l, a): l.append(a); S.names[id(a)] = S.part      # S.names: id of every painted shape -> the part it belongs to: body, armL, armR, hair, hat, beard, face, eye1 (own left), eye-1, iris1, iris-1, brow1, brow-1, mouth, glasses
     def do(kind, *a): named(ops, (kind,) + a)
     hairy = lambda p: p.name.startswith('cap')
@@ -1389,7 +1411,11 @@ def open_rim(S, p, mates, away, u, net=None, *old):
         if net is not None: t_ = whole[key + ' arm'][at[:, 1].clip(0, edge.shape[0] - 1), at[:, 0].clip(0, edge.shape[1] - 1)]; same &= t_ <= .42      # below the arm pit sleeve and body are not sewn together: always one line
         q = ink.soft(q, max(1., .008 * tall(S)), True) + p.off; far = ~same & (np.array([((away - x) ** 2).sum(1).min() for x in q]) > max(3.4 * u, .02 * tall(S)) ** 2); n = len(q); ok = inside & far
         if net is not None: ok &= (t_ <= 0) | (t_ > .30)
-        ok = cv2.morphologyEx(np.r_[ok, ok, ok].astype('u1')[None], cv2.MORPH_OPEN, np.ones((1, 7), 'u1'))[0][n:2 * n] > 0; put(q, ok, max(10, int((.14 if net is None else .27) * tall(S))))
+        ok = cv2.morphologyEx(np.r_[ok, ok, ok].astype('u1')[None], cv2.MORPH_OPEN, np.ones((1, 7), 'u1'))[0][n:2 * n] > 0
+        if p.name.startswith(('sleeve', 'armc')) and calm(S) and (a_ := next((t for t in S.p if t.name == 'arm' + p.name[-1] and t.mask.any()), None)) is not None:      # where the own hand comes out of the sleeve there is always an edge, also before the chest: without it the wrist melts into the cloth
+            e_ = cv2.erode(np.pad(a_.mask.astype('u1'), 1), np.ones((int(2 * u) | 1,) * 2, 'u1'))[1:-1, 1:-1] > 0; b = at0 + np.array(p.box[:2]) - np.array(a_.box[:2]); inn = (b[:, 0] >= 0) & (b[:, 1] >= 0) & (b[:, 0] < e_.shape[1]) & (b[:, 1] < e_.shape[0]); end = inside & inn & e_[b[:, 1].clip(0, e_.shape[0] - 1), b[:, 0].clip(0, e_.shape[1] - 1)]
+            end = cv2.morphologyEx(np.r_[end, end, end].astype('u1')[None], cv2.MORPH_CLOSE, np.ones((1, int(5 * u) | 1), 'u1'))[0][n:2 * n] > 0; put(q, end & ~ok, max(4, int(4 * u)))
+        put(q, ok, max(10, int((.14 if net is None else .27) * tall(S))))
     return out
 
 

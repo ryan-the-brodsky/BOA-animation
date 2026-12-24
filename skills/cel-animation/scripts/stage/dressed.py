@@ -126,7 +126,7 @@ class Wearer:
                 if white is None or i < white or i > iris[-1]:
                     ops[i][0] = "face"
         lo_, hi_ = np.array(lo, float), np.array(lo) + np.array([paint.sheet.W, paint.sheet.H]) / k
-        return dict(paths=texts, ops=ops, shade=shade, box=[round(float(v), 1) for v in (*lo_, *hi_)], hands=hands(paint.sheet, self.skin))
+        return dict(paths=texts, ops=ops, shade=shade, box=[round(float(v), 1) for v in (*lo_, *hi_)], hands=hands(paint.sheet, self.skin), apart=apart(paint.sheet))
 
 
 def hands(sheet, skin):
@@ -153,6 +153,22 @@ def hands(sheet, skin):
             back = float(np.median(d[np.isfinite(d)])) if np.isfinite(d).any() else 0.
         out[side] = [round(float((top == i).mean()), 2), q.name if q is not None else "", round(back, 3), round(sheet.deep[x] - sheet.deep["wrist." + x], 3), x in sheet.ours]
     return out
+
+
+def apart(sheet, least=.004):
+    """A person is one shape. What is painted away from the body, with nothing between: a hand without its forearm, a foot without a leg. -> names of the pieces, [] is right. least: smaller crumbs are not counted, in squares of a head."""
+    import cv2
+    thing = [i for i, p in enumerate(sheet.p) if p.name.startswith("thing")]
+    m = (sheet.top >= 0) & ~np.isin(sheet.top, thing)
+    n, lab, info, _ = cv2.connectedComponentsWithStats(cv2.dilate(m.astype("u1"), np.ones((5, 5), "u1")))
+    if n < 3:
+        return []
+    body, out = 1 + int(info[1:, 4].argmax()), []
+    for c in range(1, n):
+        q = sheet.top[(lab == c) & m]
+        if c != body and len(q) > least * wardrobe.tall(sheet) ** 2:
+            out.append(sheet.p[int(np.bincount(q).argmax())].name)
+    return sorted(set(out))
 
 
 _engine = []
