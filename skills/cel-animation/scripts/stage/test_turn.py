@@ -1,7 +1,7 @@
 """Does the queue of turn.py keep its order?    python test_turn.py
 On two copies of it and a line of their own with one place, so nobody waits for this test: who came first goes first, STAGE_FIRST=1 goes before all but the one who has waited very long, STAGE_LAST=1 after all,
 never two at once, each one says how many are before it, a crash gives the place back, and a long job lets others in between. About ten seconds."""
-import os, shutil, subprocess, sys, tempfile, time
+import importlib.util, os, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
 try: import fcntl
 except ImportError: sys.exit("no queue on this system")
@@ -93,6 +93,10 @@ def main():
         for f in ("log", "go"): (d / f).unlink(missing_ok=True)
         a, plain = start("holder", go="go"), d / "plain.sh"; plain.write_text("echo hello\n"); until(lambda: log() == ["in holder"], "holder")
         r = [subprocess.run([*wait, str(q)], env=env, capture_output=True, text=True, timeout=60) for q in (plain, d / "nothing")]
+        if all(map(importlib.util.find_spec, ("numpy", "cv2"))):    # the stage needs them, the queue does not
+            try: q = subprocess.run([sys.executable, "-B", str(HERE / "stage.py"), "names"], env=env, capture_output=True, text=True, timeout=120)
+            except subprocess.TimeoutExpired: q = None
+            check("stage.py names only tells words: at once, also when every place is taken", q and q.returncode == 0 and "resting poses" in q.stdout, "it stood in the line" if q is None else q.stderr[-300:])
         (d / "go").touch(); end(a)
         check("what cannot be started is said before the waiting, not after it", all(q.returncode and "CANNOT RUN" in q.stderr and "waiting" not in q.stdout + q.stderr for q in r) and "chmod" in r[0].stderr, [q.stderr.strip()[-50:] for q in r])
         check("nothing is left in the line", sorted(p.name for p in line.iterdir()) == [".turn", ".turns"], sorted(p.name for p in line.iterdir()))

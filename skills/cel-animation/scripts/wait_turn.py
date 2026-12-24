@@ -42,7 +42,7 @@ if __name__ == "__main__":
     if not args or args[0].startswith("-") or job == "":
         sys.exit(__doc__)
     if not shutil.which(args[0]):                              # said at once, not after half an hour in the line
-        sys.exit("CANNOT RUN: " + (f"{args[0]} is not marked as a program. chmod +x {args[0]}, or write what runs it in front: bash {args[0]}" if Path(args[0]).is_file() else f"there is no program {args[0]}"))
+        sys.exit("CANNOT RUN: " + (f"{args[0]} is not marked as a program. chmod +x {args[0]}, or write what runs it in front: {'python' if args[0].endswith('.py') else 'bash'} {args[0]}" if Path(args[0]).is_file() else f"there is no program {args[0]}"))
     if job: clock(job)                                         # it starts now, before the waiting
     sys.path.insert(0, str(Path(__file__).resolve().parent / "stage"))
     import turn                                                # the queue that the stage has already. Programs started from here do not queue again
