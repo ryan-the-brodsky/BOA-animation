@@ -421,6 +421,8 @@ def things_in_hands(home):
     ok("\"meet\" finds the picture on which the hands are nearest", near(hand(ben, m), hand(ann, m), .15), (m, hand(ben, m), hand(ann, m)))
     steps = [math.dist(mid(next(t for t in s.things if t.seen(f)), f), mid(next(t for t in s.things if t.seen(f + 1)), f + 1)) for f in range(m - 2, n - 1)]
     ok("it does not jump when it changes hands", max(steps) < .3 * 230, max(steps))
+    rows = lambda **more: [(r["who"] if "who" in r else r["hand"], r["from"], r.get("until")) for r in film.Film(home, table([ben, ann], [{**row, **more}], n)).shots[0].thing_rows]
+    ok("\"from\" beside \"held\": it is not there before", rows(**{"from": 5}) == [("ben", 5, m), ("ann", m, None)] and rows(**{"from": m + 1}) == [("ann", m + 1, None)], (m, rows(**{"from": 5}), rows(**{"from": m + 1})))
     # ---- set down: where the hand let it go, or a question if the hand is far above the counter
     deep = {**ben, "stands": [1500, 1950 + edge - round(where(ben, last, up)[1])]}
     down_row = {"thing": "cup", "held": [[0, f"ben {up}"], [n - 20, {"on": "counter"}]]}
@@ -437,10 +439,58 @@ def things_in_hands(home):
     im = picture(s, last)
     blue = lambda p: im[round(p[1] / 8), round(p[0] / 8), 0] < 100 < im[round(p[1] / 8), round(p[0] / 8), 2]
     ok("a hand over the counter is seen, a hand behind it is not", not blue(where(ben, last, up)) and blue(where(ben, last, down)), [im[round(p[1] / 8), round(p[0] / 8)].tolist() for p in (where(ben, last, up), where(ben, last, down))])
+    tables = [film.Film(home, table([{**ben, "away": far}], [], n)).shots[0].layout(.25).persons[0].counter for far in (1., 1.6)]
+    ok("a ledge that is much nearer than somebody is not their table", tables[0] is not None and tables[1] is None, tables)
+    s = film.Film(home, table([{**ben, "leaves": 20}, ann, {**ben, "enters": 20}], [{"thing": "cup", "at": [1500, 1500], "behind": "ben"}], n)).shots[0].arrange(.25)
+    ok("a thing behind somebody with two takes is behind both", s.things[0].order < min(p.order for p in s.persons), (s.things[0].order, [p.order for p in s.persons]))
     reach = {**ben, "stands": [1500, 1950 + edge + 60 - round(where(ben, last, up)[1])]}
     s = film.Film(home, table([{**reach, "arms_over": [up]}], [], n)).shots[0]
     im = picture(s, last)
     ok("an arm that is told to lie on the counter lies on it", not blue(where(reach, last, up)), im[round(where(reach, last, up)[1] / 8), round(where(reach, last, up)[0] / 8)].tolist())
+    # ---- a sheet of paper before the shoulder: the arm that holds it comes out from behind it, and does not grow out of its middle
+    from types import SimpleNamespace as Some
+    sk = film.sk
+
+    def before_paper(way, side="right", paper=(40, 40, 200, 100), covers=True, **row):
+        """One arm (shoulder, elbow, wrist, grip) laid over a sheet of paper that the right hand holds. Back: is the arm seen at this point?"""
+        def plate_of(draw):
+            s = film.surface(260, 200)
+            draw(s.getCanvas())
+            return film.Plate(s.makeImageSnapshot(), 0, 0, 1)
+        path, who = sk.Path(), film.Taken.__new__(film.Taken)
+        path.addPoly([sk.Point(*q) for q in way], False)
+        who.row, who.size, who.tucked, who.key, who.arms = row, 100, {}, lambda f: (0, "arms"), lambda f: side[0].upper()
+        bones = dict(zip((f"{side} shoulder", f"{side} elbow", f"{side} wrist", "grip"), way))
+        who.at_frame = lambda name, f, which="right": [bones.get(name, (900, 900))] if name != "grip" or which == side else [(900, 900)]
+        who.shot = Some(things=[Some(holder=who, seen=lambda f: True, row={"which": "right", "covers": covers}, key=lambda f: 1, plates={1: plate_of(lambda c: c.drawRect(sk.Rect.MakeLTRB(*paper), sk.Paint(Color=0xffffffff)))})])
+        a = who.tuck(0, plate_of(lambda c: c.drawPath(path, sk.Paint(Color=0xff808080, Style=sk.Paint.kStroke_Style, StrokeWidth=14)))).image.toarray()[..., 3]
+        return lambda *points: [bool(a[y, x] > 127) for x, y in points]
+    arm = ((130, 60), (130, 150), (60, 150), (60, 80))
+    seen = before_paper(arm)
+    ok('"covers": a paper before the shoulder: the arm begins at its edge, the hand is before it', seen((130, 75), (130, 130), (60, 130), (60, 88)) == [False, True, True, True], seen((130, 75), (130, 130), (60, 130), (60, 88)))
+    seen = before_paper(arm, covers=False)
+    ok('without "covers" the arm lies before the paper as a whole', seen((130, 75), (130, 130)) == [True, True])
+    seen = before_paper(arm, paper=(40, 70, 200, 82))
+    ok("a pole covers no arm", seen((130, 76)) == [True])
+    seen = before_paper(arm, arms_over=["right"])
+    ok("an arm in \"arms_over\" stays before the paper as a whole", seen((130, 75)) == [True])
+    seen = before_paper(((240, 190), (180, 150), (150, 120), (150, 70)), "left")
+    ok("the other hand, when it lies on the paper, to write or to point, stays before it", seen((150, 80)) == [True])
+    seen = before_paper(((130, 60), (130, 150), (200, 150), (240, 150)), "left")
+    ok("the other arm, whose shoulder is behind the paper as well, does not grow out of it", seen((130, 75), (130, 130), (220, 150)) == [False, True, True], seen((130, 75), (130, 130), (220, 150)))
+    # ---- a low light behind somebody: a long shadow away from it, and the person stays as it was
+    (home / "places" / "open.py").write_text(SHOP % (2140, 2150, 2140))      # no counter before the feet
+    lit_by = lambda at: picture(film.Film(home, {"title": "shop", "shots": [{"shot": "1", "place": "open", "frames": n, "camera": [1920, 1080, 3840], "people": [ben], "things": [], **({"light": {"low": {"at": at}}} if at else {})}]}).shots[0], last).astype(int)
+    plain, behind, before = lit_by(None), lit_by([600, 1300]), lit_by([1500, 2150])
+    ys, xs = np.nonzero((plain - behind).max(2) > 12)
+    ok("a low light behind somebody: a long shadow, away from the light", len(xs) > 200 and xs.mean() > 1500 / 8 and ys.mean() > 1950 / 8 - 4, (len(xs), xs.mean() if len(xs) else 0, ys.mean() if len(ys) else 0))
+    ok("a low light before somebody: no shadow towards us", not np.abs(plain - before).max(), np.abs(plain - before).max())
+    # ---- a walk: only the foot that stands has a dark patch
+    step = {"joints": {"left ball of foot": [301, 679], "right ball of foot": [196, 676]}, "floor": [[291, 716], [198, 688]]}
+    walks = type("Walks", (), {"told": {"drawings": [step], "head": 94.}, "away": 1., "number": lambda s, f: 0, "at_frame": lambda s, name, f: step["floor"]})()
+    ok("a foot that swings past has no patch of its own", film.Feet(walks, 0).spots(0) == [[198, 688]], film.Feet(walks, 0).spots(0))
+    step["joints"]["right ball of foot"] = [196, 639]
+    ok("both feet in the air: both keep it", len(film.Feet(walks, 0).spots(0)) == 2)
     # ---- somebody who comes later, and goes
     s, empty = film.Film(home, table([ben, {**ann, "enters": 20, "leaves": 40}], [], n)).shots[0], film.Film(home, table([ben], [], n)).shots[0]
     same = [not np.abs(picture(s, f) - picture(empty, f)).max() for f in (10, 30, 45)]

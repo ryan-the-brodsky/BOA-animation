@@ -20,7 +20,7 @@ Words of {"lives": {...}}, none is needed
                 A number behind the word makes it larger or smaller: "nod 1.5"
     much        1; how large everything is. A face that fills the picture gets less by itself, somebody small in the picture more
     drift       1; 1.5 for a close head that only listens and looks too still, 0 for none
-    hands       "go" with the body or "stay" where they lie; without it the program looks whether the hand hangs
+    hands       "go" with the body or "stay" where they are. Without it a hand stays that holds something, touches something, or lies on a table or a knee. A hand that hangs goes along
 
 A drawing bears about 9 degrees of turn and 8 of nod: more is held back, and wants another drawing (chart.py). Your own drawing program may use the numbers alone: score() gives every channel for every picture."""
 import math
@@ -29,7 +29,7 @@ import zlib
 
 import numpy as np
 
-from . import takes
+from . import by, takes
 from .drawing import HEAD, Clip, Drawing, Op, Wrong, extent, filled, outlines
 from .face import Face
 
@@ -40,6 +40,7 @@ BEATS = "nod no up sink left right tilt forward back shrug swallow start jaw bre
 CHANNELS = ("turn", "nod", "roll", "up", "side", "down", "lean", "tip", "twist", "shrug", "breath", "swallow", "jaw")      # degrees for turn, nod, roll, tip, twist; heads for up, side, down, shrug; 0 to 1 for the last three
 MOST = dict(turn=9., nod=8., roll=9., tip=4., twist=12., side=.08, down=.08, lean=.05, shrug=.10, up=.04)
 SMALL = dict(turn=1.8, nod=1.6, roll=1.3, side=.014, twist=1.6, tip=.7)      # one small movement of a rest
+OTHERS = 1.                                                    # how much of it all somebody gets whom a file of the film draws (night/by.py): these heads are large, and the same angle goes further
 EARLY = 8                                                      # so many pictures before the shot are known: cloth looks back
 MOODS = dict(      # pictures of one breath, how deep; size of the small movements; do the accents go down (1) or up (-1); how large they are; how a strong word is taken
     calm=dict(breath=84, deep=1., drift=1., way=.6, accent=1., hit="nod"), tired=dict(breath=92, deep=1.25, drift=.85, way=1., accent=.8, hit="sink"),
@@ -447,6 +448,8 @@ class Life:
             else:
                 calm.append([f, f])
         size = person.size * 900 / shot.film.h                 # a face that fills the picture moves less, somebody small in it more
+        if by.is_by(getattr(person, "told", {})):
+            size *= by.big(person.told)                        # their heads are larger than the measure they stand on
         told["much"] = float(told.get("much", 1)) * float(np.clip((430 / max(size, 1)) ** .55, .33, 1.7))
         told["drift"] = float(told.get("drift", 1)) * float(np.clip((430 / max(size, 1)) ** .4, 1., 1.6))
         try:
@@ -470,9 +473,9 @@ class Life:
         return out
 
     def face(self, words, f, turned=0.):
-        """The face with what the head does. turned: how far the drawn head looks to a side, degrees."""
+        """The face with what the head does. turned: how far the drawn head looks to a side, degrees. None: somebody drawn by a file of the film, whose head nods with the bend (night/by.py, nodded)."""
         s, look = self.score.at(f), self.eyes[min(max(f, 0), len(self.eyes) - 1)]
-        a = math.radians(min(abs(turned), 90))
+        a = math.radians(min(abs(turned), 90)) if turned is not None else math.pi / 2
         out = {**words, "turn": float(np.clip(words["turn"] + s["turn"], -10, 10)), "nod": float(np.clip(words["nod"] + s["nod"] * math.cos(a), -8, 6)), "look": np.clip(words["look"] + look, -1, 1)}
         if s["jaw"] > .05:                                     # the jaw sets: lips pressed, lower lids up
             out["squint"] = max(out["squint"], .4 * s["jaw"])
@@ -487,6 +490,18 @@ class Life:
                 kept[i] = _bones(self.score.at(f - i), turned, side)
             return kept[i]
         return at
+
+    def bend(self, d, f, mirror, stays):
+        """A drawing of somebody whom a file of the film draws, as it is on picture f: only bones, so it learns how it is bent, and night/by.py bends what it has painted once. None: this trunk cannot be bent."""
+        a, side = math.radians(float(d["face"].get("turn") or 0)), -1 if mirror else 1
+
+        def bones(i):                                          # by.py sees by itself what of a nod is a turn in the picture. There is no larynx under these chins
+            s = {c: v * (1. if c in ("breath", "jaw") else OTHERS) for c, v in self.score.at(f - i).items()}
+            return {**_bones(s, 0., side), "nod": s["nod"], "roll": s["roll"] * side * abs(math.cos(a)), "swallow": 0.}
+        try:
+            return by.bent(bend, d, bones(0), stays, [bones(i) for i in range(1, 6)])
+        except ValueError:
+            return None
 
     def drawing(self, home, name, person, i, f, mirror, zoom, front, stays):
         """Drawing i of a take as it is on picture f."""

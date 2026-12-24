@@ -133,6 +133,8 @@ def by_parts(d):
 
 
 def drawing(d, m, stay, np):
+    if "rig" in d:                                             # a file of the film draws this person ("by" in the cast file)
+        from night import by; return by.bent(sys.modules[__name__], d, m, stay)
     b, out = Body(d, np), dict(d); paths, out["ops"], arm = by_parts(d)
     go = lambda p, who=None: b.go(p, m, who, stay); one = lambda p, who=None: [round(float(v), 1) for v in go(p, who)[0]]
     out["paths"] = [path(p, lambda n, w=arm.get(i): go(n, w)) for i, p in enumerate(paths)]
@@ -155,11 +157,12 @@ def make(file, quick=False):
         print(f"LOOK {file.name}: not drawn yet"); [print("  -", b) for b in bad]; return 1
     old = json.loads(gzip.decompress((home / "takes" / f"{c['of']}.json.gz").read_bytes())); p = old["people"].get(c["who"])
     if p is None: raise chart.Wrong(f"{c['who']} is not in the take {c['of']}. There: {', '.join(old['people'])}")
-    from night import takes
+    from night import by, takes
+    by.film(home)
     i = takes.number(p["rows"], c["picture"]) if "picture" in c else len(p["rows"]) - 1
     d, rows, end = p["drawings"][i], c["drawings"], c["drawings"][-1]["at"] + LATE; made = []; bent = lambda t: {k: value(rows, k, t - (LATE if k == "nod" else 0)) for k in MOST}
     try:
-        b = Body(d, np); hair = [np.array([float(x) for x in NUMBER.findall(d["paths"][k])]).reshape(-1, 2) for o in d["ops"] if o[0] == "hair" for k in [o[3]]]
+        b = (by.body_of(sys.modules[__name__]) if "rig" in d else Body)(d, np); hair = [np.array([float(x) for x in NUMBER.findall(d["paths"][k])]).reshape(-1, 2) for o in d.get("ops", ()) if o[0] == "hair" for k in [o[3]]]
         loose = bool(hair) and max(((q - b.head) @ b.down).max() for q in hair if len(q)) > .7 * b.T
         if loose: end += 8                                     # long hair comes to rest later than the head
         way = [(b.go(b.head, bent(t))[0, 0] - b.head[0]) / b.T for t in range(end + 1)]; fly = follow(way, np) if loose else [0.] * (end + 1); at = []; last = None

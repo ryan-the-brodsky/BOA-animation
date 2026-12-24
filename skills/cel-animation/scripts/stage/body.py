@@ -226,11 +226,11 @@ def reference():
 class Body:
     """One person at rest, standing on the floor at 0, 0, facing -y."""
 
-    def __init__(self, height=None, types=None, like='man', head=1., name='person', sex=None, age=None, muscle=0, weight=0, origin='caucasian', heads=None, shoulders=None, hand=None, feet='shoes', locked=None, kg=None, film_head=None, build=0., film_hand=1., **_):
+    def __init__(self, height=None, types=None, like='man', head=1., name='person', sex=None, age=None, muscle=0, weight=0, origin='caucasian', heads=None, shoulders=None, hand=None, feet='shoes', locked=None, kg=None, film_head=None, build=0., film_hand=1., drawn_from=None, **_):
         """Either like=... or types=..., or real measures: sex 'm' or 'f', age, height (m), muscle -1 to 1, weight -1 to 1, heads (how many heads tall), shoulders (m across, arms hanging), hand (m, wrist to fingertip).
         head: 1.3 is a head 1.3 times as large on the same body. feet: 'shoes' or 'bare'."""
         if sex: types = globals()['build'](sex, age or 30, muscle, weight, origin)
-        if locked: return self.locked(name, sex, age, height, muscle, weight, origin, feet, locked, kg, heads, build, film_hand)
+        if locked: return self.locked(name, sex, age, height, muscle, weight, origin, feet, locked, kg, heads, build, film_hand, drawn_from)
         d = data(); self.name = name
         types = types or TYPES[like]; height = height or SIZE.get(like, 1.75)
         V, J = d['verts'].astype(float), d['joints'].astype(float)
@@ -259,16 +259,16 @@ class Body:
         if feet == 'shoes': self.shoes()
         self.leg = {s: self._leg(s) for s in SIDES}
 
-    def locked(self, name, sex, age, height, muscle, weight, origin, feet, special, kg, heads=None, build=0., film_hand=1.):
+    def locked(self, name, sex, age, height, muscle, weight, origin, feet, special, kg, heads=None, build=0., film_hand=1., drawn_from=None):
         """A finished body from bodies.py: the right measures for sex, age and height, and nothing else to choose."""
         import bodies; d = data(); self.name = name; V, J = d['verts'].astype(float), d['joints'].astype(float)
         for t, k in bodies.shape(sex, age, muscle, weight, origin).items(): i = d['types'].index(t); V = V + d['dverts'][i] * (k / 2e4) * (np.clip(np.abs(d['verts'][:, :1]) / .05, 0, 1) if sex[0] == 'f' and 'maxmuscle' in t else 1); J = J + d['djoints'][i] * k
-        self.skin = np.unique(d['faces'][d['kind'] == 0]); self.goal = goal = dict(bodies.normal(sex, age, height, build, film_hand), **bodies.thickness(sex, age, muscle, weight, build)); goal.update(special if isinstance(special, dict) else {})
+        self.skin = np.unique(d['faces'][d['kind'] == 0]); self.goal = goal = dict(bodies.normal(sex, age, height, build, film_hand, drawn_from), **bodies.thickness(sex, age, muscle, weight, build)); goal.update(special if isinstance(special, dict) else {})
         if heads: goal['head'] = height / heads
         self.wi, self.wt, self.faces, self.H = d['wi'], d['wt'], d['faces'].astype(int), height
         z = np.array([0, 0, V[self.skin, 2].min()]); k = height / np.ptp(V[self.skin, 2]); V, J = (V - z) * k, (J - z) * k; V = plain_suit(heavier(V, self.faces, max(weight, 0), height, sex, True), self.faces)
         if 'marks' not in DATA: reference()
-        V, J, self.fit = bodies.finished(V, J, d['bones'], self.faces, self.faces[d['kind'] == 0], d['wi'], d['wt'], self.skin, goal, bodies.usual_weight(sex, age, height, muscle, weight, kg), DATA['marks'].get('ear.L')); self.V = V
+        V, J, self.fit = bodies.finished(V, J, d['bones'], self.faces, self.faces[d['kind'] == 0], d['wi'], d['wt'], self.skin, goal, bodies.usual_weight(sex, age, height, muscle, weight, kg, drawn_from), DATA['marks'].get('ear.L')); self.V = V
         self.J = {b: J[2 * i] for i, b in enumerate(d['bones'])}; self.T = {b: J[2 * i + 1] for i, b in enumerate(d['bones'])}; self.J['root'] = (self.J['upperleg01.L'] + self.J['upperleg01.R']) / 2
         k = height / 1.8; off = [i for i, n in enumerate(d['bones']) if n.startswith(('upperarm', 'lowerarm', 'wrist', 'finger', 'meta'))]; trunk = 1 - np.where(np.isin(d['wi'], off), d['wt'], 0).sum(1).clip(0, 1); front = np.clip(-normals(V, self.faces)[:, 1], 0, 1) ** .5 * trunk; hill = lambda x, z, wx, wz: np.exp(-((V[:, 0] - x * k) / (wx * k)) ** 2 / 2 - ((V[:, 2] / height - z) / wz) ** 2 / 2)
         if sex[0] == 'f' and age > 12:                                # the breast that the suit has smoothed away

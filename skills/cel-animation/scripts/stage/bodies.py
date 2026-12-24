@@ -30,8 +30,10 @@ USUAL = {'m': 1.756, 'f': 1.629}                                      # the heig
 FILM_HAND = 1.12                                                      # whoever has a large film head has hands this much larger: 0.8 of the drawn face from chin to hairline. The one part of the body that is not true, because it must touch things
 
 
-def normal(sex, age, height, build=0., film_hand=1., **_):
-    """The usual measures in metres for this sex, age and height. build: -1 a slight person, 1 a broad one: shoulders 5.5 percent narrower or wider, as between one person in ten and the middle."""
+def normal(sex, age, height, build=0., film_hand=1., drawn_from=None, **_):
+    """The usual measures in metres for this sex, age and height. build: -1 a slight person, 1 a broad one: shoulders 5.5 percent narrower or wider, as between one person in ten and the middle.
+    drawn_from: the proportions of somebody of that height, enlarged as a whole to `height`. A cartoon grown-up with a large head is a child of seven, drawn from 1.22."""
+    if drawn_from: return {k: v if k == 'heads' else v * height / drawn_from for k, v in normal(sex, age, drawn_from, build, film_hand).items()}
     sex = sex[0]; t = SHARES[sex]; a = sorted(t); young = height + max(0, age - 45) * .0013; s = [float(np.interp(min(age, 20), a, [t[k][i] for k in a])) for i in range(10)]
     out = {n: v * young for n, v in zip(NAMES, s)}; usual = float(np.interp(min(age, 20), a, [1.155 if k == 6 else 1.385 if k == 10 else (1.64 if sex == 'm' else 1.60) if k == 14 else USUAL[sex] for k in a])); out['head'] = s[0] + .06 * (young - usual)
     out['height'] = height; out['heads'] = height / out['head']; out['trunk'] -= (young - height) * .7; out['shoulders'] *= 1 + .055 * build; out['hand'] *= film_hand; out['trunk'] *= 1 + .010 * min(build, 0)
@@ -48,13 +50,14 @@ def shape(sex, age, muscle=0., weight=0., origin='caucasian', **_):
     return {k: v for k, v in out.items() if abs(v) > 1e-9}
 
 
-def usual_weight(sex, age, height, muscle=0., weight=0., kg=None, **_):
+def usual_weight(sex, age, height, muscle=0., weight=0., kg=None, drawn_from=None, **_):
     """Kilograms, when nobody says them: a normal body mass index, more for muscle or fat."""
     if kg: return kg
+    if drawn_from: return usual_weight(sex, age, drawn_from, muscle, weight) * (height / drawn_from) ** 3
     base = float(np.interp(age, [6, 10, 14, 20, 30], [15.5, 16.8, 19.1, 21.5, 23.6 if sex[0] == 'm' else 21.8])); return height ** 2 * (base + max(muscle, 0) * 4 + min(muscle, 0) * 3 + max(weight, 0) * 10 + min(weight, 0) * 3.4)
 
 
-PERSON = ('sex', 'age', 'height', 'kg', 'muscle', 'weight', 'build', 'origin', 'heads', 'film_head', 'film_hand', 'was', 'like')     # what a cast file may say of a person; was: measures of an older scene that mean this person
+PERSON = ('sex', 'age', 'height', 'kg', 'muscle', 'weight', 'build', 'origin', 'heads', 'film_head', 'film_hand', 'drawn_from', 'was', 'like')     # what a cast file may say of a person; was: measures of an older scene that mean this person
 WHERE = 'Persons are defined in one place, the cast file of the film (PEOPLE in people.py: sex, age, height, kg, muscle, weight, build, origin), or are one of the finished bodies in bodies.py. A scene says only who and the pose.'
 
 

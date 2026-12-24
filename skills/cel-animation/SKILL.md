@@ -40,10 +40,10 @@ FILM is your folder, for example `film`. All programs lie in `scripts/` of this 
 | 0 | `python3 scripts/start.py machine setup FILM`: once, about a minute. It brings four packages from the internet (250 MB) into `FILM/.venv`; every program finds them there by itself. Then `python3 scripts/start.py film FILM "Title"` | both say OK or ready |
 | 1 | **Story.** One page: who wants what, what stands in the way, what is different at the end. Few places (2 or 3), few people (2 to 4), every scene one sentence. Leave out what the story does not need | each scene changes something for somebody |
 | 2 | **Voices.** Write the lines, record or make them, `sounds/`. No voices? The machine mumbles in their place | you know how long every line is |
-| 3 | **People.** `cast/NAME.json`, a sheet of each (`chart.py new pose NAME-sheet NAME FILM`, `make`, `large`). Page 3 | seen large, the client said yes |
+| 3 | **People.** `cast/NAME.json`, a sheet of each (`chart.py new pose NAME-sheet NAME FILM`, `make`, `large`). Page 3. Painted cartoon: `scripts/toon/Toon.md` | seen large, the client said yes |
 | 4 | **Storyboards.** One file for each scene, with cuts, states, lines. Pages 1, 2, 6 | `board.py check FILM` says OK; it also counts the drawings and the minutes they cost |
 | 5 | **The whole film in grey.** `board.py film FILM`, `night.py sheet FILM`, `night.py print FILM`. Everything not yet drawn has a stand-in, so give every movement its `take` name in the storyboard already now | you have seen the film from beginning to end, and moved shots |
-| 6 | **Places,** the ones for most shots first. `places.py shelf` has fifteen floor plans; one plan gives every direction of the camera. Page 5 | sheet: feet on the ground, nothing grows out of heads |
+| 6 | **Places,** the ones for most shots first. `places.py shelf` has fifteen floor plans; one plan gives every direction of the camera. Page 5. Painted cartoon: `Toon.md` | sheet: feet on the ground, nothing grows out of heads |
 | 7 | **Movements.** For each: chart, `check`, `test`, correct, two readers, then `make`. Page 4 | the rough clip convinces without colours |
 | 8 | **Faces** and reactions. Page 6 | understood without sound |
 | 9 | **Check, the swarm, print, readers, repair.** Page 7 | no line of `check` without an answer; `filmstats.py` lies in the range of the studios; both readers understand the story |
@@ -95,13 +95,14 @@ Length, deadline, whose voices, whether paid services are allowed, how much of t
 | Hands and arms in your own drawing code | `references/arms-and-hands.md`, `assets/kit` |
 | Draw a view by hand over the model | `references/drawn-over.md`, `references/clean-up.md` |
 | Seams between hand, sleeve and collar; figures in soft paint instead of ink | `references/soft-renderer.md` (`scripts/soft`) |
+| A cartoon that your own code paints with a brush | `scripts/toon/Toon.md` |
 | Room, street or house for many shots, built in 3D | `scripts/places/Places.md`, `references/places.md` |
 | Somebody leans, two people touch, a table is in the way | `references/bodies-in-3d.md`, `references/natural-poses.md` |
 | A drawn transition between two scenes | `references/transitions.md` |
 | Many shots with a team of helpers | `references/team.md`, `references/one-night.md`, `references/whole-film.md` |
 | Readers and critics of several makers | `references/critics.md`, `references/judging.md` |
 | Longer about acting, sound, printing | `references/acting.md`, `references/sound.md`, `references/printing.md` |
-| A case study, documentary or explainer with real clips and words on the picture | the chain as usual. A line whose `who` is nobody in the scene is a narrator, and may run over cuts. Clips and titles are not part of the film machine: plan their shots in the storyboard like all others, and lay them over the print with ffmpeg |
+| A case study, documentary or explainer with real clips and words on the picture | the chain as usual. A line whose `who` is nobody in the scene is a narrator, and may run over cuts. Clips on a drawn screen, titles, signs: `scripts/toon/Toon.md` |
 | A project of many weeks: who is who | `scripts/bible.py`, `references/project-folder.md` |
 
 All commands: `scripts/README.md`. Texts to hand out to helpers: `assets/templates/README.md`.

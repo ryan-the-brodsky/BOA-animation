@@ -18,11 +18,13 @@ What the canvas knows beyond skia:
     c.grip(x, y)                   where a hand holds this thing, or where this person's hand holds something
     c.zoom                         points of the picture for one unit of the drawing. For lines that stay equally thin: 3 / c.zoom ** .6
 """
+import ast
 import importlib.util
 import json
 import math
 import sys
 from contextlib import contextmanager
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -213,7 +215,7 @@ class Canvas:
         self.ops[-1].path.transform(m)
 
     def __getattr__(self, name):
-        raise AttributeError(name if name.startswith("_") else f"this canvas does not know {name}(). Draw with drawPath, drawCircle, drawOval, drawRect, "
+        raise AttributeError(name if name.startswith("_") else f"this canvas does not know {name}(). Move it with translate, scale, rotate, concat. Draw with drawPath, drawCircle, drawOval, drawRect, "
                              "drawRoundRect, drawLine, drawImage, drawString; cut with clipPath, clipRect; saveLayer for see-through groups")
 
 
@@ -455,6 +457,35 @@ def find(home, kind, name):
     return next((f for f in (Path(home) / kind / f"{name}.py", Path(home) / kind / f"{name}.png") if f.exists()), None)
 
 
+@lru_cache(maxsize=512)
+def _names(f, changed):
+    """What a file imports: [(how many folders up, or 0, [parts of the name]), ...]."""
+    out = []
+    for q in ast.walk(ast.parse(Path(f).read_text(encoding="utf-8"))):
+        if isinstance(q, ast.Import):
+            out += [(0, n.name.split(".")) for n in q.names]
+        elif isinstance(q, ast.ImportFrom):
+            base = q.module.split(".") if q.module else []
+            out += [(q.level, base)] * bool(base) + [(q.level, [*base, n.name]) for n in q.names]
+    return out
+
+
+def _imported(home, f):
+    """The files that a file of the film imports out of packages ("from toon import hands"): in the film, beside the file itself, or in the scripts of the skill. Not what is installed on the computer."""
+    real, out = f.resolve(), []
+    roots = [Path(home), real.parents[1], Path(__file__).resolve().parents[1]]
+    for up, parts in _names(str(f), f.stat().st_mtime_ns):
+        if up:                                                 # "from . import pen": beside this file, or in a folder of the same name that belongs to the same package
+            own = real.parents[up - 1]
+            where = [own, *(r / own.name for r in roots)]
+        else:
+            where = roots
+            if len(parts) < 2 and not any((r / parts[0] / "__init__.py").exists() for r in where):      # single files are found by files_of
+                continue
+        out += [p for p in (next((p for w in where for p in (w.joinpath(*parts).with_suffix(".py"), w.joinpath(*parts) / "__init__.py") if p.exists()), None),) if p]
+    return out
+
+
 def files_of(home, file):
     """The file, and every file of the film that it needs. A drawing has changed when one of these has changed."""
     out, todo = [], [Path(file)]
@@ -465,7 +496,7 @@ def files_of(home, file):
         out.append(f)
         if f.suffix == ".py":
             words = f.read_text(encoding="utf-8").replace(",", " ").split()
-            todo += [p for p in Path(home).glob("*.py") if p.stem in words]
+            todo += [p for p in Path(home).glob("*.py") if p.stem in words] + _imported(home, f)
         else:
             todo += [p for p in f.parent.glob(f.stem.split(".")[0] + ".*") if p.suffix in (".png", ".webp", ".json")]
     return sorted(out)
@@ -509,6 +540,9 @@ class Drawing:
             h = self.places["head"]
             self.head = float((h["chin"] - h["crown"]) @ h["down"])
             self.middle = h["crown"] + h["down"] * self.head / 2
+
+    bare = property(lambda self: self.ops)                     # what the film machine keeps of a person, and the box its light goes by. night/by.py has its own
+    about = property(lambda self: self.box)
 
     def _from_picture(self, c, state):
         side = self.file.with_suffix(".json")

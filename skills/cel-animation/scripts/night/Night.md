@@ -30,7 +30,7 @@ Then change one number in a storyboard, for example `"smile": 0.8`, run `board.p
 about.json         title, voices, beds, marks: what is true for the whole film. Also mode, modes, checkers, approved: for those who work on it, not for film.json
 boards/            one storyboard for each scene. board.py makes film.json from them
 film.json          the table
-cast/ann.json      how somebody looks who moves: body, hair, clothes, colours
+cast/ann.json      how somebody looks who moves: body, hair, clothes, colours. Or `"by"`: your own code draws this person on the same body (scripts/toon/Toon.md)
 charts/            timing charts
 stage/             furniture that several takes share
 takes/             the drawings of a movement, made by chart.py
@@ -96,10 +96,10 @@ This is a whole film:
 **A person who moves:** `take`, `from`, `stands` instead of `drawing` and `at`. See [people who move](#people-who-move).
 
 **A thing:** `thing`, `name` (if there are two of a kind), then where it is:
-`"on": "table", "x": 2050` stands on a ledge of the place, with its shadow. `"hand": "ann"` lies in her hand (from a take: `"which": "left"`, and `"turns": true` if it turns with the forearm; it follows the hand). `"path": [[0, 2400, 1130, 9], [6, 2150, 1690, 0]]` flies: frame, x, y, turn.
+`"on": "table", "x": 2050` stands on a ledge of the place, with its shadow. `"hand": "ann"` lies in her hand (from a take: `"which": "left"`, and `"turns": true` if it turns with the forearm; it follows the hand, also into the next take of the same person in this shot). `"path": [[0, 2400, 1130, 9], [6, 2150, 1690, 0]]` flies: frame, x, y, turn.
 **It changes hands, or is set down:** one row, and `held` says from which frame on it is where: `"held": [[0, "rosa both"], [38, {"on": "counter"}], ["meet", "tobias right"]]`. A place is WHO and left, right or both (both hands: a tray, it tips when the hands tip), or a ledge. Without `x` it stands where the hand let it go, and a hand keeps it at the place where it took it, at the side or below. `"meet"` finds the frame on which hand and hand, or hand and thing, are nearest. Rows before `held` had to be calculated by hand: never do that again. What is held is painted in front of the counter and behind the fingers. People from takes only.
 A path starts and ends gently, as when a hand puts something down. Something thrown: `"begins": "thrown"`. Something that falls or hits: `"ends": "strikes"`, then it is fastest at the last moment. A blow that brakes looks like a feather. Say also on which ledge it lands (`on`): then its shadow is there before it.
-Also: `state`, `changes`, `from` and `until` (frames in which it is there), `behind` and `in_front_of` (a person or a layer), `mirror`, `shadow`.
+Also: `state`, `changes`, `from` and `until` (frames in which it is there, beside `held` as well), `behind` and `in_front_of` (a person or a layer), `mirror`, `shadow`. `"covers": true` for a held sheet, list or sign: it lies over the arm that holds it, and only forearm and hand come round its edge to the front. Without it the whole arm is painted over the thing. Each drawing is judged by itself, so look at ALL drawings of the shot in a row before you keep the word: an arm that is behind in one drawing and in front in the next one jumps. Only what stands `"on"` a ledge throws a dark spot, nothing else does. For what lies flat there, paper on a desk or a drawing on a sheet: `"shadow": false`.
 
 **Effects:** `dust` (a cloud that bursts), `sparks`, `rain`, `snow`, `leaves`, `bits` (snow brushed off a sleeve, crumbs, petals: they fall from `at` to `floor`, a y, and stay there), flat shapes on twos. `{"effect": "dust", "at": [2150, 1712], "size": 4, "from": 6, "frames": 60}`. Size counts in heads. Rain, snow and leaves need `"area": [x0, y0, x1, y1]`; so does `gust`: leaves that lie on this piece of the ground, run when the wind of the place blows, turn over and settle (`"like": "paper"`: sheets of paper). `smoke`, `steam`, `flame` and `fire` burn at `at`, `birds` cross an area of the sky; snow behind a window gets `"layer"` and `"size": 0.4`. Also `layer`, `amount`, `colour`, `slant`, `alpha`. At a blow, star, glass and dust lie BEHIND the people (`"layer"`: one of the place's layers behind them; without it an effect lies in front), so that one sees who strikes what and no splinter crosses a face.
 
@@ -113,11 +113,10 @@ Also: `state`, `changes`, `from` and `until` (frames in which it is there), `beh
 | `from` | the picture of the shot on which the take begins. Before it the first drawing is held, after it the last one. Negative: the take began before the cut, so the next shot goes on with the same movement. 9999 holds the first drawing for the whole shot, -9999 the last |
 | `stands` | [x, y] in the painting: the spot on the floor where the origin of the chart lies. The same spot in every shot, also while somebody walks: the way is in the take |
 | `enters`, `leaves` | frames: before and after them this person is not there. For whoever waits behind a door or a corner: else a foot sticks out. Also for two takes of one person in one shot, one after the other: two rows, `leaves` in the first and the same number as `enters` in the second. The storyboard writes both rows for `"then": [[60, "ben-nods"]]` |
-| `arms_over` | `["left"]`: this arm lies in front of people and things that otherwise cover it. Behind a counter nobody needs it: somebody who `stands` behind a ledge of a nearer layer gets each arm over the counter while the hand is over it, and behind it while the hand hangs. `[]` switches that off |
+| `arms_over` | `["left"]`: this arm lies in front of people and things that otherwise cover it. Behind a counter nobody needs it: somebody who `stands` behind a ledge of a nearer layer gets each arm over the counter while the hand is over it, and behind it while the hand hangs. A ledge that is less than three quarters as far away as they are is not their table. `[]` switches that off |
+| `lives` | true: while the take holds a drawing, the body goes on living. It breathes, thinks before a sentence, nods with the stress, answers what it hears, and drifts a little in the rests. Every line is drawn anew, nothing slides. Also for people drawn by your own code (`toon/Toon.md`), not for pictures from another program. `{"mood": "proud", "beats": [[40, "nod"]], "much": 0.8, "drift": 1, "hands": "stay"}`: all words stand at the beginning of `night/alive.py`. Write it into the row of the set-up, then it holds in every shot. When it pays and what it costs: `references/acting.md`, "Held people" |
 | `only_things` | true: only the furniture of the take, without the person |
 | `posture` | stands, sits or lies: the grey figure that plays as long as the take is not made. `board.py` writes it from the states. The machine itself notes the missing name as `wanted` |
-
-| `lives` | true: while the drawing is held, the body breathes, thinks before a sentence, nods with the stress, answers what it hears, and drifts a little in the rests: 11 to 20 new drawings a second instead of 1 to 6. Every line is drawn anew, nothing slides. Or `{"mood": "tired", "beats": [[96, "swallow"]], "much": 1, "drift": 1, "hands": "stay"}`. Also for people drawn in code, not for pictures from another program. Write it into the row of the set-up, then it holds in every shot. All words: top of `night/alive.py` |
 
 The size follows from the place (`HEAD`), the perspective of the furniture from the chart. `face`, `changes`, `blinks`, `listen` and speech work on every drawing of a take. `mirror` turns the take round, and then a watch is on the other wrist.
 The furniture of a chart (`things` with a `colour`) is painted with the person. A film without `cast` and `charts` works as before.
@@ -186,7 +185,7 @@ def draw(c, state):
 - `c.grip(x, y)` where a hand holds things. `c.feet((x, y), (x, y))` for somebody who is seen down to the floor.
 - `c.hand("left", "back", fingers, thumb)`: whose hand, which side we see, two directions. Then the gate finds a thumb on the wrong side.
 - `c.zoom` tells how large the drawing will be seen, so lines can stay thin in a close-up.
-- **Only for somebody whom the chart cannot draw:** an animal, a puppet, a very odd figure. People come from `cast/NAME.json` and a chart of the kind `pose` (`systems/3-body.md`). Bodies built from curves by hand look like tubes with handles.
+- **Only for somebody whom the chart cannot draw:** an animal, a puppet, a very odd figure. A cartoon figure of your own, with two arms and two legs, is not among them: it moves on the body of the stage (`scripts/toon/Toon.md`). People come from `cast/NAME.json` and a chart of the kind `pose` (`systems/3-body.md`). Bodies built from curves by hand look like tubes with handles.
 
 **A picture from another program** works too: `ann.png` with a clear background, `ann.STATE.png` for a state, `ann.front.png` (same size) for the arms on the table, and `ann.json`: `{"head": {"crown": [310, 90], "chin": [330, 410], "tilt": 4}, "feet": [[250, 1900]], "grip": [400, 900]}`. It is held as it is. Its face cannot act.
 
@@ -205,6 +204,8 @@ HEAD = 300
 LAYERS = [("wall", 1.3), ("table", .9)]
 LEDGES = {"table": ["table", [100, 3740], [1620, 1760]]}      # where things can stand: layer, from x to x, from y to y
 LIGHT = {"warm": "ffe9c4", "cold": "b3addb", "angle": 50, "strength": .6}      # angle: 0 the lamp is on the left, 90 above, 180 on the right
+# "low": {"at": [1320, 740]}: the light comes from near the ground behind the people (an open door at night, a fire, the evening sun). at: the point on the ground from which it comes.
+# Then everybody from a take throws a long shadow towards us, on every drawing. "long" 1.5 (times the height), "much" .55. One shot without it: "light": {"low": null}
 paint = lambda colour: sk.Paint(AntiAlias=True, Color=0xff000000 | colour)
 
 

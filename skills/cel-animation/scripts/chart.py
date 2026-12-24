@@ -22,7 +22,7 @@ HERE = Path(__file__).resolve().parent
 KEYS = ("start", "windup", "extreme", "contact", "over", "rest", "key")
 WAYS = ("breakdown", "between")
 PARTS = ("eyes", "head", "chest", "hips", "arm", "hand", "foot", "hair", "cloth", "thing")
-FIELDS = {"who", "kind", "because", "leaves", "leads", "follows", "stops", "without", "contacts", "drawings", "seen", "always", "things", "air", "and", "note", "curves", "walk", "run", "begins", "spots", "stands", "place"}
+FIELDS = {"who", "kind", "because", "leaves", "leads", "follows", "stops", "without", "contacts", "drawings", "seen", "always", "things", "air", "and", "note", "curves", "walk", "run", "begins", "spots", "stands", "place", "rubber", "smear"}
 ROW = {"at", "is", "share", "name", "drawing", "hold", "points", "move", "smear", "pose"}
 SEEN = {"looks": 40, "high": 1.4, "away": 6., "at": (0, 0, 0), "light": None, "tall": .9}
 EVEN = ("walk", "run", "wheel", "machine")
@@ -137,6 +137,9 @@ def strokes(c):
 
 def check(c, made=None):
     """What is wrong with a chart, in words. made: points of the finished take, to test path, weight and slipping."""
+    if "rubber" in c or "smear" in c:
+        from night import rubber
+        return rubber.wrong(c) + check({k: v for k, v in c.items() if k not in ("rubber", "smear")}, made)
     if "+" in str(c.get("kind", "")) and c.get("drawings") and all(isinstance(r.get("at"), (int, float)) for r in c["drawings"]):
         try:
             parts = strokes(c)
@@ -521,11 +524,12 @@ def walked(c, home):
             continue
         G, _, _, _ = stage()
         import walks
-        w, look = dict(q["walk"]), load(home / "cast" / f"{q['who']}.json").get("body", {})
+        w, whole = dict(q["walk"]), load(home / "cast" / f"{q['who']}.json")
+        look = whole.get("body", {})
         if set(w) - WALK:
             raise Wrong(f"a walk knows no {', '.join(sorted(set(w) - WALK))}. It knows: {', '.join(sorted(WALK))}")
         spec = {**q.get("always", {}), **_who(q["who"], look), "name": q["who"], "pose": "stand"}
-        body = G.Scene(dict(people=[spec]), _measured({q["who"]: {"body": look}})).body(spec)
+        body = G.Scene(dict(people=[spec]), _measured({q["who"]: whole}, home)).body(spec)
         on, stop, until, changes = w.pop("on", 2), w.pop("stop", False), w.pop("until", None), [tuple(x) for x in w.pop("changes", ())]
         w = {"at": 4, **w, "way": [tuple(x) for x in w.get("way", ((0, 0), (0, -4)))]}
         long = sum(math.dist(a, b) for a, b in zip(w["way"], w["way"][1:]))
@@ -572,6 +576,11 @@ def make(file, quick=False):
     import person_words
     if (bad := [x for w, look in looks.items() for x in person_words.wrong(look, f"cast/{w}.json")]):
         raise Wrong("\n  ".join(bad))
+    if str(HERE) not in sys.path:
+        sys.path.insert(0, str(HERE))
+    from night import by, rubber                               # people whom a file of the film draws ("by" in the cast file)
+    by.film(home)
+    own = {w for w, look in looks.items() if "by" in look}
     who = [q["who"] for q in all_]
     v = {**SEEN, **(c.get("seen") or {})}
     a, mid = math.radians(-float(v["looks"])), np.array(v["at"], float)
@@ -591,8 +600,8 @@ def make(file, quick=False):
         raise Wrong(f"{file.name}: {e}")
     room = dict(things=[{k: x for k, x in q.items() if k not in ("colour", "front")} for q in things], camera=dict(at=tuple(eye), to=tuple(aim)), light=v["light"] or dict(sun="left front", height=50))
     if quick:
-        looks = {w: _simple(x) for w, x in looks.items()}
-    specs, cast = [{**q.get("always", {}), **_who(w, looks[w].get("body", {})), "name": w} for w, q in zip(who, all_)], _measured(looks)
+        looks = {w: x if w in own else _simple(x) for w, x in looks.items()}
+    specs, cast = [{**q.get("always", {}), **_who(w, looks[w].get("body", {})), "name": w} for w, q in zip(who, all_)], _measured(looks, home)
     first = [{**s, **next((r["pose"] for r in q["drawings"] if r.get("pose")), {"pose": "stand"})} for s, q in zip(specs, all_)]
     base = G.Scene(dict(room, people=first), cast)
     base.build(first)
@@ -667,37 +676,42 @@ def make(file, quick=False):
     tall = lambda p: float(np.linalg.norm(p.mesh()[p.b.marks["crown"]] - p.mesh()[p.b.marks["chin"]]))
     size = {n: tall(got[n][union[0]]) * cam["f"] / float((mid - eye) @ np.array(cam["fwd"])) for n in names}
     scale23 = round(.23 * cam["f"] / float((mid - eye) @ np.array(cam["fwd"])), 2)        # "head" in a take: 23 cm, the head of a grown-up. A child's head is smaller, and so the child is not too tall
-    out = dict(origin=[round(float(x), 1) for x in o[:2]], size=[cam["W"], cam["H"]], rough=bool(quick), people={w: dict(look=looks[w], head=scale23, tall=_height(looks[w]), rows=[], drawings=[]) for n, w in zip(names, who)})
+    out = dict(origin=[round(float(x), 1) for x in o[:2]], size=[cam["W"], cam["H"]], rough=bool(quick and (never or set(who) - own)), people={w: dict(look=looks[w], head=scale23, tall=round(_height(looks[w]) / (by.stands(looks[w])[1] if w in own else 1), 3), rows=[], drawings=[]) for n, w in zip(names, who)})
+    for q in all_:
+        out["people"][q["who"]].update({k: q[k] for k in ("rubber", "smear", "contacts") if k in q})
     sc = G.Scene(dict(room, people=first, things=[]), cast)
     sc.build(first)
     sc.look()
-    wear = {}
-    if not quick:                                              # the real drawing: cloth and hair with their own weight
+    wear, inked = {}, [(n, w) for n, w in zip(names, who) if w in own or not quick]
+    if inked:                                                  # the real drawing: cloth and hair with their own weight. Or the bones for a file of the film: that is quick, also in a line test
         import dressed
-        for n, w in zip(names, who):
+        for n, w in inked:
+            side = "right" if "right" in str((v["light"] or {}).get("sun", "")) else "left"
             try:
-                wear[n] = dressed.Wearer(looks[w], got[n][union[0]].b, *_clock(people[n], got[n], every, np), cam, side="right" if "right" in str((v["light"] or {}).get("sun", "")) else "left")
-            except dressed.Missing as e:
+                wear[n] = by.Wearer(w, looks[w], got[n][union[0]].b, *_clock(people[n], got[n], every, np), cam, side=side) if w in own else \
+                    dressed.Wearer(looks[w], got[n][union[0]].b, *_clock(people[n], got[n], every, np), cam, side=side)
+            except (dressed.Missing, by.Wrong) as e:
                 raise Wrong(f"cast/{w}.json: {e}")
         ink = _drawn(dressed, wear, every, home / "takes" / "kept", name, G.turn.next_please)
         for t in every:
-            for n, w in zip(names, who):
+            for n, w in inked:
                 p = got[n][t]
                 q, down = {**ink[n, t], **D.places(p, p.mesh(), cam)}, _down(p)
                 q["head"], q["floor"] = scale23, [[round(float(z), 1) for z in here(np.array(x) * [1, 1, 0])[:2]] for x, on in down if on]
                 out["people"][w]["rows"].append(t)
-                out["people"][w]["drawings"].append(q)
+                out["people"][w]["drawings"].append(by.places(q, looks[w]) if w in own else q)
         import freehand
         for w, q in out["people"].items():                     # no piece of shade comes for a moment and goes again
-            if looks[w].get("drawn", 1) and len(every) > 2:
+            if w not in own and not quick and looks[w].get("drawn", 1) and len(every) > 2:
                 freehand.quiet(q["drawings"])
-    for t in every if quick else ():
-        now = {n: got[n][t] for n in names}
+    rough = [(n, w) for n, w in zip(names, who) if n not in wear]
+    for t in every if rough else ():
+        now = {n: got[n][t] for n, _ in rough}
         sc.people, sc.things = now, []
-        geo = D.geometry(sc, dict(zip(names, (looks[w] for w in who))), {n: hang[n](t) for n in names})
+        geo = D.geometry(sc, {n: looks[w] for n, w in rough}, {n: hang[n](t) for n, _ in rough})
         buf, = G.shoot([big], sc.light, geo)
-        res = D.extract(sc, cam, buf, scale, size[names[0]], dict(zip(names, (looks[w] for w in who))))
-        for n, w in zip(names, who):
+        res = D.extract(sc, cam, buf, scale, size[names[0]], {n: looks[w] for n, w in rough})
+        for n, w in rough:
             q, down = res[n], _down(now[n])
             q["head"], q["floor"] = scale23, [[round(float(z), 1) for z in here(np.array(p) * [1, 1, 0])[:2]] for p, on in down if on]
             out["people"][w]["rows"].append(t)
@@ -714,13 +728,18 @@ def make(file, quick=False):
     folder.mkdir(exist_ok=True)
     whole(folder / f"{name}.json.gz", out)
     B.keep(G.BODIES.values())
+    out = rubber.on(out, home)                                 # longer, pressed together, smeared: as the film will show it
     picture(out, folder / f"{name}.jpg")
     if len(union) > 1:
         clip(out, folder / f"{name}.mp4")
     gone = {w: (np.subtract(out["points"][w][str(union[-1])]["hips"], out["points"][w][str(union[0])]["hips"]) * size[n] / scale23 * .23)[0] for n, w in zip(names, who)}
     far = "".join(f". {w} goes {abs(x):.1f} m to the {'right' if x > 0 else 'left'}: {abs(x) * 1000:.0f} points in a place with HEAD 230" for w, x in gone.items() if abs(x) > .4)
     bad = never + [b for n, q in zip(names, all_) for b in check(q, {**out["points"][q["who"]], "air": about, **_alive([got[n][t] for t in sorted({r["at"] for r in q["drawings"]} | set(tail))], sorted({r["at"] for r in q["drawings"]} | set(tail)), tail, size[n], here, np, eye)})]
-    print(f"{'LOOK' if bad else 'OK'} {name}: {len(union) + len(tail)} drawings" + (f", the last {len(tail)} while arms, hair and cloth come to rest" if tail else "") + (" (ROUGH, run make before the film)" if quick else "") + far + f". Look at {folder / name}.jpg" + (" and .mp4" if len(union) > 1 else ""))
+    for w, q in zip(who, all_):                                # the stage knows only the smaller head of the body: does an arm run through the drawn one?
+        if w in own and not str((q.get("without") or {}).get("head", "")).strip():
+            from toon import one_piece
+            bad += [f"{w}: {b}" if len(all_) > 1 else b for b in one_piece.arms(out["people"][w])]
+    print(f"{'LOOK' if bad else 'OK'} {name}: {len(union) + len(tail)} drawings" + (f", the last {len(tail)} while arms, hair and cloth come to rest" if tail else "") + (" (ROUGH, run make before the film)" if out["rough"] else "") + far + f". Look at {folder / name}.jpg" + (" and .mp4" if len(union) > 1 else ""))
     for b in bad:
         print("  -", b)
     for w, at in out["lands"].items():
@@ -785,7 +804,8 @@ def _drawn(dressed, wear, every, folder, name, turn):
         before = json.loads(speed.read_text())["seconds"] if speed.exists() else None
         one = (time.time() - begun) / new
         speed.write_text(json.dumps({"seconds": round(one if before is None else (one + before) / 2, 1)}))
-    return {(n, t): dressed.moved(d, *wear[n].middle) for (n, t), d in out.items()}
+    from night import by
+    return {(n, t): (by if "rig" in d else dressed).moved(d, *wear[n].middle) for (n, t), d in out.items()}
 
 
 def _clock(m, got, union, np):
@@ -794,12 +814,15 @@ def _clock(m, got, union, np):
     if not callable(getattr(m, "at", None)):
         V = got[union[0]].mesh()
         return (lambda t: (got[union[0]].G, got[union[0]].P)), (lambda t: V)
-    kept = {}
+    kept, ts = {}, sorted(got)
+    off = np.array([got[t].P["root"] - m.at(t).P["root"] for t in ts])      # what _fly has moved. The bones that are painted go the same way through the air as the hands and feet that the film is told
 
     def person(t):
         t = round(min(max(float(t), union[0]), union[-1]), 3)
         if t not in kept:
-            kept[t] = m.at(t)
+            p = kept[t] = m.at(t)
+            if np.abs(off).max() > 1e-6:
+                p.P, p._mesh = (lambda d: {k: q + d for k, q in p.P.items()})(np.array([np.interp(t, ts, off[:, i]) for i in range(3)])), None
             if len(kept) > 40:
                 kept.pop(next(iter(kept)))
         return kept[t]
@@ -1077,7 +1100,7 @@ def _times(m, rows, np):
         t = np.linspace(rows[a]["at"], rows[b]["at"], 13)
         if not way:
             continue
-        q = np.array([[m.at(x).P[n] for n in names] for x in t])
+        q = np.array([[P[n] for n in names] for P in [m.at(x).P for x in t]])      # the whole body once for each moment, not once for each of its ten points
         go, rest = np.linalg.norm(q - q[0], axis=2).sum(1), np.linalg.norm(q - q[-1], axis=2).sum(1)
         g = np.maximum.accumulate(go / np.maximum(go + rest, 1e-9)) + np.arange(13) * 1e-6
         for r in way:
@@ -1232,7 +1255,7 @@ def _alive(people, at, late, head, here, np, eye):
     return out
 
 
-MEASURES = ("sex", "age", "height", "kg", "muscle", "weight", "build", "origin")
+MEASURES = ("sex", "age", "height", "kg", "muscle", "weight", "build", "origin", "drawn_from")
 
 
 def _who(name, body):
@@ -1244,13 +1267,13 @@ BUILDS = {"very slight": (-1.3, 18), "slight": (-1., 19.5), "thin": (-.9, 18.5),
           "stout": (.6, 32), "heavy": (.6, 32), "fat": (.6, 35), "very heavy": (.8, 37), "very broad": (1.4, 28)}      # width of the shoulders, and kg by height x height
 
 
-def _measured(looks):
+def _measured(looks, home=None):
     """People with own measures: what is not said comes from the finished body that is named, else a grown-up of 30 of usual height."""
     import bodies
     out = {}
     for w, look in looks.items():
         b = look.get("body", {})
-        if set(b) & set(MEASURES):
+        if set(b) & set(MEASURES) or "by" in look:
             if b.get("who") and b["who"] not in bodies.TYPES:
                 raise Wrong(f"cast/{w}.json: nobody is called {b['who']!r}. There are: {', '.join(bodies.TYPES)}")
             like = {k: v for k, v in bodies.TYPES.get(b.get("who"), {}).items() if k != "kg" or not {"height", "age", "sex"} & set(b)}
@@ -1266,8 +1289,13 @@ def _measured(looks):
                     tall = float(e["height"])
                     e["kg"] = mass * (tall / 100 if tall > 3 else tall) ** 2
             try:
-                e = {k: float(x) if k in ("age", "height", "kg", "build") else x for k, x in e.items()}
+                e = {k: float(x) if k in ("age", "height", "kg", "build", "drawn_from") else x for k, x in e.items()}
                 e["height"] = e["height"] / 100 if e["height"] > 3 else e["height"]      # somebody wrote centimetres
+                if "by" in look:                               # a file of the film draws this person, often with a large head: "height" is the height one sees
+                    from night import by
+                    if home:
+                        by.film(home)
+                    e = by.measures(look, e)
                 bodies.person(w, e)
             except ValueError as x:
                 raise Wrong(f"cast/{w}.json: {x}")
@@ -1377,6 +1405,7 @@ def picture(take, file, tall=300):
 def large(take, file, pictures=None):
     """Whole person, head and both hands of some drawings, as large as one looks at a drawing on a desk."""
     import skia as sk
+    from night import by
     from night.drawing import font
     first = next(iter(take["people"].values()))
     wanted = [i for i, t in enumerate(first["rows"]) if pictures is None or t in pictures]
@@ -1387,7 +1416,7 @@ def large(take, file, pictures=None):
     k = min(720 / (box[3] - box[1]), 620 / (box[2] - box[0]))
     for i in wanted:
         for who, q in take["people"].items():
-            d, h = q["drawings"][min(i, len(q["rows"]) - 1)], q["head"]
+            d, h = q["drawings"][min(i, len(q["rows"]) - 1)], q["head"] * by.big(q)
             f = d["face"]["points"]
             x, y = ((a + b) / 2 for a, b in zip(f["crown"], f["chin"]))
             spots = [("head", x, y, .85 * h)] + [(side + " hand", d["grip"][side][0], d["grip"][side][1], .55 * h) for side in ("left", "right")]
@@ -1409,15 +1438,18 @@ def clip(take, file, tall=420):
     """The take in true speed, twice, with the hold at its end."""
     import skia as sk
     rows, box = next(iter(take["people"].values()))["rows"], _box(take)
-    from night import sound, takes
+    from night import rubber, sound, takes
     k = min(tall / (box[3] - box[1]), 1280 / (box[2] - box[0]))
     first = _paint(take, k, box, 0)
     ims = [_paint(take, k, box, i).tobytes() for i in range(len(rows))]
+    calm = {**take, "people": {w: {**q, "drawings": [rubber.calm(d) for d in q["drawings"]]} for w, q in take["people"].items()}}      # a smear lies on one picture only
+    late = lambda f: any(rubber.later(q, f) for q in take["people"].values())
+    after = {i: _paint(calm, k, box, i).tobytes() for i in {takes.number(rows, f) for f in range(rows[-1] + 1) if late(f)}}
     n = max(rows[-1] + 10, min(take["length"], rows[-1] + 24))
     pix = "bgra" if sk.kN32_ColorType == sk.kBGRA_8888_ColorType else "rgba"
     p = subprocess.Popen([sound.tool("ffmpeg"), "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", pix, "-s", f"{first.width()}x{first.height()}", "-r", "24", "-i", "-", "-pix_fmt", "yuv420p", "-crf", "20", str(file)], stdin=subprocess.PIPE)
     for f in list(range(-8, n)) * 2:
-        p.stdin.write(ims[takes.number(rows, f)])
+        p.stdin.write((after if late(f) else ims)[takes.number(rows, f)])
     p.stdin.close()
     p.wait()
 
@@ -1445,7 +1477,10 @@ def main(a):
         cast, height = file.parent.parent / "cast" / f"{rest[2]}.json", 1.7
         if cast.exists() and (rest[0] in shelf() or {"sit_down", "stand_up"} & set(rest[0].split("+"))):
             sys.path.append(str(HERE / "stage"))
-            height = _height(json.loads(cast.read_text(encoding="utf-8")))
+            from night import by
+            by.film(cast.parent.parent)
+            look = json.loads(cast.read_text(encoding="utf-8"))
+            height = _height(look) / (by.stands(look)[1] if "by" in look else 1)      # of the body: a drawn head stands higher
         c = new(rest[0], rest[2], height)
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text(text(c), encoding="utf-8")
@@ -1464,7 +1499,10 @@ def main(a):
         if not t.exists():
             raise Wrong(f"{t} is missing. First chart.py make (or test) {rest[0]}")
         take = json.loads(gzip.decompress(t.read_bytes()))
-        large(take, t.with_name(f.stem + "-large.jpg"), [int(x) for x in rest[1:]] or None)
+        sys.path[:0] = [p for p in [str(HERE)] if p not in sys.path]
+        from night import by, rubber
+        by.film(f.parent.parent)
+        large(rubber.on(take, f.parent.parent, f.stem), t.with_name(f.stem + "-large.jpg"), [int(x) for x in rest[1:]] or None)
         print(f"Look at {t.with_name(f.stem + '-large.jpg')}")
         import traced
         for line in traced.tell(take):
@@ -1501,9 +1539,12 @@ def main(a):
 
 
 if __name__ == "__main__":
+    sys.modules["chart"] = sys.modules["__main__"]             # bend.py and spots.py import chart: they must get this one, or their "Wrong" is not ours and ends in a traceback
     sys.dont_write_bytecode = True
     try:
         sys.exit(main(sys.argv[1:]))
-    except Wrong as e:
+    except Exception as e:
+        if type(e).__name__ != "Wrong":                        # the film machine has a Wrong of its own, and is loaded only when it is needed
+            raise
         print(f"CANNOT RUN: {e}")
         sys.exit(2)

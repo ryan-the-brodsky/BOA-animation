@@ -10,7 +10,7 @@ import skia as sk
 
 import heat                                                    # of scripts/, as night.py has set the path
 from .effects import AREA
-from . import gate, sound, takes
+from . import by, gate, sound, takes
 from .film import Alive, Front, Fx, Layer, Person, Taken, Thing, screens
 
 SMALL = .25                                                    # the pictures for looking are 480 points wide
@@ -107,7 +107,7 @@ def head_of(shot, p, f):
     m = shot.camera.matrix(p.away, shot.camera.u(f))
     x, y = p.head_now(f) if isinstance(p, Taken) else (p.x, p.y)
     q = m.mapXY(float(x), float(y))
-    return q.x(), q.y(), p.size * m.getScaleX()
+    return q.x(), q.y(), p.size * m.getScaleX() * (by.big(p.told) if isinstance(p, Taken) else 1.)
 
 
 def _top(path):
@@ -124,6 +124,8 @@ def reach(p, f):
     if not isinstance(p, Taken):
         return HAIR, .48
     d = p.told["drawings"][i := p.number(f)]
+    if "rig" in d:                                             # drawn by a file of the film: its own points say where crown and chin are, and its hair is not known
+        return .62, .5
     if "_reach" not in d:
         tops = [_top(d["paths"][o[3]]) for o in d.get("ops", ()) if o[0] in ("hair", "hat", "cap", "face") and o[1] == "fill" and isinstance(o[3], int)]
         middle, chin = takes.middle(p.told, i)[1], d["face"]["points"]["chin"][1]
@@ -261,6 +263,8 @@ def one_shot(film, s):
                 done.add(k)
                 face, own = p.now(f)
                 d, reading = p.drawing(own)
+                if isinstance(reading, by.Head):               # painted anew for every face: there is no part that could be missing, and the pictures below try its code
+                    continue
                 for word in deaf(p, d, reading, face, f) - asked:
                     asked.add(word)
                     say(f, "stops", f"{p.who} is told to {word}, but the drawing has no part for it: nothing will happen. " + ("The face is turned too far away: turn the person a little to us (\"looks\" in the chart), or leave the order out" if getattr(p, "whole", None) else "Name the parts (with c.part('face'), 'eye', 'iris', 'brow', 'mouth'), or leave the order out"))
@@ -367,7 +371,7 @@ def one_shot(film, s):
     for t in s.things:
         if t.before and t.jump() > .5 and t.seen(t.row.get("from", 0)):
             say(t.row.get("from", 0), "jumps", f"the {t.name} jumps {t.jump():.1f} heads when it changes its place. {'Bring the hand down to the ledge in the chart' if t.ledge else 'Bring the two hands together in the charts'}, or choose another picture in \"held\"")
-        if t.holder and t.before and t.before.holder and t.before.holder is not t.holder and isinstance(t.holder, Taken) and isinstance(t.before.holder, Taken) and t.jump() <= .5:      # from hand to hand
+        if t.holder and t.before and t.before.holder and t.before.holder.who != t.holder.who and isinstance(t.holder, Taken) and isinstance(t.before.holder, Taken) and t.jump() <= .5:      # from hand to hand
             f, near = t.row["from"], .45 * s.place.head * s.camera.k
             spot = lambda q, g: q.holder.at_frame("grip", min(g, s.n - 1), q.row.get("which", "right") if q.row.get("which") != "both" else "right")[0]
             gives, takes_ = spot(t.before, f), spot(t, f)
@@ -436,9 +440,14 @@ class Seen:
         back = lambda q: ((q[0] - c.w / 2) / c.k + c.x, (q[1] - c.h / 2) / c.k + c.y)
         self.spots = {p.who: ("person", back(p.head_now(s.n - 1)) if isinstance(p, Taken) else p.at, p.away) for p in s.persons if p.there(s.n - 1)}
         self.begin = {p.who: back(p.head_now(0)) if isinstance(p, Taken) else p.at for p in s.persons if p.there(0)}
-        self.comes = {p.who for p in s.persons if not p.there(0)}
-        self.hips = {p.who: (p.hips_high(0), p.hips_high(s.n - 1)) for p in s.persons if isinstance(p, Taken)}
-        self.limbs = {p.who: [p.whole.get("posture", {}).get(p.actor, {}).get(str(p.told["rows"][p.number(f)]), {}) for f in (0, s.n - 1)] for p in s.persons if isinstance(p, Taken) and not p.row.get("mirror")}
+        self.comes = {p.who for p in s.persons if not p.there(0)} - set(self.begin)
+        self.hips, self.limbs = {}, {}
+        for i, f in enumerate((0, s.n - 1)):                   # "then" gives one person several takes in a shot: at the cut only the one counts that is to be seen there
+            for p in s.persons:
+                if isinstance(p, Taken) and p.there(f):
+                    self.hips.setdefault(p.who, [None, None])[i] = p.hips_high(f)
+                    if not p.row.get("mirror"):
+                        self.limbs.setdefault(p.who, [{}, {}])[i] = p.whole.get("posture", {}).get(p.actor, {}).get(str(p.told["rows"][p.number(f)]), {})
         for t in s.things:
             for f, where in ((0, self.begin), (s.n - 1, None)):
                 if t.seen(f):
@@ -472,7 +481,7 @@ def between(film, before, s, known):
         say(0, "same", f"{now.first[0]} is {now.first[1] / before.main[1]:.2f} times as large as at the end of shot {before.name}. Do not cut at all: let shot {before.name} go on. Or make the head at least 1.5 times larger or smaller")
     for who, (a, _) in now.hips.items():
         b = before.hips.get(who)
-        if b and abs(a - b[1]) > .8:
+        if a is not None and b and b[1] is not None and abs(a - b[1]) > .8:
             say(0, "posture", f"the hips of {who} are {b[1]:.1f} heads over the ground at the end of shot {before.name} and {a:.1f} here. Show how {who} got there: a take, not a cut")
     for who, (a, _) in now.limbs.items():                      # a cut must not swallow the beginning of a movement
         b = before.limbs.get(who, ({}, {}))[1]

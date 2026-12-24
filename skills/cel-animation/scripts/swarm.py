@@ -275,7 +275,7 @@ def film(d, home, shots, every=6, hold=8):
     for f in (d / "pictures").glob("*.png"):
         if f.stem.rpartition("_")[0] in mine:
             f.unlink()
-    other = set()
+    other, few = set(), read(d / "fingers.json", {})
 
     def place(m, q):
         p = m.mapXY(float(q[0]), float(q[1]))
@@ -288,6 +288,8 @@ def film(d, home, shots, every=6, hold=8):
             if not isinstance(p, machine.Taken) or "wanted" in p.row:
                 other.add(f"{p.who} in {s.name}")
                 continue
+            if (k := machine.by.fingers(p.told)) != 4:
+                few[p.who] = k
             runs = []                                          # [first picture, picture after the last, drawing]
             for f in range(s.n):
                 if not p.there(f):                             # not yet in the shot, or gone
@@ -313,6 +315,8 @@ def film(d, home, shots, every=6, hold=8):
                 if (q := _joints_of(p, s, f, F, place)) is not None:
                     me = _called(p.who, J.setdefault(name, {}))
                     J[name][me] = q[0]
+                    if p.who in few:
+                        few[me] = few[p.who]
                     seen.append(dict(zip(COLUMNS, [name, me, _wears(home, p.who), *q[1], "front", stands, why, sides])))
             if seen:
                 s.picture(f, 1.).save(str(d / "pictures" / f"{name}.png"))
@@ -320,6 +324,8 @@ def film(d, home, shots, every=6, hold=8):
         s.forget()
     write_rows(d, R)
     (d / "joints.json").write_text(json.dumps(J), encoding="utf-8")
+    if few:                                                    # a cartoon hand
+        (d / "fingers.json").write_text(json.dumps(few), encoding="utf-8")
     C = Counter(r["why"] for r in R if r.get("why"))
     print(f"{len(J)} pictures with {len(R)} people out of {len(chosen)} shots" + (" (" + ", ".join(f"{C[w]} {t}" for w, t in WHY.items() if C[w]) + ")" if C else "") + (f"\nNobody looks at these, they have no finished drawing yet: {'; '.join(sorted(other))}" if other else ""))
 
@@ -331,9 +337,11 @@ def _called(who, there):
 
 def _joints_of(p, shot, f, F, place):
     """Joints of one person on one picture and the box round them, or None if neither an arm nor the neck is to be seen."""
+    from night import by
     m = shot.camera.matrix(p.away, shot.camera.u(f))
     big = m.getScaleX() * p.size
     x, y = place(m, p.head_now(f))
+    big *= by.big(p.told)                                      # a drawn head may be larger than that of a grown-up
     out = {"hair_top": [x, y - .56 * big], "chin": [x, y + .47 * big]}
     for w in SIDES:
         q = {j: (p.at_frame(f"{w} {j}", f) or [None])[0] for j in JOINTS[:3]}
@@ -422,6 +430,8 @@ def _to_be_seen(p, f, side, much=.25):
 def _wears(home, who):
     """What a stranger needs to know this person in a picture."""
     c = read(home / "cast" / f"{who}.json", {})
+    if "by" in c:
+        return str(c.get("about", ""))
     top = " and ".join(c[k]["kind"] for k in ("top", "over", "coat", "jacket") if isinstance(c.get(k), dict) and c[k].get("kind"))
     return " ".join(x for x in (c.get("body", {}).get("who", ""), f"with a {top}" if top else "") if x)
 
@@ -628,8 +638,9 @@ def make(d, s):
         return 0
     (d / "cuts").mkdir(exist_ok=True)
     known, groups, hidden, twins, only = len(book), defaultdict(list), [], 0, s.get("only")
+    few = read(d / "fingers.json", {}) if only == "hand" else {}       # cartoon hands have questions of their own (_fewer): people share a page if their hands have the same number of fingers
     bare = []                                                  # necks that are not in the picture
-    page_of = lambda b: "follow" if b["kind"] == "follow" else f"{only}s" if only else "necks" if b["kind"] == "neck" else b["person"]       # necks have a stronger reader, so pages of their own; one kind alone: several people share a page
+    page_of = lambda b: "follow" if b["kind"] == "follow" else f"{only}s" + (f"-{few[b['person']]}" if b["person"] in few else "") if only else "necks" if b["kind"] == "neck" else b["person"]       # necks have a stronger reader, so pages of their own; one kind alone: several people share a page
     for r in R:
         a, found = J.get((r["picture"], r["person"])), set()
         big = _picture(d, r)
@@ -699,6 +710,17 @@ def make(d, s):
     return 0
 
 
+def _fewer(q, n, w):
+    """The questions about the fingers and the size, for a cartoon hand that has another number of them. The letters stay the same, so the judge need not know."""
+    if n != 4 and q["id"] == "ends":
+        return {**q, "ask": q["ask"].replace("(chin to eyebrows)", "(this is a cartoon, its hands may be larger than in life)")}
+    if q["id"] != "fingers" or n == 4:
+        return q
+    say = {"4": str(n), "1 to 3": f"1 to {n - 1}", "5 or more": f"{n + 1} or more"}
+    return {**q, "ask": f"{q['ask']} {w} is a cartoon with {n} fingers and a thumb on each hand.",
+            "answers": [[next((new + a[len(old):] for old, new in say.items() if a == old or a.startswith(old + ",")), a), weight] for a, weight in q["answers"]]}
+
+
 def _questions(d, name, w, mine):
     kinds = [k for k in KINDS if any(b["kind"] == k for b in mine)]
     who = list(dict.fromkeys(b["person"] for b in mine))
@@ -711,6 +733,7 @@ def _questions(d, name, w, mine):
             T += ["## The examples", f"{d / 'cuts' / e}", ""]
         T += [f"## Questions for the pictures whose name ends with {k}", FORM[k]["about"], ""]
         for n, q in enumerate(FORM[k]["ask"]):
+            q = _fewer(q, (read(d / "fingers.json") or {}).get(who[0], 4), who[0] if len(who) == 1 else "Everybody here")
             T += [f"{n + 1}. {q['ask']}", *[f"   {chr(65 + m)} {a}" for m, (a, _) in enumerate(q["answers"])]]
         T += ["", 'Answer: ["what you see there, at most 8 words", ' + ", ".join(f'"{n + 1}"' for n in range(len(FORM[k]["ask"]))) + "], with the letter of your answer in the place of each number.", ""]
     T += ["## What to write", '{"NAME": ["...", "A", ...], "NEXT NAME": [...], ...}, one line for each picture, with the names as in the list.',

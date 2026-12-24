@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""The cartoon look: figures, places and letters drawn with a brush.
+"""The cartoon look: figures, places and letters drawn with a brush. How to use it in a film: Toon.md
 
     python3 scripts/toon/toon.py sheet OUT.png bench            the poses to try a drawing on, with their names. A bench file of your own: sheet OUT.png my-bench.json.gz
     python3 scripts/toon/toon.py sheet OUT.png letters          every letter of the brush, a sign, a title, a note
     python3 scripts/toon/toon.py sheet OUT.png gouache          every tool for painted places once
     python3 scripts/toon/toon.py sheet OUT.png brush            every stroke for things, and a crate made of them
+    python3 scripts/toon/toon.py sheet OUT.png hands            ten hands, bare and in gloves. More of them: demo(OUT, "turns"), "holds", "bodies" in hands.py
+    python3 scripts/toon/toon.py sheet OUT.png figure           a plain person, drawn with the tools for figures, in every pose
+    python3 scripts/toon/toon.py sheet OUT.png FILM tom         your own person (cast/tom.json says "by"), in every pose
+    python3 scripts/toon/toon.py sheet OUT.png FILM tom faces hat=off       only the head: every mouth, every brow, from all sides. hat=off: a word of "state"
 
 In your own program:   from toon import pen, rig      from toon.sheet import sheet, place"""
 if __name__ == "__main__":                                     # the Python that has the packages
@@ -130,6 +134,42 @@ def figure(out, file=None):
     sheet(out, [(n, one(r)) for n, r in rig.load(file=file).items()], 430, 560, 5)
 
 
+FACES = [("at rest", {}), ("smiles", {"smile": .8}), ("sad", {"smile": -.7, "brow": "worried"}), ("angry", {"smile": -.6, "brow": "angry", "squint": .4}), ("startled", {"brow": "surprised", "lids": -.22, "mouth": ["small", .6]}),
+         ("doubt", {"brow": "doubt"}), ("eyes half shut", {"lids": .5}), ("eyes shut", {"lids": 1.}), ("looks right", {"look": [.9, 0]}), ("looks left, down", {"look": [-.9, .7]})]
+SIDES = [(0, 0), (30, 0), (60, 0), (90, 0), (135, 0), (180, 0), (-30, 0), (-60, 0), (-90, 0), (0, 18), (0, -18), (45, 15)]      # turn and nod, in degrees
+
+
+def person(out, film, who, *words):
+    """Somebody of a film whom a file of the film draws. words: faces (only the head), and words of "state" as NAME=VALUE."""
+    import json
+    from night import by
+    from night.face import MOUTHS, numbers
+    from toon import rig
+    from toon.sheet import place, sheet
+    by.film(film)
+    value = lambda v: json.loads(v) if v.lstrip("-").replace(".", "", 1).isdigit() else v
+    odd = [w for w in words if w != "faces" and "=" not in w]
+    if odd:
+        raise by.Wrong(f"{odd[0]!r} is no word of this command. There are: faces, and NAME=VALUE for a word of \"state\"")
+    q = by.Somebody(who, state={k: value(v) for k, v in (w.split("=", 1) for w in words if "=" in w)})
+
+    def whole(r):
+        def draw(c):
+            place(c, r, 430, 560)
+            for _, d in q.parts(r, q.neck(r), numbers()):
+                k = c.save()
+                d(c)
+                c.restoreToCount(k)
+        return draw
+
+    def head(face, turn=0, nod=0):
+        return lambda c: q.head(c, dict(at=(160, 215), k=1.9, turn=turn, nod=nod, tilt=0), numbers(face))
+    if "faces" not in words:
+        return sheet(out, [(n, whole(r)) for n, r in rig.load().items()], 430, 560, 5)
+    cells = [(n, head(f)) for n, f in FACES] + [(f"mouth: {n}", head({"mouth": n})) for n in MOUTHS if n != "rest"] + [(f"turn {t}, nod {n}", head({}, t, n)) for t, n in SIDES]
+    return sheet(out, cells, 320, 360, 6)
+
+
 SHEETS = dict(bench=bench, letters=letters, gouache=gouache, brush=brush, hands=hands, figure=figure)
 
 
@@ -142,6 +182,18 @@ def look():
 
 
 def main(a):
+    import os
+    if len(a) > 3 and a[0] == "sheet" and os.path.isdir(a[2]):
+        own = os.path.join(os.path.abspath(a[2]), "look.json")     # the colours of that film, wherever one stands
+        if os.path.exists(own):
+            os.environ.setdefault("KIT_LOOK", own)
+        look()
+        from night.drawing import Wrong
+        try:
+            return person(*a[1:])
+        except Wrong as e:
+            print(f"CANNOT DRAW: {e}")
+            return 2
     if len(a) == 3 and a[0] == "sheet" and (a[2] in SHEETS or a[2].endswith(".json.gz")):
         look()
         return SHEETS[a[2]](a[1]) if a[2] in SHEETS else bench(a[1], a[2])

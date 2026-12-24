@@ -273,6 +273,10 @@ def main(d):
     r = result(q)
     check("what one of the rounds has named stays named", r[("two", "ann", "neck")]["state"] == "look" and r[("two", "ann", "neck")]["checkers"] == "1", r)
     check("a kind that does not exist is refused", ask("make", q, "only=foot")[0] == 2)
+    (q / "fingers.json").write_text(json.dumps({"ann": 3}))
+    ask("make", q, "only=hand")
+    pages = {f.stem.split("-", 1)[1]: f.read_text() for f in (q / "tasks").glob("r4a-*.md")}
+    check("only=hand: who has as many fingers shares a page, and the page says how many", set(pages) == {"hands-3", "hands"} and "with 3 fingers and a thumb" in pages["hands-3"] and "cartoon" not in pages["hands"], {k: v[:300] for k, v in pages.items()})
 
     # a limit, missing answers, levels, wrong words
     g = d / "limit"

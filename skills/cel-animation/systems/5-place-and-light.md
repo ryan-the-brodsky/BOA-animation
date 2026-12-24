@@ -25,7 +25,7 @@ For a view the plans cannot give (from above, a machine, a landscape). One funct
 | `LEDGES` | where things and people can stand |
 | `LIGHT` | `warm`, `cold`, `angle` (0 lamp on the left, 90 above, 180 right), `strength`. One table for all shots of this hour |
 
-How to write one: `scripts/night/Night.md`. Finished: `assets/templates/place-by-hand.py`.
+How: `scripts/night/Night.md`, in gouache `scripts/toon/Toon.md`. Finished: `assets/templates/place-by-hand.py`.
 
 **The usual scale,** also of the grey stand-in room: `SIZE` 3840 x 2160, `HEAD` 230, `EYE` 600, feet on 1950. Then one metre is 1000 points and the eye is 1.35 m high; charts say `"high": 1.35`. A camera [1960, 1070, 3420] shows everybody from head to foot, a width of 1400 shows one person to the belt. `chart.py` says how many points a walk goes.
 

@@ -99,14 +99,24 @@ def lives(home, setup, shot):
     return bool(f.is_file() and load(f).get('alive')) and not {**setup, **shot}.get('still') and {**setup, **shot}.get('wind') != 0
 
 
-def feet(setup, shot):
-    """Whose feet does the lower edge cut? Either whole shoes with ground under them, or a cut above the knee. (who, edge over the floor in heads)"""
+def large(home, who):
+    """How many times higher than those of a grown-up are the drawn head and the knees of this person? 1 and 1, unless a file of the film draws a figure with a large head (cast field "by", scripts/toon/Toon.md)."""
+    f = Path(home) / 'cast' / f'{who}.json'
+    if not f.is_file() or 'by' not in load(f): return 1., 1.
+    sys.path[:0] = [str(Path(__file__).resolve().parent)]
+    from night import by
+    by.film(home); return by.large(who), by.knee(who)
+
+
+def feet(home, setup, shot):
+    """Whose feet does the lower edge cut? Either whole shoes with ground under them, or a cut above the knee. (who, edge over the floor in heads of a grown-up, such a head in points of the painting)"""
     cam = seen_by(setup, shot)
     if not isinstance(cam, list): return []
     out, edge = [], cam[1] + cam[2] * 9 / 32
     for p in {q['who']: q for q in [*setup.get('people', []), *shot.get('people', [])] if 'stands' in q}.values():
-        head = setup['heads'].get(p['who'], 0) * setup['camera'][2] * 9 / 16 if isinstance(setup.get('camera'), list) else 0
-        if head and -KNEE < (edge - p['stands'][1]) / head < GROUND and abs(p['stands'][0] - cam[0]) < cam[2] / 2: out.append((p['who'], (edge - p['stands'][1]) / head))
+        big, knee = large(home, p['who'])
+        head = setup['heads'].get(p['who'], 0) * setup['camera'][2] * 9 / 16 / big if isinstance(setup.get('camera'), list) else 0
+        if head and -KNEE * knee < (edge - p['stands'][1]) / head < GROUND and abs(p['stands'][0] - cam[0]) < cam[2] / 2: out.append((p['who'], (edge - p['stands'][1]) / head, head))
     return out
 
 
@@ -152,7 +162,7 @@ def floors(home, setup, shot, states):
     except Exception: pass                                     # no such place yet, or no packages: then the form alone
     size, cam = {}, setup.get('camera')
     for q in rows:
-        k = q.get('size') or (high / float(q.get('away', 1)) if high else setup['heads'].get(q['who'], 0) * cam[2] * 9 / 16 if isinstance(cam, list) else 0)
+        k = q.get('size') or (high / float(q.get('away', 1)) if high else setup['heads'].get(q['who'], 0) * cam[2] * 9 / 16 / large(home, q['who'])[0] if isinstance(cam, list) else 0)
         if k and head_seen(home, setup, shot, q, k): size[q['who']] = k
     feet_at = {q['who']: q['stands'][1] for q in rows if q['who'] in size}; who = sorted(size, key=size.get)
     if len(who) < 2: return []
@@ -216,9 +226,9 @@ def check(path):
             # 3 the line between the people
             if new['place'] == old['place'] and new.get('line') == old.get('line'):
                 if not (0 <= new['angle'] <= 180 and 0 <= old['angle'] <= 180): fault(n, 'the camera crosses the line')
-        for who, high in feet(new, s):
+        for who, high, head in feet(Path(path).resolve().parent.parent, new, s):
             if behind_a_counter(Path(path).resolve().parent.parent, new, s, who): continue
-            fault(n, f'the lower edge cuts the {"feet" if high > -.6 else "shin"} of {who}. Show whole shoes with ground under them (look lower, for example "camera": [{seen_by(new, s)[0]:g}, {seen_by(new, s)[1] + (GROUND - high) * new["heads"][who] * new["camera"][2] * 9 / 16 + 3:.0f}, {seen_by(new, s)[2]:g}], or wider), or cut above the knee')
+            fault(n, f'the lower edge cuts the {"feet" if high > -.6 else "shin"} of {who}. Show whole shoes with ground under them (look lower, for example "camera": [{seen_by(new, s)[0]:g}, {seen_by(new, s)[1] + (GROUND - high) * head + 3:.0f}, {seen_by(new, s)[2]:g}], or wider), or cut above the knee')
         for who, up, tall, more in floors(Path(path).resolve().parent.parent, new, s, ledger(b)[1](at + 2)) + floors(Path(path).resolve().parent.parent, new, s, ledger(b)[1](s['stop'] - 1)):
             if (who, s['setup']) in stood: continue
             stood.add((who, s['setup'])); others = 'the others' if more > 2 else 'the other'; times = f'{tall:.1f} times as tall' if tall < 5 else 'far too tall'

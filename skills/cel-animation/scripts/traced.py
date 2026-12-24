@@ -122,6 +122,8 @@ def tell(take, wanted=None):
     for who, q in take["people"].items():
         if take.get("rough"):
             return []
+        if "rig" in q["drawings"][0]:                          # a file of the film draws this person: these numbers are for the ink of the plugin
+            continue
         bad, mid, low = judge(q, wanted)
         say = ", ".join((f"{v:.0%} " if a == "shade" else f"{'sleeve ' if a == 'sleeve' else 'arm '}{v:.2f} times ") + WORDS[a] + (" (LOW)" if a in low else "") for a, v in mid.items() if v is not None)
         out.append(f"{'LOOKS TRACED' if bad else 'drawn'} {who}: {say}." + (' See "Drawn, not traced" in systems/3-body.md' if bad else ""))

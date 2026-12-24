@@ -327,7 +327,92 @@ def _figure():
     check("neck() says where the head belongs and how it leans", abs(up["stand"]["tilt"]) < 12 and up["sits leaning"]["tilt"] - up["stand"]["tilt"] > 8 and abs(up["stand"]["k"] / r.k - 1) < .15, ", ".join(f"{n}: {v['tilt']:.0f} degrees" for n, v in up.items()))
 
 
-PARTS = {"pen": pen, "queue": queue, "rig": _rig, "sheet": sheet, "poses": poses, "letters": letters, "gouache": gouache, "brush": _things, "figure": _figure}
+def piece():
+    """one_piece.py: a whole person is called whole, and every planted fault is found."""
+    import copy
+
+    from night import by
+    from toon import figure as F
+    from toon import one_piece as O
+    R, clouds = rig.load(), style.S.wash
+    r, style.S.wash = R["stand"], 0                            # even paint, as one_piece.py itself wants it
+    k, spine, side = r.k, r.see(r.P["spine03"]), r.see(r.P["spine01"])
+    odd = {n: b for n, b in ((n, O.ask(F.plain(q), q)[0]) for n, q in R.items()) if b}
+    check("a whole person is called whole in every pose", not odd, str(odd or ""))
+
+    def lower(c, draw):
+        c.save(), c.translate(0, 110 * k), draw(c), c.restore()      # farther than the shirt hangs over the trousers
+
+    def holed(c, draw):
+        c.save(), c.clipPath(brush.path(brush.ell(*spine, 12 * k)), sk.ClipOp.kDifference, True), draw(c), c.restore()
+
+    def in_the_air(c, draw):
+        draw(c), brush.ink(c, [(side[0] - 90 * k, side[1] - 120 * k), (side[0] - 60 * k, side[1] - 110 * k)], 3 * k)
+
+    def painted_over(c, draw):                                 # a coat that has swallowed a piece of the outline
+        draw(c), brush.wash(c, brush.box(spine[0] - 60 * k, spine[1] - 15 * k, 120 * k, 30 * k), "wool")
+    for what, name, change in (("torn", "leg", lower), ("hole", "body", holed), ("stray", "body", in_the_air), ("open", "body", painted_over)):
+        parts = [(n, (lambda c, d=d: change(c, d)) if n.startswith(name) else d) for n, d in F.plain(r)]
+        parts = [p for p in parts if what == "torn" or not p[0].startswith("arm")]      # the arms would hide it
+        bad = O.ask(parts, r)[0]
+        check(f"a planted fault is found: {what}", what in bad, str(bad))
+    style.S.wash = clouds
+    lost = {n: c for n, c in ((n, O.crossing(q, F.neck(q))) for n, q in R.items()) if c}
+    q = copy.copy(r)
+    way = r.P["head"] + [0, 0, r.m(25)] - r.P["wrist.R"]       # the hand goes into the middle of the drawn head
+    q.P = {n: p + way if n.endswith(".R") and n.startswith(("wrist", "finger")) else p for n, p in r.P.items()}
+    bad = O.crossing(q)
+    check("no arm of the poses runs through the drawn head, and one that does is named", not lost and {"right forearm in the head", "right hand in the head"} <= set(bad) and not any("left" in k for k in bad), f"{lost or ''} {bad}")
+    kept = by.Somebody, by.unpack                              # a take without a film: the bones themselves instead of their numbers
+    by.Somebody, by.unpack = lambda who: type("", (), {"neck": staticmethod(F.neck)}), lambda d, me: d["it"]
+    try:
+        said = O.arms({"rows": [4, 6, 8, 10], "drawings": [{"rig": {"who": "x", "it": p}} for p in (r, q, r, q)]})
+    finally:
+        by.Somebody, by.unpack = kept
+    check("chart.py can say it, one sentence for an arm", len(said) == 1 and said[0].startswith("picture 10: right ") and " on 6 too" in said[0], str(said))
+
+
+def order():
+    """An arm behind the head must not be painted over it. Only the names of the parts count, nothing is painted."""
+    import copy
+
+    from toon import one_piece
+
+    def pose(far):
+        """The left forearm goes across the picture of the head, so many units behind its middle (far > 0) or before it."""
+        r = copy.deepcopy(rig.load("stand"))
+        to = {n: r.P["head"] + r.unit * (np.array(xy) @ r.C[:2] - far * r.C[2]) for n, xy in (("lowerarm01", (75., 5.)), ("wrist", (-10., -25.)))}
+        go = to["wrist"] - r.P["wrist.L"]
+        for n in [n for n in r.P if n.startswith("finger") and n.endswith(".L")]:
+            r.P[n] = r.P[n] + go
+        for n, p in to.items():
+            r.P[n + ".L"] = p
+        return r
+    over, under = (lambda *n: [(q, None) for q in n]), []
+    behind, before, stands = pose(90.), pose(-90.), rig.load("stand")
+    said = one_piece.order(over("legL", "body", "head", "armL"), behind)
+    check("an arm behind the head, painted over it, is named", list(said) == ["left arm behind the head, painted over it"] and said.popitem()[1] > 30, said)
+    halves = one_piece.order(over("armL", "head", "armL"), behind)
+    check("also when only its forearm is painted over the head", len(halves) == 1, halves)
+    right = [one_piece.order(over("armL", "body", "head"), behind), one_piece.order(over("body", "head", "armL"), before), one_piece.order(over("body", "armL", "head", "armR"), stands)]
+    check("the right orders are silent", not any(right), right)
+    check("a person whose arms hang is not even built for the question", one_piece.order(lambda: under.append(1) or [], stands) == {} and not under and one_piece.order(lambda: under.append(1) or over("head", "armL"), behind) != {} and under == [1])
+
+
+def page():
+    """The person in Toon.md, people/tom.py: what stands there can be drawn."""
+    from toon.sheet import place
+    text = (HERE / "Toon.md").read_text(encoding="utf-8").split("```python\n# people/tom.py\n", 1)[1].split("```", 1)[0]
+    own, r = {}, rig.load("points")
+    exec(text, own)
+    names = [n for n, _ in own["parts"](r, 3)]
+    check("the person of Toon.md has all it promises", {"legL", "legR", "body", "armL", "armR", "head"} == set(names) and {"at", "turn", "nod", "tilt", "k"} <= set(own["neck"](r)) and len(own["grip"](r, "R")) == 3 and own["FINGERS"] == 3, " ".join(names))
+    late = {q: [n for n in ("armL", "armR") if order.index(n) > order.index("head")] for q, r_ in rig.load().items() for order in [[n for n, _ in own["parts"](r_, 3)]]}
+    check("the head lies over a near sleeve, and under a hand that touches the face", late["points"] == [] and any(late.values()) and not all(late.values()), late)
+    same_everywhere("the person of Toon.md", lambda c: (place(c, r, 320, 320), [d(c) for _, d in own["parts"](r, 3)]), w=320, h=320)
+
+
+PARTS = {"pen": pen, "queue": queue, "rig": _rig, "sheet": sheet, "poses": poses, "letters": letters, "gouache": gouache, "brush": _things, "figure": _figure, "piece": piece, "order": order, "page": page}
 
 
 def main(names):
