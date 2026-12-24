@@ -258,12 +258,13 @@ def _even(p, step):
     return u, q[0], q[1], t[1], -t[0]
 
 
-def _nib(p, w, seed, a, b, rough):
-    """The outline of one pen stroke. It swells, leans on the side away from the light, and thins out at the ends."""
-    u, x, y, nx, ny = _even(p, max(2.2, w * .7))
+def _nib(p, w, seed, a, b, rough, out=0, light=(0, 0), fine=1):
+    """The outline of one pen stroke. It swells, and thins out at the ends. out: 0 is a line whose two sides are alike: only its direction gives it weight.
+    1: the outside of the form lies to the left of the way, -1: to the right. Then it is heavy where it looks away from the light, and thin where the light falls. fine: a word of the look."""
+    u, x, y, nx, ny = _even(p, max(2.2, w * .7) / fine)
     n, L, q = len(u), u[-1], seed * 7.13 + 3.1
-    f = waves(u, (88, 19, 13.5, 11.9, 41), (q, q * 1.7, q * 2.3, q * 3.1, q * .7), (0, 1, 2, 3, 1))
-    r = .5 * w * (.92 + .30 * f[0] + .12 * f[1]) * (.92 + .22 * np.abs(nx * style.LIGHT[0] + ny * style.LIGHT[1]))
+    f = waves(u * fine, (88, 19, 13.5, 11.9, 41), (q, q * 1.7, q * 2.3, q * 3.1, q * .7), (0, 1, 2, 3, 1))
+    r = .5 * w * (.92 + .30 * f[0] + .12 * f[1]) * (1 - .42 * out * (nx * light[0] + ny * light[1]) if out else .92 + .22 * np.abs(nx * style.LIGHT[0] + ny * style.LIGHT[1]))
     back = L - u
     if a:                                                      # only the thin end needs the power
         k = min(w * 9 * a, L * .48) + 1e-6
@@ -275,7 +276,7 @@ def _nib(p, w, seed, a, b, rough):
         r[i:] *= np.maximum(back[i:] / k, .06) ** .62
     e = rough * min(1., .35 + w / 7)
     l, m = np.maximum(r + e * f[2], .15), np.maximum(r + e * f[3], .15)
-    d = e * .8 * f[4] * np.minimum(np.minimum(u, back) / 18, 1)
+    d = e * .8 * f[4] * np.minimum(np.minimum(u, back) / 18 * fine, 1)
     l, m, o = l + d, m - d, np.empty((2 * n, 2))
     o[:n, 0], o[:n, 1] = x + nx * l, y + ny * l
     o[n:, 0], o[n:, 1] = (x - nx * m)[::-1], (y - ny * m)[::-1]
@@ -285,17 +286,19 @@ def _nib(p, w, seed, a, b, rough):
 _DRAWN = {}                                                   # strokes that were drawn before. A held drawing costs almost nothing
 
 
-def ink(c, v, w=5., color="ink", seed=0, taper=(1, 1), a=1., second=None):
-    """One pen line. w is its thickness, taper how long the start and the end thin out (0 = blunt). second: strength of the loose second pass."""
+def ink(c, v, w=5., color="ink", seed=0, taper=(1, 1), a=1., second=None, out=0):
+    """One pen line. w is its thickness, taper how long the start and the end thin out (0 = blunt). second: strength of the loose second pass.
+    out, for a piece of a contour: 1 if the outside lies to the left of the way, -1 to the right. It is heavy on the side away from the light then. outline() knows this by itself."""
     p = v if isinstance(v, np.ndarray) else _line(v)
     w = w * S.line
     second = S.second if second is None else second
     second = second if w > 2 else 0
-    key = p.tobytes(), w, seed, taper, S.rough, bool(second)
+    light = tuple(round(z, 2) for z in to_light(c)) if out else (0, 0)
+    key = p.tobytes(), w, seed, taper, S.rough, bool(second), out, light, S.fine
     if key not in _DRAWN:
         if len(_DRAWN) > 8000:
             _DRAWN.clear()
-        _DRAWN[key] = _stroke(p, w, seed, taper, second)
+        _DRAWN[key] = _stroke(p, w, seed, taper, second, out, light)
     main, loose = _DRAWN[key]
     if loose:
         c.drawPath(loose, solid(color, a * second))
@@ -303,34 +306,37 @@ def ink(c, v, w=5., color="ink", seed=0, taper=(1, 1), a=1., second=None):
         c.drawPath(main, solid(color, a))
 
 
-def _stroke(p, w, seed, taper, second):
+def _stroke(p, w, seed, taper, second, out, light):
     """The two passes of the pen as paths."""
     d = p[1:] - p[:-1]
     if len(p) < 2 or np.hypot(d[:, 0], d[:, 1]).sum() < 1.5:
         return None, None
     loose = None
     if second:                                                # the hand wanders off and comes back
-        u, x, y, nx, ny = _even(p, 8)
+        u, x, y, nx, ny = _even(p, 8 / S.fine)
         k, q = w * (.15 + .95 * noise(u / (w * 17) + seed * 3.7, 2)), np.empty((len(u), 2))
         q[:, 0], q[:, 1] = x + nx * k, y + ny * k
-        loose = _polygons([_nib(q, w * .9, seed + 31, 1, 1, S.rough * 1.5)])
-    return _polygons([_nib(p, w, seed, *taper, S.rough)]), loose
+        loose = _polygons([_nib(q, w * .9, seed + 31, 1, 1, S.rough * 1.5, fine=S.fine)])
+    return _polygons([_nib(p, w, seed, *taper, S.rough, out, light, S.fine)]), loose
 
 
-def outline(c, v, w=5., color="ink", seed=0, a=1.):
-    """The contour of a closed shape. The pen lifts at each corner."""
+def outline(c, v, w=5., color="ink", seed=0, a=1., lean=None):
+    """The contour of a closed shape. The pen lifts at each corner. lean: how much heavier it is on the side away from the light, 0 to 1 (usual: what the look says)."""
     v = shape(v)
     p, k = _line(v), np.flatnonzero(v.corner) * 10
+    out = S.lean if lean is None else lean
+    if out:                                                    # drawn clockwise, the outside lies to the left of the way
+        out *= float(np.sign(p[:-1, 0] @ p[1:, 1] - p[1:, 0] @ p[:-1, 1])) if v.closed else 0
     if not v.closed:
         ink(c, p, w, color, seed, (.5, .5), a)
     elif not len(k):
         o = len(p) // 8
-        ink(c, np.vstack([p[o:-1], p[:o + 6]]), w, color, seed, (.3, .3), a)
+        ink(c, np.vstack([p[o:-1], p[:o + 6]]), w, color, seed, (.3, .3), a, out=out)
     else:
         ring = p[:-1]
         for j, s in enumerate(k):
             e = k[(j + 1) % len(k)]
-            ink(c, ring[s:e + 1] if s < e < len(ring) else ring[np.arange(s, (e if e > s else e + len(ring)) + 1) % len(ring)], w, color, seed + 3 * j, (.15, .15), a)
+            ink(c, ring[s:e + 1] if s < e < len(ring) else ring[np.arange(s, (e if e > s else e + len(ring)) + 1) % len(ring)], w, color, seed + 3 * j, (.15, .15), a, out=out)
 
 
 # ------------------------------------------------------------------ the paint

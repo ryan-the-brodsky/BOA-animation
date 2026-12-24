@@ -183,6 +183,7 @@ Colours have names (`wool`, `lamp`, `wall`), and shots use only the names. The l
 ```
 
 `like` is the look it begins with. `second` is one of the words in `style.py`, here the strength of the second line. Colours may stand in groups, like Ann's; the name of a group is only for people. A word that does not exist, a colour that is none, and a name that stands there twice are told at once.
+Two words are for the pen of a cartoon. `"lean": 1` makes every outline heavy on the side away from the light and thin where the light falls, .5 half as much. `"fine": 2` is a hand that draws half as large: for small figures that are printed large.
 The pen finds the file by itself, in the kit, in the film machine and in programs of your own. Strips that were printed before a change are printed again.
 
 To see the film in another look without changing anything: `KIT_LOOK=noir python look.py out.jpg sprout@66`, or `KIT_LOOK=other.json`.

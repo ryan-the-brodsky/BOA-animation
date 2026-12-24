@@ -394,6 +394,43 @@ def look_tests():
     return out + [f"the look {n} has no colour {', '.join(v)}" for n, v in lost.items() if v]
 
 
+def line_tests():
+    """An outline that leans is heavy on the side away from the light, whichever way it was drawn and also in a mirrored picture. A finer hand has shorter waves."""
+    out, keep, ring = [], dict(vars(style.S)), [(200 + 130 * math.cos(i * math.pi / 6), 200 + 130 * math.sin(i * math.pi / 6)) for i in range(12)]
+    def lower_right(points, mirrored=False, **how):
+        """How much more ink lies there than at the upper left, where the light comes from."""
+        s = sk.Surface.MakeRasterN32Premul(400, 400)
+        c = s.getCanvas()
+        c.clear(sk.ColorWHITE)
+        if mirrored:
+            c.translate(400, 0)
+            c.scale(-1, 1)
+        outline(c, pen.Shape(points, closed=True), 14, "ink", 3, **how)
+        i = 255 - s.makeImageSnapshot().toarray()[..., 1].astype(float)
+        return i[200:, 200:].sum() / i[:200, :200].sum()
+    try:
+        vars(style.S).update(second=0)
+        flat, *lean = lower_right(ring), lower_right(ring, lean=1), lower_right(ring[::-1], lean=1), lower_right(ring, True, lean=1)
+        if not .8 < flat < 1.25 or min(lean) < 1.6 * flat:
+            out.append(f"an outline with lean=1 has {', '.join(f'{v:.2f}' for v in lean)} times as much ink below on the right as above on the left (drawn forwards, backwards, mirrored), without it {flat:.2f}")
+        vars(style.S).update(lean=1)
+        if abs(lower_right(ring) - lean[0]) > .01:
+            out.append("lean in the look does not do what lean=1 does")
+        def width(fine):
+            """How wide a long line is, every 4 points of its way."""
+            q = pen._nib(np.array([(x, 0.) for x in range(0, 1800, 10)]), 6, 1, 0, 0, .65, fine=fine)
+            n = len(q) // 2
+            return np.interp(np.arange(0, 1700, 4.), np.linspace(0, 1790, n), np.hypot(*(q[:n] - q[n:][::-1]).T))
+        usual, fine = width(1)[::2], width(2)
+        same, other = (np.corrcoef(usual, q[:len(usual)])[0, 1] for q in (fine, width(1)))
+        if not same > .9 > .5 > other:                         # other: what a pen without this word would give
+            out.append(f"fine: 2 should have the same waves, half as long. Alike by {same:.2f} (1 is the same), without the word {other:.2f}")
+    finally:
+        vars(style.S).clear()
+        vars(style.S).update(keep)
+    return out
+
+
 def press_tests():
     """After a change, are the right strips out of date, and only those?"""
     out, used = [], {}
@@ -476,7 +513,7 @@ def main():
         faults = faults_of(name)
         print(f"  {'BAD ' if faults else 'ok  '} demo: {name:14s} {faults[0][2] if faults else 'nothing found, as it should be'}")
         bad += [name] if faults else []
-    for title, test in (("elbows", elbow_tests), ("walk", walk_tests), ("spine", spine_tests), ("marks", lambda: marks.test(loud=False)), ("timing", timing_tests), ("paint", paint_tests), ("sound", sound_tests), ("look", look_tests), ("press", press_tests)):
+    for title, test in (("elbows", elbow_tests), ("walk", walk_tests), ("spine", spine_tests), ("marks", lambda: marks.test(loud=False)), ("timing", timing_tests), ("paint", paint_tests), ("sound", sound_tests), ("line", line_tests), ("look", look_tests), ("press", press_tests)):
         v = test()
         print(f"  {'BAD ' if v else 'ok  '} {title:20s} {'; '.join(v) or 'finds its planted faults, leaves the demo alone'}")
         bad += v

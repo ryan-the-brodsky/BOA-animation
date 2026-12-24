@@ -25,6 +25,7 @@ LOOKS = {
     # Warm, textured: watercolour on rough paper, a swelling brown-black line with a loose second pass
     "warm": dict(
         ink="2b2130", line=1.0, second=.34, rough=.65,     # line: thickness of all lines. second: strength of the wandering second line
+        lean=0, fine=1,                                    # lean: how much heavier an outline is on the side away from the light, 0 to 1. fine: 2 is a hand that draws half as large, its waves are half as long. For small figures that are printed large
         wash=1.0, grain=1.0,                               # wash: cloudiness of the paint. grain: tooth of the paper in the finished frame
         shadow=("4b2142", .46), shade=1.0,                 # the dark side: mix this colour in, this much. shade: size of the shadow shapes
         shine=("fff0c0", .42),                             # the light side
@@ -35,7 +36,7 @@ LOOKS = {
             stone="6a6a84", lamp="ffd98a", glow="ffb84d", brass="c79a45", clay="bf6a44", soil="4a322d", leaf="7ea04d", china="e9e2d0", steel="8fa0a8", accent="c23b3b")),
     # High contrast: solid black shadow shapes, thin contours, few colours
     "noir": dict(
-        ink="0c0a10", line=.50, second=0, rough=.35,
+        ink="0c0a10", line=.50, second=0, rough=.35, lean=0, fine=1,
         wash=.30, grain=.55,
         shadow=("0c0a10", 1.0), shade=1.75,
         shine=("fffaf0", .0),
@@ -46,7 +47,7 @@ LOOKS = {
             stone="3c4654", lamp="f4c04a", glow="e8a02c", brass="c9a24a", clay="b5352c", soil="17131b", leaf="d9b23c", china="f0ebe0", steel="9aa6ac", accent="b5352c")),
     # A theatrical cartoon of the 1950s, painted on paper: clear colours, a light plum shadow, less cloud in the paint. The look of scripts/toon
     "cartoon": dict(
-        ink="2b1a1c", line=1.0, second=.30, rough=.60,
+        ink="2b1a1c", line=1.0, second=.30, rough=.60, lean=0, fine=1,
         wash=.85, grain=.85,
         shadow=("5a2c55", .34), shade=.9,
         shine=("fff3cf", .45),
