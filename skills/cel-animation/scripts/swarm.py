@@ -1087,7 +1087,7 @@ def told(d, pieces, back):
         mine = [r for r in mine if r.get("judge") != "waits"]
         mine.sort(key=lambda r: LOOKS[r["state"]])
         say = "; ".join(f"{'neck' if r['side'] == 'neck' else r['side'] + ' arm and hand'} on picture {next(n for n in (r['picture'], *r['also'].split()) if n.rpartition('_')[0] == k[0]).rpartition('_')[2]}: {r['signs']}" + (f" [the judge: {r['judge']}]" if r.get("judge") else "") for r in mine[:6])
-        pic = next((str(f) for r in mine for b in book if (b["person"], b["side"], b["picture"]) == (r["person"], r["side"], r["picture"]) if (f := d / "cuts" / b["file"]).exists()), "")
+        pic = next((str(f) for r in mine for b in reversed(book) if (b["person"], b["side"], b["picture"]) == (r["person"], r["side"], r["picture"]) if (f := d / "cuts" / b["file"]).exists()), "")
         out[p.key] = {"weight": 2 if mine and mine[0]["state"] == "FAULT" else 1 if mine else 0, "say": f"{k[1]}: {say}" if mine else "", "numbers": {"faults": sum(r["state"] == "FAULT" for r in mine), "looks": sum(r["state"] == "look" for r in mine)},
                       "picture": pic, "back": back, "print": p.print, "shots": p.shots, "by": f"checkers ({len({g for b in book if b['person'] == k[1] for g in b['pages']})} pages)" if k in asked else "nobody: neither arm, hand nor neck is to be seen",
                       "open": wait or k in waits or k in seen and k not in asked}

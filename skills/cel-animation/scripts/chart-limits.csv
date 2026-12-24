@@ -20,5 +20,6 @@ hang,0.015,ours,"metres. If the lowest point of the body is higher than this ove
 sunk,0.45,ours,"share of a hand. If more of it lies more than 8 mm inside the own body, the hand has gone through the skin"
 covered,0.55,ours,"share of a hand that is held in front of the body. If one sees less of it, and it is the own clothes that cover the rest, the hand has sunk into them"
 lone,0.35,ours,"share of the length of a forearm. If one sees a hand, but less than this of its forearm (the body hides it; own hand and sleeve do not count), the hand comes from nowhere"
+bitten,0.075,"measured, few cases","of a hand that lies free: the share of its outline without a line, or of its skin in another colour, whichever is larger, measured in the finished colours. Sound drawings had .00 to .01 and once .06, drawings with a bite of wool or a cut thumb .09 to .23"
 pierced,0.015,ours,"metres. A forearm whose elbow is behind the back and whose hand is before the body passes the middle of the body at least so far inside its edge: the arm goes through the body"
 short,0.33,"measured, few cases","lengths of the upper arm. A forearm that points at the camera and shows less than this reads as if the hand sat on the elbow. Independent checkers named four of four arms below it, and two of six between it and 0.5"

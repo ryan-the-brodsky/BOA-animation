@@ -297,7 +297,7 @@ def _through(b, q, bones, arm, stay):
 
 def fine(text, most):
     """The same path with more points on its long pieces. Only points are moved: a shadow with two corners far apart would no longer reach the edge of the cloth that it covers."""
-    out, now, begin = [], None, None
+    out, now, begin = ["E"] if text.startswith("E") else [], None, None      # the mark of a shape with a hole (dressed.py): without it the opening of a cuff was filled with wool
     for sign, numbers in re.findall(r"([MLCQZ])([^MLCQZ]*)", text):
         v = [float(x) for x in bend.NUMBER.findall(numbers)]
         P = [np.array(v[i:i + 2]) for i in range(0, len(v), 2)]

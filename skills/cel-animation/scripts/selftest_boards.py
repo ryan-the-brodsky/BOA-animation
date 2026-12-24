@@ -560,14 +560,14 @@ def before_the_body(folder):
     import dressed
     import wardrobe
     seen, keep = [], dressed.Wearer.keep
-    dressed.Wearer.keep = lambda self, paint, *a: (seen.append(paint), keep(self, paint, *a))[1]
+    dressed.Wearer.keep = lambda self, paint, *a: (seen.append((self, paint)), keep(self, paint, *a))[1]
     try:
         (home / "charts" / "cuff.json").write_text(json.dumps({"who": "boy", "kind": "pose", "seen": {"looks": -35, "high": 1.35}, "drawings": [{"at": 0, "is": "rest", "pose": {"pose": "stand", "spine": {"bend": 12}, "right hand": own(-.10, .30, 1.22, "down back"), "left hand": own(.08, .24, 1.12, "down")}}]}))
         with contextlib.redirect_stdout(io.StringIO()):
             chart.make(home / "charts" / "cuff.json")
     finally:
         dressed.Wearer.keep = keep
-    sheet = seen[-1].sheet if seen else types.SimpleNamespace(cuff={}, p=[])
+    sheet = seen[-1][1].sheet if seen else types.SimpleNamespace(cuff={}, p=[])
     ok("a sleeve that points at us ends in a curve", bool(sheet.cuff), sorted(getattr(sheet, "cuff", {})))
     for n, c in sheet.cuff.items():
         p = next(q for q in sheet.p if q.name == n)
@@ -576,7 +576,19 @@ def before_the_body(folder):
         ok(f"the curve of {n} is an oval without a dent", turn < 450, round(float(turn)))
         ok(f"no wool of {n} in its own opening, and none before the hand", (p.mask & c.hole).sum() < .02 * c.hole.sum(), (int((p.mask & c.hole).sum()), int(c.hole.sum())))
     ok("the round neck of a pullover is one curve, with the seam of its band beside it", "top" in sheet.cuff and 2 <= len(sheet.cuff["top"].lines) <= 5, {n: len(c.lines) for n, c in sheet.cuff.items()})
-    # a hand whose forearm lies behind the back
+    # a strip of cloth over a hand is found in the finished colours
+    import skia as sk
+    d = json.loads(gzip.decompress((home / "takes" / "cuff.json.gz").read_bytes()))["people"]["boy"]["drawings"][0]
+    ok("both hands are whole, with a line all the way round", all(h[6] < chart.limits_()["bitten"] for h in d["hands"].values()), d["hands"])
+    if seen:
+        (wearer, paint), arm = seen[-1], next(p for p in sheet.p if p.name == "armL")
+        ys, xs = np.nonzero(arm.mask)
+        strip = sk.Path()
+        strip.addRect(sk.Rect.MakeLTRB(float(arm.box[0] + np.percentile(xs, 22)), float(arm.box[1] + ys.min() - 4), float(arm.box[0] + np.percentile(xs, 34)), float(arm.box[1] + ys.max() + 4)))
+        paint.ops.append(("fill", strip, "dca937"))
+        ok("found: a strip of wool that lies over a hand", dressed.bitten(paint, wearer.skin, "L") > chart.limits_()["bitten"], dressed.bitten(paint, wearer.skin, "L"))
+        said = chart.covered([0, 2], [{"apart": [], "hands": {"left": [1.0, "top", 0., .1, True, 1.0, .2]}}] * 2, {})
+        ok("and it is said to the conductor, not to the drawer", len(said) == 1 and "fault of the figure program" in said[0] and chart.note_of(said[0]) == "bitten", said)
     row = lambda share: {"apart": [], "hands": {"right": [1.0, "top", .09, .01, False, share]}}
     said = chart.covered([0, 2, 4], [row(.0), row(.1), row(.9)], {})
     ok("found: a hand from nowhere, its forearm is hidden by the body", len(said) == 1 and "comes from nowhere on 2 drawings (0, 2)" in said[0] and chart.note_of(said[0]) == "lone" and not chart.covered([0, 2], [row(.0), row(.1)], {"without": {"lone": "he hides a flower"}}), said)

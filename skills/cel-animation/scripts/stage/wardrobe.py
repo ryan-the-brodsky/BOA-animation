@@ -1177,6 +1177,7 @@ def cuffs(S, G_of, st, skin, g):
         r, t = ends[x]; R = oval(st[garment['name']][r])
         c = R.mean(0); a, b = ('lowerarm01.', 'wrist.') if t > 1 else ('upperarm01.', 'lowerarm01.'); way = unit(np.cross(R - c, np.roll(R, -1, 0) - c).sum(0)); way = way * (np.sign(way @ (np.asarray(st['P'][b + x], float) - st['P'][a + x])) or 1.)
         if way @ unit(S.view.at - c) < .12: continue
+        Y = arm.V[np.unique(arm.T)] - c; h = Y @ way; Y = Y[np.abs(h - .012 * g) < .016 * g]; thick = float(np.median(np.linalg.norm(Y - (Y @ way)[:, None] * way, axis=1))) if len(Y) > 5 else 0.; wide = float(np.median(np.linalg.norm(R - c, axis=1))); R = c + (R - c) * float(np.clip(1.34 * thick / max(wide, 1e-6), 1., 1.4))      # a cuff stands a little away from the wrist. Tight round it, its edge looks like the rounded end of the hand
         Q = S.view(R); px = S.view.f / max(.2, float(Q[:, 2].mean())); disc = lambda r_: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * int(round(max(1, r_))) + 1,) * 2); inside = cv2.fillPoly(np.zeros(p.mask.shape, 'u1'), [np.round((Q[:, :2] - p.off - .5) * 16).astype('i4')], 1, cv2.LINE_8, 4) > 0
         inside &= ~(p.mask & (p.far < Q[:, 2].min() - .05 * g))      # the upper sleeve stands before it
         if inside.sum() < 40 * S.u ** 2: continue
@@ -1184,13 +1185,22 @@ def cuffs(S, G_of, st, skin, g):
         if x1 > x0 and y1 > y0: A, C = (np.s_[y0 - k.box[1]:y1 - k.box[1], x0 - k.box[0]:x1 - k.box[0]] for k in (arm, p)); cloth[A] = np.where(p.mask[C], p.far[C], np.inf)
         of = lambda v: arm.mask & (arm.tid >= 0) & v[arm.tid.clip(0)]; hand = of(skin.hand[skin.T['arm' + x]].reshape(len(arm.T), -1).all(1)); on = hand & np.isfinite(cloth); d = cloth[on] - arm.far[on]; front = of((arm.V[arm.T].mean(1) - c) @ way > 0) & (arm.far < cloth + .05 * g) & ~hand
         if len(d) < 40 or np.median(d) > -.03: front |= hand      # a hand is one thing: whole before its sleeve, or behind it
-        r_ = .016 * g * px; w = int(3 * r_) + 3; near = cv2.dilate(inside.astype('u1'), disc(2 * r_)) > 0; whole_ = cv2.morphologyEx(np.pad((p.mask | inside).astype('u1'), w), cv2.MORPH_CLOSE, disc(r_)); whole_ = cv2.morphologyEx(whole_, cv2.MORPH_OPEN, disc(.5 * r_))[w:-w, w:-w] > 0      # the sleeve goes on up to the curve, and no crumple of it stands out beyond the curve
+        if A is not None:      # the skin under a sleeve is not there (Skin.bare): in the opening the wrist ended as a round stub. It goes on into the sleeve as far as one sees in
+            deep = S.view(np.array([c, c - way * .05 * g]))[:, :2]; to_ = deep[1] - deep[0]; many = int(np.ceil(np.linalg.norm(to_) / max(1., 1.5 * S.u))) + 1; seen_ = np.zeros(arm.mask.shape, bool); seen_[A] = inside[C]; root = arm.mask & cv2.dilate(seen_.astype('u1'), disc(.25 * r0)).astype(bool) if (r0 := float(np.sqrt(inside.sum() / np.pi))) else arm.mask; more = np.zeros(arm.mask.shape, bool); H_, W_ = more.shape
+            for q in np.linspace(0, 1, many)[1:]: dx, dy = np.round(to_ * q).astype(int); more[max(0, dy):min(H_, H_ + dy), max(0, dx):min(W_, W_ + dx)] |= root[max(0, -dy):min(H_, H_ - dy), max(0, -dx):min(W_, W_ - dx)]
+            spread(arm, more & cv2.dilate(seen_.astype('u1'), disc(2.5 * S.u)).astype(bool))
+        r_ = .016 * g * px; w = int(3 * r_) + 3; near = cv2.dilate(inside.astype('u1'), disc(2 * r_)) > 0; strip = cv2.fillPoly(np.zeros(p.mask.shape, 'u1'), [np.round((np.vstack([cv2.convexHull(np.vstack([Q[:, :2], S.view(R - way * .026 * g)[:, :2]]).astype('f4'))[:, 0]]) - p.off - .5) * 16).astype('i4')], 1, cv2.LINE_8, 4) > 0; strip &= ~(p.far < Q[:, 2].min() - .05 * g); whole_ = cv2.morphologyEx(np.pad((p.mask | inside | strip).astype('u1'), w), cv2.MORPH_CLOSE, disc(r_)); whole_ = cv2.morphologyEx(whole_, cv2.MORPH_OPEN, disc(.5 * r_))[w:-w, w:-w] > 0      # the sleeve goes on up to the curve, and no crumple of it stands out beyond the curve
         back = at.get(n + ' inside'); old = p.mask
         if back is None: back = ink.Piece(n + ' inside', p.V, p.T, (p.tone[1], p.tone[1]), N=p.N); back.q, back.face, back.box, back.off, back.dark = p.q, p.face, p.box, p.off, None; S.p.append(back); S.rules += [(back.name, n)] + [(back.name, k) for j, k in S.rules if j == n and k != back.name]
         back.far, back.tid, back.mask = p.far, p.tid, old; spread(back, inside); back.mask = inside.copy(); back.dark = None; S.rules.append((back.name, 'arm' + x))
         spread(p, near & whole_ & ~inside); p.mask = np.where(near, whole_ & p.mask, p.mask) & ~inside; p.big = getattr(p, 'big', p.mask) & (p.mask | ~near)
         E = ink.even(Q[:, :2], 1., True); e = np.floor(E - arm.off).astype(int); ok = (e[:, 0] >= 0) & (e[:, 1] >= 0) & (e[:, 0] < front.shape[1]) & (e[:, 1] < front.shape[0]); hid = np.zeros(len(E), bool); hid[ok] = (cv2.erode(front.astype('u1'), disc(1.2 * S.u)) > 0)[e[ok, 1], e[ok, 0]]
         e = np.floor(E - p.off).astype(int); ok = (e[:, 0] >= 0) & (e[:, 1] >= 0) & (e[:, 0] < inside.shape[1]) & (e[:, 1] < inside.shape[0]); by = cv2.dilate(inside.astype('u1'), disc(2 * S.u)) > 0; see = np.zeros(len(E), bool); see[ok] = by[e[ok, 1], e[ok, 0]]; see &= ~hid; lines = strokes(S, E, see)
+        eye = unit(S.view.at - c); ahead = eye - (eye @ way) * way; q_ = 1 if x == 'L' else -1
+        for row in net.lines.get('cuff', ()) if 'cuff' in garment['lines'].get(n, ()) else ():
+            if len(row) < 8 or net.V[row, 0].mean() * q_ < 0 or np.linalg.norm(net.V[row[0]] - net.V[row[-1]]) > .05 * g: continue
+            B_ = oval(st[garment['name']][row]); m_ = B_.mean(0); f = S.view(B_)[:, :2]; near_ = (B_ - m_) @ ahead > 0; k_ = int(np.argmin(near_)) if not near_.all() else 0; f, near_ = np.roll(f, -k_, 0), np.roll(near_, -k_); a_ = np.floor(f - arm.off).astype(int); ok = (a_[:, 0] >= 0) & (a_[:, 1] >= 0) & (a_[:, 0] < front.shape[1]) & (a_[:, 1] < front.shape[0]); near_[ok] &= ~front[a_[ok, 1], a_[ok, 0]]
+            lines += [ink.path_of(ink.curves(f[i:k], False, .5 * S.u, sig=.5 * S.u), False) for i, k in runs(near_, 4) if k - i > 5]
         S.cuff[n] = types.SimpleNamespace(curve=E, lines=lines, front=front, hole=inside, oval=ink.outline(inside, err=.5 * S.u, least=10 * S.u ** 2, off=p.off, holes=False))
 
 
@@ -1258,10 +1268,16 @@ def in_front(S, p, q, skin):
     cuff = getattr(S, 'cuff', {}); look_in = p.name.endswith(' inside') and p.name[:-7] in cuff and p.name.startswith(SLEEVES); name = p.name[:-7] if look_in else p.name      # what one sees in the opening of a sleeve goes with the sleeve
     if 'inside' in name + q.name: return None
     kind = lambda n: next((k for k in ('armc', 'arm', 'sleeve', 'leg', *TRUNK, *HEADS) if n.startswith(k)), n); a, b = kind(name), kind(q.name); same = name[-1] == q.name[-1]; bare = getattr(skin, 'over', skin.bare).get(p.name, skin.bare.get(p.name))
-    if a == 'arm' and same and q.name in cuff:      # its own sleeve: the curve of the cuff has decided
+    if a == 'arm' and same and b in SLEEVES and calm(S):      # its own sleeve
         x0, y0, x1, y1 = max(p.box[0], q.box[0]), max(p.box[1], q.box[1]), min(p.box[2], q.box[2]), min(p.box[3], q.box[3]); m = np.zeros(p.mask.shape, bool)
-        if x1 > x0 and y1 > y0: A, C = (np.s_[y0 - k.box[1]:y1 - k.box[1], x0 - k.box[0]:x1 - k.box[0]] for k in (p, q)); m[A] = p.mask[A] & q.mask[C] & cuff[q.name].front[A]
-        m = nearer(S, p, q, 0., bare, m) if m.any() else None; return None if m is None else (m, False)
+        if x1 <= x0 or y1 <= y0: return None
+        A, C = (np.s_[y0 - k.box[1]:y1 - k.box[1], x0 - k.box[0]:x1 - k.box[0]] for k in (p, q)); both = p.mask[A] & q.mask[C] & (p.tid[A] >= 0); d = np.where(both, q.far[C], 0) - np.where(both, p.far[A], 0); of_ = lambda t: t[p.tid[A].clip(0)]; h = both & of_(skin.hand[skin.T[p.name]].reshape(len(p.T), -1).all(1)); d_ = d[h & np.isfinite(d)]
+        if q.name in cuff: m[A] = both & cuff[q.name].front[A]      # the curve of the cuff has decided
+        else: m[A] = both & (d > (.012 if b == 'sleeve' else .016)) & (of_(bare) if bare is not None else True) | (h if len(d_) and np.median(d_) > .012 else False)
+        hand = skin.hand[skin.T[p.name]].reshape(len(p.T), -1).all(1)[p.tid.clip(0)] & (p.tid >= 0)
+        if q.name in cuff: m |= painted(p, q) & cuff[q.name].front
+        elif len(d_) == 0 or np.median(d_) > .012: m |= painted(p, q) & hand
+        m = nearer(S, p, q, 0., bare, m, 6) if m.any() else None; return None if m is None else (m, q.name not in cuff)      # also a small piece: a thumb that lay a finger's breadth over the upper sleeve was cut off straight there
     for i, j, gap in OVER:
         if look_in: break
         if (a, b) == (i, j) and (same or i in ('top', 'low', 'sleeve', 'coat')) and not (a in SLEEVES and name in S.lower): m = nearer(S, p, q, gap, bare); return None if m is None else (m, i == 'arm')
@@ -1270,6 +1286,7 @@ def in_front(S, p, q, skin):
         if x1 <= x0 or y1 <= y0: return None
         A, C = (np.s_[y0 - k.box[1]:y1 - k.box[1], x0 - k.box[0]:x1 - k.box[0]] for k in (p, q)); return A, C, p.mask[A] & q.mask[C] & (p.tid[A] >= 0)
     of = lambda t, piece, A: t[piece.tid[A].clip(0)]; m = None
+    whole_ = False
     if a in ('arm', *SLEEVES) and name in S.lower and (b in TRUNK or b in HEADS or b in SLEEVES and not same):
         if (g := places()) is None: return None
         A, C, both = g; x = name[-1]; low = both & of(S.lower[name], p, A) & (of(bare, p, A) if a == 'arm' and bare is not None else True); d = np.where(both, q.far[C], np.inf) - np.where(both, p.far[A], 0)
@@ -1277,13 +1294,22 @@ def in_front(S, p, q, skin):
         else:
             deep = S.deep['head' if b in HEADS else x]; ours = (x + ' head' if b in HEADS else x) in S.ours
             m = low if ours and b in TRUNK and (S.deep['elbow.' + x] - deep < .05 or within(q, S.elbow[x]) < .25 * tall(S)) else low & ((p.far[A] < deep) | (d > .02)) if ours else low & (d > .012)
-            if a == 'arm': h = low & of(skin.hand[skin.T[p.name]].reshape(len(p.T), -1).all(1), p, A); d_ = d[h & np.isfinite(d)]; m = m if len(d_) <= 40 else m | h if np.median(d_) > (-.04 if ours else -.015) else m if ours else m & ~h      # a hand is one thing: whole or not at all, never the fingers alone
+            if a == 'arm': h = low & of(skin.hand[skin.T[p.name]].reshape(len(p.T), -1).all(1), p, A); d_ = d[h & np.isfinite(d)]; whole_ = len(d_) > 40 and np.median(d_) > (-.04 if ours else -.015); m = m if len(d_) <= 40 else m | h if whole_ else m if ours else m & ~h      # a hand is one thing: whole or not at all, never the fingers alone
             if a == 'arm' and b in TRUNK and ours: m |= both & (of(bare, p, A) if bare is not None else True) & (d > .03)      # a bare upper arm that reaches across
     elif a in TRUNK and b in ('arm', *SLEEVES) and q.name in S.lower and S.deep[q.name[-1]] - S.deep['wrist.' + q.name[-1]] < -.03:      # the other way round: a forearm behind the back
         if (g := places()) is None: return None
         A, C, both = g; m = both & (q.tid[C] >= 0) & of(S.lower[q.name], q, C) & (q.far[C] > S.deep[q.name[-1]]) & (p.far[A] < q.far[C] - .02)
     if m is None or not m.any(): return None
-    full = np.zeros(p.mask.shape, bool); full[A] = m; m = nearer(S, p, q, 0., bare, full); return None if m is None else (m, False)
+    full = np.zeros(p.mask.shape, bool); full[A] = m
+    if a == 'arm' and b in (*TRUNK, *SLEEVES) and whole_: full |= painted(p, q) & (p.tid >= 0) & skin.hand[skin.T[p.name]].reshape(len(p.T), -1).all(1)[p.tid.clip(0)]
+    m = nearer(S, p, q, 0., bare, full, 6 if a == 'arm' else 60); return None if m is None else (m, False)
+
+
+def painted(p, q):
+    """Where the paint of q lies, on the window of p: a shirt and its sleeve reach some points over their common seam (sewn), and that strip covered a thumb that lay there."""
+    out = np.zeros(p.mask.shape, bool); M, by = getattr(q, 'paint', None) or (q.mask, 0); X, Y = q.box[0] - by, q.box[1] - by; x0, y0, x1, y1 = max(p.box[0], X), max(p.box[1], Y), min(p.box[2], X + M.shape[1]), min(p.box[3], Y + M.shape[0])
+    if x1 > x0 and y1 > y0: out[y0 - p.box[1]:y1 - p.box[1], x0 - p.box[0]:x1 - p.box[0]] = M[y0 - Y:y1 - Y, x0 - X:x1 - X]
+    return out & p.mask
 
 
 def lower(net):
@@ -1334,12 +1360,12 @@ def tall(S):
     return S.head
 
 
-def nearer(S, p, q, gap, more=None, known=None):
+def nearer(S, p, q, gap, more=None, known=None, least=60):
     """Where p, usually covered by q, stands in front of it by more than gap metres (a hand held towards the lens) -> a region of the sheet, or nothing. known: the places, if somebody has found them already."""
     x0, y0, x1, y1 = max(p.box[0], q.box[0]), max(p.box[1], q.box[1]), min(p.box[2], q.box[2]), min(p.box[3], q.box[3])
     if x1 <= x0 or y1 <= y0: return None
-    A, C = (np.s_[y0 - k.box[1]:y1 - k.box[1], x0 - k.box[0]:x1 - k.box[0]] for k in (p, q)); open_ = np.zeros(p.mask.shape, bool); open_[A] = more[p.tid[A].clip(0)] if more is not None else False; more = 0 if more is None else np.where(more[p.tid[A].clip(0)], 0, 9.); m = np.zeros(p.mask.shape, 'u1'); m[A] = p.mask[A] & q.mask[C] & (p.far[A] < q.far[C] - gap - more); k = lambda r: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * int(r * S.u) + 1,) * 2); m = m if known is None else known.astype('u1'); m = cv2.morphologyEx(m, cv2.MORPH_OPEN, k(1.5))
-    if m.sum() < max(60 * S.u ** 2, .08 * tall(S) ** 2 * p.name.startswith('low') * calm(S)): return None
+    A, C = (np.s_[y0 - k.box[1]:y1 - k.box[1], x0 - k.box[0]:x1 - k.box[0]] for k in (p, q)); open_ = np.zeros(p.mask.shape, bool); open_[A] = more[p.tid[A].clip(0)] if more is not None else False; more = 0 if more is None else np.where(more[p.tid[A].clip(0)], 0, 9.); m = np.zeros(p.mask.shape, 'u1'); m[A] = p.mask[A] & q.mask[C] & (p.far[A] < q.far[C] - gap - more); k = lambda r: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * int(r * S.u) + 1,) * 2); m = m if known is None else known.astype('u1'); m = m if least < 60 else cv2.morphologyEx(m, cv2.MORPH_OPEN, k(1.5))
+    if m.sum() < max(least * S.u ** 2, .08 * tall(S) ** 2 * p.name.startswith('low') * calm(S)): return None
     if hasattr(S, 'again'): S.again[p.name] = S.again.get(p.name, np.zeros(m.shape, bool)) | (m > 0)
     c_ = 7 if p.name.startswith(('top', 'coat', 'low', 'sleeve', 'armc')) else 2; w_ = 8 + int(c_ * S.u); m = cv2.morphologyEx(np.pad(m, w_), cv2.MORPH_CLOSE, k(c_)); a = np.pad(p.mask, w_); m = m & a; d = cv2.dilate(m, k(2)) > 0; un = np.zeros(p.mask.shape, bool); un[A] = q.mask[C]; un = np.pad(un, w_)
     if c_ > 2: rest = (un & a & (m == 0)).astype('u1'); thin = rest & ~cv2.morphologyEx(rest, cv2.MORPH_OPEN, k(5)); _, lab = cv2.connectedComponents(thin); t_ = np.unique(lab[cv2.dilate(m, k(5)) > 0]); m = m | (np.isin(lab, t_[t_ > 0])).astype('u1'); d = cv2.dilate(m, k(2)) > 0      # no splinters of q are left standing
@@ -1459,6 +1485,7 @@ def draw(skin, st, view, W, H, unit_, face={}, pen=1.15, sun=drawn.SUN):
         path = ink.outline(M_ if seamy else p.mask, err=.62 * u, least=(30 if n != 'cap inside' else 60) * u * u, off=p.off - by, holes=n != 'head' and not seamy)
         gaps = getattr(S, 'gaps', {}).get(p.how.get('mates'), []) if seamy else []
         if seamy and n in getattr(S, 'cuff', {}): gaps = [*gaps, S.cuff[n].oval]
+        if seamy: p.paint = M_, by
         path = without(gaps, path)
         if calm(S) and n in ('armL', 'armR') and skin.hand[skin.T[n]].any(): path = handed(S, p, skin.digit[skin.T[n]], skin.hand[skin.T[n]], o.handlong * view.f / max(.2, float((P['wrist.' + n[-1]] - view.at) @ view.R[2])))['path']; M_, D_ = p.hand['mask'], p.hand['dark']
         if n in ('head', 'beard'): p.shade = shadow(p, u, p.how['eps'] * u, p.how.get('least', 60) * u * u); bent[n] = p, path, Bend(S, p, st, o); contour.append(('bent', n + ' edge')); ops.append(('bent', n)); n == 'beard' and ops.append(('bent', 'mouth')); n == 'head' and o.cap is None and [ear(S, st, o, do, w, u, view, q) for q in (1, -1)]; once_more(p); done.append((p, start, len(ops))); continue
@@ -1466,12 +1493,13 @@ def draw(skin, st, view, W, H, unit_, face={}, pen=1.15, sun=drawn.SUN):
         if n.startswith('shoe') and 'inside' not in n: shoe(S, p, o, st, do, path, w, u)
         elif p.dark is not None: p.shade = getattr(S, 'common', {}).get(n) or shadow(p, u, min(p.how['eps'] * u, p.hand['eps']) if getattr(p, 'hand', None) else p.how['eps'] * u, p.how.get('least', 60) * u * u, M_, D_, by); do('clip', path if not (seamy and hasattr(p, 'reach')) else without(gaps, ink.outline(M_ | (np.pad(p.reach, by) > 0) | ((cv2.dilate(M_.astype('u1'), np.ones((5, 5), 'u1')) & p.mates) > 0), err=.62 * u, least=30 * u * u, off=p.off - by, holes=False)), p.shade, p.tone[1]); S.tint[id(ops[-1])] = n      # (which garment this shade belongs to: freehand.quiet)
         if n == 'cap': cap(S, p, do, path, w, u, st, o)
+        if n == 'top' and n in getattr(S, 'cuff', {}): [do('line', c, w) for c in S.cuff[n].lines]      # the straps of an apron lie over the collar
         if g and 'inside' not in n: on_cloth(S, p, g, st, do, path, w, u)
         if seamy:
             net = g['net']; X = st[g['name']]; side = {'L': 1, 'R': -1}.get(n[-1], 0) if n.startswith(('sleeve', 'armc')) else 0; rows = [r for r in net.lines['sleeve'] if side == 0 or net.V[r[len(r) // 2], 0] * side > 0]; Y = np.concatenate([ink.even(S.view(X[r])[:, :2], 2., True) for r in rows]); rim = open_rim(S, p, [q for q in pile if G_of.get(q.name) is g], Y, u, net); [do('line', c, w) for c in rim]; S.rims |= {id(r) for r in ops[len(ops) - len(rim):]}; [named(contour, ('line', heavy(c), w * 1.7)) for c in rim]
         else: do('line', path, w)
         inner(S, p, g, st, o, skin, do, path, w, u, Y if seamy else None)
-        if n in getattr(S, 'cuff', {}): [do('line', c, w) for c in S.cuff[n].lines]
+        if n != 'top' and n in getattr(S, 'cuff', {}): [do('line', c, w) for c in S.cuff[n].lines]
         if n == 'cap' and o.style not in ('bob', 'long'): [ear(S, st, o, do, w, u, view, q) for q in (1, -1)]
         once_more(p)
         done.append((p, start, len(ops)))
@@ -1515,7 +1543,7 @@ def open_rim(S, p, mates, away, u, net=None, *old):
         if not ok.any(): return
         j = int(np.argmin(ok)); q, ok = np.roll(q, -j, 0), np.roll(ok, -j)
         for a, z in runs(ok, long): g = q[max(0, a - 1):z + 1]; t = [k for k in ink.corners(g, 5, 58) if 8 < k < len(g) - 8]; path = sk.Path(); [ink.path_of(ink.fit(ink.soft(g[x:y + 1], 2.2, False), .62 * u), False, path) for x, y in zip([0] + t, t + [len(g) - 1])]; out.append(path)
-    for q, lab in rows: n = len(lab); ok = (lab == i) & ~by_cuff(S, p.name, q, 3.4 * u); ok = cv2.morphologyEx(np.r_[ok, ok, ok].astype('u1')[None], cv2.MORPH_CLOSE, np.ones((1, 9), 'u1'))[0][n:2 * n] > 0; put(q, ok, 6)
+    for q, lab in rows: n = len(lab); ok = (lab == i) & ~by_cuff(S, p.name, q, 1.8 * u); ok = cv2.morphologyEx(np.r_[ok, ok, ok].astype('u1')[None], cv2.MORPH_CLOSE, np.ones((1, 9), 'u1'))[0][n:2 * n] > 0; put(q, ok, 6)
     for c in cv2.findContours(p.mask.astype('u1'), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]:
         if cv2.contourArea(c) < 30 * u * u: continue
         q = ink.even(c[:, 0].astype(float) + .5, 1., True); at = (q + np.array(p.box[:2]) - [x0, y0]).astype(int); inside = ~edge[at[:, 1].clip(0, edge.shape[0] - 1), at[:, 0].clip(0, edge.shape[1] - 1)]; same = np.zeros(len(q), bool); low = lambda t, n_: cv2.erode(np.where(t.mask, t.far, 99.).astype('f4'), np.ones((n_, n_), 'u1')); at0 = q.astype(int); own = low(p, 5)[at0[:, 1].clip(0, p.mask.shape[0] - 1), at0[:, 0].clip(0, p.mask.shape[1] - 1)]
@@ -1526,7 +1554,7 @@ def open_rim(S, p, mates, away, u, net=None, *old):
         if net is not None: ok &= (t_ <= 0) | (t_ > .30)
         ok = cv2.morphologyEx(np.r_[ok, ok, ok].astype('u1')[None], cv2.MORPH_OPEN, np.ones((1, 7), 'u1'))[0][n:2 * n] > 0
         if p.name.startswith(('sleeve', 'armc')) and calm(S) and (a_ := next((t for t in S.p if t.name == 'arm' + p.name[-1] and t.mask.any()), None)) is not None:      # where the own hand comes out of the sleeve there is always an edge, also before the chest: without it the wrist melts into the cloth
-            e_ = cv2.erode(np.pad(a_.mask.astype('u1'), 1), np.ones((int(2 * u) | 1,) * 2, 'u1'))[1:-1, 1:-1] > 0; b = at0 + np.array(p.box[:2]) - np.array(a_.box[:2]); inn = (b[:, 0] >= 0) & (b[:, 1] >= 0) & (b[:, 0] < e_.shape[1]) & (b[:, 1] < e_.shape[0]); end = inside & inn & ~cut_ & e_[b[:, 1].clip(0, e_.shape[0] - 1), b[:, 0].clip(0, e_.shape[1] - 1)]
+            e_ = cv2.erode(np.pad(a_.mask.astype('u1'), 1), np.ones((int(2 * u) | 1,) * 2, 'u1'))[1:-1, 1:-1] > 0; b = at0 + np.array(p.box[:2]) - np.array(a_.box[:2]); inn = (b[:, 0] >= 0) & (b[:, 1] >= 0) & (b[:, 0] < e_.shape[1]) & (b[:, 1] < e_.shape[0]); end = inside & inn & ~cut_ & (p.name not in getattr(S, 'cuff', {})) & e_[b[:, 1].clip(0, e_.shape[0] - 1), b[:, 0].clip(0, e_.shape[1] - 1)]
             end = cv2.morphologyEx(np.r_[end, end, end].astype('u1')[None], cv2.MORPH_CLOSE, np.ones((1, int(5 * u) | 1), 'u1'))[0][n:2 * n] > 0; put(q, end & ~ok, max(4, int(4 * u)))
         put(q, ok, max(10, int((.14 if net is None else .27) * tall(S))))
     return out
@@ -1579,7 +1607,7 @@ def inner(S, p, g, st, o, skin, do, path, w, u, away=None):
     if g:
         net, X = g['net'], st[g['name']]
         for k in g['lines'].get(n, ()):
-            if k == 'neck' and n in getattr(S, 'cuff', {}): continue      # it lies beside the curve of the neck already
+            if k in ('neck', 'cuff') and n in getattr(S, 'cuff', {}): continue      # it lies beside the curve of the opening already
             for r in net.lines.get(k, ()): row_line(S, p, X, r, do, w * .85, u)
         folds(S, p, net, X, g['folds'].get(n, ()), do, path, w, u) if not getattr(net, 'drapes', None) else creased(S, p, net, X, do, path, w, u)
         if n.startswith(('sleeve', 'low')):
