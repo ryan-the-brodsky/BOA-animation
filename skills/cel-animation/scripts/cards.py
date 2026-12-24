@@ -37,6 +37,7 @@ from material import Material, Wrong, read, sha, write
 
 FORMS = HERE.parent / "assets" / "forms"
 RULES = ["## How to work", "- First this page, then ALL pictures in one single turn, one Read call for each. Then write the answers. Nothing else.",
+         "- The name of a picture is printed above it. Write each answer under the name that you read in the picture itself, not by its place in the row.",
          "- Every picture is a question of its own. Say what is drawn, not what is probably meant. Nobody told you which ones are good: there may be many faults, or none.",
          "- Cannot tell? There is an answer for that. Do not guess.", ""]
 WRONG, NAMED = 2, "somebody who knew nothing said"
@@ -112,6 +113,16 @@ def cost(d, names):
     return n
 
 
+def named(file, name):
+    """The name of a card stands in the card too. Without it a checker with twelve pictures sometimes writes the answer for one beside its neighbour."""
+    import cv2
+    a = cv2.imread(str(file))
+    wide = 12 * len(name) + 16
+    a = cv2.copyMakeBorder(a, 30, 0, 0, max(0, wide - a.shape[1]), cv2.BORDER_CONSTANT, value=(255, 255, 255))
+    cv2.putText(a, name, (8, 21), cv2.FONT_HERSHEY_SIMPLEX, .6, (150, 60, 0), 2, cv2.LINE_AA)
+    cv2.imwrite(str(file), a, [cv2.IMWRITE_JPEG_QUALITY, 90])
+
+
 def folder(home):
     d = Path(home) / "out" / "line" / "ask"
     (d / "cuts").mkdir(parents=True, exist_ok=True)
@@ -157,6 +168,7 @@ def make(home, W=(), M=None, book=None, stock=None):
         for c in made:
             c.update(id=f"{name}-{sha(name, c['key'])[:6]}", seen=list(same.get(c["hash"], {}).get("seen", ())), shot=str(c.get("shot", c["key"])))
             B[name][c["key"]] = c
+            named(c["file"], c["id"])
         for c in B[name].values():
             if len(c["seen"]) < rounds and not c.get("asked"):
                 fresh[name].append(c)
