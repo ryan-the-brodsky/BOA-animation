@@ -598,6 +598,11 @@ def broken_stays_broken(folder):
         b = copy.deepcopy(clean); b["states"]["marks"] = [m]; ok(f"refused: {name}", want in text(marks(b)), text(marks(b)))
     marks(clean); after = copy.deepcopy(clean); after["states"]["marks"] = []; after["shots"] = [shot(0, "A")]; q = marks(after, "2-later.json")
     ok("found: the next scene in the same place has forgotten it", "bag is back in the picture, but it is gone since shot 2 of 1-ball" in text(q) and "window broken since shot 2 of 1-ball" in text(q, "SEE"), q)
+    back = copy.deepcopy(after); back["states"]["before"] = "1-ball"; q = marks(back, "2-later.json"); ok("a scene that goes back in time, before the ball, asks for nothing", not q, q)
+    back["states"]["marks"] = [{"what": "crate", "is": "burnt", "from": 1, "because": "a lamp"}]; marks(back, "2-later.json"); q = marks(clean)
+    ok("found: what happened back then is missing in the scene that was shown first", "1: crate is drawn as before, but it is burnt since shot 1 of 2-later" in text(q), q)
+    q = marks(after, "3-last.json"); ok("and then the story goes on: both hold", all(x in text(q, "SEE") for x in ("bag gone since shot 2 of 1-ball", "crate burnt since shot 1 of 2-later")), q); (home / "boards" / "3-last.json").unlink()
+    back["states"]["before"] = "9-nobody"; q = text(marks(back, "2-later.json")); ok("refused: back before a scene that nobody has seen", "is no scene that the film has shown by then. There are: 1-ball" in q, q)
     t = io.StringIO()
     with contextlib.redirect_stdout(t): board.check(home / "boards" / "1-ball.json")
     ok("board.py check prints it", "must be seen in 3 A: " in t.getvalue() and "QUESTION" not in t.getvalue() and "LOOK   marks" in t.getvalue(), t.getvalue())
@@ -608,6 +613,16 @@ def broken_stays_broken(folder):
     import cv2
     i = cv2.imread(str(home / "out" / "marks" / "stop.jpg"))
     ok("board.py marks: all shots of the place on one sheet, and the question", code == 0 and i is not None and i.shape[1] > 2300 and (home / "out" / "marks" / "hall.jpg").exists() and board.QUESTION in t.getvalue(), t.getvalue()[-300:])
+    import numpy as np
+    w = cv2.VideoWriter(str(home / "x.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), 24, (320, 180))      # a printed film: every shot one colour
+    for n in range(360): w.write(np.full((180, 320, 3), (40 * (n // 72) + 30, 90, 200), np.uint8))
+    w.release()
+    with contextlib.redirect_stdout(t): code = board.main(["marks", str(home), "stop", f"movie={home / 'x.mp4'}"])
+    i = cv2.imread(str(home / "out" / "marks" / "stop.jpg")); blue = [int(i[180, 10 + 610 * k + 300, 0]) for k in range(4)]
+    ok("movie=: the pictures come out of the printed film, each shot its own", code == 0 and all(abs(b - 40 * k - 30) < 9 for k, b in enumerate(blue)), blue)
+    try: board.marks(home, movie=FILM.parent / "templates" / "critic.md"); said = ""
+    except board.Wrong as e: said = str(e)
+    ok("refused: a film that is not this storyboard", "pictures, the storyboard 360" in said, said)
     asks = [FILM.parent / "templates" / n for n in ("first-viewer.md", "task-cuts.txt", "critic.md")]
     ok("the first viewer and the critics are asked the same", all("whole again that was broken" in f.read_text(encoding="utf-8") for f in asks))
     if len(sys.argv) > 2: shutil.copy(home / "out" / "marks" / "stop.jpg", sys.argv[2])

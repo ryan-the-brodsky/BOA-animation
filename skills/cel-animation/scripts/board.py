@@ -4,7 +4,8 @@
     board.py new NAME [FILM]          an empty form: FILM/boards/NAME.json
     board.py check FILE or FILM ...   cuts without a reason, near-equal pictures, too many set-ups, restless cameras, dead pictures. FAULT = change it, LOOK = a person decides
     board.py film FILM                boards/*.json in the order of their names, and about.json, become film.json. Then it measures the heads in the pictures against the form
-    board.py marks FILM [PLACE ...]   what broke stays broken: all shots of one place side by side, in the order of the film, with what has to be seen written under each. FILM/out/marks
+    board.py marks FILM [PLACE ...] [movie=FILM.mp4]   what broke stays broken: all shots of one place side by side, in the order of the film, with what has to be seen written under each. FILM/out/marks.
+                                      movie: the pictures come out of the printed film, which takes seconds. Without it every shot is painted
     board.py plan FILE                the scene as a list to read aloud: who is seen, how long, why we cut
 
 Rules, reasons and fields: systems/1-cut.md. The ledger of states: systems/2-state.md. Exit 0 = nothing wrong, 1 = faults, 2 = cannot run."""
@@ -376,6 +377,16 @@ def own_marks(b):
     return sorted(out, key=lambda x: x[0]), bad
 
 
+def in_story(files):
+    """The storyboards in the order of the story, not of the film. A scene that goes back in time says before which one it plays: "states": {"before": "1-ball"}."""
+    out = []
+    for f in files:
+        try: name = (load(f).get('states') or {}).get('before')
+        except Wrong: name = None                              # that scene is checked by itself
+        out.insert(next((i for i, g in enumerate(out) if g.stem == name), len(out)), f)
+    return out
+
+
 def marks_at(path, b):
     """For every shot of a scene: the marks that hold there, those of earlier scenes too. [[mark, ...], ...]. A mark holds on a person everywhere, on a thing in its place."""
     path = Path(path); now, S = {}, b['setups']                # (place or None for a person, what) -> {word: mark}
@@ -384,9 +395,9 @@ def marks_at(path, b):
         k = (None if m['what'] in who else m['place'], m['what'])
         if m['is'] == 'whole': now.pop(k, None)
         else: now.setdefault(k, {})[m['is']] = {**m, 'scene': scene}
-    every = set(persons(b)); files = sorted(path.parent.glob('*.json')) if path.parent.name == 'boards' else []
+    every = set(persons(b)); files = in_story(sorted(path.parent.glob('*.json'))) if path.parent.name == 'boards' else []
     for f in files:
-        if f.name >= path.name: break
+        if f.name == path.name: break
         try: x = load(f); every |= persons(x); [put(m, every, f.stem) for _, m in own_marks(x)[0]]
         except (Wrong, KeyError, TypeError, AttributeError): continue      # that scene is checked by itself
     out, mine = [], own_marks(b)[0]
@@ -405,6 +416,9 @@ def said_of(m):
 def marked(path, b):
     """What must be seen in every later shot, and what the programs can know about it: [(SEE, FAULT or LOOK, shot, words)]. They know names of drawings, states and places; everything else is a question for the eye."""
     out, S, shots = [('FAULT', None, x) for x in own_marks(b)[1]], b['setups'], b['shots']; asked = set()
+    if back := (b.get('states') or {}).get('before'):
+        shown = sorted(f.stem for f in Path(path).parent.glob('*.json') if f.name < Path(path).name)
+        if back not in shown: out.append(('FAULT', None, f'"before": {json.dumps(back, ensure_ascii=False)} is no scene that the film has shown by then. There are: {", ".join(shown) or "none"}'))
     begins = {}
     for i, L in enumerate(marks_at(path, b)):
         s, u = shots[i], S[shots[i]['setup']]
@@ -449,7 +463,22 @@ def laid_over(setup, shot, what, word):
     return any(what.lower() in n and word in n + json.dumps(q.get('state', {})) for q in rows_of(setup, shot, 'things', 'thing') for n in [f"{q['thing']} {q.get('name', '')}".lower()])
 
 
-def marks(home, places=(), wide=600, across=4, down=5):
+def printed(movie, shots, wide, high):
+    """Pictures out of a printed film: a function (shot, picture of it) -> picture. The film must be this storyboard, to the picture."""
+    import cv2
+    from night.drawing import sk
+    if not Path(movie).is_file(): raise Wrong(f'there is no film {movie}')
+    film, at, n = cv2.VideoCapture(str(movie)), {}, 0
+    for s in shots: at[s.name] = n; n += s.n
+    if (there := int(film.get(cv2.CAP_PROP_FRAME_COUNT))) != n: raise Wrong(f'{movie} has {there} pictures, the storyboard {n}. Print it again, or leave movie= out')
+    def picture(s, f):
+        film.set(cv2.CAP_PROP_POS_FRAMES, at[s.name] + f); ok, a = film.read()
+        if not ok: raise Wrong(f'{movie}: picture {at[s.name] + f} cannot be read')
+        return sk.Image.fromarray(cv2.cvtColor(cv2.resize(a, (wide, high), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2RGBA), sk.ColorType.kRGBA_8888_ColorType)
+    return picture
+
+
+def marks(home, places=(), wide=600, across=4, down=5, movie=None):
     """All shots of one place on one sheet, with the marks under each. A reader sees in one look what no single picture shows."""
     home = Path(home).resolve(); files = sorted((home / 'boards').glob('*.json')); by = {}
     if not files: raise Wrong(f'there are no boards in {home / "boards"}')
@@ -463,7 +492,7 @@ def marks(home, places=(), wide=600, across=4, down=5):
     from night.drawing import font, sk, surface
     try: F = machine.Film(home)
     except machine.Wrong as e: raise Wrong(str(e))
-    here = {s.name: s for s in F.shots}; made = []; high = round(wide * F.h / F.w); room = 104; out = home / 'out' / 'marks'; out.mkdir(parents=True, exist_ok=True)
+    here = {s.name: s for s in F.shots}; made = []; high = round(wide * F.h / F.w); seen = printed(movie, F.shots, wide, high) if movie else lambda s, f: s.picture(f, wide / F.w); room = 104; out = home / 'out' / 'marks'; out.mkdir(parents=True, exist_ok=True)
     line = lambda c, text, x, y, size, colour: c.drawString(text, x, y, font(size), sk.Paint(AntiAlias=True, Color=colour))
     chosen = list(places) or [p for p, L in by.items() if any(m for _, m, _ in L)]
     if not chosen: print('OK no storyboard has a mark. Did nothing break, vanish or get wet in this film? If something did: "marks" in "states" (systems/2-state.md)'); return 0
@@ -474,7 +503,7 @@ def marks(home, places=(), wide=600, across=4, down=5):
             some = L[a:a + across * down]; lines = -(-len(some) // across); q = surface(across * (wide + 10) + 10, lines * (high + room) + 10); c = q.getCanvas(); c.clear(0xfffafaf7)
             for k, (name, M, happens) in enumerate(some):
                 x, y = 10 + k % across * (wide + 10), 10 + k // across * (high + room); s = here[name]
-                i = s.picture(s.n - 1 if happens else s.n // 2, wide / F.w); s.forget(); c.drawImageRect(i, sk.Rect.MakeXYWH(x, y, wide, high), sk.SamplingOptions(sk.FilterMode.kLinear, sk.MipmapMode.kLinear))
+                i = seen(s, s.n - 1 if happens else s.n // 2); s.forget(); c.drawImageRect(i, sk.Rect.MakeXYWH(x, y, wide, high), sk.SamplingOptions(sk.FilterMode.kLinear, sk.MipmapMode.kLinear))
                 line(c, name + (f'   here it happens: {happens}' if happens else ''), x, y + high + 22, 18, 0xff202020)
                 words, rows, letters = '; '.join(map(said_of, M)) or 'nothing yet', [''], font(17)
                 for w in words.split():
@@ -737,11 +766,11 @@ def cost(home):
 def main(a):
     if not a or a[0] in ('-h', '--help'): print(__doc__); return 0
     word, rest = a[0], a[1:]
-    if word not in ('new', 'check', 'film', 'plan', 'marks') or not rest: raise Wrong('board.py new NAME [FILM], check FILE or FILM ..., film FILM, plan FILE, marks FILM [PLACE ...]')
+    if word not in ('new', 'check', 'film', 'plan', 'marks') or not rest: raise Wrong('board.py new NAME [FILM], check FILE or FILM ..., film FILM, plan FILE, marks FILM [PLACE ...] [movie=FILM.mp4]')
     if word == 'new': return new(rest[0], rest[1] if len(rest) > 1 else '.')
     if word == 'film': return film(rest[0])
     if word == 'plan': return plan(rest[0])
-    if word == 'marks': return marks(rest[0], rest[1:])
+    if word == 'marks': return marks(rest[0], [x for x in rest[1:] if not x.startswith('movie=')], movie=next((x[6:] for x in rest[1:] if x.startswith('movie=')), None))
     files = [f for p in rest for f in (sorted((Path(p) / 'boards').glob('*.json')) if Path(p).is_dir() else [p])]
     if not files: raise Wrong(f'no boards/*.json in {rest[0]}. First board.py new NAME {rest[0]}')
     os.environ.setdefault('TOON_NOW', '1')                     # it reads what places and people look like and paints nothing: no need to wait for a place on the computer (toon/_kit.py)
