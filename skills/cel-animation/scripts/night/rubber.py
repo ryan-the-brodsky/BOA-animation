@@ -407,7 +407,8 @@ def _box(g, box):
     x0, y0, x1, y1 = box
     u = np.linspace(0, 1, 9)
     edge = np.concatenate([np.stack([x0 + (x1 - x0) * u, np.full(9, y)], 1) for y in np.linspace(y0, y1, 9)])
-    q = np.vstack([g.points(edge), [[x0, y1], [x1, y1]], *([[[x0, y0], [x1, y1]]] if "stay" in g.q else [])])
+    head = np.array([[x, y] for x in (x0, x1) for y in (y0, g.q["head"][1])], float) @ g.head[:, :2].T + g.head[:, 2]      # it goes along as a whole, and its crown may come late: a hat can reach over the edge of the body
+    q = np.vstack([g.points(edge), head, [[x0, y1], [x1, y1]], *([[[x0, y0], [x1, y1]]] if "stay" in g.q else [])])
     return [round(float(v), 1) for v in (*(q.min(0) - 2), *(q.max(0) + 2))]
 
 
