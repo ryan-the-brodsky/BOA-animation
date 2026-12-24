@@ -4,7 +4,8 @@
     wait_turn.py python scripts/chart.py make FILM/charts/a.json
     wait_turn.py --job=03 python scripts/chart.py make FILM/charts/a.json      says after the program how many of your 45 minutes are used, and what should be finished by now
 
-It waits until a place is free, runs the program, gives the place back (also after a crash) and hands on the exit code. Start it in the background, for waiting may take minutes.
+It waits until a place is free, runs the program, gives the place back (also after a crash) and hands on the exit code. Start it in the background, for waiting may take minutes. It says how many are before it.
+STAGE_FIRST=1 in front of the command goes to the head of the queue. That is for the one or two pieces that hold everybody up, never for all.
 How many places: the number in scripts/stage/.turns, else 3. Half the number of processor cores is right; the file may be changed at any time.
 Why: one night 25 programs of several helpers drew at once on 8 cores. The memory was swapped to the disk, and every one of them took four times as long.
 The clock: one shot, one helper, 45 minutes. A helper does not notice time passing. The clock of a name starts with its first use, waiting counts, and a name that nobody has used for three hours starts anew.

@@ -7,6 +7,7 @@ import contextlib, os, sys, tempfile, time
 from pathlib import Path
 FILE = None
 MINE = 'STAGE_TURN'                                                   # tells programs started from here that the turn is already taken
+EXPRESS = 'STAGE_FIRST'                                               # STAGE_FIRST=1 before a command: it goes to the head of the queue. Only for the one piece everybody waits for
 
 
 def take(what='the stage'):
@@ -19,18 +20,19 @@ def take(what='the stage'):
         try: seats = [open(place if not i else place.with_name('%s%d' % (place.name, i)), 'a') for i in range(many())]; break
         except OSError: seats = None
     if not seats: return False
-    said = False; mine = place.with_name('%s-%017.6f-%d' % (place.name, time.time(), os.getpid()))
+    said = None; when = 0; mine = place.with_name('%s-%017.6f-%d' % (place.name, time.time() - 1e6 * bool(os.environ.get(EXPRESS)), os.getpid()))
     try: mine.touch()                                                 # a ticket: who came first goes first
     except OSError: pass
     try:
         while True:
-            f = None
-            if first(place, mine):
+            f = None; n = before(place, mine)
+            if not n:
                 for s in seats:
                     try: fcntl.flock(s, fcntl.LOCK_EX | fcntl.LOCK_NB); f = s; break
                     except OSError: pass
             if f: break
-            if not said: print('waiting for ' + what, flush=True); said = True
+            if n != said and time.time() - when > 60:                 # at once, then whenever the number has changed, but not more than once a minute
+                print((f'{n} before me' if n else 'next in line') + (', waiting for ' + what if said is None else ''), flush=True); said = n; when = time.time()
             time.sleep(.2)
     finally: mine.unlink(missing_ok=True)
     for s in seats:
@@ -49,13 +51,14 @@ def alive(ticket):
     except (ProcessLookupError, ValueError): return False
 
 
-def first(place, mine):
-    """Nobody who is still alive has an older ticket."""
+def before(place, mine):
+    """How many wait with an older ticket. A ticket whose program is gone is thrown away."""
+    n = 0
     for t in sorted(place.parent.glob(place.name + '-*')):
-        if t.name >= mine.name: return True
-        if alive(t): return False
-        t.unlink(missing_ok=True)
-    return True
+        if t.name >= mine.name: break
+        if alive(t): n += 1
+        else: t.unlink(missing_ok=True)
+    return n
 
 
 def give_back():
