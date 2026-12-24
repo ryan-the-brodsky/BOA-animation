@@ -62,6 +62,7 @@ The list of what they were not happy with was right nearly every time, and told 
 
 - Nobody edits a file that somebody else owns. If an artist needs a shared function changed, they copy it into their own file and tell you.
 - The arm function, light, scene changes, the list of frames: one owner each. Before the big print you freeze them. A change after that spoils every printed strip that used them. A frozen copy belongs only to the program that froze it: one take of ours put its copy in the place of the shared file, and ten minutes of other people's drawings were lost.
+- **A storyboard belongs to one person.** Whoever repairs a shot in it hands in the chart, the take, and a list of changes with old and new value (`board.py set FILM CHANGES.json`), never the whole file. Two of ours once had the same shot in the same hour, and nothing was lost.
 - In a table of positions every entry carries place AND size, or a partial redraw puts bodies in the wrong place.
 - Names carry the artist's prefix. No file has the same name as a shared one.
 - Half-written files are normal while others work. The tool that draws pictures leaves out a file that does not load and says so. Only the print is strict.

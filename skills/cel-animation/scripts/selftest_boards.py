@@ -161,6 +161,28 @@ def another_hat(clean, folder):
     (folder / "1-stop.json").write_text("{", encoding="utf-8"); q = said(b); ok("a scene before that cannot be read stops nothing", not q, q)
 
 
+def a_list_of_changes(folder):
+    """Two people repair one storyboard. Each hands in what stood there and what shall stand there."""
+    home = Path(folder) / "two"; (home / "boards").mkdir(parents=True); f = home / "boards" / "1-stop.json"; f.write_text((FILM / "boards" / "1-stop.json").read_text(encoding="utf-8"), encoding="utf-8")
+    old, now = json.loads(f.read_text(encoding="utf-8")), lambda: json.loads(f.read_text(encoding="utf-8"))
+    def hand_in(*rows, write=True):
+        (home / "changes.json").write_text(json.dumps(rows), encoding="utf-8"); out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            try: code = board.main(["set", str(home), str(home / "changes.json"), *["write"] * write])
+            except board.Wrong as e: code = 2; print(e)
+        return code, out.getvalue()
+    ben = dict(board="1-stop", setup="A", path=["people", {"who": "ben"}, "stands"], old=[2633, 1905], new=[2600, 1905]); note = dict(board="1-stop", shot=2, path=["note"], old=None, new="rain")
+    q = hand_in(ben, note, write=False); ok("a list of changes: without \"write\" it only says what it would do", q[0] == 0 and "would set" in q[1] and now() == old, q)
+    q = hand_in(ben, note); b = copy.deepcopy(old); b["setups"]["A"]["people"][1]["stands"] = [2600, 1905]; b["shots"][1]["note"] = "rain"; ok("with it these two values are new, and nothing else", q[0] == 0 and now() == b, q)
+    q = hand_in(ben, note); ok("handed in twice: already so", q[0] == 0 and q[1].count("already so") == 2 and now() == b, q)
+    q = hand_in({**note, "old": "rain", "new": "snow"}, {**ben, "new": [2700, 1905]}); ok("refused: somebody else has changed it since then, and of this list nothing is written", q[0] == 1 and "OTHER VALUE" in q[1] and "[2600, 1905]" in q[1] and now() == b, q)
+    q = hand_in({**ben, "path": ["people", {"who": "cleo"}, "stands"]}, {**note, "shot": 9}, {**note, "board": "2-nobody"}, {k: v for k, v in note.items() if k != "old"})
+    ok("refused: a person, a shot and a scene that are not there, and a change that does not say what was there", q[0] == 1 and q[1].count("NOT FOUND") == 3 and "There are: 1-stop" in q[1] and "old missing" in q[1], q)
+    q = hand_in({**note, "path": ["zoom"], "new": 2}); ok("refused: a field that nobody knows", q[0] == 2 and "no field is called 'zoom'" in q[1] and now() == b, q)
+    cleo = {"who": "cleo", "take": "cleo-waves", "stands": [900, 1905]}; q = hand_in({**note, "old": "rain", "new": None}, dict(board="1-stop", setup="A", path=["people", {"who": "cleo"}], old=None, new=cleo))
+    b["setups"]["A"]["people"].append(cleo); b["shots"][1].pop("note"); ok("null takes a field away, and a person who was not there comes in", q[0] == 0 and now() == b, q)
+
+
 def even(c):
     """Every way in equal steps."""
     keys = [i for i, r in enumerate(c["drawings"]) if r["is"] in chart.KEYS]
@@ -690,6 +712,7 @@ def newer(folder):
 with tempfile.TemporaryDirectory() as t:
     boards(t)
     newer(t)
+    a_list_of_changes(t)
     upright(t)
     broken_stays_broken(t)
     charts()

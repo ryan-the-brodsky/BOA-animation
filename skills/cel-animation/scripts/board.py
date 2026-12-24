@@ -8,6 +8,8 @@
     board.py marks FILM [PLACE ...] [movie=FILM.mp4]   what broke stays broken: all shots of one place side by side, in the order of the film, with what has to be seen written under each. FILM/out/marks.
                                       movie: the pictures come out of the printed film, which takes seconds. Without it every shot is painted
     board.py plan FILE                the scene as a list to read aloud: who is seen, how long, why we cut
+    board.py set FILM CHANGES.json [write]   a list of changes for finished storyboards, each with the value that stood there. If one of them does not fit any more, nothing is written:
+                                      so two people can repair one scene. How such a list looks: change(), below
 
 Rules, reasons and fields: systems/1-cut.md. The ledger of states: systems/2-state.md. Exit 0 = nothing wrong, 1 = faults, 2 = cannot run."""
 if __name__ == "__main__":                                     # the Python that has the packages
@@ -917,6 +919,43 @@ def new(name, home):
 """ % name, encoding='utf-8'); print(f'{f}\nNow fill in: sentence, beats, set-ups, lines, shots. Then: board.py check {f}'); return 0
 
 
+def change(home, file, write=False):
+    """Several people repair one storyboard. Each hands in a list of changes and never the file, else the second one takes back what the first one did:
+    [{"board": "3-market", "shot": 4, "path": ["people", {"who": "ann"}, "state"], "old": {"hat": "red"}, "new": {"hat": "blue"}}, ...]
+    "setup": "B" instead of "shot"; without both the path begins at the scene ("lines", "states"). A step of the path is a field, a number from 0 on, or {"who": "ann"}: the first row with this value.
+    "old": null, there was nothing. "new": null takes it away. Without "write" it only says what it would do."""
+    there = {f.stem: f for f in sorted((Path(home) / 'boards').glob('*.json'))}; todo, boards, bad = load(file), {}, 0; show = lambda v: json.dumps(v, ensure_ascii=False)
+    if not isinstance(todo, list) or not all(isinstance(q, dict) for q in todo): raise Wrong(f'{file} is no list of changes: [{{"board": "3-market", "shot": 4, "path": ["note"], "old": null, "new": "rain"}}]')
+    def step(x, p):                                            # a field, a number, or the row that has this value; None: there is no such row
+        if not isinstance(p, dict): return p
+        (k, v), = p.items(); return next((n for n, r in enumerate(x) if isinstance(r, dict) and r.get(k) == v), None)
+    for q in todo:
+        name = ', '.join([str(q.get('board'))] + [f'{k} {q[k]}' for k in ('shot', 'setup') if k in q] + [' > '.join(' '.join(map(str, *p.items())) if isinstance(p, dict) and len(p) == 1 else str(p) for p in q.get('path') or ['?'])])
+        miss = [k for k in ('board', 'path', 'old', 'new') if k not in q or k in ('board', 'path') and not q[k]]
+        if miss: bad += 1; print(f'  NOT CLEAR    {name}: {", ".join(miss)} missing. "old" is what stood there when you made this change, null if there was nothing'); continue
+        if q['board'] not in there: bad += 1; print(f"  NOT FOUND    {name}. There are: {', '.join(there) or 'no storyboards'}"); continue
+        b = boards[q['board']] = boards.get(q['board']) or load(there[q['board']])
+        try:
+            if 'shot' in q and not 1 <= q['shot'] <= len(b['shots']): raise IndexError
+            x = b['shots'][q['shot'] - 1] if 'shot' in q else b['setups'][q['setup']] if 'setup' in q else b
+            for p in q['path'][:-1]: x = x[step(x, p)]
+            k = step(x, q['path'][-1]); now = x.get(k) if isinstance(x, dict) else x[k] if k is not None and k < len(x) else None
+        except (KeyError, IndexError, TypeError, ValueError, AttributeError): bad += 1; print(f'  NOT FOUND    {name}'); continue
+        if now == q['new']: print(f'  already so   {name}'); continue
+        if now != q['old']: bad += 1; print(f'  OTHER VALUE  {name}\n      there now: {show(now)[:300]}\n      "old":     {show(q["old"])[:300]}'); continue
+        if q['new'] is None: x.pop(k)
+        elif isinstance(x, list) and now is None: x.append(q['new'])      # a row that was not there
+        else: x[k] = q['new']
+        print(f'  {"set" if write else "would set":12s} {name} = {show(q["new"])[:110]}')
+    if bad: print(f'\nLOOK: {bad} of {len(todo)} changes do not fit. Nothing is written'); return 1
+    for n, b in boards.items(): shape(b, there[n])             # before the first file is touched
+    if write:
+        from boardtime import write as save
+        for n, b in boards.items():
+            if b != load(there[n]): save(b, there[n])
+    print(f'\nOK {len(todo)} changes fit' + ('. Now board.py check ' + str(home) if write else '. Nothing is written yet: once more with the word "write" at the end')); return 0
+
+
 def cost(home):
     """How many drawings the film needs, and how long this computer draws at them. Said before the first one is made."""
     home = Path(home); names, seconds = {}, 0
@@ -951,10 +990,11 @@ def cost(home):
 def main(a):
     if not a or a[0] in ('-h', '--help'): print(__doc__); return 0
     word, rest = a[0], a[1:]
-    if word not in ('new', 'check', 'film', 'plan', 'marks') or not rest: raise Wrong('board.py new NAME [FILM], check FILE or FILM ..., film FILM, plan FILE, marks FILM [PLACE ...] [movie=FILM.mp4]')
+    if word not in ('new', 'check', 'film', 'plan', 'marks', 'set') or not rest or word == 'set' and len(rest) < 2: raise Wrong('board.py new NAME [FILM], check FILE or FILM ..., film FILM, plan FILE, marks FILM [PLACE ...] [movie=FILM.mp4], set FILM CHANGES.json [write]')
     if word == 'new': return new(rest[0], rest[1] if len(rest) > 1 else '.')
     if word == 'film': return film(rest[0])
     if word == 'plan': return plan(rest[0])
+    if word == 'set': return change(rest[0], rest[1], 'write' in rest[2:])
     if word == 'marks': return marks(rest[0], [x for x in rest[1:] if not x.startswith('movie=')], movie=next((x[6:] for x in rest[1:] if x.startswith('movie=')), None))
     files, whole = chosen(rest)
     if not files: raise Wrong(f'no boards/*.json in {rest[0]}. First board.py new NAME {rest[0]}')
