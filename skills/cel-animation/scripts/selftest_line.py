@@ -102,7 +102,7 @@ def touch(name):
 
 
 touch("ben-waits")
-who = {p.key for p in material.Material(film).pieces("person") if material.Material(film).shot(p.shots[0])["takes"].get(p.about["who"]) == "ben-waits"}
+who = {p.key for p in material.Material(film).pieces("person") if material.Material(film).shot(p.shots[0])["all_takes"].count((p.about["who"], "ben-waits"))}
 line.round_(film, [])
 ok("a changed take opens its own gate again, and no other", {k for k, _ in asked} == who, (asked, who))
 
@@ -139,7 +139,7 @@ ok("and the report says so", "the client wants this square red" in (film / "out/
 (film / "short").write_text("")
 touch("ann-turns"); asked.clear(); red.clear()
 line.round_(film, [])
-stopped = {s for s in ("101", "102", "103", "104") if "ann-turns" in material.Material(film).shot(s)["takes"].values()}
+stopped = {s for s in ("101", "102", "103", "104") if ("ann", "ann-turns") in material.Material(film).shot(s)["all_takes"]}
 ok("nobody is asked about a shot that a program has stopped", not any(k.split("-")[0] in stopped for k, _ in asked), asked)
 ok("the end refuses while a fault stands", line.done(film) == 1)
 print("ALL GOOD" if not bad else f"{bad} BAD")

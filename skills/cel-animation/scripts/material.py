@@ -112,7 +112,7 @@ class Material:
                 now = lambda f_: {**posture, **{c["who"]: c["to"] for c in changes if c["at"] <= f_}}
                 out.append(dict(shot=name, scene=f.stem, first=at, n=n, setup=s.get("setup"), place=row.get("place") or u.get("place"), reason=s.get("reason", ""), because=s.get("because", ""),
                                 what=u.get("what", ""), sentence=b.get("sentence", ""), kind=b.get("kind", ""), angle=u.get("angle"), alive=s.get("alive", ()), row=row, people=[p["who"] for p in people if "who" in p],
-                                takes={p["who"]: p["take"] for p in people if p.get("take")}, says=[{"who": q["who"], "says": q["text"], "at": q["first"] - first, "for": q["stop"] - q["first"]}
+                                takes={p["who"]: p["take"] for p in people if p.get("take")}, all_takes=[(p["who"], p["take"]) for p in people if p.get("take") and "who" in p], says=[{"who": q["who"], "says": q["text"], "at": q["first"] - first, "for": q["stop"] - q["first"]}
                                 for q in b.get("lines", ()) if first <= q["first"] < s["stop"]], begins=now(first + 2), ends=now(s["stop"] - 1)))
                 at += n
                 seen.add(name)
@@ -120,6 +120,7 @@ class Material:
             if name not in seen:
                 out.append(dict(shot=name, scene=str(row.get("scene", "film")), first=at, n=int(row["frames"]), setup=None, place=row.get("place"), reason="", because=row.get("note", ""), what="", sentence="",
                                 kind="", angle=None, alive=(), row=row, people=[p["who"] for p in row.get("people", ())], takes={p["who"]: p["take"] for p in row.get("people", ()) if p.get("take")},
+                                all_takes=[(p["who"], p["take"]) for p in row.get("people", ()) if p.get("take")],
                                 says=[{"who": q["who"], "says": q["says"], "at": q.get("at", 0), "for": 0} for q in row.get("says", ())], begins={}, ends={}))
                 at += int(row["frames"])
         return out
@@ -156,7 +157,7 @@ class Material:
                     prints.setdefault(r["shot"], []).append(old)
                 g = lambda k: (r.get(k) or "").strip()
                 rows.append(dict(shot=r["shot"], scene=g("scene") or "film", first=a, n=b - a, setup=None, place=g("place"), reason="", because=g("what"), what=g("what"), sentence="", kind="", angle=None,
-                                 alive=(), row={}, people=g("who").replace(",", " ").split(), takes={}, says=[{"who": x.partition(":")[0].strip(), "says": x.partition(":")[2].strip(), "at": 0, "for": 0}
+                                 alive=(), row={}, people=g("who").replace(",", " ").split(), takes={}, all_takes=[], says=[{"who": x.partition(":")[0].strip(), "says": x.partition(":")[2].strip(), "at": 0, "for": 0}
                                  for x in g("says").split("|") if ":" in x], begins={}, ends={}, print=old["id"]))
         write(self.out / "prints.json", prints)
         self._files = rows, float(fps)
@@ -181,7 +182,7 @@ class Material:
         if not self.made:
             return s["print"]
         row = {k: v for k, v in s["row"].items() if k not in ("note", "meant", "says", "sounds", "music")}
-        files = [self.home / "places" / f"{s['place']}{e}" for e in (".json", ".py")] + sorted((self.home / "places").glob(f"{s['place']}.*.png")) + [self.take_file(t) for t in s["takes"].values()]
+        files = [self.home / "places" / f"{s['place']}{e}" for e in (".json", ".py")] + sorted((self.home / "places").glob(f"{s['place']}.*.png")) + [self.take_file(t) for _, t in s["all_takes"]]
         files += [self.home / "things" / f"{q.get('thing')}.py" for q in s["row"].get("things", ())]
         return sha(row or [s["n"], s["setup"], s["because"]], [self._content(f) for f in files])
 
@@ -206,12 +207,12 @@ class Material:
         elif per == "person":
             for s in S:
                 for who in dict.fromkeys(s["people"]):
-                    row = next((p for p in s["row"].get("people", ()) if p.get("who") == who), {})
-                    out.append(Piece(f"{s['shot']}-{who}", [s["shot"]], sha(row, self._content(self.take_file(s["takes"][who])) if who in s["takes"] else self._shot_print(s)), s["n"] / self.fps, {"who": who}))
+                    row = [p for p in s["row"].get("people", ()) if p.get("who") == who]
+                    out.append(Piece(f"{s['shot']}-{who}", [s["shot"]], sha(row, [self._content(self.take_file(t)) for w, t in s["all_takes"] if w == who] if who in s["takes"] else self._shot_print(s)), s["n"] / self.fps, {"who": who}))
         elif per == "take":
-            for t in dict.fromkeys(t for s in S for t in s["takes"].values()):
-                mine = [s for s in S if t in s["takes"].values()]
-                out.append(Piece(t, [s["shot"] for s in mine], self._content(self.take_file(t)), sum(s["n"] for s in mine) / self.fps, {"who": next(w for w, x in mine[0]["takes"].items() if x == t),
+            for t in dict.fromkeys(t for s in S for _, t in s["all_takes"]):      # a person may have several takes in one shot
+                mine = [s for s in S if any(t == x for _, x in s["all_takes"])]
+                out.append(Piece(t, [s["shot"] for s in mine], self._content(self.take_file(t)), sum(s["n"] for s in mine) / self.fps, {"who": next(w for w, x in mine[0]["all_takes"] if x == t),
                                  "file": str(self.take_file(t)), "chart": str(self.home / "charts" / f"{t}.json")}))
         else:
             raise Wrong(f"a piece is film, scene, shot, cut, person or take, not {per!r}")
