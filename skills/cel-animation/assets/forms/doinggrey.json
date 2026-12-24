@@ -40,5 +40,10 @@
    ]
   }
  ],
- "note": "The question of doing.json on grey figures. Not examined by itself yet: cards.py exam doinggrey"
+ "measured": {
+  "found": "21 of 22",
+  "wolf": "2 of 32",
+  "model": "sonnet medium",
+  "on": "2026-12-23"
+ }
 }
