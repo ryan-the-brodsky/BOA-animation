@@ -12,7 +12,7 @@
 Rules, reasons and fields: systems/1-cut.md. The ledger of states: systems/2-state.md. Exit 0 = nothing wrong, 1 = faults, 2 = cannot run."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go(must=False)
-import ast, difflib, json, math, os, re, sys
+import ast, difflib, hashlib, json, math, os, re, sys
 from pathlib import Path
 from heat import HEAT
 
@@ -635,6 +635,25 @@ def one_after_the_other(r):
 HELPERS = ('checkers', 'mode', 'modes', 'approved')      # settings in about.json for those who work on the film. The film machine does not know them
 
 
+def prints(home):
+    """A fingerprint of every storyboard and of about.json, for film.json. Spaces and the order of the fields do not count."""
+    home, out = Path(home), {}
+    for f in (*sorted((home / 'boards').glob('*.json')), home / 'about.json'):
+        if not f.is_file(): continue
+        try: v = load(f)
+        except Wrong: v = 'cannot be read'                     # somebody is writing it just now
+        if f.name == 'about.json' and isinstance(v, dict): v = {k: x for k, x in v.items() if k not in HELPERS}
+        out[f.relative_to(home).as_posix()] = hashlib.sha1(json.dumps(v, sort_keys=True).encode()).hexdigest()[:12]
+    return out
+
+
+def older(home, table):
+    """The storyboards that have changed, come or gone since board.py film wrote this table. None, if the table was written by hand or the film has no storyboards."""
+    then = table.get('boards')
+    if not then or not (Path(home) / 'boards').is_dir(): return []
+    now = prints(home); return sorted(k for k in {*now, *then} if now.get(k) != then.get(k))
+
+
 def film(home):
     home = Path(home); files = sorted((home / 'boards').glob('*.json')); about = load(home / 'about.json') if (home / 'about.json').exists() else {}
     about = {k: v for k, v in about.items() if k not in HELPERS}
@@ -646,7 +665,7 @@ def film(home):
         faults += len(bad)
     if faults:
         print(f'LOOK: film.json is not written, the boards have {faults} faults'); return 1
-    table = {**about, 'note': 'Made by board.py from boards/*.json. Change it there, not here.', 'shots': []}; planned = {}
+    table = {**about, 'note': 'Made by board.py from boards/*.json. Change it there, not here.', 'boards': prints(home), 'shots': []}; planned = {}
     for number, f in enumerate(files, 1):
         b = load(f); start = b['shots'][0]['first']; noises, tunes = heard(b, f); holds = marks_at(f, b)
         for i, s in enumerate(b['shots'], 1):

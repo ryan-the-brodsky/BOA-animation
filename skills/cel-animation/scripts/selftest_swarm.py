@@ -375,6 +375,7 @@ def main(d):
     shutil.copytree(HERE.parent / "assets" / "example-film", home, ignore=shutil.ignore_patterns("*.mp4", "kept", "out"))
     done = subprocess.run([sys.executable, str(HERE / "board.py"), "film", str(home)], capture_output=True, text=True)
     code, said = ask("film", home)
+    check("board.py film writes down from which storyboards the table is made", set(json.loads((home / "film.json").read_text(encoding="utf-8")).get("boards", ())) == {"boards/1-stop.json", "about.json"}, done.stdout[-300:])
     w = home / "out" / "swarm"
     J, R = swarm.read(w / "joints.json", {}), swarm.rows(w) if (w / "people.csv").exists() else []
     check("a film of this skill needs no form: pictures, people and joints", code == 0 and len(R) >= 8 and len(J) >= 5 and {r["person"] for r in R} == {"ann", "ben"}, (done.stdout[-300:], said))

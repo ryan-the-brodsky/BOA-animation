@@ -9,7 +9,7 @@
 Any Python 3 can run this file."""
 import json, os, shutil, subprocess, sys
 from pathlib import Path
-import mode, right_python
+import board, mode, right_python
 
 HERE = Path(__file__).resolve().parent
 CEL = """#!/bin/sh
@@ -145,9 +145,10 @@ def where(folder):
             takes.append(c)
         else:
             rough.append(c)
-    ordered, used = set(), set()
+    ordered, used, late = set(), set(), []
     if (f / "film.json").exists():
         table = json.loads((f / "film.json").read_text(encoding="utf-8"))
+        late = board.older(f, table)
         for s in table.get("shots", []):
             used.add(s.get("place"))
             ordered |= {p["take"] for p in s.get("people", []) if p.get("take")}
@@ -161,6 +162,7 @@ def where(folder):
         (not cast, "write cast/NAME.json for each person and look at a sheet of them (systems/3-body.md)"),
         (not boards, "write the storyboard: board.py new NAME FILM (systems/1-cut.md, 2-state.md)"),
         (not (f / "film.json").exists(), "board.py check FILM/boards/*.json, then board.py film FILM"),
+        (bool(late), f"film.json is older than {', '.join(late)}: board.py film FILM"),
         (bool(used - set(places) - {None}), f"paint: {', '.join(sorted(x for x in used - set(places) if x))} (systems/5-place-and-light.md). Until then a grey place stands there"),
         (bool(ordered - set(charts)), f"charts are missing: {', '.join(sorted(ordered - set(charts)))} (systems/4-movement.md)"),
         (bool(rough), f"no drawing yet, or the chart is newer: {', '.join(rough)}. chart.py test, correct, then chart.py make"),

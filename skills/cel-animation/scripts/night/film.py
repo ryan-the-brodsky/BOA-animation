@@ -23,7 +23,7 @@ from .effects import FIELDS as EFFECT_FIELDS
 from .effects import USUAL, Effect, paint
 from .face import Face
 
-FILM = {"title", "frame", "fps", "voices", "marks", "beds", "rooms", "loudness", "paper", "shots", "note"}
+FILM = {"title", "frame", "fps", "voices", "marks", "beds", "rooms", "loudness", "paper", "shots", "note", "boards"}
 SHOT = {"shot", "place", "frames", "camera", "to", "ease", "follow", "depth", "state", "people", "things", "effects", "light", "blur", "says", "sounds", "music", "note", "gone", "meant", "wind", "still", "clip", "heat"}
 CLIP = {"clip", "look", "start", "clip_from", "until", "after", "each", "fit", "focus", "grain", "bare", "mask", "screen", "layer"}      # a real film on a drawn screen: the words of toon/screen.py
 PERSON = {"who", "take", "posture", "wanted", "only_things", "stands", "arms_over", "from", "drawing", "at", "head", "size", "away", "mirror", "in_front_of", "face", "changes", "state", "blinks", "light", "enters", "leaves", "lives"}
@@ -1481,6 +1481,17 @@ def _lean():
         print("NOTE: this program will keep some GB of pictures it no longer needs. Start it with MallocLargeCache=0 in front", file=sys.stderr)
 
 
+_late = set()                                                  # films of which this was said already
+
+
+def late(home, table):
+    """Is a storyboard newer than film.json? Then everything is measured and printed as it was before, and nothing looks wrong. So it is said once in a run."""
+    import board
+    if str(home) not in _late and (odd := board.older(home, table)):
+        _late.add(str(home))
+        print(f"LOOK: film.json is older than {', '.join(odd)}. You get the film as it was before. First: board.py film {home}", file=sys.stderr)
+
+
 class Film:
     """film.json and the folders beside it: people, places, things, sounds. Everything that is made lands in out."""
 
@@ -1494,6 +1505,7 @@ class Film:
                 table = json.loads(file.read_text(encoding="utf-8"))
             except json.JSONDecodeError as e:
                 raise Wrong(f"film.json cannot be read, line {e.lineno}: {e.msg}. Often it is a comma too many or too few on the line before")
+            late(self.home, table)
         known("film.json", table, FILM, ("shots",))
         self.table = table
         self.w, self.h = table.get("frame", (1920, 1080))

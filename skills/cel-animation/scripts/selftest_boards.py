@@ -655,8 +655,26 @@ def broken_stays_broken(folder):
     if len(sys.argv) > 2: shutil.copy(home / "out" / "marks" / "stop.jpg", sys.argv[2])
 
 
+def newer(folder):
+    """film.json knows from which storyboards it was made, and the film machine says when one of them is newer."""
+    home = Path(folder) / "newer"; shutil.copytree(FILM, home, ignore=shutil.ignore_patterns("*.mp4", "kept", "out")); b, t, a = home / "boards" / "1-stop.json", home / "film.json", home / "about.json"
+    from night import film as machine
+    put = lambda f, v, **how: f.write_text(json.dumps(v, **how), encoding="utf-8"); q = json.loads(b.read_text(encoding="utf-8")); about = json.loads(a.read_text(encoding="utf-8"))
+    def said():
+        machine._late.clear(); out = io.StringIO()
+        with contextlib.redirect_stderr(out): machine.Film(home); machine.Film(home)
+        return out.getvalue()
+    ok("a table that was written by hand is asked nothing", said() == "", said())
+    table = {**json.loads(t.read_text(encoding="utf-8")), "boards": board.prints(home)}; put(t, table); ok("a table that was made from these storyboards: nothing is said", len(table["boards"]) == 2 and said() == "", (table["boards"], said()))
+    put(b, q, indent=3); put(a, {**about, "mode": "sketch"}); ok("other spaces are no change, nor is a setting for those who work on the film", not board.older(home, table), board.older(home, table))
+    q["shots"][0]["because"] += " And a dog."; put(b, q); s = said(); ok("found: the storyboard is newer. It is said once, with what to do", s.count("older than boards/1-stop.json") == 1 and "board.py film" in s, s)
+    b.rename(home / "boards" / "2-stop.json"); put(a, {**about, "title": "Another"}); r = board.older(home, table); ok("found: one is gone, one has come, and the title is another", r == ["about.json", "boards/1-stop.json", "boards/2-stop.json"], r)
+    shutil.rmtree(home / "boards"); ok("a film that was sent without its storyboards is asked nothing", said() == "", said())
+
+
 with tempfile.TemporaryDirectory() as t:
     boards(t)
+    newer(t)
     upright(t)
     broken_stays_broken(t)
     charts()
