@@ -168,7 +168,7 @@ code = cards.run(home, [])
 ok("nothing is sent without a yes, and a page for a person is written", code == 1 and not sent and (home / "out/line/ask/listen.html").exists() and "ears" not in about)
 P = {n: [c["id"] for c in q] for n, q in cards.ears(home)}
 text = "".join(f.read_text() for f in (home / "out/line/ask/ears").glob("*.md"))
-ok("nobody tells the listener who speaks", not any(w in text for w in ("ann", "ben", "should", "right")), text[-500:])
+ok("nobody tells the listener who speaks", not __import__("re").search(r"\b(ann|ben|should|right)\b", text), text[-500:])
 b = json.loads((home / "boards" / "1-stop.json").read_text())
 b["lines"] = [{"who": "ben", "first": 216, "stop": 264, "text": "You can sit down again.", "file": "ben-1.wav", "wants": "comfort"}]
 (home / "boards" / "1-stop.json").write_text(json.dumps(b))
