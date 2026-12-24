@@ -12,6 +12,7 @@ Contents: [hands and arms](#hands-and-arms) · [charts](#charts) · [held things
 - A tool in two hands does not exist as a thing in a chart. Each hand looks for its own grip, and between two keys they leave the handle. Until then: lay out the path of the tool first, work out both hands from it on every drawing, and give the storyboard the same path.
 - A straight arm can turn its elbow to the other side from one drawing to the next.
 - `palm` or `fingers` beside `along` count for nothing, and nothing says so. A hand on a held thing can turn over between two drawings.
+- `stage/types_sheet.py` shows nobody with the larger head of a film (`film_head`): it never sets `stage.SOLID`, as `chart.py` does.
 - When a pose is brought nearer to what the joints allow, the first thing that goes is the elbow that the chart has given (`gentler` in `stage/limits.py`).
 - `kneel` with tucked feet floats 14 cm above the floor. `sit` seen from the front reads as standing.
 

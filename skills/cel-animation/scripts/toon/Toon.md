@@ -100,7 +100,7 @@ def head(c, turn, nod, s, seed, hat="on"):
 | `shadow(c, spots, size, colour)` | what lies under the feet. Without it: a flat patch |
 | `STANDS`, `HEAD`, `FINGERS` | numbers: how tall (see below), how much of the body the drawn head is (.245), how many fingers without the thumb, for the swarm |
 
-**Clothes of your own:** a file in the folder of the film, for example `clothes.py`. Its first line is `from toon.figure import *`; then copy `plain`, `Tube` and `Shirt` into it, change them, and let `parts` call your `plain`. Each garment is a `Part`: `coat` is paint, `line` the brush, `seen` a line that is cut where a nearer form hides it, `fold` a fold. The top of `figure.py` says what each tool does. A thick collar lies over the shoulder, so cut its outline out of the sleeve; but ask `crosses(limb, collar)` first, or its ribs lie across an arm that is raised before the neck. A helper must not be called like a file in `assets/kit` (`figure.py`, `hands.py`, `people.py` ...), nor lie in `people/`.
+**Clothes of your own:** a file in the folder of the film, for example `clothes.py`, not in `people/`: the kit has a module of that name, and Python would take that one. Its first line is `from toon.figure import *`; then copy `plain`, `Tube` and `Shirt` into it, change them, and let `parts` call your `plain`. Each garment is a `Part`: `coat` is paint, `line` the brush, `seen` a line that is cut where a nearer form hides it, `fold` a fold. The top of `figure.py` says what each tool does. A thick collar lies over the shoulder, so cut its outline out of the sleeve; but ask `crosses(limb, collar)` first, or its ribs lie across an arm that is raised before the neck. A helper must not be called like a file in `assets/kit` (`figure.py`, `hands.py`, `people.py` ...), nor lie in `people/`.
 
 **Nothing may boil.** Every small irregularity comes from `seed` or `rig.seed`, one number for each person, never from the time or `random()`. Otherwise all lines tremble.
 
@@ -160,6 +160,7 @@ So nothing changes in the places: `HEAD` stays the head of a real grown-up, 23 c
 | `chart.py test`, `make` | the same drawing in both: there is no grey figure. A take keeps the bones and nothing painted, so a better brush shows at once in the whole film. **But it also keeps where head and hand are.** After a change of `neck`, `grip`, `STANDS` or `HEAD` in your file run `chart.py make` again for all charts, bends last. Else camera and held things go by the old ones |
 | `chart.py take` | the bones alone, without strip and clip, in seconds. For the film that is a whole take: it paints every drawing itself |
 | a bend | body and arms are painted once and carried along, the head nods with a drawing of its own |
+| `traced.py`, quiet shade | do not run for these people: they mend the ink of the plugin |
 | if your code stops | one sentence gives the file and the line. Somebody at work on that file while you print is the usual reason |
 
 **A shirt that comes apart in one pose of two hundred** is not seen on a sheet of small pictures. `python3 scripts/toon/one_piece.py FILM tom --show OUT.png` asks every drawing of every take: is the person one piece, is there paint wherever the backbone is, does the outline run on, is there a line in the air? Run it after every change of your code, before you print.
