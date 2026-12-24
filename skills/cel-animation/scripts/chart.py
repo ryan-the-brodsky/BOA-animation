@@ -272,24 +272,24 @@ def check(c, made=None):
         say(f"nobody stands: on {len(made['hang'])} drawings, for example picture {t}, the lowest point of the body is {z * 100:.0f} cm over the ground. A foot that carries has \"to\" on the floor, or let the hips come down")
     if kind in HEIGHT or any(x.get("part") == "body" for x in c.get("contacts", ())):
         hit = [r["at"] for r in rows if r["is"] == "contact"]
-        if not hit and "contact" not in without:
+        if not hit and not meant("contact"):
             say(f"a {kind} needs a drawing that is \"contact\"")
-        if hit and not any(r["is"] in ("over", "extreme") and 1 <= r["at"] - hit[0] <= 8 for r in rows) and "over" not in without:
+        if hit and not any(r["is"] in ("over", "extreme") and 1 <= r["at"] - hit[0] <= 8 for r in rows) and not meant("over"):
             say(f"after the contact at {hit[0]} nothing gives way. Add \"over\" 2 to 6 pictures later: knees, elbows, back or the ground must take the weight")
     last = rows[-1]
     if last["is"] != "rest":
         say("the last drawing must be \"rest\"")
-    elif last.get("hold", 0) < lim["hold"] and "rest" not in without and kind not in EVEN:
+    elif last.get("hold", 0) < lim["hold"] and not meant("rest") and kind not in EVEN:
         say("\"rest\" needs \"hold\" of at least 12 pictures, or the eye cannot read where the movement ended")
     body = [v for k, v in (c.get("stops") or {}).items() if k not in ("hair", "cloth")]
     if body and last["at"] < arrival(rows) + max(body):
         say(f"\"rest\" at {last['at']} comes before the last part stops: arrival {arrival(rows)} + {max(body)}")
     if kind in known:
         lo, hi = int(known[kind]["pictures_min"]), int(known[kind]["pictures_max"])
-        if not lo <= last["at"] - at[0] <= hi and "length" not in without and kind not in EVEN:
+        if not lo <= last["at"] - at[0] <= hi and not meant("length") and kind not in EVEN:
             say(f"{last['at'] - at[0]} pictures from start to rest. A {kind} takes {lo} to {hi} (movement-table.csv). If this is meant, say why: \"without\": {{\"length\": \"...\"}}")
         slow = [(r["at"], q["at"]) for r, q in zip(rows, rows[1:]) if q["at"] - r["at"] > 2 and not r.get("hold")]
-        if slow and "drawings" not in without:
+        if slow and not meant("drawings"):
             say(f"no new drawing for more than 2 pictures inside the movement: {', '.join(f'{p} to {q}' for p, q in slow[:4])}. If it is a rest on purpose, give the drawing a \"hold\"")
     points = [(r["at"], r.get("points") or (made or {}).get(str(r["at"])), r) for r in rows]
     points = [q for q in points if q[1]]

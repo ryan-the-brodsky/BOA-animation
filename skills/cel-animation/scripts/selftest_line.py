@@ -102,7 +102,7 @@ def touch(name):
 
 
 touch("ben-waits")
-who = {p.key for p in material.Material(film).pieces("person") if material.Material(film).shot(p.shots[0])["takes"].get(p.about["who"]) == "ben-waits"}
+who = {p.key for p in material.Material(film).pieces("person") if (p.about["who"], "ben-waits") in material.Material(film).shot(p.shots[0])["every"]}
 line.round_(film, [])
 ok("a changed take opens its own gate again, and no other", {k for k, _ in asked} == who, (asked, who))
 

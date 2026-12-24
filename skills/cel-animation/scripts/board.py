@@ -10,7 +10,7 @@
 Rules, reasons and fields: systems/1-cut.md. The ledger of states: systems/2-state.md. Exit 0 = nothing wrong, 1 = faults, 2 = cannot run."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go(must=False)
-import json, math, sys
+import hashlib, json, math, re, sys
 from pathlib import Path
 from heat import HEAT
 
@@ -62,6 +62,12 @@ def shape(b, path):
                 bad.append(f"{where} {i}".strip() + f": no field is called {k!r}" + ('' if where in told else f". There are: {', '.join(sorted(known))}")); told.add(where)
     for k, v in (b.get('meant') or {}).items() if isinstance(b.get('meant', {}), dict) else (('?', ''),):
         if len(str(v).split()) < 4: bad.append(f'"meant" of the scene is {{"words of the message": "the reason, a sentence of the story or a wish of the client"}}, not {k!r}: {v!r}')
+        elif sum(c.isalpha() for c in str(k)) < 6: bad.append(f'"meant" of the scene: the words {k!r} name no message, they would let everything through. Write the words of the one message that is meant, for example "edge cuts the feet"')
+    for i, s in enumerate(b['shots'], 1):                      # an event is something one can see or hear, in words of its own: a picture number alone proves nothing
+        told_ = [e for e in s.get('alive') or [] if not (isinstance(e, (list, tuple)) and len(e) > 1 and isinstance(e[0], (int, float)) and len(re.findall(r'[^\W\d_]{2,}|\ba\b', str(e[1]))) > 1)]
+        if told_: bad.append(f'shot {i}: "alive" is [[picture, "what is new, in at least two words"], ...], not {json.dumps(told_[0], ensure_ascii=False)}. Whom does one see doing what?')
+        same = [str(e[1]).strip().lower() for e in s.get('alive') or [] if e not in told_]
+        if len(set(same)) < len(same): bad.append(f'shot {i}: two events in "alive" have the same words. What is new the second time?')
     for k in ('sentence', 'kind', 'people', 'beats'):
         if not b.get(k): bad.append(f'{k!r} is empty')
     if b.get('heat', 'talk') not in HEAT: bad.append(f"\"heat\" says how warm the scene is: {', '.join(HEAT)}")
@@ -169,8 +175,25 @@ def seen_by(setup, shot):
     return shot.get('to') or setup.get('camera')
 
 
+def kind_of(text, names):
+    """The same message about somebody else, or with other numbers, is the same kind of message: its first four words without names, numbers and what stands in brackets."""
+    text = re.sub(r'"[^"]*"|\([^)]*\)', ' ', text)
+    if names: text = re.sub(r'\b(' + '|'.join(re.escape(n) for n in sorted(names, key=len, reverse=True)) + r')\b', ' ', text)
+    return ' '.join(re.findall(r'[^\W\d_]+', text.lower())[:4])
+
+
 def check(path):
-    """The rules of systems/1-cut.md. FAULT: change the board. LOOK: a person decides."""
+    """The rules of systems/1-cut.md, printed. FAULT: change the board. LOOK: a person decides."""
+    head, seen_marks, out = found(path)
+    print(head)
+    for x in seen_marks: print(x)
+    for x in out: print('  %-6s %-9s %s' % x)
+    if not out: print('  nothing to object')
+    return sum(x[0] == 'FAULT' for x in out)
+
+
+def found(path):
+    """-> (the scene in one line, what must be seen because of the marks, [(FAULT, LOOK or MEANT, where, words)])"""
     b = load(path); shape(b, path); fps = b.get('fps', 24); S = b['setups']; shots = b['shots']; out = []; seen_marks = []
     fault = lambda where, text: out.append(('FAULT', where, text))
     look = lambda where, text: out.append(('LOOK', where, text))
@@ -302,17 +325,17 @@ def check(path):
     close = [s for s in main if S[s['setup']].get('close')]
     if len(close) > max(2, total / 40): fault('scene', f'{len(close)} close shots: they lose their value')
     length = sorted(map(seconds, main))
-    print(f"\n{b['scene']}: {len(shots)} shots, {(shots[-1]['stop'] - shots[0]['first']) / fps:.1f} s, average {(shots[-1]['stop'] - shots[0]['first']) / fps / len(shots):.1f} s"
+    head = (f"\n{b['scene']}: {len(shots)} shots, {(shots[-1]['stop'] - shots[0]['first']) / fps:.1f} s, average {(shots[-1]['stop'] - shots[0]['first']) / fps / len(shots):.1f} s"
           f" (without cutaways {len(main)} shots, average {mean:.1f}, middle {length[len(length) // 2]:.1f}, {length[0]:.1f} to {length[-1]:.1f}), "
           f"{len(letters)} set-ups, {back} of {len(main) - 1} cuts come back, {sum(bool(s.get('camera')) for s in shots)} moving cameras")
+    names_ = {str(x) for u in S.values() for x in [*u.get('heads', {}), u.get('place'), u.get('painting'), *(q.get('thing') for q in u.get('things', ()))]} | {str(q[k]) for s in shots for q in [*s.get('people', ()), *s.get('things', ())] for k in ('who', 'thing', 'name') if k in q}
     for k, reason in (b.get('meant') or {}).items():           # an exception has a reason, and it is printed every time
-        hit = [i for i, x in enumerate(out) if k.lower() in f'{x[1]} {x[2]}'.lower()]
+        hit = [i for i, x in enumerate(out) if k.lower().strip() in f'{x[1]} {x[2]}'.lower()]
+        kinds = {kind_of(out[i][2], names_) for i in hit}
+        if len(kinds) > 1: out.append(('FAULT', 'meant', f'the words "{k}" would let through {len(kinds)} different messages ({"; ".join(sorted(kinds)[:3])} ...). Name one of them')); continue
         if not hit: out.append(('LOOK', 'meant', f'no message has the words "{k}" any more. Take the row away'))
         for i in hit: out[i] = ('MEANT', out[i][1], f'{out[i][2]} BECAUSE: {reason}')
-    for x in seen_marks: print(x)
-    for x in out: print('  %-6s %-9s %s' % x)
-    if not out: print('  nothing to object')
-    return sum(x[0] == 'FAULT' for x in out)
+    return head, seen_marks, out
 
 
 def told_of(b, first, stop, who):
@@ -499,7 +522,33 @@ def one_after_the_other(r):
     return out
 
 
-HELPERS = ('checkers', 'mode', 'modes', 'approved')      # settings in about.json for those who work on the film. The film machine does not know them
+HELPERS = ('checkers', 'mode', 'modes', 'approved', 'scenes')      # settings in about.json for those who work on the film. The film machine does not know them
+
+
+def stamps(home):
+    """What the table of the film was made from: a fingerprint for every storyboard, and one for about.json. It stands in film.json as "made_of", so that a changed board is noticed, whatever the clock of its file says."""
+    one = lambda v: hashlib.sha1(json.dumps({k: x for k, x in v.items() if k not in ('note', *HELPERS)} if isinstance(v, dict) else v, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
+    home = Path(home); about = home / 'about.json'
+    return {**{f.stem: one(load(f)) for f in sorted((home / 'boards').glob('*.json'))}, 'about.json': one(load(about)) if about.exists() else ''}
+
+
+def outdated(home):
+    """{scene: why} for every storyboard that film.json does not know as it is now. {} if there is no storyboard, or everything is as it was."""
+    home = Path(home); files = sorted((home / 'boards').glob('*.json')); f = home / 'film.json'
+    if not files or not f.exists(): return {}
+    table = load(f); then = table.get('made_of')
+    if then is not None:
+        now = stamps(home); gone = sorted(set(then) - set(now)); out = {q.stem: 'its storyboard has changed since film.json was made' if q.stem in then else 'film.json does not know this scene yet' for q in files if then.get(q.stem) != now[q.stem]}
+        if gone or then.get('about.json') != now['about.json']: out.setdefault(files[0].stem, f"film.json still has the scene {', '.join(gone)}" if gone else 'about.json (voices, rooms, title) has changed since film.json was made')
+        return out
+    rows = {str(r.get('shot')): r for r in table.get('shots', ())}; out = {}      # a table from before there were fingerprints: compare what one can compare
+    for number, q in enumerate(files, 1):
+        try: b = load(q)
+        except Wrong: out[q.stem] = 'its storyboard cannot be read'; continue
+        for i, s in enumerate(b.get('shots', ()), 1):
+            r, u = rows.get(f'{number}{i:02d}'), b.get('setups', {}).get(s.get('setup'), {}); takes = lambda P: [(p.get('who'), p.get('take')) for p in P]
+            if r is None or r.get('frames') != s.get('stop', 0) - s.get('first', 0) or r.get('place') != (u.get('painting') or u.get('place')) or takes(r.get('people', ())) != takes(rows_of(u, s, 'people', 'who')): out[q.stem] = f'shot {number}{i:02d} is another one in film.json'; break
+    return out
 
 
 def film(home):
@@ -513,7 +562,7 @@ def film(home):
         faults += len(bad)
     if faults:
         print(f'LOOK: film.json is not written, the boards have {faults} faults'); return 1
-    table = {**about, 'note': 'Made by board.py from boards/*.json. Change it there, not here.', 'shots': []}; planned = {}
+    table = {**about, 'note': 'Made by board.py from boards/*.json. Change it there, not here.', 'made_of': stamps(home), 'shots': []}; planned = {}
     for number, f in enumerate(files, 1):
         b = load(f); start = b['shots'][0]['first']; noises, tunes = heard(b, f); holds = marks_at(f, b)
         for i, s in enumerate(b['shots'], 1):
