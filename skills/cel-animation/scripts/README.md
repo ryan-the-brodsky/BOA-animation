@@ -35,6 +35,7 @@ What is known to be missing or wrong: `references/open-points.md`.
 | `night/megaphone.py IN.wav OUT.wav [--how cone, electric, telephone, radio, wall] [--much .55] [--room .28] [--echo .8]` | A recorded line through something, as loud as before |
 | `night/orchestra.py tune` | Only after a player of the cartoon orchestra was changed: measures anew how loud each of them is |
 | `night/players.py fit FILM [CUE ...]`, `play MOOD or CUE.py OUT.wav`, `midi MOOD or CUE.py OUT.mid`, `fonts` | Real instruments: the film's own music (`FILM/sounds/cues`) is played out of a sound font, cut to the storyboard; or its notes go on as a MIDI file |
+| `night/aftermix.py words FILM MIX.wav [NEW.wav] [leave=A-B]`, `scene FILM MIX.wav FIRST STOP NEW.wav`, `changed FILM TABLE.json`, `drawings FILM [SHOT ...]`, `test` | After the mix, without mixing everything again: how far every single word stands over the rest, and a mix in which the rest goes down under the soft ones; one scene mixed again and set in; whether anything that sounds has changed; every noise beside the drawing it falls on |
 | `selftest_hands.py [OUT.jpg]` | Draws the hand at rest from eight sides for three bodies and counts tips that run into a spike and fingers that stand alone. After every change of the hands |
 | `selftest_boards.py [draw]` | Plants faults in storyboards and charts, and proves that they are found. With `draw` it also draws a movement |
 
@@ -356,6 +357,7 @@ This cannot tell: whether the page works on the viewer's phone. Open it there on
 | `flicker` | that the film is safe for viewers with epilepsy. It is no certified test. While the camera moves it does not look for trembling lines, and it says for how many seconds |
 | `holds` | that the movement is good, only that there is some |
 | `accents` | that the loudest word is the one that matters. Read the line. Music under the voices spoils it |
+| `aftermix.py` | how any of it sounds. It knows how far a word stands over the music, not whether one hears the music go down and come back |
 | `reading.py` | that anything has been read. It judges nothing. It drops what it takes for a cut, and it cannot show a slow glide as a step |
 | `reading.py critics` | that a finding is true, or that a scene without findings is good. It counts words when it puts equal findings together: two of them can still be the same fault |
 | `night.py check` | that a drawing is good or a story clear. It knows sizes and places, not what a thing means |

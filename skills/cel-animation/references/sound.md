@@ -80,6 +80,13 @@ A line through a megaphone, a telephone, a radio, a wall: `scripts/night/megapho
 4. **When a picture was replaced, take its old sound out.** An electric buzz under a kitchen door is worse than nothing.
 5. Shift captions and chapters by the same table.
 
+## After the mix
+
+- **Soft words.** "The voices stand 11 dB over the rest" is true of a whole line. People speak softly at its end, and there the music covers them: in one film 56 of 382 words stood less than 6 dB over the rest, 11 lay under it. `scripts/night/aftermix.py words FILM MIX.wav NEW.wav` takes the rest down under these words only, by 3 to 10 dB, lets it come back slowly, and gives a blow right after a word its full strength. A person listens to the places it names.
+- **One scene again.** `aftermix.py scene FILM MIX.wav FIRST STOP NEW.wav` mixes only these pictures of the film and sets them into the finished mix; everything else stays the same, sample for sample. First `board.py film FILM`, and afterwards `words` once more, out of this new mix.
+- **Has anything changed since the mix?** Keep a copy of `film.json` beside every mix. `aftermix.py changed FILM COPY.json` names every noise, tune, line, length and room that is different now, and every recording that was saved later.
+- **Does the blow still fall on its drawing?** The row of a noise can be the same while the movement under it was drawn again. `aftermix.py drawings FILM` lays every noise beside the drawing of the chart it falls on, and names steps and blows for which nobody has one.
+
 ## Checks, in about a minute
 
 | Check | Passing |
