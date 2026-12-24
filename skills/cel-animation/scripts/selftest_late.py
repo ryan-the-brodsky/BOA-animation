@@ -123,7 +123,24 @@ def printed(work):
     stamp = {f: f.stat().st_mtime_ns for f in (M.out / "measured").rglob("*.json")}
     line.programs(material.Material(home), G, [])
     ok("the second time nothing is measured again", stamp == {f: f.stat().st_mtime_ns for f in (M.out / "measured").rglob("*.json")})
-    ok("in one file for one movie, however many gates ask", len(list((M.out / "measured").iterdir())) == 1 and len([f for f in stamp if f.name == "stats.json"]) == 1)
+    ok("in one file for one movie, however many gates ask", len([f for f in stamp if f.name == "stats.json"]) == 1)
+    # a film joined from strips by copying: one strip is another one, and only this shot is measured again
+    import measured
+    d = work / "strips"
+    d.mkdir()
+    for k, at in enumerate((0, 72, 274, 370)):
+        subprocess.run([filmcheck.FF, "-nostdin", "-y", "-v", "error", "-ss", f"{at / 24:.4f}", "-i", str(home / "m.mp4"), "-frames:v", "48", "-c:v", "libx264", "-bf", "0", "-crf", "16", "-preset", "fast", str(d / f"p{k}.mp4")], check=True)
+    (d / "about.json").write_text('{"title": "strips", "movie": "m.mp4"}')
+    (d / "shots.csv").write_text("shot,first,stop,scene,who,says,what\n" + "".join(f"{s},{a},{a + 48},,,,\n" for s, a in (("a", 0), ("b", 48), ("c", 96))))
+
+    def join(*parts):
+        (d / "list").write_text("".join(f"file p{k}.mp4\n" for k in parts))
+        subprocess.run([filmcheck.FF, "-nostdin", "-y", "-v", "error", "-f", "concat", "-i", str(d / "list"), "-c", "copy", str(d / "m.mp4")], check=True)
+        K = measured.kept(material.Material(d))
+        return K.measure()["files"], K.M.small()
+    (one, before), (two, after) = join(0, 1, 2), join(0, 3, 2)
+    ok("a new strip in the middle: this shot is measured anew, the two others are not", [one[s] == two[s] for s in "abc"] == [True, False, True], (one, two))
+    ok("and the small pictures are those of the new film", len(after) == 144 and (before[:48] == after[:48]).all() and not (before[48:96] == after[48:96]).all())
 
 
 # -------------------------------------------------------------------- the example film, changed
