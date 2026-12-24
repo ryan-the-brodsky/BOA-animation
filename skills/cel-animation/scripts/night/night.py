@@ -344,7 +344,8 @@ def _acts(s, f):
             out.setdefault(p.who, []).append([p.row.get("take", p.row.get("drawing")), p.number(f) if isinstance(p, film.Taken) else 0, sum(c[0] <= f for c in p.row.get("changes", ()))])
     for q in s.items:
         if isinstance(q, film.Thing):
-            out.setdefault("", []).append(str(q.key(f)))
+            k = q.key(f) or ()
+            out.setdefault("", []).append(str(k[3:4] if q.holder and not q.path else k[:4]))      # in a hand it goes where the hand goes, and that is counted already
     out.setdefault("", []).append(round(s.camera.u(f), 3) if s.camera.moves else 0)
     return out
 

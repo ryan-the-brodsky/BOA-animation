@@ -660,6 +660,70 @@ def nobody_waits_to_look():
     ok("and a second print looks at its film first, before it waits for a place", "there is no film.json" in said[1], said[1][-200:])
 
 
+def chin_over_sleeve():
+    """What is cut by the head is cut by the head of that picture, and not by the head at rest: an arm that is painted once more over a table or a held thing, and a thing in a hand behind the chin."""
+    from types import SimpleNamespace as Some
+    from night import night
+    sk, paint = film.sk, lambda colour: film.sk.Paint(Color=colour, AntiAlias=True)
+    c, about = drawing.Canvas(), sk.Rect.MakeWH(200, 240)
+    head = lambda c, jaw: c.drawOval(sk.Rect.MakeLTRB(70, 20, 130, 100 + jaw), paint(0xffd02020))
+    for part, draw in (("body", lambda: c.drawRect(sk.Rect.MakeLTRB(50, 90, 150, 240), paint(0xff3050c0))), ("armR", lambda: c.drawRect(sk.Rect.MakeLTRB(30, 80, 170, 130), paint(0xffe0d0b0))), ("face", lambda: head(c, 0))):
+        with c.part(part):
+            draw()                                             # a sleeve that lies right under the chin
+
+    class Jaw:                                                 # a head that is painted anew for every face, as a film's own code does it: a step that cannot say how large it is
+        def span(self, ops): return 2, 3
+        def steps(self, ops, s): yield lambda c: head(c, s["jaw"])
+    jaws, over, who = [0, 40, 12, 0, 40], ["R"], film.Taken.__new__(film.Taken)
+    who.row, who.size, who.away, who.life, who.counter, who.tucked = {}, 80, 1., None, None, {}
+    who.told = {"rows": [0], "head": 80, "drawings": [{"face": {"points": {"crown": [100, 20], "chin": [100, 100]}}}]}
+    who.states, who.pictures, who.fronts, who.tops = {}, {}, {}, {}
+    who.shot = Some(n=len(jaws), out=1., things=[], light={"strength": 0}, camera=Some(room=lambda away: (about, 1.)))
+    who.drawing, who.head_now = lambda own: (Some(ops=c.ops, bare=c.ops, front=[], about=about), Jaw()), lambda f: (100, 60)
+    who.now, who.matrix = lambda f: ({"jaw": jaws[f]}, {"_d": 0, "_a": over[0]}), lambda d: sk.Matrix()
+    arms = film.Front(who, 1.)
+
+    def on_paper(*draw):
+        s = film.surface(200, 240)
+        for q in draw:
+            q(s.getCanvas())
+        return s.makeImageSnapshot().toarray().astype(int)
+    sleeve = [on_paper(lambda c: arms.paint(c, f))[..., 3] for f in range(len(jaws))]
+    heads = [on_paper(lambda c: head(c, jaw))[..., 3] for jaw in jaws]
+    on = [int((a[h == 255] > 0).sum()) for a, h in zip(sleeve, heads)]
+    ok("a jaw falls over a sleeve that is painted once more: not one point of the arm lies inside the head", on == [0] * len(jaws), on)
+    whole = [int((a[82:128, 32:168][h[82:128, 32:168] == 0] < 255).sum()) for a, h in zip(sleeve, heads)]
+    ok("and beside the chin the sleeve is whole", whole == [0] * len(jaws) and all(a.max() == 255 for a in sleeve), whole)
+    twice = [int(np.abs(on_paper(lambda c: who.paint(c, f)) - on_paper(lambda c: who.paint(c, f), lambda c: arms.paint(c, f))).max()) for f in range(len(jaws))]
+    ok("with nothing in between one does not see that the arm is painted twice", max(twice) < 60, twice)      # a soft edge that lies there twice is a little darker
+    ok("the same face again is the same arm, another face is another one", (sleeve[0] == sleeve[3]).all() and (sleeve[1] == sleeve[4]).all() and arms.key(0) == arms.key(3) != arms.key(1), [arms.key(f) for f in range(3)])
+    over[0] = ""
+    ok("where no arm is painted once more, nothing changes with the face", arms.key(0) == arms.key(1) and not on_paper(lambda c: arms.paint(c, 1)).any())
+
+    def cup(y):
+        """A cup in the right hand, its upper edge at this height. The arm is painted before the head, so the chin lies over the cup."""
+        t = film.Thing.__new__(film.Thing)
+        t.row, t.name, t.holder, t.shot, t.path, t.away, t.ledge, t.veils, t.plates, t.now, t.foot, t.unit = {"which": "right"}, "cup", who, who.shot, (), 1., None, {}, {}, "{}", (0, 0), 1.
+        box = sk.Rect.MakeLTRB(80, y, 120, y + 40)
+        q = drawing.Canvas()
+        q.drawRect(box, paint(0xff20a040))
+        t.drawing, t.place, t.matrix = lambda f: Some(ops=q.ops, box=box), lambda f: (0., 0., 0.), lambda *a: sk.Matrix()
+        return t
+    t, far = cup(95), cup(195)
+    seen = [on_paper(lambda c: t.paint(c, f))[..., 3] for f in range(len(jaws))]
+    on = [int((a[h == 255] > 0).sum()) for a, h in zip(seen, heads)]
+    ok("a cup before the chin, and the jaw falls: not one point of the cup lies inside the head", on == [0] * len(jaws), on)
+    whole = [int((a[96:134, 81:119][h[96:134, 81:119] == 0] < 240).sum()) for a, h in zip(seen, heads)]      # (a soft edge may differ by a hair)
+    ok("and below the chin the cup is whole", whole == [0] * len(jaws), whole)
+    ok("near the head a held thing is a new picture with every face, far from it it is not", t.key(0) == t.key(3) != t.key(1) and far.key(0) == far.key(1) == far.key(2), [q.key(f) for q in (t, far) for f in range(3)])
+    s = Some(persons=[], items=[t], camera=Some(moves=False))
+    acts = [night._acts(s, 0)]
+    t.place = lambda f: (f / 9, 0., 0.)                        # the hand goes up and down with the breath
+    acts.append(night._acts(s, 1))
+    t.now = '{"empty": true}'
+    ok("a breath and a word move the cup in the hand, and are nothing that somebody does. Another state of the cup is", acts[0] == acts[1] != night._acts(s, 1), acts)
+
+
 def finished_drawings(home):
     """What only the real drawings can tell: is a head whole, do two takes of one person fit together, does a body move at all, does the camera go as fast as the one it follows?"""
     home = home / "shop"
@@ -817,6 +881,7 @@ def main():
         nobody_waits_to_look()
         life(home)
         things_in_hands(home)
+        chin_over_sleeve()
         finished_drawings(home)
     print(f"{len(bad)} FAULTS: {'; '.join(bad)}" if bad else f"ALL GOOD: {n} planted faults found, the clean film without a warning, {time.time() - start:.0f} seconds")
     return int(bool(bad))

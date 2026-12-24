@@ -293,7 +293,7 @@ def record(d, look=None, who=None, state=None, mirror=False, head=True):
         i = next(i for i, (n, _) in enumerate(made) if n == "head")
         return steps(made[:i]), steps(made[i + 1:])
 
-    lives = any("late" in b for b in bends)                    # night/alive.py: every picture has another body, so only the last ones are kept: arms over a table want the head, the rest does not
+    lives = any("late" in b for b in bends)                    # night/alive.py: every picture has another body, so only the last ones are kept
 
     def skull(d=d):
         neck = q.neck(unpack(t, q))

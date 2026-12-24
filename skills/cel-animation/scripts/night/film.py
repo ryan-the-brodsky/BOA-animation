@@ -310,7 +310,7 @@ class Person(Item):
             if self.at is None:
                 raise Wrong(f"shot {shot.name}, {self.who}: where? Say \"at\": [x, y] (the middle of the head, in the painting), or give {self.who} a place in \"marks\" of {place.name}")
             self.x, self.y = cam.spot(*self.at)
-        self.states, self.pictures, self.fronts, self.life = {}, {}, {}, None
+        self.states, self.pictures, self.fronts, self.tops, self.life = {}, {}, {}, {}, None
         self.first = self.drawing({**row.get("state", {}), **acting.split(row.get("face", {}))[1]})
         self.reading = self.first[1]
 
@@ -367,7 +367,7 @@ class Person(Item):
         k = self.key(f)
         if not k:
             return None
-        if k not in self.pictures or k[1] not in self.fronts and self.pictures[k] is not None:
+        if k not in self.pictures:
             if len(self.pictures) > 14:
                 self.pictures.pop(next(iter(self.pictures)))
             face, own = self.now(f)
@@ -378,8 +378,8 @@ class Person(Item):
             big = self.shot.out * min(big, 2.5)
             m = self.matrix(d)
             if k[1] not in self.fronts:
-                self.fronts[k[1]] = self._held(d.bare, reading, m, room, big), self._lit(self.over(d, own, m, room, big), m.mapRect(d.about))
-            under, over, sheet, i, j = self.fronts[k[1]][0]
+                self.fronts[k[1]] = self._held(d.bare, reading, m, room, big)
+            under, over, sheet, i, j = self.fronts[k[1]]
             if sheet is None:
                 self.pictures[k] = None
                 return None
@@ -398,9 +398,33 @@ class Person(Item):
             self.pictures[k] = self._lit(Plate(s.makeImageSnapshot(), sheet[0] / big, sheet[1] / big, big), m.mapRect(d.about))
         return self.pictures[k]
 
-    def over(self, d, own, m, room, big):
+    def top_key(self, f):
+        """Two frames with the same key have the same arms in front of the table."""
+        k = self.key(f)
+        return k and k[1]
+
+    def top(self, f):
+        """The plate of what lies in front of the table on this frame. The last ones are kept."""
+        k = self.top_key(f)
+        if not k:
+            return None
+        if k not in self.tops:
+            while len(self.tops) > 14:
+                self.tops.pop(next(iter(self.tops)))
+            face, own = self.now(f)
+            d, reading = self.drawing(own)
+            (room, big), m = self.shot.camera.room(self.away), self.matrix(d)
+            self.tops[k] = self._lit(self.over(d, reading, face, own, m, room, self.shot.out * min(big, 2.5)), m.mapRect(d.about))
+        return self.tops[k]
+
+    def over(self, d, reading, face, own, m, room, big):
         """What lies in front of the table: the arms on it."""
         return plate(d.front, m, room, big)
+
+    def acted(self, d, reading, face):
+        """The steps of the whole drawing with the head of this picture in it. (d.ops has the head at rest: whatever is cut by that one lies on a jaw that falls.)"""
+        i, j = reading.span(d.bare)
+        return [*d.bare[:i], *reading.steps(d.bare[i:j], face), *d.bare[j:]]
 
     def _held(self, ops, reading, m, room, big):
         """What lies under the head and what lies over it is painted once. So it is the same in every frame, pixel for pixel."""
@@ -564,10 +588,16 @@ class Taken(Person):
             return False
         return abs(g[0] - s[0]) < .5 * (g[1] - s[1])
 
-    def over(self, d, own, m, room, big):
-        """The arms as one sees them, and only what one sees of them: an arm behind the chest stays behind the chest."""
+    def top_key(self, f):
+        """Arms that are painted once more change with the face too: a jaw that falls covers another piece of the sleeve."""
+        k = self.key(f)
+        return k and (k if self.now(f)[1]["_a"] else k[1])
+
+    def over(self, d, reading, face, own, m, room, big):
+        """The arms as one sees them, and only what one sees of them: an arm behind the chest stays behind the chest, and a sleeve behind the chin stays behind the chin of this moment.
+        Cut by the head at rest, the sleeve was a step in the beard, in 64 of 106 faces of one shot."""
         arms = {f"arm{e}" for e in own.get("_a", "")}
-        return visible(d.ops, arms, m, room, big) if arms else None
+        return visible(self.acted(d, reading, face), arms, m, room, big, extent(d.bare)) if arms else None
 
     def tuck(self, f, p):
         """The arms that are painted over a held thing. If its row says "covers": true, without the pieces that belong behind it: the upper arm, and an arm that would begin in the middle of the thing. Forearm and hand come round its edge to the front.
@@ -575,7 +605,7 @@ class Taken(Person):
         held = [t for t in self.shot.things if t.holder is self and t.row.get("covers") and t.laid(f)]
         if not held:
             return p
-        k = self.key(f)[1], tuple(t.key(f) for t in held)
+        k = self.key(f), tuple(t.key(f) for t in held)
         if k not in self.tucked:
             if len(self.tucked) > 8:                           # a plate is as big as the whole person
                 self.tucked.pop(next(iter(self.tucked)))
@@ -595,8 +625,9 @@ class Taken(Person):
                 if not (lies & (both[..., 3] > 90)).any():
                     continue
                 if len(arms) == 2 and arms["left"] is both:    # each arm by itself: one hand often touches the other sleeve
-                    d, (room, big) = self.drawing(self.now(f)[1])[0], self.shot.camera.room(self.away)
-                    one = {e: visible(d.ops, {"arm" + e[0].upper()}, self.matrix(d), room, self.shot.out * min(big, 2.5)) for e in arms}
+                    face, own = self.now(f)
+                    (d, reading), (room, big) = self.drawing(own), self.shot.camera.room(self.away)
+                    one = {e: self.over(d, reading, face, {"_a": e[0].upper()}, self.matrix(d), room, self.shot.out * min(big, 2.5)) for e in arms}
                     arms = {e: q.image.toarray() if q else np.zeros_like(both) for e, q in one.items()}
                 for e, a in arms.items():
                     line = [self.at_frame(*q) for q in ((f"{e} shoulder", f), (f"{e} elbow", f), (f"{e} wrist", f), ("grip", f, e))]
@@ -821,15 +852,10 @@ class Front(Item):
         self.person, self.order, self.away = person, order, person.away
 
     def key(self, f):
-        k = self.person.key(f)
-        return k and k[1]
+        return self.person.top_key(f)
 
     def paint(self, c, f):
-        k = self.key(f)
-        if not k:
-            return
-        self.person.picture(f)
-        p, table = self.person.fronts[k][1], getattr(self.person, "counter", None)
+        p, table = self.person.top(f), getattr(self.person, "counter", None)
         p = self.person.tuck(f, p) if p and isinstance(self.person, Taken) else p
         if p and table and self.person.row.get("arms_over") is None:       # the elbow of somebody who stands behind a counter stays behind it
             c.save()
@@ -966,23 +992,31 @@ class Thing(Item):
         b = self.first.box
         return max(b.width(), b.height()) > LONG * max(min(b.width(), b.height()), 1e-6)
 
-    def hidden(self, f):
-        """The part of the body that lies over the hand that holds it, there where the thing is. A thing in a hand behind the back is behind the back."""
-        if not isinstance(self.holder, Taken) or self.path:
-            return None
+    def body(self, f):
+        """What of its holder changes what one sees of this thing: the drawing of the body, and near the head the face as well. A cup under a jaw that falls is seen less and less."""
         who = self.holder
-        k = who.key(f)
+        k = who.key(f) if isinstance(who, Taken) and not self.path else None
         if not k:
             return None
-        if k[1] not in self.veils:
+        b, r = self.box(f), 1.5 * who.size * by.big(who.told)
+        b.outset(r, r)
+        return k if b.contains(*map(float, who.head_now(f))) else k[1]
+
+    def hidden(self, f):
+        """The part of the body that lies over the hand that holds it, there where the thing is. A thing in a hand behind the back is behind the back, and one behind the chin is behind the chin of this moment."""
+        k, who = self.key(f), self.holder
+        if not k or not k[4]:
+            return None
+        if k not in self.veils:
             while len(self.veils) > 14:
                 self.veils.pop(next(iter(self.veils)))
-            d, _ = who.drawing(who.now(f)[1])
+            face, own = who.now(f)
+            d, reading = who.drawing(own)
             r = self.box(f)
             r.outset(4, 4)
             arms = {"both": {"armL", "armR"}, "left": {"armL"}}.get(self.row.get("which"), {"armR"})
-            self.veils[k[1]] = over_the_hand(d.ops, arms, who.matrix(d), r, self.shot.out * min(self.shot.camera.room(self.away)[1], 2.5))
-        return self.veils[k[1]]
+            self.veils[k] = over_the_hand(who.acted(d, reading, face), arms, who.matrix(d), r, self.shot.out * min(self.shot.camera.room(self.away)[1], 2.5))
+        return self.veils[k]
 
     def _late(self, f):
         """The hand did not let go exactly where the other one takes it: six pictures make up for the little that is missing. More than half a head is a jump, and a question."""
@@ -1015,8 +1049,7 @@ class Thing(Item):
             return False
         x, y, a = self.place(f // 2 * 2 if self.path and self.path[-1][0] - self.path[0][0] > 16 else f)      # short, fast ways on ones, slow ones on twos
         self.drawing(f)
-        body = self.holder.key(f) if isinstance(self.holder, Taken) and not self.path else None
-        return round(x, 2), round(y, 2), round(a, 2), self.now, body and body[1]
+        return round(x, 2), round(y, 2), round(a, 2), self.now, self.body(f)
 
     def laid(self, f):
         """The plate that was painted for this frame, or None. What covers the hand is not taken out of it."""

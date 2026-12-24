@@ -382,9 +382,9 @@ def sheet_for(box, room, k):
     return x0, y0, math.ceil(b.right() * k) - x0, math.ceil(b.bottom() * k) - y0
 
 
-def plate(ops, matrix, room, k):
-    """The steps of a drawing as a plate. matrix: from the drawing to the frame. room: the part of the frame that is needed."""
-    box = extent(ops)
+def plate(ops, matrix, room, k, box=None):
+    """The steps of a drawing as a plate. matrix: from the drawing to the frame. room: the part of the frame that is needed. box: how large it is, if one of the steps cannot say it (a head that acts)."""
+    box = extent(ops) if box is None else box
     s = sheet_for(matrix.mapRect(box), room, k) if box is not None else None
     if s is None:
         return None
@@ -397,9 +397,9 @@ def plate(ops, matrix, room, k):
     return Plate(f.makeImageSnapshot(), s[0] / k, s[1] / k, k)
 
 
-def visible(ops, parts, matrix, room, k):
-    """Of a whole drawing only what one sees of these parts: everything that is painted over them later takes its piece away."""
-    box = extent(ops)
+def visible(ops, parts, matrix, room, k, box=None):
+    """Of a whole drawing only what one sees of these parts: everything that is painted over them later takes its piece away. box: as for plate."""
+    box = extent(ops) if box is None else box
     s = sheet_for(matrix.mapRect(box), room, k) if box is not None else None
     if s is None:
         return None
@@ -437,7 +437,12 @@ def over_the_hand(ops, arms, matrix, room, k):
     while deep > 0 and last + 1 < len(ops):
         last += 1
         deep += {"layer": 1, "end": -1}.get(getattr(ops[last], "kind", None), 0)
-    return plate(ops[last + 1:], matrix, room, k)
+    ops, box = ops[last + 1:], None
+    if any(map(callable, ops)):                                # a head that acts: it may be anywhere in the room
+        back = sk.Matrix()
+        matrix.invert(back)
+        box = back.mapRect(room)
+    return plate(ops, matrix, room, k, box)
 
 
 # -------------------------------------------------------------------- files
