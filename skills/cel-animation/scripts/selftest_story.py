@@ -38,7 +38,7 @@ def ask(gate, change=None, table=None, second=None):
     m = material.Material(film)
     per = "cut" if gate == "posture_cut" else "scene"
     R = importlib.import_module(gate).look(m, m.pieces(per, ("103", "104")) if per == "cut" else m.pieces(per))
-    r = max(R.values(), key=lambda q: q["weight"])
+    r = max(R.values(), key=lambda q: q["weight"], default={"weight": 0, "say": ""})
     return r["weight"], r["say"]
 
 
@@ -63,7 +63,7 @@ def both(*F):
 
 
 print("Nothing is planted")
-for g in "speakers", "sides", "idle", "arrive", "posture_cut":
+for g in "speakers", "sides", "idle", "faces", "arrive", "posture_cut":
     see("the example is right", g, 0)
 
 print("Speakers")
@@ -78,6 +78,15 @@ see("interrupted, and the board says so", "speakers", 0, change=add(who="ben", f
 see("a voice through a door, and the board says so", "speakers", 0, change=add(who="driver", first=20, stop=60, text="Anybody there?", off="from the bus"))
 see("a quick answer", "speakers", 0, change=add(who="ben", first=138, stop=165, text="What?"))
 see("the line runs on over the listener", "speakers", 0, change=both(line(1, first=280, stop=330)))
+
+print("Faces")
+smiles = lambda b: b["shots"][2].update(alive=[[380, "Ann smiles at him"]])
+face = lambda *q: lambda t: t["103"]["people"].__setitem__(1, {**t["103"]["people"][1], **dict(q)})
+see("a smile that nobody has set", "faces", 2, "ann's face does not change", change=smiles)
+see("the smile is set", "faces", 0, change=smiles, table=face(("changes", [[66, {"smile": .7}]])))
+see("a change of the face at another moment", "faces", 2, change=smiles, table=face(("changes", [[10, {"smile": .7}]])))
+see("a blink that nobody has set", "faces", 2, "a blink", change=lambda b: b["shots"][2].update(alive=[[380, "Ann blinks"]]))
+see("the blink is set", "faces", 0, change=lambda b: b["shots"][2].update(alive=[[380, "Ann blinks"]]), table=face(("blinks", [70])))
 
 print("Sides")
 def swap(b):

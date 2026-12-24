@@ -3,7 +3,8 @@ import re
 
 WORDS = {"a smile": r"smil|beam|grin|laugh|chuckl|delight|glad|happy|pleased|proud", "worry or sadness": r"worr|afraid|scared|anxious|sad\b|cries|crying|tears|ashamed|sorry", "anger": r"frown|angry|furious|scowl|glares?",
          "wide eyes": r"eyes? wide|wide eyes|wide.eyed|startl|surpris|astonish|amazed|stares?\b", "an open mouth": r"mouth open|open mouth|open.mouthed|gasps?|jaw drops", "a blink": r"\bblinks?\b"}
-KEYS = {"smile", "brow", "mouth", "lids", "look"}              # what a face can do in the film machine
+DOES = {"a smile": lambda c: c.get("smile", 0) > 0 or re.search("smile|laugh|grin", str(c.get("mouth", ""))), "worry or sadness": lambda c: c.get("smile", 0) < 0 or {"brow", "mouth"} & set(c), "anger": lambda c: {"brow", "lids", "mouth"} & set(c),
+        "wide eyes": lambda c: c.get("lids", 0) < 0 or "brow" in c, "an open mouth": lambda c: "mouth" in c or c.get("brow") in ("surprised", "up"), "a blink": lambda c: c.get("lids", 0) > .8}      # which change of a face shows it
 NEAR = (12, 24)                                                # pictures before and after the event in which the face may change
 
 
@@ -21,7 +22,7 @@ def look(m, pieces):
                 for kind in (k for k, r in WORDS.items() if re.search(r, text, re.I)):
                     for who in named[:1]:                      # "Marta sees it and smiles": the first one named is the one who does it
                         mine = [q for q in rows if q.get("who") == who]
-                        faces = [c for q in mine for c in (q.get("changes") or []) if isinstance(c, (list, tuple)) and len(c) > 1 and isinstance(c[1], dict) and KEYS & set(c[1])]
+                        faces = [c for q in mine for c in (q.get("changes") or []) if isinstance(c, (list, tuple)) and len(c) > 1 and isinstance(c[1], dict) and DOES[kind](c[1])]
                         blinks = [b for q in mine for b in (q["blinks"] if isinstance(q.get("blinks"), list) else [])]
                         if any(not isinstance(c[0], (int, float)) or a - NEAR[0] <= c[0] <= a + NEAR[1] for c in faces) or kind == "a blink" and any(abs(b - a) <= NEAR[0] for b in blinks):
                             continue

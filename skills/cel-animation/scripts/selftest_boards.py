@@ -376,6 +376,21 @@ def numbers():
     ok("the page with the numbers says what the programs do", a["quarrel"] == a["comedy"] and movement.LIMITS["largest"]["high"] == float(lim["largest"]) and movement.LIMITS["rest"]["high"] == float(lim["still"]) and not [w for w in want if w not in page], [w for w in want if w not in page])
 
 
+def lives(t):
+    """Whoever is seen breathes, unless the storyboard says no."""
+    home = Path(t) / "lives"; shutil.copytree(FILM, home); f, quiet = home / "boards" / "1-stop.json", io.StringIO()
+    for want in (None, False):
+        b = json.loads(f.read_text(encoding="utf-8"))
+        for u in [*b["setups"].values(), *b["shots"]]:
+            for q in u.get("people", ()) or ():
+                q.pop("lives", None)
+                if want is not None: q["lives"] = want
+        f.write_text(json.dumps(b), encoding="utf-8")
+        with contextlib.redirect_stdout(quiet): board.film(home)
+        P = [q for r in json.loads((home / "film.json").read_text(encoding="utf-8"))["shots"] for q in r["people"] if "take" in q]
+        ok("everybody with a take breathes by default" if want is None else "but not where the storyboard says no", P and all(bool(q.get("lives")) == (want is None) for q in P), P)
+
+
 def goes_on(folder):
     """ "begins": the next movement starts with the body in which the walk has ended, and the feet stay."""
     import gzip, numpy as np
@@ -639,6 +654,7 @@ with tempfile.TemporaryDirectory() as t:
     telephone()
     a_shoulder(t)
     goes_on(t)
+    lives(t)
     if "draw" in sys.argv:
         walks(t)
         draws(t)
