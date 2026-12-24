@@ -10,7 +10,9 @@
    {"provider": "gpt", "model": "sol", "name": "GPT 6.2 Sol", "effort": "medium", "minutes": 42, "tokens": 402000, "judged": "good"},
    {"provider": "claude", "model": "fable", "name": "Claude Fable 5.2", "effort": "high", "minutes": 35, "tokens": 284000, "judged": "a little worse"},
    {"provider": "gpt", "model": "astra", "name": "GPT 6.3 Astra", "effort": "medium", "minutes": 29, "tokens": 151000, "judged": "a little worse"},
-   {"provider": "gpt", "model": "luna", "name": "GPT 6 Luna", "effort": "medium", "minutes": 2.4, "tokens": 27000, "judged": "failed"}
+   {"provider": "gpt", "model": "luna", "name": "GPT 6 Luna", "effort": "medium", "minutes": 2.4, "tokens": 27000, "judged": "failed"},
+   {"provider": "gpt", "model": "sol", "name": "GPT 6.2 Sol", "effort": "high", "minutes": 21.5, "tokens": 329000, "judged": "not shown to the client; like the good ones, on a computer with less to do"},
+   {"provider": "claude", "model": "opus", "name": "Claude Opus 5.6", "effort": "xhigh", "minutes": 43, "tokens": 383000, "judged": "not shown to the client; no better than high, the elbow stays up in the air"}
   ]
  },
  "modes": {
