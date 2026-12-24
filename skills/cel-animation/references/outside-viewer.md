@@ -4,8 +4,6 @@ Read before the first film with sound goes to a client. A model that can watch a
 
 **What it is worth.** In December 2026 one watched and heard a finished film in 28 pieces. Most of its remarks about the picture were wrong: it sees about one picture a second. Its remarks about the sound were right, and the numbers explained why (`references/sound.md`).
 
-**Does it hear at all?** Often a model is handed a transcript and says nothing about that. Of sound files and of clips under four seconds ours got only the words. So never ask what is said, ask what no transcript contains. The narrow questions for the ear (`cel cards list`: who speaks, which take is clearer) put a signal in front of every sound, a whistle, knocking, a hum or a hiss, repeat what is short, and count an answer only if it names the signal.
-
 ## Before anything is sent
 
 **Pieces of the film leave the computer,** with picture and sound, whether a program sends them or you put them into an app by hand. Ask the client which company may have them. `outside.py` sends nothing until you write `--send`.
@@ -34,6 +32,8 @@ Why pieces: in a long film it forgets the seconds. Why a folder for each: it mus
 ## Narrow questions for the ear
 
 `line.py round` also asks who speaks, where, what the voice wants (`"wants": "threaten"` in the row of the line; the words: `scripts/gates/wants.py`), and which of two takes is clearer (the others lie in `sounds/takes/`). It sends them only if `about.json` says `"ears": {"who": "gemini", "yes": "who allowed it, and when"}`. Otherwise a person answers on `out/line/ask/listen.html`: `cards.py listened FILM listened.json`.
+
+**Does it hear?** Models often get a transcript and do not say so. So every sound begins with a signal, and only an answer that names it counts.
 
 ## Order
 
