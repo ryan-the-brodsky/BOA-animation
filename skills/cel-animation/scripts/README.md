@@ -50,6 +50,7 @@ These read only finished pictures and sound, so it does not matter which program
 | `filmcheck.py blind SOURCE OUTDIR FRAMES` | Pictures for a reader who must know nothing, and a key that is kept away from them |
 | `filmcheck.py flicker SOURCE [SHOTS.csv]` | Dangerous flashes, light that goes up and down, lines that tremble |
 | `filmcheck.py holds SOURCE [SHOTS.csv] [min=2]` | Long stretches in which nothing moves |
+| `flashtest.py FILM [FILM ...]` | Flashes that can harm people with photosensitive epilepsy: more than three a second over a quarter of the picture. For every film with blows, lightning or alarms |
 | `filmstats.py FILM --name X --out FOLDER [--sheet]` | Cuts, camera, drawings and steps of any film in 37 numbers, beside seven professional films. A range is no target, but somebody must know why a number lies outside it. Look at the sheet: flashes and whip pans are sometimes taken for cuts |
 | `strobe.py FILM [sheet=OUT.jpg]` | Two faults that no single picture shows: light that pumps in one part of the room, and paper whose grain jumps behind people who stand still. Quick, so run it on every print |
 | `filmcheck.py accents SOUND [LINES.csv] [OUT.csv] [fps=24 from= to=]` | The frames on which the voices are loudest, line by line. For the drawing that has to land on a word |

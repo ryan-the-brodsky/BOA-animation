@@ -67,4 +67,8 @@ with tempfile.TemporaryDirectory() as box:
     calm = []
     for i in range(72): x = lay(lines, G[0]); cv2.circle(x, (60 + 5 * (i // 2), 180), 30, (30, 40, 190), -1); calm.append(x)
     film(box / "calm.mp4", calm); code, said = run("strobe.py", box / "calm.mp4"); ok("a calm film with a moving ball is left alone", code == 0, said)
+    lit = lambda on, share: (lambda x: (x.__setitem__((slice(None), slice(0, int(640 * share))), 235 if on else 25), x)[1])(np.full((360, 640, 3), 25, np.uint8))
+    film(box / "strobe.mp4", [lit(i % 4 < 2, 1.) for i in range(72)]); film(box / "small.mp4", [lit(i % 4 < 2, .2) for i in range(72)]); film(box / "slow.mp4", [lit(i % 12 < 6, 1.) for i in range(72)])
+    code, said = run("flashtest.py", box / "strobe.mp4"); ok("six flashes a second are too much", code == 1 and "TOO MUCH" in said and "6 flashes" in said, said)
+    code, said = run("flashtest.py", box / "small.mp4", box / "slow.mp4", box / "calm.mp4"); ok("a fifth of the picture, two a second, a calm film: all fine", code == 0 and "TOO MUCH" not in said, said)
 print(f"{len(bad)} wrong" if bad else "all right"); raise SystemExit(bool(bad))
