@@ -717,8 +717,8 @@ def verdict(home, W):
 
 def strike(M, n, k, small):
     """The orders are written before anybody has looked, so a claim that was turned down comes off the page again. A page without a fault on it is thrown away."""
-    for name in out_now(M):
-        f = M.out / "orders" / f"{name}.md"
+    for f in sorted((M.out / "orders").glob("*.md")):          # every page that lies there, also one that has waited for hours: whoever looks at sixty claims first hands it out afterwards
+        name = f.stem
         head, mid, tail = f.read_text(encoding="utf-8").partition("## What the film wants here")
         less, found = re.subn(rf"^(\d+\. )(?:\(only a remark\) )?(.*  \[{re.escape(f'{n} {k}')}\]\n(?:   Look at it: .*\n)?)", (lambda m: f"{m[1]}(only a remark) {m[2]}") if small else "", head, flags=re.M)
         if not found:

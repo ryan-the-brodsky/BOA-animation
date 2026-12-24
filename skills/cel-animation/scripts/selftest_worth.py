@@ -166,6 +166,8 @@ names = lambda: {(n, k): w for w, n, k, _ in where(h)[1]}
 ok("four claims, three stand", names() == {("zcolour", a): 2, ("zcolour", b): 2, ("zshape", a): 2}, names())
 O = lambda: {f.stem: f.read_text(encoding="utf-8") for f in (h / "out/line/orders").glob("*.md")}
 ok("and the orders name them", any(f"zcolour {a}]" in t for t in O().values()) and any(f"zshape {a}]" in t for t in O().values()), O().keys())
+given = h / "out/line/orders/given.json"
+given.write_text(json.dumps({n: {**o, "since": o["since"] - 3 * 3600} for n, o in json.loads(given.read_text()).items()}))      # looking at the claims took the whole afternoon
 quiet(line.verdict, h, ["motion/zcolour", a, "no", "it is a lamp"])
 ok("no: the claim is off the list", names() == {("zcolour", b): 2, ("zshape", a): 2}, names())
 ok("and off the order that was written before anybody looked", not any(f"zcolour {a}]" in t for t in O().values()) and any(f"zcolour {b}]" in t for t in O().values()), O())
