@@ -168,10 +168,14 @@ def bitten(paint, skin, x):
         return 0.
     A = np.s_[y0 - p.box[1]:y1 - p.box[1], x0 - p.box[0]:x1 - p.box[0]]
     arm = (p.hand["mask"] if getattr(p, "hand", None) else p.mask)[A]      # the form that is drawn: narrow gaps between fingers are closed in it
+    n, lab, info, _ = cv2.connectedComponentsWithStats((~arm).astype("u1"), connectivity=4)
+    arm = arm | np.isin(lab, [j for j in range(1, n) if info[j, 4] < (.09 * wardrobe.tall(sheet)) ** 2])      # a small hole in a closed fist is not drawn
     hand = arm & (cv2.dilate(((p.tid[A] >= 0) & skin.hand[skin.T[p.name]].reshape(len(p.T), -1).all(1)[p.tid[A].clip(0)]).astype("u1"), np.ones((5, 5), "u1")) > 0)
     if hand.sum() < 80:
         return 0.
     seen = (sheet.top[y0:y1, x0:x1] == i) | (sheet.again[p.name][A] if p.name in sheet.again else False)
+    if (hand & seen).sum() < .5 * hand.sum():                  # behind the back, in a pocket: nothing should lie free here
+        return 0.
     over = np.isin(sheet.top[y0:y1, x0:x1], [k for k, q in enumerate(sheet.p) if k != i and (q.name.startswith(("arm", "thing", "head", "cap", "strap", "dial")) or q.name.startswith(("sleeve", "armc")) and q.name.replace(" inside", "")[-1] != x)]) & ~seen
     ys, xs = np.nonzero(hand)
     a, b, w, h = xs.min() - r, ys.min() - r, xs.max() - xs.min() + 1 + 2 * r, ys.max() - ys.min() + 1 + 2 * r
@@ -190,6 +194,9 @@ def bitten(paint, skin, x):
     own = np.array([[int(v[j:j + 2], 16) for j in (0, 2, 4)] for v in sheet.c.skin if v])
     skin_ = (~dark & (np.abs(got[:, :, None] - own).max(3).min(2) > 46))[free].mean() if free.sum() > 80 else 0.
     edge = hand & (cv2.erode(arm.astype("u1"), k(1)) == 0) & ~(cv2.dilate((arm & ~hand).astype("u1"), k(.16 * wardrobe.tall(sheet))) > 0) & ~(cv2.dilate(over.astype("u1"), k(2 * u)) > 0) & (cv2.dilate((hand & seen).astype("u1"), k(2 * u)) > 0)      # not at the wrist, not under the cuff, and not where a thing or the other hand lies over it
+    wrist = sheet.view(sheet.forearm[x][1][None])[0, :2] - [x0 + a, y0 + b]
+    Y, X = np.mgrid[:h, :w]
+    edge &= np.hypot(X - wrist[0], Y - wrist[1]) > .24 * wardrobe.tall(sheet)      # inside the cuff nobody draws an outline
     line = (~(cv2.dilate(dark.astype("u1"), k(1.6 * u)) > 0))[edge].mean() if edge.sum() > 40 else 0.
     return round(float(max(skin_, line)), 3)
 
