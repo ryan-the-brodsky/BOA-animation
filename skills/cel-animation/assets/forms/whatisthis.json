@@ -3,5 +3,5 @@
  "finds": "an effect or a thing that nobody can name: rings, lines, blots, drops that do not say what they are",
  "about": "Every card shows four pictures of one shot of a film, in their order. Beside each card stands what you are asked about. Look into every corner, thin lines too. Not meant are clothes, glasses, wounds, stains and parts of buildings: only what floats, flies, glows or flows. If there are several such things, answer for the one that is hardest to understand. Name what it looks like, not what it might be meant to be: a thing that you cannot name by its looks belongs to the last answer.",
  "ask": [{"id": "what", "ask": "What is it?", "choices": true, "wrong": 2, "cannot": 2, "unnamed": 2, "say": "nobody can say what this is. Draw what one knows it by: sparks that branch and jump for electricity, curls for smoke, drops with weight for water"}],
- "measured": {"found": "8 of 8", "wolf": "1 of 10", "model": "sonnet medium", "on": "2026-12-23"}
+ "measured": {"found": "8 of 8", "wolf": "1 of 10", "model": "sonnet medium", "on": "2026-12-23", "judge": "3 of 6 claims stood on a real film"}
 }

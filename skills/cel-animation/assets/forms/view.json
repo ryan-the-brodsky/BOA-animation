@@ -12,4 +12,4 @@
    ["somebody or something that was not in picture 1", 0],
    ["the same, but clearly nearer, clearly wider or from another side", 0],
    ["nearly the same picture once more: people and things have almost the same size and stand almost where they stood", 2, "the cut shows nearly the same picture once more. Go clearly nearer or wider, look at somebody else, or do not cut"]]}],
- "measured": {"found": "10 of 10", "wolf": "0 of 32", "model": "sonnet medium", "on": "2026-12-23"}}
+ "measured": {"found": "10 of 10", "wolf": "0 of 32", "model": "sonnet medium", "on": "2026-12-23", "judge": "7 of 11 claims stood on a real film"}}

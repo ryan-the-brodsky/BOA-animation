@@ -16,4 +16,4 @@
    ["there are no two people who are in both pictures", 0],
    ["the same one is on the left in both", 0],
    ["the one who was on the left is on the right now", 2, "two people have changed sides with the cut: who stood on the left stands on the right"]]}],
- "measured": {"found": "11 of 12", "wolf": "1 of 60", "model": "sonnet medium", "on": "2026-12-23"}}
+ "measured": {"found": "11 of 12", "wolf": "1 of 60", "model": "sonnet medium", "on": "2026-12-23", "judge": "3 of 5 claims stood on a real film"}}
