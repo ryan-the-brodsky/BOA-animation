@@ -628,7 +628,7 @@ class Wearer:
 def reckoned(rig, somebody):
     """The box round a person without painting: round every joint there is room for limb and cloth, round the head for hair and a hat. Always larger than the drawing. The film measures the drawing itself."""
     n, k = somebody.neck(rig), rig.f / float(rig.far(rig.P["spine01"])[0])
-    v = [(*n["at"], 85. * abs(n["k"]))]                        # a head is 100 high
+    v = [(*n["at"], 100. * abs(n["k"]))]                       # a head is 100 high, and the hat of the example on the page (toon/Toon.md) reaches almost 89 above its middle
     for bone, p in rig.P.items():
         r = k * (.11 if bone.startswith(("finger", "metacarpal", "wrist", "foot", "toes")) else .15 if bone.startswith(("lowerarm", "lowerleg")) else .17)
         v += [(*rig.see(q), r) for q in (p, rig.tip(bone))]
