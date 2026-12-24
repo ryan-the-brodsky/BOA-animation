@@ -1,0 +1,13 @@
+You see two versions of the same piece of a drawn film for the first time: a.mp4 and b.mp4. They last about [LENGTH] seconds. The letters mean nothing: which one is called a was decided by a coin. One may be better in one thing and worse in another, and they may be equally good.
+
+Watch and listen to a, then b, then a again, then b again, with the sound on. Then answer three questions, each for itself:
+- picture: which one moves and looks better?
+- sound: which one sounds more like a place in which people speak and things happen?
+- whole: which one would you rather go on watching?
+
+Your whole answer is text: a line BEGIN, then the table, then a line END.
+First line of the table: question,better,second,fault
+- question = picture, sound or whole. One line for each of the three.
+- better = a, b or same. Say "same" if you would have to guess.
+- second = where one notices it most, a number with one decimal
+- fault = what the worse one does wrong there, in plain words, in double quotes

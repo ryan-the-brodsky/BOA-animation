@@ -1,7 +1,8 @@
 """The sound of places: a quiet bed that never ends, small things that happen in it, and how its walls answer.
 
 A room is a bed (noise with a fixed colour, whose end fits to its beginning) and a second layer with single sounds (a plate far away, a bird, a car behind the houses),
-also in a circle but of another length, so the ear finds no repetition. All of it lies 18 dB or more under the voices: one should only miss it when it is gone."""
+also in a circle but of another length, so the ear finds no repetition. Its loudest half second lies 14.5 dB under the voices, outdoors and near a fire 8:
+rooms 20 to 25 dB under the voices were heard as "dead silence", and the voices over them as "recorded in a booth"."""
 import re
 
 import numpy as np
@@ -43,12 +44,24 @@ ROOMS = {
     "car": (WALL, 1.5, -41, (.15, .08, 2500), "motor", []),
     "ship": (AIR, 1, -42, (1.1, .22, 3500), "ship", [(3, "beep", "one", -45, 2500), (1.5, "lift", "doors", -45, 1200), (2, "switch", "button", -45, 4000)]),
     "hospital": (AIR, 1, -43, (.9, .20, 4500), "lamp", [(3, "beep", "one", -44, 2500), (3, "step", "tile, trainers", -42, 3000), (1, "lift", "doors", -44, 1500)]),
+    "fireside": (CALM, 1.5, -46, (.4, .12, 4000), "fire", [(2, "beam", "creak", -46, 1800), (1, "chair", "creak", -47, 2500)]),
+    "campfire": (LEAVES, 3, -47, (.5, .03, 4000), "fire", [(1, "bird", "owl", -44, 3000), (2, "beam", "creak", -46, 2500)]),
     "none": (None, 0, -99, None, None, []),
 }
+# LUFS of the loudest half second of a room, beside voices of -20
+INSIDE, OUTSIDE = -34.5, -28.
+OPEN = {"street day", "street night", "park", "forest", "country night", "sea", "rain outside", "snow", "wind", "fireside", "campfire"}
 SAME = {"quiet room": "room", "quiet": "room", "bedroom": "room", "living room": "room", "flat": "room", "bakery": "shop", "restaurant": "cafe", "bar": "cafe", "church": "hall", "station": "hall", "museum": "hall", "tunnel": "corridor", "stairs": "corridor",
         "stairwell": "corridor", "basement": "cellar", "cave": "cellar", "street": "street day", "city": "street day", "town": "street day", "square": "street day", "city night": "street night", "night": "street night", "street evening": "street night",
         "garden": "park", "meadow": "park", "wood": "forest", "beach": "sea", "rain": "rain outside", "space ship": "ship", "spaceship": "ship", "space station": "ship", "laboratory": "ship", "train carriage": "train", "carriage": "train", "bus": "car",
-        "winter": "snow", "ward": "hospital", "country": "country night", "silence": "none", "nothing": "none"}
+        "winter": "snow", "ward": "hospital", "country": "country night", "silence": "none", "nothing": "none", "camp fire": "campfire", "fireplace": "fireside", "hearth": "fireside"}
+# more words for a place, as they stand in the names of paintings. Only for the tone that a place gets by itself
+PLACES = {q: r for r, words in {
+    "room": "living classroom class attic bath bathroom hotel house home hut cabin studio library study workshop dining waiting", "cellar": "garage cell prison", "shop": "store baker", "cafe": "pub canteen diner",
+    "hall": "theatre theater stage court gym airport factory", "corridor": "school staircase lobby lift", "street day": "market stop road alley yard roof rooftop balcony bridge", "park": "village field lawn farm hill lake river pond",
+    "forest": "woods jungle", "sea": "harbour harbor coast shore island boat", "wind": "desert mountain mountains cliff", "snow": "ice", "car": "taxi", "ship": "cockpit lab", "hospital": "clinic surgery", "campfire": "camp", "fireside": "fire"}.items() for q in words.split()}
+PAIRS = {"bus stop": "street day", "train station": "hall", "bus station": "hall", "fire station": "hall", "car park": "street day", "engine room": "ship"}
+NIGHT = {"street day": "street night", "park": "country night", "forest": "country night"}
 
 
 def find(words):
@@ -58,6 +71,34 @@ def find(words):
         q = q if q in ROOMS else SAME.get(q)
         if q:
             return q
+
+
+def guess(name, hour=""):
+    """The tone of a place from the words of its name ("old_kitchen_wide") and the hour of its painting: (room, is it sure?). The plainest word wins, and "room" comes last: "hospital_room" is a hospital."""
+    words = re.findall(r"[a-z]+", str(name).lower())
+    now = {*words, *re.findall(r"[a-z]+", str(hour).lower())}
+    late, wet = bool(now & {"night", "evening", "dusk", "midnight"}), "rain" in now
+    two = [" ".join(words[i:i + 2]) for i in range(len(words) - 1)]
+    one_ = [q for q in words if q not in ("night", "rain", "room", "none", "nothing", "silence", "quiet")]
+    for q in two + one_ + words:
+        r = PAIRS.get(q) or (q if q in ROOMS else SAME.get(q))
+        if r is None and q in one_ and not any(p in ROOMS or p in SAME for p in one_):
+            r = PLACES.get(q)
+        if r:
+            r = "rain outside" if wet and r in OPEN - {"fireside", "campfire"} else "rain inside" if wet and r == "room" else r
+            return NIGHT.get(r, r) if late else r, True
+    return "room", False
+
+
+def outside(name):
+    return name in OPEN
+
+
+def as_loud(loops, outdoors, own=False):
+    """The whole tone of a place at its level: the loudest half second of a minute. own: a recording, one circle."""
+    n = 60 * RATE
+    loud = strong(sum(np.take(v, np.arange(n), axis=0, mode="wrap") for v in loops), .5)
+    return [(v * db((OUTSIDE if outdoors else INSIDE) - loud)).astype("f4") for v in loops] if loud > -90 else loops
 
 
 def _hum(r, n, what):
@@ -100,6 +141,8 @@ def _hum(r, n, what):
                 y[a:a + len(b)] += b
         y[:RATE] += y[n:]
         return 1.4 * level(y[:n]) + .8 * coloured(r, n, CITY, 3)
+    if kind == "fire":
+        return 1.6 * level(circular(one(NOISES["fire"]["make"](r, Words(NOISES["fire"]["groups"], ["small"], n / RATE + 1.))[0]), n, size(.6)))
     if kind == "motor":
         return 1.6 * level(circular(motor(r, n / RATE + 1., 24, .04), n, size(.9)))
     if kind == "ship":
@@ -139,7 +182,7 @@ def room(words, number=0):
             out.append((y * db(level - lufs(energy(y, n)))).astype("f4"))
         if things:
             out.append(_things(chance("things", name, number), things, hall))
-        _rooms[name, number] = out
+        _rooms[name, number] = as_loud(out, name in OPEN) if out else out
     return _rooms[name, number]
 
 

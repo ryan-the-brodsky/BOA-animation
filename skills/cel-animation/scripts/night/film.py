@@ -23,8 +23,8 @@ FILM = {"title", "frame", "fps", "voices", "marks", "beds", "rooms", "loudness",
 SHOT = {"shot", "place", "frames", "camera", "to", "ease", "follow", "depth", "state", "people", "things", "effects", "light", "blur", "says", "sounds", "music", "note", "gone", "meant", "wind", "still", "heat"}
 PERSON = {"who", "take", "posture", "wanted", "only_things", "stands", "arms_over", "from", "drawing", "at", "head", "size", "away", "mirror", "in_front_of", "face", "changes", "state", "blinks", "light", "enters", "leaves", "lives"}
 THING = {"thing", "which", "turns", "name", "on", "x", "y", "at", "hand", "path", "ends", "begins", "size", "away", "mirror", "in_front_of", "behind", "state", "changes", "from", "until", "shadow", "held"}
-LINE = {"who", "says", "at", "file", "loud", "pan"}
-SOUND = {"sound", "how", "at", "for", "loud", "pan"}
+LINE = {"who", "says", "at", "file", "loud", "pan", "near"}
+SOUND = {"sound", "how", "at", "for", "loud", "pan", "hit"}
 MUSIC = {"music", "how", "at", "for", "hits", "leave", "loud", "pan"}
 BED = {"sound", "how", "from", "to", "loud", "pan", "fade"}
 LIGHT = dict(warm="ffffff", cold="ffffff", angle=20., strength=.5, shadow="33243a", veil=None)
@@ -993,6 +993,38 @@ class Shot:
         x, y = np.mean(spots, 0)
         w = place.head * f.w / (float(spec.get("head", .22)) * f.h)
         return x + (.5 - float(spec.get("x", .5))) * w, y + (.5 - float(spec.get("y", .42))) * w * f.h / f.w, w
+
+    def head_share(self, who, first=0, stop=None):
+        """How high somebody's head is, as a share of the picture's height, in the middle of these pictures of the shot. None if this person is not seen then. Nothing is laid out or painted for it."""
+        f, film = (first + (self.n if stop is None else stop) - 1) // 2, self.film
+        self.place = film.place(self.row["place"])
+        q = next((q for q in self.people_rows if q["who"] == who and int(q.get("enters", 0)) <= f < int(q.get("leaves", 10 ** 9))), None)
+        at = q and (q["head"] if "head" in q else head_at(self, q))
+        if at is None:
+            return None
+        a = self.look_through(self.row["camera"])
+        z = self.look_through(self.row["to"]) if "to" in self.row else a
+        x0, z0 = self.row.get("ease", (0, self.n - 1))
+        if "follow" in self.row:
+            way, z = self._with_somebody(a, z if "to" in self.row else None)
+            u = float(way[f]) if way is not None else 0.
+            z = z or a
+        else:
+            u = slow((f - x0) / max(1, z0 - x0))
+        push = 1 - z[2] / a[2]
+        wide = a[2] * (1 - push * u)
+        high = float(q["size"]) * a[2] / film.w if "size" in q else self.place.head / float(q.get("away", 1.))      # in points of the painting
+        if "head" not in q:                                    # is the head in the picture?
+            x, y = at
+            if "take" in q:
+                told = takes.take(film.home, q["take"])["people"]
+                told = told.get(who) or next(iter(told.values()))
+                d = (takes.middle(told, takes.number(told["rows"], f - int(q.get("from", 0)))) - takes.middle(told, 0)) * high / told["head"]
+                x, y = x + (-d[0] if q.get("mirror") else d[0]), y + d[1]
+            cx, cy = (a[i] + (z[i] - a[i]) * u for i in (0, 1))
+            if abs(x - cx) > wide / 2 or abs(y - cy) > wide * film.h / film.w / 2 + .3 * high:
+                return None
+        return high / wide * film.w / film.h
 
     def layout(self, out):
         """Where everything lies. out: pixels for one point of the frame."""

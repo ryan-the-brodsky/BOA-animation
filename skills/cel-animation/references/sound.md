@@ -16,7 +16,7 @@ Typed twice, the numbers drift apart. After one late change of a shot, a hit was
 ## Order of work
 
 1. Voices, untouched. They set the time.
-2. Room tone for every place, so that there is never digital silence.
+2. Room tone for every place, from the first mix on.
 3. Events: doors, steps, cups, cloth, paper.
 4. Music last, or first if the scene is cut to it.
 
@@ -36,7 +36,17 @@ Made by a program or taken from free recordings the client may use. No paid serv
 
 ## Rooms
 
-One low tone for each place: a hum, a clock and distant plates, a crowd behind a wall, a city through glass. At least 18 dB under the voices. Nobody should notice it, only miss it when it is gone.
+One low tone for each place: a hum, a clock and distant plates, a crowd behind a wall, a city through glass. Its loudest half second lies 12 to 16 dB under the voices (-33 to -36 dB beside voices of -20 to -22), outdoors and near a fire 6 to 10 dB higher. A film whose pauses lay 20 to 25 dB under the voices was heard as "dead silence" and "booth dialogue". **Never put echo on a voice instead:** a client called that "canned, like in an empty hall".
+
+The film machine takes the tone from the name of the painting (`old_kitchen_wide`: kitchen; painted at night, a street sounds like the night). `"rooms"` in `about.json` says it better, `"none"` switches it off, a recording goes first: `sounds/kitchen.wav`, or `sounds/room car.wav` for a name that is also a noise.
+
+## Distance
+
+A voice comes from where its speaker stands. A head smaller than a sixth of the picture's height is a step back. For every halving: 2.2 dB softer, the treble cut lower (at 16000 Hz times 2^-.55), a little more of the room, no echo of its own; at most 1.7 halvings. The machine does it from the size of the head where most of the line is heard. `"near": true` in the row of the line switches it off, for a thought or a telephone.
+
+## Blows
+
+A blow that matters lies 6 to 8 dB over the voices in its loudest half second, with weight below 120 Hz and debris above. If the limiter already holds it down, lower what lies in the third of a second before it, not the ceiling. The machine does this for `hit`, `explosion`, `fall` heavy and `break` window, not with the words soft or far, and for every sound with `"hit": true`. `"hit": false` or `"loud": 0.5` makes it smaller.
 
 ## Music
 
@@ -59,10 +69,15 @@ One low tone for each place: a hum, a clock and distant plates, a crowd behind a
 | Length | exact to the sample. At 24 frames a second and 48 kHz one frame is 2,000 samples |
 | Every line of dialogue against the original by correlation | shifted by exactly what the table says, level within 0.3 dB |
 | Attack at each hit | within one frame. First try the test on wrong positions: our first version accepted 42 per cent of them |
+| Pauses, blows, distance, movements without a sound | `night.py hear FILM`: every LOOK has an answer |
 | New sounds under words | 10 dB or more below the voice |
 | Joins | no click, no step in the room tone |
 | Silence | no digital silence longer than 0.3 s |
-| Loudness | like the film. The film machine mixes to -20 LUFS, peaks under -2 dB; for the web alone `"loudness": -16` in `about.json` |
+| Loudness | the film machine puts the voices at -20 LUFS (everything, if nobody speaks), peaks under -2 dB. The whole file measures lower when it has long pauses: that is right. For the web alone `"loudness": -16` in `about.json` |
+
+## What one sees and does not hear
+
+Steps, cloth when an arm goes up, a chair, hands on a table, a ball caught, a door. `night.py hear` lists every large movement of people from takes, and of things, that has no sound within two pictures, the largest first. Not every one needs a noise: write `"meant": {"unheard": "why"}` into the shot.
 
 ## For a client who will listen first
 

@@ -113,8 +113,8 @@ def write(file, text):
     kind, _, more = text.partition(" ")
     if kind == "room":
         n = 40 * RATE
-        y = sum(np.take(v, np.arange(n), axis=0, mode="wrap") for v in rooms.room(more)) * db(18)
-        said = "40 seconds, 18 dB louder than in the film"
+        y = sum(np.take(v, np.arange(n), axis=0, mode="wrap") for v in rooms.room(more))
+        y, said = y * db(-17 - strong(y, .5)), "40 seconds, much louder than in the film"
     elif kind == "music":
         m, _, sec = more.partition(" ")
         y, said = music.compose(m, float(sec or 30), [float(sec or 30) / 2]), "a hit in the middle"
@@ -345,7 +345,8 @@ def planted():
     say = lambda what, ok, more="": out.append((what, ok, more))
     d, y = run(good)
     say("a film without a fault: nothing is told", not d.said, str(d.said))
-    say("  its loudness is -20 LUFS, its peaks lie under -2 dB", abs(d.told["loudness"] + 20) < 1 and d.told["peak"] <= -2, sound.heard(d))
+    voice = lambda d: lufs(d.e["voice"]) + d.told["raised"]
+    say("  its voices lie at -20 LUFS, its peaks under -2 dB", abs(voice(d) + 20) < 1 and d.told["peak"] <= -2, sound.heard(d))
     d, _ = run({**good, "sounds": [dict(sound="gloop", at=12)]})
     say("a sound nobody knows", any("gloop" in t for *_, t in d.said))
     d, _ = run({**good, "sounds": [dict(sound="door", how="purple", at=12)]})
@@ -355,7 +356,7 @@ def planted():
     d, _ = run({**good, "sounds": [{"sound": "engine", "at": 0, "for": 230, "loud": 12}]})
     say("a loud noise over speech", any("dB over the rest" in t for *_, t in d.said), str(d.told["over"]))
     d, _ = run({**good, "lines": [line(.02)], "music": [], "sounds": []})
-    say("a recording that is much too quiet is brought to -20 LUFS", abs(d.told["loudness"] + 20) < 1, sound.heard(d))
+    say("a recording that is much too quiet is brought to -20 LUFS", abs(voice(d) + 20) < 1, sound.heard(d))
     d, _ = run({**good, "lines": [], "music": [], "sounds": []})
     say("a film with only a quiet room in it stays quiet, and that is told", d.told["loudness"] < -30 and any("hardly anything" in t for *_, t in d.said), sound.heard(d))
     d, _ = run({**good, "lines": [line(0.)]})
@@ -405,9 +406,10 @@ def test():
                 print(f"FAULT  room {r}: one hears the seam")
         y = sum(np.take(v, np.arange(24 * RATE), axis=0, mode="wrap") for v in rooms.room(r))
         k = lufs(energy(y, len(y)))
-        if k > soundkit.VOICE - 18 or strong(y) > soundkit.VOICE - 12:
+        half, aim = strong(y, .5), rooms.OUTSIDE if rooms.outside(r) else rooms.INSIDE
+        if not aim - 4 < half < aim + 1 or k > aim + 1:
             bad += 1
-            print(f"FAULT  room {r}: {k:.1f} LUFS, its loudest moment {strong(y):.1f}: too loud under a voice")
+            print(f"FAULT  room {r}: {k:.1f} LUFS, its loudest half second {half:.1f}, wanted are {aim:g}")
     print(f"rooms: {len(rooms.ROOMS) - 1}, seam and loudness measured")
     for what, ok, more in planted():
         bad += not ok
