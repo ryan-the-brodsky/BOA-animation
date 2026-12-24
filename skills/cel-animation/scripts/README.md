@@ -26,7 +26,7 @@
 | `night/night.py sheet`, `frame`, `clip`, `check`, `print`, `gate` | The film machine, below and in `night/Night.md` |
 | `night/soundkit.py list [NAME]`, `film FILM`, `write OUT.wav WORDS`, `tape OUT.wav`, `sheet OUT.png`, `test` | Noises, rooms and music made by code: their names, the sound of a film without a print, one sound as a file, everything once for a listener, pictures of them, the self test |
 | `selftest_alive.py` | People who talk and listen (`"lives"`, `night/alive.py`): measures the example shot of two people, and plants cut-out figures. About a minute |
-| `selftest_drawing.py` | The gates for one drawing of one person (`gates/doing.py`, `seam.py`, `twolegs.py`, `feeling.py`, `samehand.py`, `samelook.py`, `tracedlook.py`): plants faults, makes the cards of the example film. No checkers, no tokens |
+| `selftest_drawing.py` | The gates for one drawing of one person (`gates/doing.py`, `seam.py`, `twolegs.py`, `feeling.py`, `samelook.py`, `tracedlook.py`): plants faults, makes the cards of the example film. No checkers, no tokens |
 | `selftest_hands.py [OUT.jpg]` | Draws the hand at rest from eight sides for three bodies and counts tips that run into a spike and fingers that stand alone. After every change of the hands |
 | `selftest_boards.py [draw]` | Plants faults in storyboards and charts, and proves that they are found. With `draw` it also draws a movement |
 | `selftest_motion.py` | Plants jumps, machine-like ways, swivelling shoulders, sliding feet and too much movement at once into takes, and proves that the gates of the station motion find them. Half a minute |

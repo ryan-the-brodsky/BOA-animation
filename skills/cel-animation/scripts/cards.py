@@ -18,8 +18,6 @@ The program that makes its cards is gates/NAME.py: cards(material, pieces, folde
 "right": {question: number} or "weights": {question: [weight of each answer]}, with "say" in the form or "says": {question: [sentence of each answer]}, "tell": {question: "a better sentence for the repair than: It should be ..."}}], and planted(folder) -> [(card, {question: numbers of the answers that are right, given that the fault is there, or "either": then this answer does not count})] for the exam.
 "ear": true in the form: the card is a sound or a clip. No small checker can hear, so outside.py sends it, but only if about.json says who may have it: "ears": {"who": "a critic of critics.json that can watch a clip",
 "yes": "who allowed it, and when"}. Without that nothing leaves this computer: the questions wait on out/line/ask/listen.html for a person with ears. A card with "twin" (the same thing in the other order) counts only if both say the same.
-A question that no single card can answer: its program has tally(book of its cards) -> {name: result}, and planted(folder) -> (cards, {name: was it spoiled?}). gates/samehand.py shows it.
-"cannot": the weight of "I cannot tell" when the program knows the right answer; "unnamed" with "say": the same when it does not (a thing that nobody can name is a fault, whatever it was meant to be).
 Weights: 0 healthy, 1 look, 2 fault, 3 serious. Ends with 0 = OK, 1 = LOOK, 2 = CANNOT RUN."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()
@@ -348,13 +346,9 @@ def judge(home, quiet=False):
             c["doubt"], c["ok"] = doubt, not worst and not doubt
             out[name][c["key"]] = {"piece": c["piece"], "shot": c["shot"], "print": c["print"], "ok": None if doubt or c["asked"] else worst < 1, "weight": worst if not doubt else 0, "say": "; ".join(dict.fromkeys(says))[:400],
                                    "picture": c["file"], "by": f"{len(c['seen'])} checkers", "sees": [v["sees"] for v in c["seen"]][:3]}
-        if hasattr(program(name), "tally"):                    # a question that is answered by many cards together
-            out[name] = program(name).tally(book)
-            for c in book.values():
-                c["doubt"], c["ok"] = False, True
     for name, R in out.items():                                # the same two things in the other order: whoever always says "the first" has said nothing
         for k, r in R.items():
-            if (t := B[name].get(k, {}).get("twin")) and not (t in R and (R[t]["weight"] or R[t]["ok"] is None)) and (r["weight"] or r["ok"] is None):
+            if (t := B[name][k].get("twin")) and not (t in R and (R[t]["weight"] or R[t]["ok"] is None)) and (r["weight"] or r["ok"] is None):
                 r.update(weight=0, ok=True if t in R else None, say="")
                 B[name][k].update(doubt=False, ok=True)
     write(d / "book.json", B)
@@ -379,24 +373,13 @@ def exam(name, W=()):
     ear, W = [w[5:] for w in W if w.startswith("ears=")], [w for w in W if not w.startswith("ears=")]      # ears=NAME: these sounds, made from the example film, may go to this critic
     write(home / "about.json", {"title": "exam", "checkers": {"level": "light", "tokens": 10 ** 7}, **({"ears": {"who": ear[0], "yes": "an exam with sounds of the example film"}} if ear else {})})
     truth, stock = {}, []
-    many = hasattr(program(name), "tally")
-    if many:                                                   # what is spoiled is not a card but what lies on several of them
-        stock, spoiled = program(name).planted(folder(home) / "cuts")
-    for c, t in () if many else program(name).planted(folder(home) / "cuts"):
+    for c, t in program(name).planted(folder(home) / "cuts"):
         stock.append(c)
         truth[c["key"]] = t
     make(home, [f"only={name}", *W], stock={name: stock})
     if run(home, W) == 2:
         return 2
-    found = judge(home, quiet=True)
-    if many:
-        R = found[name]
-        hit, wolf = [k for k, b in spoiled.items() if b and R[k]["weight"] > 1], [k for k, b in spoiled.items() if not b and R[k]["weight"] > 1]
-        for k, r in sorted(R.items(), key=lambda q: -q[1]["picked"][0]):
-            print(f"  {'spoiled' if spoiled[k] else 'healthy'} {k}: picked {r['picked'][0]} of {r['picked'][1]}, weight {r['weight']}   {'; '.join(r['sees'])[:160]}")
-        n = sum(spoiled.values())
-        print(f"{'OK' if len(hit) >= .8 * n and len(wolf) <= .1 * (len(spoiled) - n) else 'LOOK'} {name}: {len(hit)} of {n} planted faults found, {len(wolf)} false alarms among {len(spoiled) - n} healthy ones. Cards and answers: {folder(home)}")
-        return 0
+    judge(home, quiet=True)
     B, hit, wolf, miss = read(folder(home) / "book.json")[name], [], [], []
     if not any(c["seen"] for c in B.values()):
         print(f"LOOK {name}: nobody has answered, so nobody knows how much this question finds. {folder(home)}")
