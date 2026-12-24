@@ -27,7 +27,7 @@ The figure is a mannequin in a close suit; `body=dict(feet='bare')` shows the to
 | `shrug`, `soft` | shoulders up; bend of the standing knee |
 
 **A place** is `(x, y, z)` in the room, `('own', left, forward, up)` in metres from the person's feet (true metres for everybody, short or tall), a place on the own body `'left hip'`, or on another `('father', 'right shoulder')`; `stage.py names` lists them. On skin the hand lies down by itself, fingers too. `off=(left, forward, up)` moves it; `off=('own size', left, forward, up)` in metres of a person of 1.80 m, so that it fits short and tall.
-**A direction** is up, down, forward, back, left, right, in, out, two of them, camera, or `(x, y, z)`. Leave palm, fingers and elbow out and the stage looks for the most natural arm.
+**A direction** is up, down, forward, back, left, right, in, out, two of them, camera, or `(x, y, z)`. Words count from the person's own body, three numbers from the room. Leave palm, fingers and elbow out and the stage looks for the most natural arm.
 **things**: `box=(wide, deep, high)`, `cylinder=(diameter, length)` with `along`, `plane=(wide, high)`; `at` = middle of the underside, `turn`, `name`.
 **camera**: `at`, `to`, and `lens` (mm) or `view` (degrees); `roll`. **light**: `sun='left front'` with `height`, or `sun=(x, y, z)` the way it shines, or `lamp=(x, y, z)`.
 

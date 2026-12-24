@@ -1,0 +1,74 @@
+# Open points
+
+Read when you extend this plugin, or when a tool does something strange and you want to know whether that is known. Most of it was met by thirty agents who made one cartoon of five and a half minutes. Not every point was measured again. Whoever cures one takes its line away in the same commit.
+
+Contents: [hands and arms](#hands-and-arms) · [charts](#charts) · [held things, and who is in front](#held-things-and-who-is-in-front) · [storyboards](#storyboards) · [the film machine](#the-film-machine) · [the cartoon look](#the-cartoon-look) · [faces](#faces) · [checks that are still missing](#checks-that-are-still-missing)
+
+## Hands and arms
+
+- `SHAPES` in `stage/pose.py` has no folded hands, and no hand with two or three raised fingers.
+- Two hands that hold each other drift apart between two keys (`arm` in `stage/move.py`).
+- Two hands on one thing: the left one is worked out first, the right one has to follow (`stage/pose.py`).
+- A tool in two hands does not exist as a thing in a chart. Each hand looks for its own grip, and between two keys they leave the handle. Until then: lay out the path of the tool first, work out both hands from it on every drawing, and give the storyboard the same path.
+- A straight arm can turn its elbow to the other side from one drawing to the next.
+- `palm` or `fingers` beside `along` count for nothing, and nothing says so. A hand on a held thing can turn over between two drawings.
+- When a pose is brought nearer to what the joints allow, the first thing that goes is the elbow that the chart has given (`gentler` in `stage/limits.py`).
+- `kneel` with tucked feet floats 14 cm above the floor. `sit` seen from the front reads as standing.
+
+## Charts
+
+- `chart.py check` passes poses that `make` refuses: only `make` knows the joints.
+- A gesture that touches nothing comes 2 to 4 pictures late (`free` in `chart.py`).
+- `begins` takes over the end of a walk or of a path, not the end of a chart made of poses. It says so.
+- `make` always paints the strip and the clip as well. The film needs neither: a take is its bones, and the print paints every drawing itself. Wanted: `chart.py take NAME`.
+- `share` cannot steer the turn of a head alone.
+- A goal on the body of another person knows only the first pose of that person.
+- The strip shows no held things, and it paints two people in the order of the chart. The film paints them in the order of the set-up.
+- Nobody answers "which angles bring the hand to this place of the picture?". Wanted: `chart.py aim NAME PICTURE X Y`.
+- There is no quick look without ink. Flat bodies in the paint order of the film showed us at once who covers whom.
+
+## Held things, and who is in front
+
+- `covers` is judged for every drawing alone, so it can jump. It does not find a thing that is below the edge of a counter, and two small strokes can stay where the sleeve is cut.
+- `arms_over` counts for the whole shot.
+- A held thing has the angle of the hand, never one of its own.
+- A held sheet falls behind the counter as soon as the hand sinks below the edge, and the arms stay in front of it. `night.py check` does not name the drawing.
+- A thing that turns at the very moment it is grabbed stays beside the hand (`stay` in `night/film.py`).
+- `behind` counts for nothing while a hand holds the thing, and nothing says so.
+- There is no word for "in front of this person". Only the order in the set-up decides.
+- When `in_front_of` changes, nobody asks whether the figure still touches that layer. So somebody can step through a door frame.
+
+## Storyboards
+
+- `state` in the row of a shot replaces the whole state of the set-up, it does not add to it.
+- One cannot try a row without changing the storyboard. Wanted: `board.py try SHOT PICTURES`.
+- Two helpers cannot write into one storyboard at the same time: whoever saves last wins.
+- `board.py film` measures the whole film in one process, nearly 1 GB for 57 shots. One process for each scene would do.
+
+## The film machine
+
+- A print keeps every painted place: 1.5 GB after two shots. Until then: print a few shots at a time, `night.py print FILM 03 04`.
+- The video encoder takes as many threads as it finds and keeps pictures for each of them, 450 MB. Three are enough.
+- Whoever is drawn by your own code gets a head at rest, and it is thrown away for the one with the right face. Only for people with `lives` it is left out.
+- A living body in ink is drawn as a whole to learn where one joint is (`at_frame` in `night/film.py`).
+- The music gives way to a whole line, not to each word. People get softer towards the end of a sentence, and there it comes back too early: in one film 55 of 382 words stood less than 6 dB over everything else (`gains()` in `night/sound.py`).
+- A smear comes from the distance alone. A hand that is raised calmly gets one too: `"smear": "off"`.
+
+## The cartoon look
+
+- A ring goes on and off on a fist that is seen from the back: `paint_ring` in `toon/hands.py` asks for every drawing anew whether the finger is free.
+- Sleeves cannot be pushed up.
+
+## Faces
+
+- Both lids move together. Nobody can open one eye alone.
+
+## Checks that are still missing
+
+Each of them was made by hand for one film. They need no painting, only the bones of the finished takes, and a second or two for all of them.
+
+- A hand turns over, or an elbow jumps to the other side, from one drawing to the next.
+- An arm or a held thing covers the face.
+- The hand has another shape than the thing it holds needs.
+- A thing jumps when it goes from a hand to a path of its own.
+- A flinch comes before or after the blow that causes it.

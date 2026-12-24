@@ -113,7 +113,7 @@ Give out links of the chain, not scenes: one helper boards, one paints places, o
 
 ## If something does not work
 
-- `CANNOT RUN` and `LOOK` say what is missing in words. Read all of it before you change anything.
+- `CANNOT RUN` and `LOOK` say what is missing. Read all of it before you change anything. Known gaps: `references/open-points.md`.
 - The programs do not know a case of yours? Put the reason in `meant` (storyboard) or `without` (chart), as a sentence of the story.
 - Three tries and the movement is still wrong: stage it differently. Another angle, the moment before or after, the face of the one who sees it.
 - New kind of fault? Ask which of the seven systems should have stopped it, and add the test there.

@@ -1,5 +1,7 @@
 # The programs
 
+What is known to be missing or wrong: `references/open-points.md`.
+
 **Once:** `python3 scripts/start.py machine setup FILM` makes `FILM/.venv` with a Python that is not too new and the packages `numpy`, `scipy`, `skia-python`, `opencv-python-headless`. After that it does not matter with which Python you call a program: it looks for that folder beside the files you name and where you stand, and goes on with it. `start.py machine` says whether everything is here, also `ffmpeg` with `ffprobe` (or their places in the variables `FFMPEG` and `FFPROBE`).
 
 **Memory:** on a Mac every program here starts itself again once with `MallocLargeCache=0`, otherwise the system keeps every large picture it has let go, and drawing grows above 1 GB. For your own scripts that draw: `MallocLargeCache=0 python3 …`.
