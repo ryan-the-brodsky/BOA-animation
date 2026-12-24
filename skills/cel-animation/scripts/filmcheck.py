@@ -687,14 +687,14 @@ def joins(args):
             continue
         x, y = got[a], got[b]
         g = [cv2.cvtColor(v, cv2.COLOR_BGR2GRAY).astype(float) for v in (x, y)]
-        light.append((abs(g[0].mean() - g[1].mean()), a, b, g[0].mean(), g[1].mean()))
+        light.append((abs(g[0].mean() - g[1].mean()), a, b, g[0].mean(), g[1].mean(), s, t))
         if np.abs(cv2.blur(g[0], (9, 9)) - cv2.blur(g[1], (9, 9))).mean() < 5:
-            alike.append((a, b))
-        cells.append(cv2.copyMakeBorder(np.hstack([label(x.copy(), f"{a} end"), np.full((x.shape[0], 2, 3), 255, np.uint8), label(y.copy(), f"{b} start", (200, 255, 170))]), 0, 4, 0, 10, cv2.BORDER_CONSTANT, value=DARK))
+            alike.append((a, b, s, t))
+        cells.append(cv2.copyMakeBorder(np.hstack([label(x.copy(), f"{s} end, {a}"), np.full((x.shape[0], 2, 3), 255, np.uint8), label(y.copy(), f"{t} start, {b}", (200, 255, 170))]), 0, 4, 0, 10, cv2.BORDER_CONSTANT, value=DARK))
     ps = pages(out, cells, number(opt, "cols", min(3, len(cells)), int), number(opt, "rows", 8, int))
     pct = lambda v: f"{v / 2.55:.0f}%"
-    rows = [f"almost the same picture on both sides of the cut {a} | {b}: is it a cut at all, or a jump?" for a, b in alike[:8]]
-    rows += [f"light goes from {pct(p)} to {pct(q)} at {a} | {b}: meant?" for d, a, b, p, q in sorted(light, reverse=True)[:4] if d > 45]
+    rows = [f"almost the same picture on both sides of the cut {a} | {b}, shot {s} to {t}: is it a cut at all, or a jump?" for a, b, s, t in alike[:8]]
+    rows += [f"light goes from {pct(p)} to {pct(q)} at {a} | {b}, shot {s} to {t}: meant?" for d, a, b, p, q, s, t in sorted(light, reverse=True)[:4] if d > 45]
     return tell(alike, f"{len(cells)} joins on {files(ps)}. Left: last picture of a shot. Right: first picture of the next.", rows,
                 "whether people, doors and glasses are in the right place. Look at every pair and ask: same clothes, same side, same time of day?", src)
 

@@ -49,6 +49,7 @@ Contents: [hands and arms](#hands-and-arms) · [charts](#charts) · [held things
 ## The film machine
 
 - `night.py sheet` and `alive` still hold a whole film in one program. The check did that too and passed 1 GB at the sixth large shot; it goes through `press.through` now (`night/press.py`), and these two can as well.
+- After a repair of shared drawing code every strip counts as old, also where not one line has moved. Wanted: paint a few pictures of each with the code of now, compare them with the strip, and give the strip a new note where nothing is different. Until then: `--anyway` (`printing.md`).
 - Whoever is drawn by your own code gets a head at rest, and it is thrown away for the one with the right face. Only for people with `lives` it is left out.
 - `night.py alive` does not see the clip on a drawn screen: a shot in which only the clip moves counts as a still one.
 - The music gives way to a whole line, not to each word (`gains()` in `night/sound.py`). `night/aftermix.py words` puts that right in the finished mix; the mix itself could do it.

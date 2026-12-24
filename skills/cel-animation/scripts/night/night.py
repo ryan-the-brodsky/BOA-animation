@@ -144,7 +144,8 @@ def joining(a, F, wide, looked, first=None, last=None):
     q, own = F.joined, f"sound: {a.sound}, as it is" if a.sound else sound.heard()
     notes = q["notes"][:8] + [f"and so on, {len(q['notes'])} in all"] * (len(q["notes"]) > 8)      # a film that is still grey has one for every shot
     lines = [f"{q['seconds']:.1f} s, {q['n']} pictures as in the storyboards, and the sound ends {abs(q['apart']):.2f} s {'after' if q['apart'] > 0 else 'before'} them", own]
-    return file, "".join(f"\n   {v}" for v in lines) + "".join(f"\nLOOK {v}" for v in notes) + "".join(f"\nLOOK {n} at {f} [sound] {text}" for n, f, text in (() if a.sound else sound.last.said))
+    seen = press.cuts(file, q["shots"])                        # nobody opens the film at every cut by himself
+    return file, "".join(f"\n   {v}" for v in lines) + "".join(f"\nLOOK {v}" for v in notes) + "".join(f"\nLOOK {n} at {f} [sound] {text}" for n, f, text in (() if a.sound else sound.last.said)) + "\nLOOK " * bool(seen) + "\n   ".join(seen)
 
 
 def clip(F, a):

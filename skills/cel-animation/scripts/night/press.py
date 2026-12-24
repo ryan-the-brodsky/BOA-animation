@@ -66,6 +66,29 @@ def packed(file):
     return dict(n=n, size=(v["width"], v["height"]), seconds=seconds, sound=float(streams["audio"]["duration"]) if "duration" in streams.get("audio", {}) else None, how=v)
 
 
+def cuts(film, shots):
+    """Every cut of a joined film on sheets beside it: the last picture of a shot, and right of it the first of the next one. shots: [(name, first, stop)]. A program of its own does it (filmcheck.py joins).
+    -> what is to be said about it, line by line"""
+    if len(shots) < 2:
+        return []
+    name = f"{film.stem}-cuts"
+    with tempfile.TemporaryDirectory(prefix="cel-cuts-") as d:     # somebody else may join the same film at this moment
+        lst = Path(d) / "shots.csv"
+        lst.write_text("shot,first,stop\n" + "".join(f"{n},{a},{b}\n" for n, a, b in shots), encoding="utf-8")
+        r = subprocess.run([sys.executable, "-B", str(HERE.parents[1] / "filmcheck.py"), "joins", str(film), str(lst), str(Path(d) / f"{name}.jpg")], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        new = sorted(Path(d).glob("*.jpg"), key=lambda q: (len(q.name), q.name))
+        if r.returncode not in (0, 1) or not new:
+            return [f"the sheet of the cuts could not be made: {(r.stdout + r.stderr).strip()[-300:]}"]
+        for q in new:
+            shutil.move(str(q), str(film.with_name(q.name)))
+    for old in film.parent.iterdir():                          # the film of before had more cuts
+        if old.name.startswith(name) and old.suffix == ".jpg" and old.name not in {q.name for q in new}:
+            old.unlink(missing_ok=True)
+    n = len(shots) - 1
+    return [f"{film.with_name(new[0].name)}{f' to {new[-1].name}' if len(new) > 1 else ''}: {n} cut{'s' * (n > 1)}, the last picture of a shot beside the first of the next. What was left behind? Who jumped?",
+            *(q[2:] for q in r.stdout.splitlines() if q.startswith("  "))]
+
+
 def lasts(file):
     """How many seconds of sound are in a file, or None."""
     from .sound import tool
@@ -446,6 +469,7 @@ def print_shots(home, names=(), wide=None, out=None, again=False, hands=1, room=
                             if time.time() - since > patience * 60:
                                 done["stopped"] = lack
                                 return done
+                            _turn().next_please()              # it may have a place in the queue itself (wait_turn.py). Whoever needs less room goes first
                         break
                     if not kids:
                         _turn().next_please()

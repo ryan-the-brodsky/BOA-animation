@@ -20,7 +20,7 @@ Nearly every fault of our films was found in a picture, none in a program. So fo
 | Picture | Ask |
 |---|---|
 | Sheet of all shots | Is it one film? Does every cut show a new picture? |
-| First and last picture of every cut, side by side | What was left behind? Who jumped? |
+| First and last picture of every cut, side by side (`join` makes it: `out/TITLE_1920-cuts.jpg`) | What was left behind? Who jumped? |
 | Every hand and face, enlarged | the five questions for hands (page 3); both eyes |
 | Strip of every movement, in its order, never one drawing alone | which part is ahead? where is the weight? Did an arm change from before the body to behind it between two good drawings? |
 | Both sides of a join that nobody should see (the picture goes on) | do beams, clouds or grain jump? Give the second shot the same start number |

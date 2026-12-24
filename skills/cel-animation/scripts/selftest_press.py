@@ -98,6 +98,7 @@ def two_at_once(home, table):
     ok("two programs at once: both end well, and each shot was painted once", [p.returncode for p in both] == [0, 0] and sorted(r.split()[0] for r in lines) == list("1234"), said)
     ok("each says why it painted", all("(never printed)" in r for r in lines), lines)
     ok("and the film is joined, as long as the storyboards", any("39 pictures as in the storyboards" in t for t in said) and press.packed(home / "out" / f"ben-waits_{WIDE}.mp4")["n"] == 39, said)
+    ok("all three cuts lie on a sheet beside it, and somebody is asked to look", all("3 cuts, the last picture of a shot beside the first of the next. What was left behind?" in t for t in said if "OK " in t) and (home / "out" / f"ben-waits_{WIDE}-cuts.jpg").exists(), said)
     ok("nothing is left behind", not [p.name for p in (home / "out").rglob("*part*")], list((home / "out").rglob("*part*")))
     for t in said:
         largest[0] = max([largest[0], *(int(r.split()[-2]) for r in t.splitlines() if "programs held" in r)])
@@ -207,6 +208,32 @@ def joins(home, table):
     F = film.Film(home)
     got = press.packed(F.join(WIDE, own=wav, final=True))
     ok("a sound of the right length: 39 pictures, and picture and sound end together", got["n"] == 39 and abs(got["sound"] - got["seconds"]) < 1 / 24, got)
+    whole, shots = home / "out" / f"ben-waits_{WIDE}.mp4", F.joined["shots"]
+    old = whole.with_name(f"{whole.stem}-cuts-2.jpg")
+    old.write_bytes(b"from a longer film")
+    said = press.cuts(whole, shots)
+    ok("the sheet of the cuts shows the last picture and the first one, and an old sheet goes", at_the_cuts(home, shots) and not old.exists(), said)
+    ok("the four shots have the same picture: it asks at every cut, with the names of the shots", all(any(f"shot {a} to {b}: is it a cut at all" in q for q in said) for a, b in ("12", "23", "34")), said)
+    press.cuts(whole, [(n, a - (a > 0), b - (b < 39)) for n, a, b in shots])
+    ok("planted: a sheet that is one picture early is not taken for right", not at_the_cuts(home, shots))
+    ok("a film that cannot be read: it says so and stops nothing", "could not be made" in press.cuts(home / "film.json", shots)[0])
+
+
+def at_the_cuts(home, shots):
+    """Is every picture on the sheet of the cuts nearer to the strip it should come from than to its neighbour?"""
+    import cv2
+    import numpy as np
+
+    import filmcheck
+    sheet = cv2.imread(str(home / "out" / f"ben-waits_{WIDE}-cuts.jpg")).astype(int)
+    strip = lambda name, f: filmcheck.Source(str(home / "out" / "strips" / f"{name}_{WIDE}.mp4")).grab([f], 300)[f][30:].astype(int)      # without the words in the corner
+    apart = lambda x, y: cv2.blur(np.abs(x[:y.shape[0]] - y).max(2).astype(np.float32), (5, 5)).max()
+    good = []
+    for i, ((a, first, stop), (b, _, _)) in enumerate(zip(shots, shots[1:])):
+        last, new = strip(a, stop - first - 1), strip(b, 0)
+        left, right = (sheet[30:, 616 * i + x:616 * i + x + 300] for x in (0, 302))
+        good.append(apart(left, last) < .6 * apart(left, new) and apart(right, new) < .6 * apart(right, last))
+    return all(good)
 
 
 def asks(home, table):

@@ -1905,7 +1905,7 @@ class Film:
             for q in (half, lst, wav):
                 q.unlink(missing_ok=True)
         self.words(film.with_suffix(".srt"), shots)
-        self.joined = dict(n=n, seconds=length, apart=(got["sound"] or 0) - length, notes=notes)
+        self.joined = dict(n=n, seconds=length, apart=(got["sound"] or 0) - length, notes=notes, shots=[(s.name, s.start - shots[0].start, s.end - shots[0].start) for s in shots])
         return film
 
     def words(self, file, shots):

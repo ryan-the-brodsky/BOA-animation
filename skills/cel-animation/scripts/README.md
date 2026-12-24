@@ -87,7 +87,7 @@ These read only finished pictures and sound, so it does not matter which program
 | `night/night.py hear FILM` | Mixes the sound and measures it: pauses that are dead silence, blows beside the voices, voices without distance, movements that nobody hears. Page: `references/sound.md`. Its test: `selftest_sound.py`, half a minute |
 | `outside.py FILM.mp4 [SHOTS.csv]`, `ab A.mp4 B.mp4`, `ask FOLDER [--send]`, `page FOLDER` | A viewer who knows nothing and can hear: pieces of half a minute with their prompts, two versions in both orders, the answers on one page. Sends nothing without `--send`. Page: `references/outside-viewer.md`. Its test asks no model: `selftest_outside.py` |
 | `ears.py`, `selftest_ears.py` | What a program hears in a recording: loudness, whisper, echo, peaks that are cut off, speed, pitch, whose voice it is. The gates `voice`, `words`, `heard`, `music`, `mix`, `outsider` and the questions `speaks`, `stands_where`, `wants`, `clearer` use it. The self test plants their faults, about two minutes |
-| `night/night.py print FILM [SHOT ...]`, `join FILM [--sound FILE.wav]` | Prints the shots that have changed and says why, each in a program of its own (`--hands 2`: two at once), and waits by itself while disk or memory are nearly full. Joins them with the sound, refuses what is missing, half written or too short, and keeps the film of before until the new one is counted. `--why` only says what is old. Its test: `selftest_press.py`, under two minutes |
+| `night/night.py print FILM [SHOT ...]`, `join FILM [--sound FILE.wav]` | Prints the shots that have changed and says why, each in a program of its own (`--hands 2`: two at once), and waits by itself while disk or memory are nearly full. Joins them with the sound, refuses what is missing, half written or too short, and keeps the film of before until the new one is counted. Then it puts every cut on a sheet beside the film. `--why` only says what is old. Its test: `selftest_press.py`, under two minutes |
 | `night/night.py gate FILM NAME`, `faces`, `yes`, `no FILM NAME "why"` | A held drawing whose face acts: 21 faces on one sheet and the faults that can be measured. Then somebody looks and answers; a yes against a measured fault needs its reason. The test of the whole machine: `selftest_night.py`, under a minute |
 | `natural.py list`, `show GESTURE`, `find "words"`, `POSE.json [--as GESTURE] [--picture OUT.jpg]` | How recorded people make a gesture, and whether anybody would stand like a given pose. Names the hand that scoops before the belly (`scoop.py`; `chart.py` asks the same of a movement). Not a picture check: it reads joints in space. `references/natural-poses.md` |
 | `screening.py MASTER OUTDIR FILM.json [limit=29]` | The page for the viewer's phone |
@@ -185,8 +185,8 @@ A list made by hand works everywhere too: a csv with the columns `first,stop`, w
 ```
 $ filmcheck.py joins film.mp4 shots.csv joins.jpg
 OK: 3 joins on joins.jpg. Left: last picture of a shot. Right: first picture of the next.
-  light goes from 71% to 31% at 39 | 40: meant?
-  light goes from 31% to 55% at 87 | 88: meant?
+  light goes from 71% to 31% at 39 | 40, shot 1 to 2: meant?
+  light goes from 31% to 55% at 87 | 88, shot 2 to 3: meant?
 This cannot tell: whether people, doors and glasses are in the right place. Look at every pair and ask: same clothes, same side, same time of day?
 [ends with 0]
 ```
