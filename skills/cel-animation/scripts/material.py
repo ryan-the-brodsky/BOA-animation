@@ -138,14 +138,16 @@ class Material:
         stamp, kept = [self.movie.stat().st_size, self.movie.stat().st_mtime_ns], read(self.out / "movie.json") or {}
         fps = filmstats.probe(str(self.movie))[2]
         table = self.home / "shots.csv"
-        if kept.get("stamp") != stamp:
+        if kept.get("stamp") != stamp or not (self.out / "movie.npy").exists():
+            self.out.mkdir(parents=True, exist_ok=True)
             small = np.stack(list(filmstats.read(str(self.movie), "null", 64, 36)))
             if not table.exists():
                 edges = [0, *(i for i, _ in filmcheck.find_cuts(list(small))), len(small)]
                 table.write_text("shot,first,stop,scene,who,says,what\n" + "".join(f"{k:03d},{a},{b},,,,\n" for k, (a, b) in enumerate(zip(edges, edges[1:]), 1)), encoding="utf-8")
-            kept = {"stamp": stamp, "n": len(small), "small": np.stack([cv2.cvtColor(p, cv2.COLOR_BGR2GRAY) for p in small])[:, ::2, ::2].reshape(len(small), -1).tolist() if len(small) < 60000 else []}
+            np.save(self.out / "movie.npy", np.stack([cv2.cvtColor(p, cv2.COLOR_BGR2GRAY) for p in small])[:, ::2, ::2].reshape(len(small), -1))
+            kept = {"stamp": stamp, "n": len(small)}
             write(self.out / "movie.json", kept)
-        small, prints = np.array(kept["small"], np.int16), read(self.out / "prints.json") or {}
+        small, prints = np.load(self.out / "movie.npy").astype(np.int16), read(self.out / "prints.json") or {}
         rows, at = [], 0
         with open(table, encoding="utf-8", newline="") as t:
             for r in csv.DictReader(t):
