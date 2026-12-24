@@ -76,18 +76,27 @@ def clock(f, fps):
     return f"{int(f / fps // 60)}:{f / fps % 60:04.1f}"
 
 
+def picture(F, s, f, out):
+    """One picture of a shot, with the clip on its screen if it has one: the strip gets it only when it is printed, and until then one would see an empty television."""
+    if not s.row.get("clip"):
+        return s.picture(f, out)
+    import numpy as np
+    rgb = film.screens(F.home).into(F, s, wide=round(F.w * out), single=f, **s.row["clip"])
+    return sk.Image.fromarray(np.dstack([rgb, np.full(rgb.shape[:2], 255, "u1")]), colorType=sk.ColorType.kRGBA_8888_ColorType)
+
+
 def sheet(F, a):
     small = max(.25, 480 / F.w)
     if a.shot:
         s = F.shot(a.shot[0])
         frames = sorted({round(i * (s.n - 1) / 7) for i in range(8)})
-        cells = [(s.picture(f, small), f"{s.name}  picture {f}") for f in frames]
+        cells = [(picture(F, s, f, small), f"{s.name}  picture {f}") for f in frames]
     else:
         cells = []
         for s in F.shots:
             turn.next_please()
             says = "  ".join(f"{q['who']}: {q['says']}" for q in s.lines)
-            cells.append((s.picture(s.n // 2, small), f"{s.name}  {clock(s.start, F.fps)}  {s.n / F.fps:.1f} s  {says or s.row.get('note', '')}"))
+            cells.append((picture(F, s, s.n // 2, small), f"{s.name}  {clock(s.start, F.fps)}  {s.n / F.fps:.1f} s  {says or s.row.get('note', '')}"))
             s.forget()
     file = save(board(cells, 480, 4), a.out or F.out / ("sheet.jpg" if not a.shot else f"sheet_{a.shot[0]}.jpg"))
     print(f"OK {len(cells)} pictures: {file}")
@@ -97,7 +106,7 @@ def frame(F, a):
     s = F.shot(a.shot)
     if not 0 <= a.frame < s.n:
         raise film.Wrong(f"shot {s.name} has pictures 0 to {s.n - 1}")
-    print(f"OK {save(s.picture(a.frame, (a.wide or F.w) / F.w), a.out or F.out / f'{s.name}_{a.frame:03d}.png')}")
+    print(f"OK {save(picture(F, s, a.frame, (a.wide or F.w) / F.w), a.out or F.out / f'{s.name}_{a.frame:03d}.png')}")
 
 
 def usual_width(F):
@@ -147,7 +156,7 @@ def check(F, a):
     for kind, v in rest.items():
         print(f"LOOK {len(v)} times [{kind}] {checks.KINDS[kind]}: " + ", ".join(f"{q.shot} at {q.frame}" for q in v[:12]) + (" ..." if len(v) > 12 else "") + f". The first: {v[0].text}")
     if found:
-        cells = [(F.shot(q.shot).picture(min(q.frame, F.shot(q.shot).n - 1), max(.25, 480 / F.w)), f"{q.shot} at {q.frame}  [{q.kind}] {q.text}") for q in (top + [v[0] for v in rest.values()])[:16]]
+        cells = [(picture(F, F.shot(q.shot), min(q.frame, F.shot(q.shot).n - 1), max(.25, 480 / F.w)), f"{q.shot} at {q.frame}  [{q.kind}] {q.text}") for q in (top + [v[0] for v in rest.values()])[:16]]
         print(f"All of them in one look: {save(board(cells, 480, 4), a.out or F.out / 'questions.jpg')}")
     for q in meant:
         print(f"   meant so, {F.shot(q.shot).row['meant'][q.kind]}: {q}")

@@ -83,6 +83,7 @@ This is a whole film:
 | `wind`, `still` | painted places live by themselves (`scripts/places/Places.md`). `"wind": 0` to 1 says how strong the gusts get, `"still": true` stops everything but rain and snow. Both also work inside `state` |
 | `people`, `things`, `effects` | see below |
 | `light` | changes the light of the place for this shot |
+| `clip` | a real film on the drawn screen of the place: `{"clip": "clips/landing.mp4", "look": "tv", "start": 20}`, with the words of `toon/screen.py`. It is laid in whenever the shot is printed, and into every single picture of `frame` and `sheet` |
 | `says` | `who`, `says`, `at` (frame), `file` (a recording in `sounds`), `loud`, `pan` |
 | `sounds` | `sound`, `how`, `at` (the picture of the contact, or a list of them), `for` (how many pictures, if it lasts), `loud` (1 is usual), `pan` (-1 left, 1 right). They may run over the cut. Names and words: `soundkit.py list` |
 | `music` | `music` (the mood), `at`, `for`, `hits` (counted from its own beginning), `leave` (ring, fade, stop), `how`, `loud`. It may run over cuts |

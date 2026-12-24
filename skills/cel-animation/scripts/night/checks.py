@@ -11,7 +11,7 @@ import skia as sk
 import heat                                                    # of scripts/, as night.py has set the path
 from .effects import AREA
 from . import gate, sound, takes
-from .film import Alive, Front, Fx, Layer, Person, Taken, Thing
+from .film import Alive, Front, Fx, Layer, Person, Taken, Thing, screens
 
 SMALL = .25                                                    # the pictures for looking are 480 points wide
 KINDS = dict(
@@ -596,6 +596,8 @@ def events(s):
     f |= {q.get("at", 0) for q in s.sounds} | {q.get("from", 0) for q in s.row.get("effects", ())}
     if "to" in s.row or "follow" in s.row:
         f |= set(range(*map(int, s.row.get("ease", (0, s.n - 1))), 12))
+    if "clip" in s.row:                                        # while a real film runs on a drawn screen, there is something to see
+        f |= {g for a, b in screens(s.film.home).runs(s.n, home=s.film.home, **s.row["clip"]) for g in range(a, b, 12)}
     return sorted(int(x) for x in f if 0 <= x < s.n) + [s.n]
 
 

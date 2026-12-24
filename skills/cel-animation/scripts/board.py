@@ -26,7 +26,7 @@ HEAD, HIGHER, LENS = .23, .3, (1.3, 11)            # metres of a head; metres so
 SAME_SIZE, SAME_SPOT = 1.38, .35                  # two cameras of one painting: less than so many times larger, and moved by less than this part of the width
 SCENE = {'scene', 'sentence', 'kind', 'heat', 'people', 'key', 'line', 'fps', 'beats', 'setups', 'lines', 'shots', 'sounds', 'music', 'note', 'states', 'meant'}
 SETUP = {'place', 'painting', 'what', 'heads', 'angle', 'master', 'close', 'favours', 'aside', 'line', 'camera', 'people', 'things', 'light', 'blur', 'depth', 'state', 'effects', 'wind', 'still', 'note'}
-SHOT = {'first', 'stop', 'setup', 'reason', 'because', 'alive', 'camera', 'move', 'on', 'who', 'people', 'things', 'to', 'state', 'effects', 'light', 'wind', 'still', 'meant', 'gone', 'note'}
+SHOT = {'first', 'stop', 'setup', 'reason', 'because', 'alive', 'camera', 'move', 'on', 'who', 'people', 'things', 'to', 'state', 'effects', 'light', 'wind', 'still', 'meant', 'gone', 'note', 'clip'}
 
 
 POSTURE = {'stands': (3., 9), 'sits': (1.4, 3.1), 'kneels': (1.4, 3.1), 'crouches': (.8, 3.), 'lies': (-1, 1.3)}   # hips over the ground, in heads
@@ -557,7 +557,7 @@ def film(home):
             u = b['setups'][s['setup']]; at, n = s['first'], s['stop'] - s['first']; name = f'{number}{i:02d}'
             if 'camera' not in u: raise Wrong(f"{f.name}, set-up {s['setup']}: \"camera\" is missing: [x, y, width] in the painting, or {{\"on\": \"ann\", \"head\": .3}}")
             row = dict(shot=name, place=painting(u), frames=n, camera=u['camera'], note=f"{s['setup']}. {s['reason']}: {s['because']}", **({'heat': b['heat']} if b.get('heat') else {}))
-            for k in ('light', 'blur', 'depth', 'state', 'effects', 'wind', 'still', 'meant', 'gone'):
+            for k in ('light', 'blur', 'depth', 'state', 'effects', 'wind', 'still', 'meant', 'gone', 'clip'):
                 v = {**u.get(k, {}), **s.get(k, {})} if isinstance(s.get(k, u.get(k)), dict) else s.get(k, u.get(k))
                 if v or k == 'wind' and v == 0: row[k] = v
             left = [m['what'] for m in holds[i - 1] if m['is'] == 'gone']      # night.py check need not ask where it is

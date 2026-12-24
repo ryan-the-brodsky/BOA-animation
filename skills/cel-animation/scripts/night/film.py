@@ -24,7 +24,8 @@ from .effects import Effect, paint
 from .face import Face
 
 FILM = {"title", "frame", "fps", "voices", "marks", "beds", "rooms", "loudness", "paper", "shots", "note"}
-SHOT = {"shot", "place", "frames", "camera", "to", "ease", "follow", "depth", "state", "people", "things", "effects", "light", "blur", "says", "sounds", "music", "note", "gone", "meant", "wind", "still", "heat"}
+SHOT = {"shot", "place", "frames", "camera", "to", "ease", "follow", "depth", "state", "people", "things", "effects", "light", "blur", "says", "sounds", "music", "note", "gone", "meant", "wind", "still", "clip", "heat"}
+CLIP = {"clip", "look", "start", "clip_from", "until", "after", "each", "fit", "focus", "grain", "bare", "mask", "screen", "layer"}      # a real film on a drawn screen: the words of toon/screen.py
 PERSON = {"who", "take", "posture", "wanted", "only_things", "stands", "arms_over", "from", "drawing", "at", "head", "size", "away", "mirror", "in_front_of", "face", "changes", "state", "blinks", "light", "enters", "leaves", "lives"}
 THING = {"thing", "which", "turns", "name", "on", "x", "y", "at", "hand", "path", "ends", "begins", "size", "away", "mirror", "in_front_of", "behind", "state", "changes", "from", "until", "shadow", "held"}
 LINE = {"who", "says", "at", "file", "loud", "pan"}
@@ -42,6 +43,14 @@ def known(where, row, fields, needed=()):
     for k in needed:
         if k not in row:
             raise Wrong(f"{where}: {k!r} is missing")
+
+
+def screens(home):
+    """toon/screen.py, which lays a real clip on a drawn screen. The folder of the film comes onto the path first, as for its places: a toon/ of its own wins, and the plugin's is found too."""
+    if str(home) not in sys.path:
+        sys.path.append(str(home))
+    from toon import screen
+    return screen
 
 
 # -------------------------------------------------------------------- places
@@ -957,6 +966,8 @@ class Shot:
         self.name = str(row.get("shot", number + 1))
         where = f"shot {self.name}"
         known(where, row, SHOT, ("place", "frames", "camera"))
+        if "clip" in row:
+            known(f"{where}, clip", row["clip"], CLIP, ("clip",))
         self.n, self.end = int(row["frames"]), start + int(row["frames"])
         if self.n < 1:
             raise Wrong(f"{where}: a shot needs at least one frame")
@@ -1323,6 +1334,9 @@ class Film:
         for q in shot.people_rows:
             if "take" in q:
                 files |= {takes.file_of(self.home, q["take"]), *KIT.glob("*.py")}
+        if "clip" in shot.row:
+            m = screens(self.home)
+            files |= {Path(m.__file__), *(c["file"] for q in m.cues(shot.row["clip"]["clip"], home=self.home) for c in q["clips"])}
         return files
 
     def stamp(self, shot, wide):
@@ -1370,6 +1384,8 @@ class Film:
             if p.wait():
                 raise RuntimeError(f"ffmpeg failed on shot {shot.name}: {said[-400:]}")
         half.replace(file)
+        if "clip" in shot.row:                                 # before the note: a shot whose clip failed does not count as printed
+            screens(self.home).into(self, shot, wide=wide, **shot.row["clip"])
         note.write_text(stamp)
         shot.forget()
         return True
