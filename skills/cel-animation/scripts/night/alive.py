@@ -296,6 +296,9 @@ def _through(b, q, bones, arm, stay):
     return out
 
 
+GIANT = 180                                                    # pieces of an edge, forty heads: on no figure (drawing.GIANT)
+
+
 def fine(text, most):
     """The same path with more points on its long pieces. Only points are moved: a shadow with two corners far apart would no longer reach the edge of the cloth that it covers."""
     out, now, begin = ["E"] if text.startswith("E") else [], None, None      # the mark of a shape with a hole (dressed.py): without it the opening of a cuff was filled with wool
@@ -304,7 +307,7 @@ def fine(text, most):
         P = [np.array(v[i:i + 2]) for i in range(0, len(v), 2)]
         step = {"M": 1, "L": 1, "Q": 2, "C": 3}.get(sign, 0)
         if sign == "Z":
-            if now is not None and begin is not None and (n := int(np.hypot(*(begin - now)) // most)):
+            if now is not None and begin is not None and 0 < (n := int(np.hypot(*(begin - now)) // most)) < GIANT:
                 out += ["L" + " ".join(f"{x:g}" for x in now + (begin - now) * (i + 1) / (n + 1)) for i in range(n)]
             out.append("Z")
             now = begin
@@ -317,6 +320,7 @@ def fine(text, most):
             else:
                 K = [now, *q]
                 n = 1 + int(sum(np.hypot(*(b - a)) for a, b in zip(K, K[1:])) // most)
+                n = n if n < GIANT else 1
                 for j in range(n):                             # the piece from j / n to (j + 1) / n, cut out by halving at both ends
                     L, u = K, j / n
                     if u:

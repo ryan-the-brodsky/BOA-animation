@@ -246,8 +246,11 @@ def _path(call, *a):
 
 
 # -------------------------------------------------------------------- shapes as points
+GIANT = 4000                                                   # steps, forty heads. An edge as long as this is on no figure: it is the box out of which "everything but the face" was cut
+
+
 def outlines(path, step):
-    """A path as arrays of points, none further apart than step. Only points can be bent."""
+    """A path as arrays of points, none further apart than step. Only points can be bent. A giant edge stays in one piece: it once got a quarter of a million points in every drawing, and a check took half an hour."""
     out, now, walk = [], [], sk.Path.Iter(path, True)
     V = sk.Path.Verb
     while True:
@@ -263,6 +266,7 @@ def outlines(path, step):
             now = [q[0]]
             continue
         n = max(1, math.ceil(sum(map(math.dist, q, q[1:])) / step))
+        n = n if n < GIANT else 1
         if n == 1:                                             # most pieces are short: then only the end counts
             now.append(q[-1])
             continue

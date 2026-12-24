@@ -61,6 +61,14 @@ def numbers():
     quiet = alive.score(400, seed="c")
     turns = [np.flatnonzero(np.diff(np.sign(np.diff(quiet.v[c]))) != 0) for c in ("turn", "nod", "roll")]
     gaps = np.diff(np.sort(np.concatenate(turns)))
+    import skia
+    from night import drawing
+    box, face = skia.Path(), skia.Path()                       # "everything but the face" was once cut out of such a box, and one drawing took half a second instead of nothing
+    box.addRect(skia.Rect.MakeLTRB(-1e5, -1e5, 1e5, 1e5))
+    face.addCircle(300, 200, 90)
+    far, near = (sum(map(len, drawing.outlines(q, 3.))) for q in (skia.Op(box, face, skia.PathOp.kDifference_PathOp), face))
+    text = alive.fine("M-100000 -100000L100000 -100000L100000 100000L-100000 100000ZM200 200L400 200L400 400Z", 22.)
+    ok("the edge of a giant box round a face stays in one piece, the face gets all its points", 180 < near <= far < near + 9 and 28 < text.count("L") < 45, (far, near, text.count("L")))
     ok("no rhythm in a long rest", len(gaps) > 12 and gaps.std() / gaps.mean() > .3, gaps)
     v = alive.speed(quiet)[alive.EARLY:alive.EARLY + 400]
     ok("and nothing stands still for a second", max(len(x) for x in "".join("." if q > .004 else "#" for q in v).split(".")) < 24)
