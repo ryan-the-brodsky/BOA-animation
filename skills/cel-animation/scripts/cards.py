@@ -19,6 +19,7 @@ The program that makes its cards is gates/NAME.py: cards(material, pieces, folde
 "ear": true in the form: the card is a sound or a clip. No small checker can hear, so outside.py sends it, but only if about.json says who may have it: "ears": {"who": "a critic of critics.json that can watch a clip",
 "yes": "who allowed it, and when"}. Without that nothing leaves this computer: the questions wait on out/line/ask/listen.html for a person with ears. A card with "twin" (the same thing in the other order) counts only if both say the same.
 A question that no single card can answer: its program has tally(book of its cards) -> {name: result}, and planted(folder) -> (cards, {name: was it spoiled?}). gates/samehand.py shows it.
+"cannot": the weight of "I cannot tell" when the program knows the right answer; "unnamed" with "say": the same when it does not (a thing that nobody can name is a fault, whatever it was meant to be).
 Weights: 0 healthy, 1 look, 2 fault, 3 serious. Ends with 0 = OK, 1 = LOOK, 2 = CANNOT RUN."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()
@@ -102,7 +103,7 @@ def answers_of(form, card, q):
         said = card.get("says", {}).get(q["id"])               # a sentence for each answer, if the card brings them; otherwise "say" of the form
         return [(C[i], w[i], (said[i] if said else q.get("say", C[i])) if w[i] else "") for i in order]
     out = [(C[i], 0 if right is None or i == right else q.get("wrong", WRONG), "" if right is None or i == right else f"{NAMED}: {C[i]}. " + card.get("tell", {}).get(q["id"], f"It should be: {C[right]}")) for i in order]
-    return out + [("something else, or I cannot tell", q.get("cannot", 1) if right is not None else 0, f"nobody can tell. It should be: {C[right]}" if right is not None else "")]
+    return out + [("something else, or I cannot tell", q.get("cannot", 1) if right is not None else q.get("unnamed", 0), f"nobody can tell. It should be: {C[right]}" if right is not None else q.get("say", ""))]
 
 
 # -------------------------------------------------------------------- the pages
