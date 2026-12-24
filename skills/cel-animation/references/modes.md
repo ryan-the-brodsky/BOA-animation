@@ -32,7 +32,7 @@ One shot of six seconds: somebody hangs up a telephone. One client judged withou
 
 **One shot and one judge are little.** Neither Opus nor more effort drew better here, so a second pass may bring less than you hope. The comparison decides, shot by shot.
 
-**Do the same with a hard, typical shot of your film.** Each model gets the same brief and its own copy of the folder. Name the clips by letters, let the client choose, note minutes and tokens.
+**Do the same with a hard, typical shot of your film.** Each model gets the same brief and its own copy of the folder. Let the client choose blind, note minutes and tokens.
 
 ## Another setting
 
@@ -58,5 +58,5 @@ Shots that share a drawing are decided together, because it is one file.
 
 - **It cannot repair the story.** Cuts, staging, timing, voices and sound are locked. `report` names what differs, it does not prevent it.
 - **No 4K.** The printer was never tested above 1920.
-- The hours are calculated from one shot. Nobody has taken a whole film through it.
+- The hours are calculated from one shot; no whole film went through it.
 - `pair` misses changes smaller than about 30 pixels at 1920. It calls them equal, and the old drawing stays.
