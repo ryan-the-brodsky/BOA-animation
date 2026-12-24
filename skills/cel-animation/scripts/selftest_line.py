@@ -130,6 +130,10 @@ K = {f.stem: f.read_text() for f in (film / "out/line/orders").glob("*.md")}
 ok("by=kind: one page for all faults of one kind, with every shot of it", len(K) == 1 and "drawing-zcolour" in K and all(f"zcolour {k}]" in K["drawing-zcolour"] for k in who) and "all faults of one kind, zcolour" in K["drawing-zcolour"] and "Repair one completely" in K["drawing-zcolour"], K)
 for f in (film / "out/line/orders").iterdir():
     f.unlink()                                                 # nobody is at work
+line.main(["orders", str(film), "by=kind"])
+ok("orders FILM by=kind does the same, as the page says", [f.stem for f in (film / "out/line/orders").glob("*.md")] == ["drawing-zcolour"])
+for f in (film / "out/line/orders").iterdir():
+    f.unlink()
 
 asked.clear(); touch("ben-waits"); red.clear(); red.add(one); claims.clear(); judge[0] = "C"
 line.round_(film, [])

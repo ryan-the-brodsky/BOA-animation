@@ -814,7 +814,7 @@ def main(W):
     if W[0] == "missed" and len(W) == 4:
         return missed(*W[1:])
     S, G = table()
-    if W[0] == "orders" and len(W) == 2:
+    if W[0] == "orders" and len(W) > 1:
         M = Material(W[1])
         return int(bool(orders(M, S, wanted(M, G, words([])[0]), words(W[2:])[0]["by"])))
     if len(W) == 1:
