@@ -13,7 +13,7 @@
 test and make need poses in the chart and FILM/cast/WHO.json. The fields are explained in systems/4-movement.md."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import sys, right_python; right_python.go(must=sys.argv[1:2] not in (["new"], ["kinds"], []))
-import csv, gzip, json, math, os, subprocess, sys, threading, time
+import csv, gzip, hashlib, json, math, os, subprocess, sys, threading, time
 from pathlib import Path
 
 import scoop as scoop_
@@ -543,12 +543,61 @@ def walked(c, home):
     return out
 
 
-def make(file, quick=False):
+NOTES = {"sunk": "hand is inside the body", "short": "forearm points at us", "scoop": "scoops before the belly", "still": "dead stop: in the 16", "after": "arrives and is dead", "largest": "one jump:", "trunk": "the trunk stands still",
+         "card": "a paper figure that is pushed", "hang": "nobody stands", "jump": " jumps ", "slip": " but moves ", "thrown": "thrown down", "joint": "Nobody can do that"}      # what is measured on the drawn body, by words of its message
+
+
+def note_of(text):
+    return next((k for k, w in NOTES.items() if w in text), "chart")
+
+
+def stamp(file):
+    """Fingerprint of a chart: what its drawings were made from. A new clock on the file, other blanks or another note change nothing."""
+    try:
+        c = json.loads(Path(file).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    return hashlib.sha1(json.dumps({k: v for k, v in c.items() if k != "note"} if isinstance(c, dict) else c, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
+
+
+def stale(home, name):
+    """Why the take NAME is not what its chart and the cast say now, in words, or nothing. A take from before there were fingerprints is judged by the clock of the files, with a minute to spare."""
+    f, t = Path(home) / "charts" / f"{name}.json", Path(home) / "takes" / f"{name}.json.gz"
+    take = json.loads(gzip.decompress(t.read_bytes()))
+    if take.get("rough"):
+        return "it is only the grey line test (chart.py test), the real drawings are not made"
+    if f.exists() and (take["chart"] != stamp(f) if "chart" in take else f.stat().st_mtime > t.stat().st_mtime + 60):
+        return "its chart has changed since it was drawn"
+    for w, p in take["people"].items():
+        q = Path(home) / "cast" / f"{w}.json"
+        if q.exists() and load(q) != p["look"]:
+            return f"cast/{w}.json has changed since it was drawn"
+    return ""
+
+
+def measured(file):
+    """What chart.py make says about the movement, without drawing it: {"said": {who: [messages]}, "poses": {who: {picture: joints in metres}}}. A few seconds. A bend has no body of its own."""
+    return {"said": {}, "poses": {}} if load(file).get("kind") == "bend" else make(file, quick=True, only=True)
+
+
+def _joints_3d(p):
+    """One posed body as natural.py reads it."""
+    G, r = sys.modules["stage"], lambda v: [round(float(x), 4) for x in v]
+    hand = lambda x: {"palm": r(p.G["wrist." + x] @ p.b.arm[x]["n"]), "fingers": r(p.G["wrist." + x] @ p.b.arm[x]["g"])}
+    how = lambda x: (getattr(p, "s", None) or {}).get("hand." + x, {})
+    return {"joints in the room": {j: r(p.P[b]) for j, b in G.JOINTS.items() if b in p.P}, "look": r(-p.G["head"][:3, 1]),
+            "hands in the room": {s + " hand": {**hand(x), "shape": "hold" if how(x).get("hold") else how(x).get("shape", "relaxed")} for s, x in (("left", "L"), ("right", "R"))}}
+
+
+def make(file, quick=False, only=False):
+    """only: measure the bodies and draw nothing."""
     import numpy as np
     c, file = load(file), Path(file).resolve()
     home, name = file.parent.parent, file.stem
     all_, ways = [c] + list(c.get("and", ())), walked(c, home)
     bad = [b for q in all_ for b in check(q)]
+    if bad and only:
+        raise Wrong("; ".join(bad))
     if bad:
         print(f"LOOK {file.name}: not drawn yet")
         for b in bad:
@@ -664,6 +713,14 @@ def make(file, quick=False):
     sc = G.Scene(dict(room, people=first, things=[]), cast)
     sc.build(first)
     sc.look()
+    times = lambda q: sorted({r["at"] for r in q["drawings"]} | set(tail))
+    out["points"] = {w: {str(t): _points(got[n][t], here, o, size[n]) for t in every} for n, w in zip(names, who)}
+    said = {q["who"]: check(q, {**out["points"][q["who"]], "air": about, **_alive([got[n][t] for t in times(q)], times(q), tail, size[n], here, np, eye)}) for n, q in zip(names, all_)}
+    keys = {q["who"]: [r["at"] for r in q["drawings"] if r["is"] in KEYS] for q in all_}
+    out["notes"] = {"said": said, "never": never, "poses": {w: {str(t): _joints_3d(got[n][t]) for t in keys[w]} for n, w in zip(names, who)}}
+    out["chart"] = stamp(file)
+    if only:
+        return out["notes"]
     wear = {}
     if not quick:                                              # the real drawing: cloth and hair with their own weight
         import dressed
@@ -697,7 +754,6 @@ def make(file, quick=False):
             out["people"][w]["drawings"].append(q)
         G.turn.next_please()
     out["things"] = [_thing(G, q, cam, eye, got[names[0]][union[0]].P["root"], sc.light, np) for q in things if "colour" in q]
-    out["points"] = {w: {str(t): _points(got[n][t], here, o, size[n]) for t in every} for n, w in zip(names, who)}
     out["lands"] = {w: _landings(people[n], union[-1], np) for n, w, q in zip(names, who, all_) if "walk" in q or "run" in q}
     out["touch"] = {w: {str(t): _touch(got[n][t], here, o, scale23, eye, np) for t in every} for n, w in zip(names, who) if hasattr(got[n][every[0]], "touch")}
     out["posture"] = {w: {str(t): _posture(got[n][t], np) for t in every} for n, w in zip(names, who)}
@@ -712,7 +768,7 @@ def make(file, quick=False):
         clip(out, folder / f"{name}.mp4")
     gone = {w: (np.subtract(out["points"][w][str(union[-1])]["hips"], out["points"][w][str(union[0])]["hips"]) * size[n] / scale23 * .23)[0] for n, w in zip(names, who)}
     far = "".join(f". {w} goes {abs(x):.1f} m to the {'right' if x > 0 else 'left'}: {abs(x) * 1000:.0f} points in a place with HEAD 230" for w, x in gone.items() if abs(x) > .4)
-    bad = never + [b for n, q in zip(names, all_) for b in check(q, {**out["points"][q["who"]], "air": about, **_alive([got[n][t] for t in sorted({r["at"] for r in q["drawings"]} | set(tail))], sorted({r["at"] for r in q["drawings"]} | set(tail)), tail, size[n], here, np, eye)})]
+    bad = never + [b for q in all_ for b in said[q["who"]]]
     print(f"{'LOOK' if bad else 'OK'} {name}: {len(union) + len(tail)} drawings" + (f", the last {len(tail)} while arms, hair and cloth come to rest" if tail else "") + (" (ROUGH, run make before the film)" if quick else "") + far + f". Look at {folder / name}.jpg" + (" and .mp4" if len(union) > 1 else ""))
     for b in bad:
         print("  -", b)

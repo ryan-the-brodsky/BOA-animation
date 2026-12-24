@@ -19,6 +19,7 @@ FILM is a folder with film.json and the folders people, places, things, sounds. 
   --wide 960     width of the picture. Usual: 1920 for frame and print (960 for print if the mode of the film is sketch), 960 for clip
   --out FILE     where a sheet or a frame goes. Usual: FILM/out. With clip: the folder for the clip
   --again        print also what has not changed
+  --anyway "why"  print or join the whole film although film.json is older than a storyboard, a strip is out of date or a gate of the line stands on FAULT. The reason goes into the report
 
 The first word of an answer: OK (ends with 0), LOOK (somebody has to look, ends with 1), CANNOT RUN (ends with 2)."""
 if __name__ == "__main__":                                     # the Python that has the packages
@@ -127,7 +128,46 @@ def clip(F, a):
     printing(F, a, F.shots[min(i, j):max(i, j) + 1], a.wide or 960, True)
 
 
+def allowed(F, a):
+    """Before the whole film is printed or joined: is the table made from the storyboards as they are, has the line no fault, is every strip of now? "anyway" goes on and is written into the report of the line."""
+    import board
+    why = []
+    try:
+        why += [f"film.json is older than the storyboard {k} ({v}): board.py film {a.film}" for k, v in list(board.outdated(F.home).items())[:3]]
+    except board.Wrong as e:
+        why.append(f"a storyboard cannot be read: {e}")
+    d = F.home / "out" / "line"
+    if not (d / "rounds.csv").exists() and not (d / "gates").exists():
+        print(f"   the studio line was never run on this film: line.py round {a.film}")
+    else:
+        import line
+        M = line.Material(F.home)
+        S, G = line.table()
+        G = line.wanted(M, G, line.words([])[0])
+        line.refresh(M, G)
+        stands = [f"{n} {k}" for w, n, k, _ in line.standing(M, S, G)[1] if w > 1]
+        if stands:
+            why.append(f"{len(stands)} gate{'s stand' if len(stands) > 1 else ' stands'} on FAULT ({', '.join(stands[:4])}{' ...' if len(stands) > 4 else ''}): line.py {a.film}")
+    if a.command == "join":
+        wide = a.wide or usual_width(F)
+        old = [s.name for s in F.shots if (q := F.strip(s, wide)).exists() and (not (note := q.with_suffix(".txt")).exists() or note.read_text() != F.stamp(s, wide))]
+        if old:
+            why.append(f"the strips of {', '.join(old[:8])}{' ...' if len(old) > 8 else ''} are out of date: night.py print {a.film}")
+    if not why:
+        return
+    if not a.anyway:
+        raise film.Wrong("; ".join(why) + ". Repair it, or --anyway \"why, in at least four words\"")
+    if len(a.anyway.split()) < 4:
+        raise film.Wrong("--anyway wants a reason of at least four words. It is written into the report")
+    d.mkdir(parents=True, exist_ok=True)
+    with open(d / "anyway.txt", "a", encoding="utf-8") as h:
+        h.write(f"{time.strftime('%Y-%m-%d %H:%M')} {a.command}, because {a.anyway}. Then stood: {'; '.join(why)}\n")
+    print(f"LOOK {a.command} goes on, because {a.anyway}. {'; '.join(why)}")
+
+
 def print_(F, a):
+    if not a.shot:
+        allowed(F, a)
     printing(F, a, [F.shot(n) for n in a.shot] or F.shots, a.wide or usual_width(F), not a.shot)
     if not a.shot:
         found, _ = checks.check(F)
@@ -189,47 +229,98 @@ def standing(s, small, seconds=2.):
     return out
 
 
-def alive(F, a):
-    """New drawings a second and the time in which nothing moves, before the film is printed: small pictures, and what one cannot see does not count. The same words as in filmstats.py: nothing moves = nothing new in the last four pictures. The camera is no life."""
+def life(F, s, small=None):
+    """One shot: which pictures bring something new, where nothing moves, who is a cut-out. Small pictures, and what one cannot see does not count. The same words as in filmstats.py: nothing moves = nothing new in the last
+    four pictures. The camera is no life."""
     import numpy as np
-    rows, dead, small = [], [], 480 / F.w
-    for s in [F.shot(n) for n in a.shot] or F.shots:
-        s.arrange(small)
-        new, old, last = [], None, None
-        for f in range(s.n):
-            k, u = tuple(q.key(f) for q in s.merged), s.camera.u(f) if s.camera.moves else 0
-            if old and k == old[0]:
-                new.append(False)
-            elif old and u != old[1]:                          # the camera goes: two pictures cannot be compared, so the drawings count as they are listed
-                new.append(True)
-                last = None
-            else:
-                im = np.asarray(s.picture(f, small).toarray())[..., :3].astype(np.int16)
-                new.append(last is None or int((np.abs(im - last).max(-1) > 40).sum()) >= 40)      # so the numbers lie beside those of filmstats.py for the same film
-                last = im if new[-1] else last
-            old = k, u
-        still = [not any(new[max(0, f - 3):f + 1]) for f in range(s.n)]
-        run, longest, at = 0, 0, 0
-        for f, q in enumerate(still + [False]):
-            run = run + 1 if q else 0
-            if run > longest:
-                longest, at = run, f - run + 1
-        rows.append((s, sum(new), sum(still), longest + 3 if longest else 0, max(0, at - 3)))
-        dead += [(s, *q) for q in standing(s, small)] if s.row.get("heat") != "quiet" else []
-        s.forget()
+    small = small or 480 / F.w
+    s.arrange(small)
+    new, old, last = [], None, None
+    for f in range(s.n):
+        k, u = tuple(q.key(f) for q in s.merged), s.camera.u(f) if s.camera.moves else 0
+        if old and k == old[0]:
+            new.append(False)
+        elif old and u != old[1]:                              # the camera goes: two pictures cannot be compared, so the drawings count as they are listed
+            new.append(True)
+            last = None
+        else:
+            im = np.asarray(s.picture(f, small).toarray())[..., :3].astype(np.int16)
+            new.append(last is None or int((np.abs(im - last).max(-1) > 40).sum()) >= 40)      # so the numbers lie beside those of filmstats.py for the same film
+            last = im if new[-1] else last
+        old = k, u
+    still = [not any(new[max(0, f - 3):f + 1]) for f in range(s.n)]
+    run, longest, at = 0, 0, 0
+    for f, q in enumerate(still + [False]):
+        run = run + 1 if q else 0
+        if run > longest:
+            longest, at = run, f - run + 1
+    dead = standing(s, small) if s.row.get("heat") != "quiet" else []
+    acts = [_acts(s, f) for f in range(s.n)]
+    s.forget()
+    return dict(shot=s, new=new, still=still, longest=longest + 3 if longest else 0, at=max(0, at - 3), dead=dead, acts=acts)
+
+
+def dull(F, r):
+    """What is wrong with the life of one shot, in words. Limits: scripts/heat.py and OWN."""
+    s, warm = r["shot"], heat.of(r["shot"].row.get("heat"))
+    out = []
+    if r["longest"] > warm["stop"] * F.fps:
+        out.append(f"nothing moves for {r['longest'] / F.fps:.1f} s from picture {r['at']}, at most {warm['stop']:g} s in a scene of this heat")
+    if sum(r["still"]) > (warm["film"] + .25) * s.n:
+        out.append(f"nothing moves for {100 * sum(r['still']) / s.n:.0f} % of the shot, at most {100 * (warm['film'] + .25):.0f} %")
+    return out + [f"{who} is seen for {seconds:.1f} s and has {own:.1f} new drawings a second, less than {OWN}: a cut-out. \"lives\": true in the row of the person helps" for who, seconds, own in r["dead"]]
+
+
+def _acts(s, f):
+    """What is acted on this picture, by whom: the drawing of a take, a changed face, a thing, the camera. What lives by itself (breath, blinking, wind) is not in it: it is new all the time and proves no event."""
+    out = {}
+    for p in s.persons:
+        if p.there(f):
+            out.setdefault(p.who, []).append([p.row.get("take", p.row.get("drawing")), p.number(f) if isinstance(p, film.Taken) else 0, sum(c[0] <= f for c in p.row.get("changes", ()))])
+    for q in s.items:
+        if isinstance(q, film.Thing):
+            out.setdefault("", []).append(str(q.key(f)))
+    out.setdefault("", []).append(round(s.camera.u(f), 3) if s.camera.moves else 0)
+    return out
+
+
+NEAR = (8, 20)                                                 # pictures before and after the planned one. A small event lasts 14 (board.py), a windup up to 8
+
+
+def kept(s, told, r):
+    """Events that the storyboard promises in "alive" and nobody acts: [(picture of the shot, words, why)]. A line, a sound or an effect at that time is an event too. told: material.shot()."""
+    out, first = [], told.get("begins at", 0)
+    people = {p.who for p in s.persons}
+    for e in told["alive"]:
+        a = int(e[0]) - first
+        window = r["acts"][max(0, a - NEAR[0]):a + NEAR[1] + 1]
+        near = lambda q: a - NEAR[0] <= q.get("at", 0) <= a + NEAR[1]
+        words = str(e[1]).lower()
+        named = {w for w in people if w.lower() in words.replace(",", " ").split()}
+        if not window or s.row.get("effects") or any(near(q) for k in ("says", "sounds", "music") for q in s.row.get(k, ())) or any(q["at"] <= a <= q["at"] + q["for"] for q in told["says"]):
+            continue
+        moved = {w for x, y in zip(window, window[1:]) for w in {*x, *y} if x.get(w) != y.get(w)}
+        if not (moved & named if named else moved):
+            out.append((a, e[1], f"from picture {max(0, a - NEAR[0])} to {min(s.n - 1, a + NEAR[1])} there is no new drawing of {' or '.join(sorted(named)) or 'anybody'}, no line and no sound"))
+    return out
+
+
+def alive(F, a):
+    """New drawings a second and the time in which nothing moves, before the film is printed."""
+    rows = [life(F, s) for s in ([F.shot(n) for n in a.shot] or F.shots)]
     print("shot   seconds   new a second   nothing moves   longest stop")
     said = 0
-    for s, new, still, longest, at in rows:
-        warm = heat.of(s.row.get("heat"))
-        bad = longest > warm["stop"] * F.fps or still > (warm["film"] + .25) * s.n
-        said += bad
-        print(f"{s.name:6} {s.n / F.fps:7.1f} {new / s.n * F.fps:14.1f} {100 * still / s.n:13.0f} %" + (f" {longest / F.fps:10.1f} s, from picture {at}" if longest else " " * 13) + ("   LOOK" if bad else ""))
-    for s, who, seconds, own in dead:
-        print(f"LOOK shot {s.name}: {who} is seen for {seconds:.1f} s and has {own:.1f} new drawings a second, less than {OWN}: a cut-out. \"lives\": true in the row of the person helps (night/alive.py), or \"heat\": \"quiet\" if the scene is meant so")
-    said += len(dead)
-    n = sum(r[0].n for r in rows)
-    low, high = (sum(heat.of(r[0].row.get("heat"))[k] * r[0].n for r in rows) / n * m for k, m in (("drawings", 1), ("film", 100)))      # every shot counts by its length and its heat
-    a_, b_ = sum(r[1] for r in rows) / n * F.fps, 100 * sum(r[2] for r in rows) / n
+    for r in rows:
+        s, longest = r["shot"], r["longest"]
+        bad = len(dull(F, r)) > len(r["dead"])
+        said += bad + len(r["dead"])
+        print(f"{s.name:6} {s.n / F.fps:7.1f} {sum(r['new']) / s.n * F.fps:14.1f} {100 * sum(r['still']) / s.n:13.0f} %" + (f" {longest / F.fps:10.1f} s, from picture {r['at']}" if longest else " " * 13) + ("   LOOK" if bad else ""))
+    for r in rows:
+        for text in dull(F, r)[-len(r["dead"]):] if r["dead"] else ():
+            print(f"LOOK shot {r['shot'].name}: {text} (night/alive.py), or \"heat\": \"quiet\" if the scene is meant so")
+    n = sum(r["shot"].n for r in rows)
+    low, high = (sum(heat.of(r["shot"].row.get("heat"))[k] * r["shot"].n for r in rows) / n * m for k, m in (("drawings", 1), ("film", 100)))      # every shot counts by its length and its heat
+    a_, b_ = sum(sum(r["new"]) for r in rows) / n * F.fps, 100 * sum(sum(r["still"]) for r in rows) / n
     low_life = not a.shot and (a_ < low or b_ > high)
     print(f"{'LOOK' if said or low_life else 'OK'} all together {a_:.1f} new drawings a second and nothing moves for {b_:.0f} % of the time. Professional films: 16 to 20, and 4 to 14 %. By the heat of the scenes aim at {low:.0f} or more, and {high:.0f} % or less.")
     if said or low_life:
@@ -331,7 +422,7 @@ def main():
             q.add_argument("state", nargs="*")
         if name == "no":
             q.add_argument("why")
-        for flag, how in (("--wide", dict(type=int)), ("--out", {}), ("--again", dict(action="store_true"))):
+        for flag, how in (("--wide", dict(type=int)), ("--out", {}), ("--again", dict(action="store_true")), ("--anyway", {})):
             q.add_argument(flag, **how)
     a = p.parse_args()
     try:
@@ -340,6 +431,7 @@ def main():
             gate.answer(F.home, a.name, a.command == "yes", getattr(a, "why", ""))
             print(f"OK {a.name}: {a.command}")
         elif a.command == "join":
+            allowed(F, a)
             print(f"OK {F.join(a.wide or usual_width(F))}")
         else:
             return dict(sheet=sheet, frame=frame, clip=clip, print=print_, check=check, alive=alive, moves=moves, faces=faces, gate=lambda F, a: faces(F, a, True))[a.command](F, a) or 0

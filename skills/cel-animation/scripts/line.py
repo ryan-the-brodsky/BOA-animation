@@ -143,7 +143,7 @@ def look(M, name, g, shots=()):
         for p in todo:
             q = got.get(p.key) or {}
             R[p.key] = {"weight": int(q.get("weight", 0)), "say": q.get("say", ""), "numbers": q.get("numbers", {}), "picture": str(q.get("picture") or ""), "back": q.get("back", g["back"]), "print": p.print,
-                        "shots": q.get("shots", p.shots), "by": "program", **({"units": q["units"]} if "units" in q else {})}
+                        "shots": q.get("shots", p.shots), "by": "program", **{x: q[x] for x in ("units", "open") if x in q}}
     return todo, R
 
 
@@ -256,7 +256,7 @@ def standing(M, S, G):
                 open_.append((n, p.key, "waits for what is not made yet"))
             elif r is None or r.get("print") != p.print or r.get("open"):
                 c = "o"
-                open_.append((n, p.key, "new or changed" if not r or not r.get("open") else "one checker doubts it"))
+                open_.append((n, p.key, "new or changed" if not r or r.get("print") != p.print else r["open"] if isinstance(r["open"], str) else "nobody has looked everywhere yet" if n == "swarm" else "one checker doubts it"))
             else:
                 c = "+?xx"[r["weight"]]
                 if r["weight"]:
@@ -429,6 +429,8 @@ def done(home):
         T.append(f"| {g['station']} | {n} | {g['finds']} | {next((r['by'] for r in R.values()), 'nobody')} | {len(R)} | {sum(r['weight'] > 1 for r in R.values())} |")
     T += ["", "## Let through by hand"] + ([f"- {k}: {v}" for k, v in {**waive, **off}.items()] or ["- nothing"])
     T += ["", "## Still standing"] + ([f"- {n} {k}: {r['say']}" for w, n, k, r in faults] or ["- nothing"])
+    if (M.out / "anyway.txt").exists():
+        T += ["", "## Printed anyway", *(f"- {x}" for x in (M.out / "anyway.txt").read_text(encoding="utf-8").splitlines())]
     if (M.out / "rounds.csv").exists():
         T += ["", "## The rounds", "", *(f"    {x}" for x in (M.out / "rounds.csv").read_text(encoding="utf-8").splitlines())]
     (M.out / "report.md").write_text("\n".join(T) + "\n", encoding="utf-8")

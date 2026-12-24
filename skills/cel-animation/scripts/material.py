@@ -124,10 +124,10 @@ class Material:
                 row, first, n = rows.get(name, {}), s["first"], s["stop"] - s["first"]
                 people = row.get("people") or board.rows_of(u, s, "people", "who")
                 now = lambda f_: {**posture, **{c["who"]: c["to"] for c in changes if c["at"] <= f_}}
-                out.append(dict(shot=name, scene=f.stem, first=at, n=n, setup=s.get("setup"), place=row.get("place") or u.get("place"), reason=s.get("reason", ""), because=s.get("because", ""),
+                out.append({"begins at": first, **dict(shot=name, scene=f.stem, first=at, n=n, setup=s.get("setup"), place=row.get("place") or u.get("place"), reason=s.get("reason", ""), because=s.get("because", ""),
                                 what=u.get("what", ""), sentence=b.get("sentence", ""), kind=b.get("kind", ""), angle=u.get("angle"), alive=s.get("alive", ()), row=row, people=[p["who"] for p in people if "who" in p],
                                 takes={p["who"]: p["take"] for p in people if p.get("take")}, every=every(people), says=[{"who": q["who"], "says": q["text"], "at": q["first"] - first, "for": q["stop"] - q["first"]}
-                                for q in b.get("lines", ()) if first <= q["first"] < s["stop"]], begins=now(first + 2), ends=now(s["stop"] - 1)))
+                                for q in b.get("lines", ()) if first <= q["first"] < s["stop"]], begins=now(first + 2), ends=now(s["stop"] - 1))})
                 at += n
                 seen.add(name)
         for name, row in rows.items():                         # a table that was written by hand
@@ -183,6 +183,8 @@ class Material:
         if not f.exists():
             return "none"
         k, s = str(f.relative_to(self.home)) if f.is_relative_to(self.home) else str(f), f.stat()
+        if f.is_dir():
+            return "folder"
         if k not in memory or memory[k][:2] != [s.st_size, s.st_mtime_ns]:
             memory[k] = [s.st_size, s.st_mtime_ns, sha(gzip.open(f).read() if f.suffix == ".gz" else f.read_bytes())]
             self._new = True
