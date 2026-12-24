@@ -353,7 +353,7 @@ def judge(home, quiet=False):
                 c["doubt"], c["ok"] = False, True
     for name, R in out.items():                                # the same two things in the other order: whoever always says "the first" has said nothing
         for k, r in R.items():
-            if (t := B[name][k].get("twin")) and not (t in R and (R[t]["weight"] or R[t]["ok"] is None)) and (r["weight"] or r["ok"] is None):
+            if (t := B[name].get(k, {}).get("twin")) and not (t in R and (R[t]["weight"] or R[t]["ok"] is None)) and (r["weight"] or r["ok"] is None):
                 r.update(weight=0, ok=True if t in R else None, say="")
                 B[name][k].update(doubt=False, ok=True)
     write(d / "book.json", B)
