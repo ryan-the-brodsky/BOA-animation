@@ -27,7 +27,7 @@ def cards(m, pieces, d):
         f = s["n"] // 2
         B = [q["joints"]["hair_top"] for q in m.people(s["shot"], f).values() if q.get("box") and min(q["box"][3], 1080) - max(q["box"][1], 0) > SMALL * 1080]
         if len(B) > 1:
-            out.append(dict(key=p.key, shot=s["shot"], seconds=p.seconds, file=Q.save(d / f"space-{p.key}.jpg", letters(m.pictures([(s["shot"], f)], 840)[s["shot"], f], B[:6]))))
+            out.append(dict(key=p.key, shot=s["shot"], seconds=p.seconds, file=Q.save(d / f"space-{p.key}.jpg", letters(m.pictures([(s["shot"], f)], 720)[s["shot"], f], B[:6]))))
     return out
 
 
@@ -59,6 +59,6 @@ def planted(d):
     for n in P:
         J = s.m.people(n, 100)
         t = {} if n.startswith("ok") else {"fit": [1, 2]}       # too high up and too large look the same: either answer has found it
-        out.append((dict(key=n, shot=n, seconds=3, file=Q.save(d / f"{n}.jpg", letters(Q.fit(G[n, 100], 840), [q["joints"]["hair_top"] for q in J.values()]))), t))
+        out.append((dict(key=n, shot=n, seconds=3, file=Q.save(d / f"{n}.jpg", letters(Q.fit(G[n, 100], 720), [q["joints"]["hair_top"] for q in J.values()]))), t))
     s.close()
     return out
