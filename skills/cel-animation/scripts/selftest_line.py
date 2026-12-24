@@ -39,7 +39,7 @@ S0 = json.loads((HERE.parent / "assets" / "stations" / "00-line.json").read_text
 (work / "stations" / "00.json").write_text(json.dumps({"stations": S0["stations"], "gates": [
     {"id": "ztakes", "station": "drawing", "per": "take", "class": "a", "finds": "a take that is too short", "needs": ["takes"]},
     {"id": "zbroken", "station": "shot", "per": "shot", "class": "h", "finds": "nothing, it breaks"}]}))
-(work / "forms" / "zcolour.json").write_text(json.dumps({"id": "zcolour", "station": "motion", "per": "person", "class": "c", "finds": "a square that is not green", "about": "Squares.", "many": 24, "back": "drawing",
+(work / "forms" / "zcolour.json").write_text(json.dumps({"id": "zcolour", "station": "motion", "per": "person", "class": "c", "finds": "a square that is not green", "about": "Squares.", "many": 24, "back": "drawing", "measured": {"found": "9 of 10", "wolf": "0 of 10"},
     "ask": [{"id": "c", "ask": "Which colour?", "answers": [["green", 0], ["red", 2, "the square is red"], ["cannot tell", 1]]}, {"id": "n", "ask": "What does it show?", "choices": True, "wrong": 2}]}))
 (work / "gates" / "ztakes.py").write_text("def look(m, P):\n    return {p.key: {'weight': 3 if p.key == 'ann-turns' and (m.home / 'short').exists() else 0, 'say': 'too short'} for p in P}\n")
 (work / "gates" / "zbroken.py").write_text("def look(m, P):\n    raise ValueError('this gate is broken')\n")

@@ -139,7 +139,8 @@ def claims_page(d, name, mine, M):
     """The last look before somebody gets an order: a stronger reader hears the claim AND what the film wants there. The narrow questions know nothing of the film, so they stumble over every mirror and every clone."""
     T = ["# Is it really so?", "", "Checkers who saw nothing but one picture claim that something is wrong in a drawn film. Each knew one question and nothing of the story. Some claims are right, many are not. You decide, one by one: open the picture, "
          "look for exactly what is claimed, and decide by what is drawn. Below each claim stands what the film wants there. The audience never reads that. Use it for one thing only: to see whether the checker mistook something that is plain in the picture. "
-         "It is no excuse: \"those rings are his power\" does not help if the rings do not look like power, and \"she is at the door now\" does not help if nobody saw her go.", "", *RULES]
+         "It is no excuse: \"those rings are his power\" does not help if the rings do not look like power, and \"she is at the door now\" does not help if nobody saw her go. "
+         "But the way may lie where we looked at somebody else: whoever was seen three seconds ago, with another face in between, may have got up or crossed the room meanwhile. The seconds stand below.", "", *RULES]
     if M and (own := M.about.get("special")):
         T += ["## What is special in this film, and meant", *(f"- {x}" for x in own), ""]
     T += ["## The question, the same for every picture", "1. Is the claim right?", *(f"   {chr(65 + i)} {a}" for i, (a, _) in enumerate(COURT)), "", 'For every picture: ["what you see there that decides it, at most 12 words", "1"], with the letter of your answer in the place of the number.',
@@ -150,6 +151,8 @@ def claims_page(d, name, mine, M):
         if c["shot"] in S:
             i, L = S[c["shot"]], M.shots()
             told = lambda q: (q["because"] or q["what"] or "?").rstrip(".") + "".join(f'; {x["who"]}: "{x["says"]}"' for x in q["says"][:2])
+            if i:
+                T.append("   How long the shots before it last: " + ", ".join(f"{L[j]['shot']} {L[j]['n'] / M.fps:.1f} s" + (f" ({', '.join(L[j]['people'][:4])})" if L[j]["people"] else "") for j in range(max(0, i - 3), i)))
             T += [f"   What the film wants in shot {c['shot']}, scene \"{L[i]['scene']}\": {told(L[i])[:300]}"] + [f"   {w}: {told(L[j])[:200]}" for w, j in (("The shot before", i - 1), ("The shot after", i + 1)) if 0 <= j < len(L)]
     for x in ("tasks", "answers"):
         (d / x).mkdir(parents=True, exist_ok=True)
