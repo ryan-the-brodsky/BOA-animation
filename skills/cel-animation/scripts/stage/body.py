@@ -260,7 +260,7 @@ class Body:
         self.leg = {s: self._leg(s) for s in SIDES}
 
     def locked(self, name, sex, age, height, muscle, weight, origin, feet, special, kg, heads=None, build=0., film_hand=1., head=1., drawn_from=None):
-        """A finished body from bodies.py: the right measures for sex, age and height, and nothing else to choose. head: the larger head of a film, on the same body."""
+        """A finished body from bodies.py: the right measures for sex, age and height, and nothing else to choose. head: the larger head of a film, on the same body. drawn_from: the whole body has the proportions of somebody of that height."""
         import bodies; d = data(); self.name = name; V, J = d['verts'].astype(float), d['joints'].astype(float)
         for t, k in bodies.shape(sex, age, muscle, weight, origin).items(): i = d['types'].index(t); V = V + d['dverts'][i] * (k / 2e4) * (np.clip(np.abs(d['verts'][:, :1]) / .05, 0, 1) if sex[0] == 'f' and 'maxmuscle' in t else 1); J = J + d['djoints'][i] * k
         self.skin = np.unique(d['faces'][d['kind'] == 0]); self.goal = goal = dict(bodies.normal(sex, age, height, build, film_hand, drawn_from), **bodies.thickness(sex, age, muscle, weight, build)); goal.update(special if isinstance(special, dict) else {})

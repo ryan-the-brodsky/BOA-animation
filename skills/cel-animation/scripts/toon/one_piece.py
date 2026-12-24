@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Is a person whom your code draws ("by" in the cast file, Toon.md) in one piece, and does no arm run through the large head? Asked of every drawing of every take, with flat areas
-instead of paint. About half a second for a drawing.
+instead of paint. About half a second for a drawing. The people in the ink of the stage are asked by chart.py itself (apart() in stage/dressed.py).
 
     python3 scripts/toon/one_piece.py FILM ann                      every take in which ann is seen, each pose once
     python3 scripts/toon/one_piece.py FILM ann take-1 take-7        only these takes
