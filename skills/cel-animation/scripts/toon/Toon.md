@@ -209,8 +209,9 @@ People stand on 1950 (`"stands": [1500, 1950]`). `LIGHT`, the usual scale and wh
 | light | `light` and `shade` as painted shapes, `halo` for a lamp |
 | one room in two lights | `C = paints(table)` mixes every colour for the light it lies in, `level(n)` sets it (0 shade, 2 the lamp), `lamplight` paints the room once more inside a shape, `dim` lets the lamp go out |
 | outside | `sky`, `cloud`, `foliage`, `blades`, `tuft`, `palm` |
+| cloth, paper, light: `from toon.cloth import *` | `drape`, `folds`, `swag` for curtains, `strip` for paper that falls and rolls, `veined` wood, `chalk`, `drips`, `glow` for a lamp on a large dark wall, `rays_in` and `dust_in` for the beam of a projector |
 
-All of them on one sheet: `toon.py sheet OUT.png gouache`. How a background is built, in four steps: the top of the file.
+All of them on two sheets: `toon.py sheet OUT.png gouache`, `cloth`. A door that opens, a lamp that flickers: `ACTS`, at the top of `night/acts.py`. How a background is built, in four steps: the top of the file.
 **Put everything that stands still into `@painted` layers.** A layer takes some seconds, once, and a fraction of a second after that. Outside of them every stroke is painted again for every picture of the film. A board is painted anew when its file, a helper it imports, or a colour that is named there has changed.
 `DRAFT=.4` in front of a command paints small boards for a quick look. A strip that was printed like that is printed anew without it.
 

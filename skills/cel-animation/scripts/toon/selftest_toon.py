@@ -303,6 +303,34 @@ def gouache():
             vars(style.S).update(look)
 
 
+def cloth():
+    from toon import cloth as C, gouache as G
+    way = lambda u, t: (60 + 260 * u, 60 + 480 * t)
+    same_everywhere("curtains and a pelmet", lambda c: (C.drape(c, way, 5, "74253a", "341430", "d8674f", 3, tail=12), C.folds(c, G.box(360, 60, 240, 480), "341430", "c85f4c", 5, 2), C.swag(c, 40, 340, 40, 40, 80, "6a2238", "341430", "d8674f", 4, fringe="d9a45a")), far=1.2)
+    roll = [(90, 60), (240, 150), (330, 330), (240, 420), (170, 360), (260, 270), (420, 300), (560, 420)]
+    hangs = [(480, 40), (540, 120), (470, 220), (530, 330)]
+    same_everywhere("a strip of paper that rolls, with writing on it and shade in its folds", lambda c: (C.strip(c, roll, (0, -74), "f2e6c4", "b9a47c", 4, "5a3a3c", 20), C.strip(c, hangs, (90, 0), "f2e6c4", "b9a47c", 7), C.in_folds(c, hangs, (90, 0), 5, 1)), far=1.2)
+    seen = [q for _, q in C.runs(roll, (0, -74))]
+    a = picture(lambda c: C.strip(c, roll, (0, -74), "ff0000", "0000ff", 4))
+    red, blue = ((a[..., k] > 150) & (a[..., 2 - k] < 90) for k in (0, 2))
+    check("where a strip turns over one sees its back", seen == [True, False, True] and red.sum() > 2 * blue.sum() > 4000, f"{seen}, face {red.sum()}, back {blue.sum()}")
+    q = np.array([(100., 100), (100, 500)])
+    a, b = (picture(lambda c, s=s: C.handwriting(c, q, (120, 0), "202020", 3, 40, s)).sum(-1) < 400 for s in (0, 20))
+    check("the lines of writing move with the paper", a.any() and (a[120:460] & np.roll(b, 20, 0)[120:460]).sum() > .6 * a[120:460].sum(), f"{a.sum()} points of ink")
+    same_everywhere("grain, edges, light on a wall, paint that runs", lambda c: (G.flat(c, G.box(40, 40, 560, 260), "a5713c", seed=1), C.veined(c, G.box(40, 40, 560, 260), "a5713c", 4), C.sides(c, G.quad(40, 40, 600, 40, 600, 300, 40, 300), "tl", 6, "4a2a1f"), C.glow(c, 320, 460, 120, "f0b35c"), C.drips(c, 60, 580, 300, "c8553d")), far=1.2)
+    a = np.abs(picture(lambda c: C.sides(c, G.quad(100, 100, 540, 100, 540, 540, 100, 540), "tl", 8, "202020")) - 200).max(-1) > 40
+    check("sides() draws the edges it is asked for and no others", a[80:120, 150:500].any(0).mean() > .6 and a[150:500, 80:120].any(1).mean() > .6 and not a[500:, 150:500].any() and not a[150:500, 500:].any())
+    a = np.abs(picture(lambda c: C.chalk(c, (60, 60, 580, 580), lambda c: G.flat(c, G.box(100, 100, 440, 440), "ffffff", edge=0, clouds=0, brush=0, rim=0), 5)) - 200).max(-1)
+    check("chalk lets the grain of the board through", .05 < (a[140:500, 140:500] < 25).mean() < .7 and (a[140:500, 140:500] > 45).mean() > .1, f"{(a[140:500, 140:500] < 25).mean():.0%} of the board is seen")
+    times, last = [], G.box(100, 100, 200, 200)
+    draw = lambda c: (times.append(1), G.flat(c, last, "ffffff", edge=0, clouds=0, brush=0, rim=0))
+    a = [picture(lambda c, k=k: C.again(c, C.kept("shine", draw), k))[200, 200].sum() for k in (.2, .6, 1.)]
+    check("kept() paints once, again() lays it down stronger and weaker", len(times) == 1 and a[0] + 20 < a[1] < a[2] - 20, f"painted {len(times)} times, {a}")
+    beam = lambda i: picture(lambda c: (C.rays_in(c, i, 3, (60, 90), [(640, 60), (640, 440)], 7, "ffe9b4", .3), C.dust_in(c, i, 5, (60, 90), [(640, 60), (640, 440)], 60, "ffffff")), back="241f33")
+    a, b, d = beam(9), beam(9), beam(10)
+    check("dust and streaks in a beam: the same on every print, another drawing on the next one, nothing behind the lamp", not (a - b).any() and (a - d).any() and (a[:, 100:] - [0x24, 0x1f, 0x33]).max() > 40 and not (a[300:, :60] - [0x24, 0x1f, 0x33]).any())
+
+
 # ------------------------------------------------------------------ things
 def _things():
     import re
@@ -447,7 +475,7 @@ def page():
     same_everywhere("the person of Toon.md", lambda c: (place(c, r, 320, 320), [d(c) for _, d in own["parts"](r, 3)]), w=320, h=320)
 
 
-PARTS = {"pen": pen, "queue": queue, "rig": _rig, "sheet": sheet, "poses": poses, "letters": letters, "gouache": gouache, "brush": _things, "figure": _figure, "piece": piece, "order": order, "page": page}
+PARTS = {"pen": pen, "queue": queue, "rig": _rig, "sheet": sheet, "poses": poses, "letters": letters, "gouache": gouache, "cloth": cloth, "brush": _things, "figure": _figure, "piece": piece, "order": order, "page": page}
 
 
 def main(names):

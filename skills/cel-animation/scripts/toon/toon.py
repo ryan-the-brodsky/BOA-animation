@@ -4,6 +4,7 @@
     python3 scripts/toon/toon.py sheet OUT.png bench            the poses to try a drawing on, with their names. A bench file of your own: sheet OUT.png my-bench.json.gz
     python3 scripts/toon/toon.py sheet OUT.png letters          every letter of the brush, a sign, a title, a note
     python3 scripts/toon/toon.py sheet OUT.png gouache          every tool for painted places once
+    python3 scripts/toon/toon.py sheet OUT.png cloth            more of them: curtains, strips of paper, grain, chalk, dust in a beam of light
     python3 scripts/toon/toon.py sheet OUT.png brush            every stroke for things, and a crate made of them
     python3 scripts/toon/toon.py sheet OUT.png hands            ten hands, bare and in gloves. More of them: demo(OUT, "turns"), "holds", "bodies" in hands.py
     python3 scripts/toon/toon.py sheet OUT.png figure           a plain person, drawn with the tools for figures, in every pose
@@ -77,6 +78,11 @@ def letters(out):
 
 def gouache(out):
     from toon.gouache import demo
+    demo(out)
+
+
+def cloth(out):
+    from toon.cloth import demo
     demo(out)
 
 
@@ -170,7 +176,7 @@ def person(out, film, who, *words):
     return sheet(out, cells, 320, 360, 6)
 
 
-SHEETS = dict(bench=bench, letters=letters, gouache=gouache, brush=brush, hands=hands, figure=figure)
+SHEETS = dict(bench=bench, letters=letters, gouache=gouache, cloth=cloth, brush=brush, hands=hands, figure=figure)
 
 
 def look():
