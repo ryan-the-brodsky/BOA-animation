@@ -78,6 +78,10 @@ def pushing(rows, allowed, usual):
     return out, share
 
 
+def _one_of(named):
+    return f"this shot and {len(named) - 1} other{'s' * (len(named) > 2)}" if len(named) > 1 else "the length of this shot alone is enough to"
+
+
 def runs(text, what):
     """[(first, how many)] of the longest stretches of these letters, longest first"""
     return sorted(((m.start(), len(m[0])) for m in re.finditer(f"[{re.escape(what)}]+", text)), key=lambda q: -q[1])
@@ -109,7 +113,7 @@ def stands(M, P):
         w = 2 if long > most or dead == 2 else 1 if dead or long > HOLD[0] and (not warm[s] or warm[s] is heat.of("talk")) or s in named and n >= 8 else 0
         if not w:
             continue
-        film = f" The whole film stands still for {100 * share:.0f} % of its time, at most {100 * allowed:.0f} is usual; {len(named)} shots push it there, this is one of them ({part:.0f} % of it)." if s in named else f" In all it stands still for {part:.0f} % of its time; only one professional shot in {50 if dead == 2 else 20} does." if dead else ""
+        film = f" The whole film stands still for {100 * share:.0f} % of its time, at most {100 * allowed:.0f} is usual; {_one_of(named)} push it there ({part:.0f} % of this one)." if s in named else f" In all it stands still for {part:.0f} % of its time; only one professional shot in {50 if dead == 2 else 20} does." if dead else ""
         goes = any(m["first"] < a + n and m["first"] + m["len"] * F.fps > a and m["kind"] != "shake" for m in q["moves"])
         say = f"Nothing {'but the camera ' if goes else ''}moves for {long:.1f} s, from picture {a} of the shot on ({F.at(s, a)}).{film} Something with a cause has to happen: a look, a breath, an answer of the body, wind or light. Or the shot ends earlier"
         out[s] = result(max(w, 2 if s in named and q["still"] / q["n"] > allowed else w) if not goes else 1, say, F.look("stands", s, [(s, a), (s, a + n // 2), (s, a + n + 2)]), seconds=round(long, 2), first=a, still_pct=round(100 * q["still"] / q["n"], 1), film_pct=round(100 * share, 1))
@@ -130,7 +134,7 @@ def drawings(M, P):
         new = min(q["new_drawn"], n) / n * F.fps
         w = 2 if new < NEW[1] * warm[s] or s in named else 1 if new < NEW[0] * warm[s] else 0
         if w:
-            film = f" In the whole film it is {-share:.1f}, and {allowed:.1f} is the least; this is one of the {len(named)} shots that hold it down." if s in named else ""
+            film = f" In the whole film it is {-share:.1f}, and {allowed:.1f} is the least; {_one_of(named)} hold it down." if s in named else ""
             a = max(0, max(range(max(1, q["n"] - 24)), key=lambda f: sum(c not in ".-" for c in q["line"][f:f + 24])))
             out[s] = result(w, f"While something moves there are only {new:.1f} new drawings a second; 17 to 24 are usual, {'none of 444 professional shots has fewer than 9' if new < NEW[1] else 'one professional shot in fifty has fewer than 12'}.{film} More drawings between the poses, and somebody else who answers", F.look("drawings", s, [(s, a + k) for k in range(0, 24, 4)], across=3),
                             new_drawings_s=round(new, 1), film=round(-share, 1))
@@ -149,7 +153,7 @@ def toomuch(M, P):
         said, sec, at = [], q["n"] / F.fps, 0
         much = 100 * three[s] / q["n"]
         if sec >= 3 and (much >= THREE[0] or s in named):
-            said.append((2 if s in named and much >= THREE[0] else 1, f"three or more things move for {much:.0f} % of the shot, nobody knows where to look" + (f"; it is one of the {len(named)} shots that push the film to {100 * share:.0f} % (at most {THREE[1]:.0f})" if s in named else "")))
+            said.append((2 if s in named and much >= THREE[0] else 1, f"three or more things move for {much:.0f} % of the shot, nobody knows where to look" + (f"; {_one_of(named)} push the film to {100 * share:.0f} % (at most {THREE[1]:.0f})" if s in named else "")))
         busy = re.sub(r"[.\-]{8,}", lambda m: " " * len(m[0]), q["line"])
         a, n = max(((m.start(), len(m[0])) for m in re.finditer(r"[^ ]+", busy)), key=lambda r: r[1], default=(0, 0))
         if n / F.fps > RESTLESS[0]:
