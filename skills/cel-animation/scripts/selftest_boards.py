@@ -565,16 +565,15 @@ def before_the_body(folder):
         return ok("a sleeve does not stay behind a fast arm", False, out.getvalue())
     D = json.loads(gzip.decompress((home / "takes" / "fast.json.gz").read_bytes()))["people"]["boy"]["drawings"]
     ok("a sleeve does not stay behind a fast arm: the person is one shape in every drawing", all(d["apart"] == [] for d in D) and "falls apart" not in out.getvalue(), ([d["apart"] for d in D], out.getvalue()))
+    import types
+    import numpy as np
     import dressed
-    keep = dressed.wardrobe.leash
-    dressed.wardrobe.leash = lambda o, net: None               # as it was before: nothing holds the sleeve
-    try:
-        shutil.rmtree(home / "takes")
-        with contextlib.redirect_stdout(io.StringIO()) as out:
-            chart.make(home / "charts" / "fast.json")
-    finally:
-        dressed.wardrobe.leash = keep
-    ok("found: a hand that floats without its forearm", "falls apart" in out.getvalue(), out.getvalue())
+    top = np.full((200, 300), -1)
+    top[20:180, 20:120], top[60:100, 200:250], top[10:30, 260:290] = 0, 1, 2
+    sheet = types.SimpleNamespace(p=[types.SimpleNamespace(name=n) for n in ("top", "armR", "thingR")], top=top, head=100.)
+    said = chart.covered([20], [{"apart": dressed.apart(sheet), "hands": {}}], {})
+    top[70:90, 110:210] = 0
+    ok("found: a hand that floats without its forearm; what somebody throws is no part of the body", len(said) == 1 and "falls apart on 1 drawings (20): right hand" in said[0] and dressed.apart(sheet) == [], (said, dressed.apart(sheet)))
 
 
 def giving(folder):
