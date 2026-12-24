@@ -90,6 +90,11 @@ def main():
         check("and also when nobody waits", order == "long long", order)
         r = subprocess.run([*wait, sys.executable, "-c", "import sys; sys.exit(7)"], env=env)
         check("wait_turn.py hands on the exit code", r.returncode == 7, r.returncode)
+        for f in ("log", "go"): (d / f).unlink(missing_ok=True)
+        a, plain = start("holder", go="go"), d / "plain.sh"; plain.write_text("echo hello\n"); until(lambda: log() == ["in holder"], "holder")
+        r = [subprocess.run([*wait, str(q)], env=env, capture_output=True, text=True, timeout=60) for q in (plain, d / "nothing")]
+        (d / "go").touch(); end(a)
+        check("what cannot be started is said before the waiting, not after it", all(q.returncode and "CANNOT RUN" in q.stderr and "waiting" not in q.stdout + q.stderr for q in r) and "chmod" in r[0].stderr, [q.stderr.strip()[-50:] for q in r])
         check("nothing is left in the line", sorted(p.name for p in line.iterdir()) == [".turn", ".turns"], sorted(p.name for p in line.iterdir()))
     print("ALL GOOD" if not BAD else "WRONG: " + "; ".join(BAD))
     return bool(BAD)

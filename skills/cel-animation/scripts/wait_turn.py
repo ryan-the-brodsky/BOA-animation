@@ -12,7 +12,7 @@ How many places: the number in scripts/stage/.turns, else 3. Half the number of 
 Why: one night 25 programs of several helpers drew at once on 8 cores. The memory was swapped to the disk, and every one of them took four times as long.
 The clock: one shot, one helper, 45 minutes. A helper does not notice time passing. The clock of a name starts with its first use, waiting counts, and a name that nobody has used for three hours starts anew.
 Two films at once? Put the film into the name: --job=harbour-03."""
-import os, re, subprocess, sys, tempfile, time
+import os, re, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
 
 CAP, FORGET = 45, 3 * 3600
@@ -41,6 +41,8 @@ if __name__ == "__main__":
     if args and args[0].startswith("--job="): job, args = args[0][6:], args[1:]
     if not args or args[0].startswith("-") or job == "":
         sys.exit(__doc__)
+    if not shutil.which(args[0]):                              # said at once, not after half an hour in the line
+        sys.exit("CANNOT RUN: " + (f"{args[0]} is not marked as a program. chmod +x {args[0]}, or write what runs it in front: bash {args[0]}" if Path(args[0]).is_file() else f"there is no program {args[0]}"))
     if job: clock(job)                                         # it starts now, before the waiting
     sys.path.insert(0, str(Path(__file__).resolve().parent / "stage"))
     import turn                                                # the queue that the stage has already. Programs started from here do not queue again
@@ -54,7 +56,7 @@ if __name__ == "__main__":
                     except subprocess.TimeoutExpired: turn.asked(PLACE)      # a long program lets others go first between two pieces of its work: turn.next_please()
             except BaseException: p.kill(); raise
         code = p.returncode
-    except FileNotFoundError:
-        code = f"CANNOT RUN: there is no program {args[0]}"
+    except OSError as e:
+        code = f"CANNOT RUN: {args[0]}: {e.strerror}"
     if job: print(clock(job), file=sys.stderr, flush=True)
     sys.exit(code)
