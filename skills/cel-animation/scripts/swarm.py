@@ -663,12 +663,13 @@ def neck_box(a, w, h):
 
 
 def necks_seen(d, book, R):
-    """How many necks somebody has really looked at, and which not. The weight null in the form means: there the neck itself is not to be seen. That is skipped, and never passed."""
-    state, weights = {}, [w for _, w in FORM["neck"]["ask"][0]["answers"]]
+    """How many necks somebody has really looked at, and which not. "covered" in the form names the answer that means: the neck itself is not to be seen. That is skipped, and never passed."""
+    state, like = {}, FORM["neck"]["ask"][0]
+    shown = [not a.startswith(like["covered"]) for a, _ in like["answers"]]
     for b in (b for b in book if b["kind"] == "neck"):         # the last round about a neck counts
         A = [(read(d / "answers" / f"{g}.json") or {}).get(f"{b['key']}-neck") for g in b["pages"]]
         A = [ord(str(a[1]).strip()[:1].upper() or "?") - 65 for a in A if isinstance(a, list) and len(a) > 1]
-        sure = any(0 <= m < len(weights) and weights[m] is not None for m in A)
+        sure = any(0 <= m < len(shown) and shown[m] for m in A)
         state.update({(n, b["person"]): "seen" if sure else "covered in the drawing" if A else "without an answer yet" for n in (b["picture"], *b["also"])})
     L, R = defaultdict(list), [r for r in R if not r["why"]]       # between two poses only the arm is asked about
     for r in R:

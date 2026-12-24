@@ -710,7 +710,7 @@ def pace_of(s, large):
     return out
 
 
-def pace(film):
+def crowded(film):
     """Scenes that are cut too fast."""
     out, fps = [], film.fps
     scene = []
@@ -723,6 +723,11 @@ def pace(film):
             out.append(Finding(scene[0].name, 0, "quick", f"shots {scene[0].name} to {scene[-1].name}: {len(scene)} shots in {long:.0f} seconds, {long / len(scene):.1f} each. Calm talk 5 to 8, quarrel and comedy 4 to 7, action 2 to 5. Take out the cuts that have no reason"))
         scene = [s] if s else []
     return out
+
+
+def pace(film, large):
+    """Too fast and too dead, for the whole film at once. Neither is cured by one more cut. large: {shot: {who: height of the head}}"""
+    return [q for s in film.shots for q in pace_of(s, large[s.name])] + crowded(film)
 
 
 def needed(film, only=None):
@@ -753,7 +758,7 @@ def follow(film, s, state, asked=True):
 
 def sort(film, found, only=None):
     """All warnings in the order of the film, and those that the table calls meant."""
-    found = found + [q for q in pace(film) if not only or q.shot in only]
+    found = found + [q for q in crowded(film) if not only or q.shot in only]
     order = {s.name: i for i, s in enumerate(film.shots)}
     meant = {s.name: s.row.get("meant", {}) for s in film.shots}
     for n, m in meant.items():

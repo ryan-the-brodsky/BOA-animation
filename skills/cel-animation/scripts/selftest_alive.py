@@ -89,7 +89,7 @@ def two_people(home, keep):
     code, said = run(HERE / "night" / "night.py", "alive", home)
     new, still = map(float, re.search(r"all together ([\d.]+) new drawings a second and nothing moves for (\d+)", said).groups())
     ok(f"one talks, one listens: {new} new drawings a second, nothing moves for {still:.0f} %, and nobody is named", code == 0 and 14 <= new <= 20 and still < 15 and "is seen for" not in said, said)
-    run(HERE / "night" / "night.py", "print", home, "--wide", 960)
+    run(HERE / "night" / "night.py", "print", home, "--wide", 960, "--room", 0, "--memory", 0)      # one small shot need not wait for room on the disk
     movie = next((home / "out").glob("*_960.mp4"))
     _, said = run(HERE / "filmstats.py", movie, "--name", "talk", "--out", home / "stats")
     q = {k: float(re.search(k + r"\D+?([\d.]+)", said)[1]) for k in ("new drawings a second, camera taken away", "nothing moves, % of time")}
@@ -117,7 +117,7 @@ def two_people(home, keep):
             away[p.who, j] = float(np.hypot(*v.T).max())
     ok("the body moves in itself: neck and shoulders go, the hips stay. Nobody slides, and a hand that hangs goes along", all(away[w, "neck"] > .03 and away[w, "right shoulder"] > .02 and away[w, "right wrist"] > .01 and away[w, "hips middle"] < .3 * away[w, "neck"] for w in ("ann", "ben")), away)
     c = film.Film(home, table).shots[0].layout(1.).persons[0]
-    c.holds.append((0, 144, ("right",)))                       # this is how the film machine notes who holds a thing
+    c.holds.append((0, 144, ("right",), False))                # this is how the film machine notes who holds a thing
     far = {j: max(float(np.hypot(*np.subtract(c.at_frame(j, f)[0], b.persons[0].at_frame(j, f)[0]))) / c.size for f in range(0, 144, 9)) for j in ("neck", "right wrist")}
     ok("a hand that holds something stays where it is while the body moves; without the thing it went along", far["right wrist"] < .003 and far["neck"] > .03 and away[c.who, "right wrist"] > .01, far)
     p, d = a.persons[1], a.persons[1].told["drawings"][0]
