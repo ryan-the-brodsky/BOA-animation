@@ -5,6 +5,7 @@ A file wins over the kit. A line without a recording gets a voice that mumbles i
 
 The mix: every person is brought to the same loudness. Noises have their natural strength beside a voice, "loud": 1. Rooms change with the place and fade over the cut.
 Where somebody speaks, music and noises go down, only as far as needed. At the end the whole film is brought to -20 LUFS, its peaks stay under -2 dB."""
+import json
 import os
 import re
 import shutil
@@ -117,6 +118,17 @@ def of_line(film, line):
     voice = film.voices.get(line["who"], {})
     v = mumble(line["says"], voice.get("pitch", 170), voice.get("speed", 1.)) * .5
     return np.stack([v, v], 1), False
+
+
+def words_of(film, line):
+    """The words of a recorded line and their times, in frames of the line: [(word, first, last), ...]. scripts/voice.py measures them and writes words.json beside the recordings. None: nobody has."""
+    if not line.get("file"):
+        return None
+    file, home = Path(line["file"]), Path(film.home) / "sounds"
+    for f in [home / file.parent / "words.json", *sorted(home.rglob("words.json"))]:
+        if f.exists() and isinstance(told := json.loads(f.read_text(encoding="utf-8")).get(file.stem), list) and told:
+            return [(str(w), float(a) * film.fps, float(b) * film.fps) for w, a, b in told]
+    return None
 
 
 def loudness(v, fps):

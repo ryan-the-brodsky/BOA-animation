@@ -84,7 +84,7 @@ This is a whole film:
 | `people`, `things`, `effects` | see below |
 | `light` | changes the light of the place for this shot |
 | `clip` | a real film on the drawn screen of the place: `{"clip": "clips/landing.mp4", "look": "tv", "start": 20}`, with the words of `toon/screen.py`. It is laid in whenever the shot is printed, and into every single picture of `frame` and `sheet` |
-| `says` | `who`, `says`, `at` (frame), `file` (a recording in `sounds`), `loud`, `pan` |
+| `says` | `who`, `says`, `at` (frame), `file` (a recording in `sounds`; with a `words.json` beside it, as `scripts/voice.py cut` writes it, the lips follow every single word and are still with the last one), `loud`, `pan` |
 | `sounds` | `sound`, `how`, `at` (the picture of the contact, or a list of them), `for` (how many pictures, if it lasts), `loud` (1 is usual), `pan` (-1 left, 1 right). They may run over the cut. Names and words: `soundkit.py list` |
 | `music` | `music` (the mood), `at`, `for`, `hits` (counted from its own beginning), `leave` (ring, fade, stop), `how`, `loud`. It may run over cuts |
 | `gone` | who or what has left: `["ben"]`. Then the checks do not miss them |
@@ -138,7 +138,7 @@ What is not named stays as it was drawn.
 | `turn`, `nod` | degrees: at most 10 to a side, 6 down |
 | `listen` | interest against hurt glad startled: worked out from the drawn face |
 
-Between two faces lies one drawing in between, on twos. In `changes` the frame may be `"hears"`: shortly after the loudest moment of what the other one says.
+Between two faces lies one drawing in between, on twos. In `changes` the frame may be `"hears"`: 5 pictures after the loudest moment of what the other one says. For a word of your choice write the number: the picture on which the line begins in this shot + 24 x the second of the word in `words.json` + 5.
 
 ## Draw a person
 

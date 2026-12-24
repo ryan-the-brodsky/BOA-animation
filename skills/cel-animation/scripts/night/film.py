@@ -1310,7 +1310,8 @@ class Shot:
             talk, hears = {}, None
             for line, start in self.film.lines_in(self):
                 if line["who"] == p.who:
-                    talk.update({f: m for f, m in acting.mouths(line["says"], [(a + start, b + start) for a, b in line["parts"]], lambda f, e=line["loud_at"], s=start: float(e[int(min(max(f - s, 0), len(e) - 1))]) if len(e) else 0., self.n).items()})
+                    said = [(w, a + start, b + start) for w, a, b in line["words"] or ()]
+                    talk.update({f: m for f, m in acting.mouths(line["says"], [(a + start, b + start) for a, b in line["parts"]], lambda f, e=line["loud_at"], s=start: float(e[int(min(max(f - s, 0), len(e) - 1))]) if len(e) else 0., self.n, words=said).items()})
                 else:
                     top = start + int(np.argmax(line["loud_at"])) if len(line["loud_at"]) else start
                     hears = max(2, min(self.n - 4, top + 5))
@@ -1529,7 +1530,7 @@ class Film:
             for q in s.row.get("says", ()):
                 v, real = sound.of_line(self, q)
                 e = sound.loudness(v, self.fps)
-                s.lines.append({**q, "sound": v, "recorded": real, "loud_at": e, "parts": sound.stretches(e, 0), "start": s.start + q.get("at", 0)})
+                s.lines.append({**q, "sound": v, "recorded": real, "loud_at": e, "parts": sound.stretches(e, 0), "words": sound.words_of(self, q) if real else None, "start": s.start + q.get("at", 0)})
         self.out = self.home / "out"
 
     def place(self, name):
@@ -1583,7 +1584,7 @@ class Film:
         if KIT / "pen.py" in files:
             h.update(_colours(files, shot.row).encode())
         for q, a in self.lines_in(shot):
-            h.update(f"{q['who']} {q['says']} {a}".encode() + np.round(q["loud_at"], 3).tobytes())
+            h.update(f"{q['who']} {q['says']} {a} {q['words']}".encode() + np.round(q["loud_at"], 3).tobytes())
         return h.hexdigest()[:20]
 
     def strip(self, shot, wide):

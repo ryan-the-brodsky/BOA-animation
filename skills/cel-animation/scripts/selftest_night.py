@@ -48,6 +48,11 @@ def numbers(F):
     ok("a mouth for every second frame of a line, from one frame before the voice to its end", min(m) in (4, 5) and max(m) in range(26, 31) and all(f % 2 == 0 for f in m), sorted(m))
     m = acting.mouths("Maybe", [(4, 20)], lambda f: 1., 30)
     ok("lips shut on m and b", m[min(m)][0] == "seal" and [q for q, _ in m.values()].count("seal") >= 2, m)
+    m = acting.mouths("Go. Home", [(0, 40)], lambda f: 1., 60, words=[("Go.", 4., 10.), ("Home", 30., 40.)])
+    ok("a recorded line whose words have times: each at its own time, shut lips in the pause, and still with the end of the last word",
+       {f for f in m if m[f][0] != "rest"} == {2, 4, 6, 8, 28, 30, 32, 34, 36, 38} and m[10][0] == "rest" and 20 not in m, sorted(m.items()))
+    told = lambda w: [m for m, _ in acting.sounds(w, [False] * len(w))]
+    ok("the y of my, by, why and type is a wide mouth, the y of every is not", told("my") == ["seal", "wide"] and told("type")[1] == "wide" and told("why")[-1] == "wide" and told("every")[-1] == "teeth", [told(w) for w in ("my", "type", "why", "every")])
     ok("the same blinks on every computer, never at a cut", acting.blinks(240, "a") == acting.blinks(240, "a") and all(10 <= f < 228 for f in acting.blinks(240, "a")) and acting.blinks(240, "a"), acting.blinks(240, "a"))
     face = gate.Trial(F.home, "mira", 100).face
     m = acting.mouths("GO, GO! Out of the house now.", [(10, 60)], lambda f: 1., 70); names = [m[f][0] for f in sorted(m)]
@@ -60,6 +65,9 @@ def numbers(F):
         ok(f"the mouth of \"{name}\" is no empty hole: teeth, tongue" + (", lower teeth" if below is not None else ""), teeth is not None and tongue is not None and h > upright * w and (name not in ("shout", "yell") or below is not None), (w, h, teeth is not None, tongue is not None))
     cry = acting.play(dict(blinks=False), 48, face, {20: ("shout", 1.), 22: ("shout", .9)}, "a"); nod = [cry[f // 2][0]["nod"] for f in (12, 16, 20, 22, 30, 34)]
     ok("the head goes back before a shout, forward with it, and comes to rest", nod[0] == 0 > nod[1] and nod[2] > 0 and nod[3] == max(nod) and nod[5] == 0, nod)
+    talk = {10: ("round", 1.), 12: ("rest", 1.), 14: ("rest", 1.), 16: ("rest", 1.), 18: ("rest", 1.)}
+    quiet, breath = (acting.play(dict(blinks=False, **row), 48, face, talk, "a") for row in ({}, dict(changes=[[14, dict(mouth="teeth")]])))
+    ok("a mouth that a face brings in a pause of a line is seen; before it the pause is shut", acting.key(quiet[6][0]) == acting.key(breath[6][0]) and acting.key(quiet[9][0]) != acting.key(breath[9][0]) == acting.key(breath[11][0]), (quiet[9][0]["mouth"], breath[9][0]["mouth"], breath[11][0]["mouth"]))
     now = lambda f, **row: acting.play(dict(blinks=False, **row), 48, face, {}, "a", 20)[f // 2][0]
     heard = dict(changes=[["hears", dict(listen="against")]])
     ok("a listener changes when the word is heard, with one drawing in between", now(18, **heard)["smile"] == 0 > now(20, **heard)["smile"] > now(22, **heard)["smile"], [now(f, **heard)["smile"] for f in (18, 20, 22)])
