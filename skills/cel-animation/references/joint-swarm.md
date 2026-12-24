@@ -92,7 +92,7 @@ With another assistant: give each page in `FILM/out/swarm/tasks/` to one helper 
 
 ## What it does not see
 
-- The question where an arm goes was tested with planted faults and answers from a program. How often a real checker finds such an arm is not measured yet.
+- The question where an arm goes was tested with planted faults and answers from a program. One real checker then read two pictures: the planted arm was found, and the healthy arm beside it was not blamed. That is a first try, not a measured rate.
 - The movement between two drawings, and whether the gesture says anything (`movement-reader.md`, page 4).
 - People who come from another program and have no joints, and grey stand-ins: `film` names them.
 - A forearm that points at the camera is named every time, even if it is anatomically true, because nobody can read it. `chart.py test` says it before anything is drawn (`short` in `scripts/chart-limits.csv`): turn the person a little, or bring the hand across. People behind a table or a counter need this most.
