@@ -138,6 +138,27 @@ for much, word in (.5, "far"), (.2, "a hand's breadth too much"):
             q[k] = [q[k][0], q[k][1] - much, q[k][2]]
     ok(f"a body whose weight is not over the feet, {word}", "beside the feet" in said(t, cs, swing))
 
+print("a hand between two places")
+sys.path.insert(0, str(Path(__file__).resolve().parent / "stage"))
+import move, wardrobe
+body = wardrobe.body_of(dict(body=dict(who="man")))
+
+
+def bow(way):
+    """How far the wrist goes aside of the straight way, and beyond its two ends, through the length of the way."""
+    at = np.array([-.12, -.34, 1.24])
+    hand = lambda q: {"to": [float(x) for x in q], "shape": "pinch", "elbow": "down"}
+    m = move.Move(body, {"moves": {0: {"pose": "stand", "right hand": hand(at)}, 8: {"pose": "stand", "right hand": hand(at + way)}}})
+    W = np.array([m.at(t).P["wrist.R"] for t in range(9)]) - m.at(0).P["wrist.R"]
+    n = np.linalg.norm(W[-1])
+    along = W @ (W[-1] / n)
+    return np.linalg.norm(W - along[:, None] * W[-1] / n, axis=1).max() / n, max(-along.min(), along.max() - n) / n
+
+
+for way in [-.05, 0, 0], [0, 0, .05], [-.12, 0, .05], [-.35, .05, .1]:
+    aside, beyond = bow(np.array(way))
+    ok(f"a way of {np.linalg.norm(way) * 100:.0f} cm bows by less than a third and does not swing back", .08 < aside < .33 and beyond < .13, (round(aside, 2), round(beyond, 2)))
+
 print("busy")
 work = Path(tempfile.mkdtemp(prefix="motion-"))
 film = work / "film"

@@ -236,7 +236,7 @@ class Move:
             size = 1. if ha and hz else .55                           # it lifts off first and comes down from above, it does not slide
             for h, w in ((ha, 1 - float(soft(u / .5))), (hz, float(soft((u - .35) / .65)))):
                 if h and w > 0: W = W + (h[0] - W) * w; R = mix(R, h[1], w); E = E + (h[2] - E) * w; s = max(s, w)
-            if s > 0: far = min(1, .35 + 2 * np.linalg.norm((hz or ha)[0] - (ha or hz)[0])) if ha and hz else 1; W = W - R @ a['n'] * .075 * size * far * (np.sin(np.pi * u) if ha and hz else np.sin(np.pi * s))
+            if s > 0: far = min(1, 2.5 * np.linalg.norm(hz[0] - ha[0])) if ha and hz else 1; W = W - R @ a['n'] * .075 * size * far * (np.sin(np.pi * u) if ha and hz else np.sin(np.pi * s))
         on_way = (ha is None) != (hz is None) and 0 < u < 1
         lift = self.lift.get((x, round(t, 3)))
         if lift is not None: W = W + lift; s = max(s, 1e-3)
