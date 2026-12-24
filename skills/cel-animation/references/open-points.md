@@ -52,6 +52,8 @@ Contents: [hands and arms](#hands-and-arms) · [charts](#charts) · [held things
 - `night.py alive` does not see the clip on a drawn screen: a shot in which only the clip moves counts as a still one.
 - The music gives way to a whole line, not to each word (`gains()` in `night/sound.py`). `night/aftermix.py words` puts that right in the finished mix; the mix itself could do it.
 - A smear comes from the distance alone. A hand that is raised calmly gets one too: `"smear": "off"`.
+- A hand that stays nearer than about two palms to its own shoulder holds this shoulder back too (`Go.arm()` in `night/rubber.py`). The body stretches and the shoulder does not, so a splinter of cloth can look out above the sleeve.
+- On a full disk Skia saves nothing and says nothing. `board.py marks` writes its sheets itself and names the reason. `swarm.py`, `chart.py`, `night/night.py`, `night/soundtest.py` and `soft/soft.py` still trust `.save()`, so a checker can be asked about a picture that is not there.
 
 ## The cartoon look
 
