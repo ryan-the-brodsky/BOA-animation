@@ -154,7 +154,7 @@ def named(file, name):
     wide = 12 * len(name) + 16
     a = cv2.copyMakeBorder(a, 30, 0, 0, max(0, wide - a.shape[1]), cv2.BORDER_CONSTANT, value=(255, 255, 255))
     cv2.putText(a, name, (8, 21), cv2.FONT_HERSHEY_SIMPLEX, .6, (150, 60, 0), 2, cv2.LINE_AA)
-    cv2.imwrite(str(file), a, [cv2.IMWRITE_JPEG_QUALITY, 90])
+    cv2.imwrite(str(file), a, [cv2.IMWRITE_JPEG_QUALITY, 90] if str(file).lower().endswith((".jpg", ".jpeg")) else [])
 
 
 def folder(home):

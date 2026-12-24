@@ -422,6 +422,22 @@ def units(M, unit, s, r, key):
     return s if unit == "shot" else "film"
 
 
+def told(M, st, mine):
+    """What the film's own folder says: the client's words for the planner, the people, the place and the light for everybody who draws. In the order itself, because nobody looks for a page that is not named."""
+    b = M.home / "bible"
+    if not (b / "film.md").exists():
+        return [f"The film is called \"{M.about.get('title', M.home.name)}\". What the client wants is not written down: ask whoever gave you this page, or write it into {b / 'film.md'} (bible.py new)."] if st["id"] == "plan" else []
+    if st["id"] in ("plan", "scene", "sound"):
+        L = [x.strip() for x in (b / "film.md").read_text(encoding="utf-8").splitlines() if x.strip() and "(" != x.partition(":")[2].strip()[:1]]
+        cards_ = [f.read_text(encoding="utf-8").splitlines()[0].lstrip("# ") for f in sorted((b / "characters").glob("*/card.md"))]
+        return ["What the client wants, word for word where it says client:"] + [f"  {x.lstrip('# ')}" for x in L] + (["The people: " + "; ".join(cards_)] if cards_ else [])
+    who, where = list(dict.fromkeys(w for s in mine for w in s["people"])), next((s["place"] for s in mine if s["place"]), "") or ""
+    ask = lambda place: subprocess.run([sys.executable, "-B", str(HERE / "bible.py"), "shot", f"{', '.join(who)}; {place}; ; ", "--bible", str(b)], capture_output=True, text=True) if who else None
+    r = ask(where)
+    r = ask("") if r and r.returncode == 2 else r              # the place has no card of its own: then the people alone
+    return ["What the bible of the film says about them:"] + [f"  {x}" for x in r.stdout.splitlines() if x.strip()][:60] if r and r.returncode < 2 and r.stdout.strip() else []
+
+
 def order(M, S, G, st, unit, u, F, helpers):
     shots = [s for s in M.shots() if any(s["shot"] in r["shots"] for *_, r in F)] or M.shots()
     mine = [s for s in shots if unit == "film" or unit == "scene" and s["scene"] == u or unit == "take" and u in [*(t for _, t in s["every"]), f"shot {s['shot']}"] or unit == "person" and u in s["people"] or unit == "place" and s["place"] == u or s["shot"] == u]
@@ -432,7 +448,7 @@ def order(M, S, G, st, unit, u, F, helpers):
     T = [f"# {st['title']}: {UNIT.get(unit, unit)} {u}" if unit != "film" else f"# {st['title']}: the whole film", "", f"You are the {st['who']}. Film: {M.home}. {st['does']}", "", "## What has to be put right"]
     for n, (w, g, k, r) in enumerate(sorted(F, key=lambda q: -q[0]), 1):
         T.append(f"{n}. {'' if w > 1 else '(only a remark) '}{r['say'] or G[g]['finds']}  [{g} {k}]" + (f"\n   Look at it: {r['picture']}" if r.get("picture") else ""))
-    T += ["", "## What the film wants here"] + ([] if mine else [f"Nothing is written about it yet. The film is called \"{M.about.get('title', M.home.name)}\". Its scenes so far: {', '.join(dict.fromkeys(s['scene'] for s in M.shots())) or 'none'}. "
+    T += ["", "## What the film wants here"] + ([] if mine or (M.home / "bible" / "film.md").exists() else [f"Nothing is written about it yet. The film is called \"{M.about.get('title', M.home.name)}\". Its scenes so far: {', '.join(dict.fromkeys(s['scene'] for s in M.shots())) or 'none'}. "
                                                                f"What the client wants stands in {M.home}: about.json, and the folder bible if there is one."])
     for s in mine[:12]:
         i = M.shots().index(s)
@@ -444,6 +460,7 @@ def order(M, S, G, st, unit, u, F, helpers):
             if who in s["people"] and q:
                 T.append(f"  {who} {q}" + (f", and {s['ends'][who]} at the end" if s["ends"].get(who) not in (None, q) else ""))
         T += [f"  {word} it: shot {q['shot']}" + (f", {q['what'] or q['because']}" if q["what"] or q["because"] else "") for word, q in (("Before", before), ("After", after)) if q]
+    T += told(M, st, mine)
     how = (read(M.home / "line.json", {}) or {}).get("how", {})
     do = how.get(st["id"]) or how.get("all") or (st["do"] if M.made else [f"This film was not made with this skill, so no program knows where its drawings come from. Find the source of the shot and repair it there, never in the finished picture. "
                                                                           f"Write down once how that goes, for the next one: {M.home / 'line.json'}, \"how\": {{\"{st['id']}\": [\"first ...\", \"then ...\"]}}", "Read {skill}/references/remake.md."])
