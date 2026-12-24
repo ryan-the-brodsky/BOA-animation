@@ -48,7 +48,7 @@ The usual words for a film stand in its `about.json`:
 
 ## Necks: measured, and still less sure than the arms
 
-A head that floats over an open collar passed all checkers, because nobody had asked them about necks. First we asked eight questions about each neck. That was not reliable: 15 of 15 faulty ones in one round, 0 of 5 hard ones in the next. Now the necks have a page of their own, a stronger reader (`neck_model=opus neck_effort=low`), and six small drawings of right and wrong necks (`assets/neck-examples.jpg`). The reader says which of them this neck is put together like, and whether the edge of the collar is torn.
+A head that floats over an open collar passed all checkers, because nobody had asked them about necks. First we asked eight questions about each neck. That was not reliable: 15 of 15 faulty ones in one round, 0 of 5 hard ones in the next. Now the necks have a page of their own, a stronger reader (`neck_model=opus neck_effort=low`), and eight small drawings of right and wrong necks (`assets/neck-examples.jpg`). The reader says which of them this neck is put together like, and whether the edge of the collar is torn.
 
 We split the pictures in two halves, one to find the words, the other to judge them. Faulty: necks of one man in one costume, collars like a ring from a second film, faults we planted. Good: thirteen people of the film, repaired necks, right necks from all sides. The numbers are one round each, on the half where the words were found:
 
@@ -61,10 +61,12 @@ We split the pictures in two halves, one to find the words, the other to judge t
 | one large picture, two questions, middle model | 13 | 5 of 20 |
 | the same, large model, low | 12 | 3 of 20 |
 | the same, cut closer round the neck, middle and large model | 10 and 12 | 5 of 19 and 5 of 20 |
-| **one large picture and the six examples, large model, low (today)** | **13** | **0 of 20** |
+| **one large picture and the six examples, large model, low (today there are eight)** | **13** | **0 of 20** |
 | the same, middle model, medium | 9 | 0 of 20 |
 
 Today's way, three rounds in a row on the other half, 21 faulty necks and 45 good ones: **17, 16 and 16 faulty ones named (about 8 of 10), and 3, 2 and 3 good ones.** We wanted 9 of 10. The same four or five necks are missed in every round: the neck looks almost whole, and the collar stands off only a little, with the cape close behind it. The planted faults and the rings were found every time (7 of 7), the man in the costume 9 or 10 times of 14. Two of the good ones that were named have a torn neckline.
+
+**Two more drawings since then.** Everything above was measured with six drawings at most. In a cartoon with a loose roll collar that form named 9 of 21 sound necks, because one looks into the collar as in W1, and loose paint on a chin was only a weak sign. R4 (a loose collar round a whole neck), W4 (a collar like a lid on a body that is too narrow) and a few words about paint repaired that. On a page of 48 necks that nobody had used before, one round each: 19 of 19 faulty ones and 1 of 21 sound ones named; with six drawings 15 of 19 and 9 of 21. The other 8 can be argued about and do not count. Nine of the faults were real, ten were planted. In its first real use it named 5 of 48 drawings of a figure, all five rightly, and none of them after the repair. Three loose ink lines beside the collar it did not name. The pictures of the table were not at hand, so nobody knows yet whether R4 costs a find among the necks that look almost whole.
 
 **Too long or too thick is measured, not asked.** In a film of ours one man's neck was too long for 87 seconds, and no reader of 147 necks had said so, because the question is how the collar sits. Asked in one word, "normal, too long, too thick?", a strong reader said "normal" to all 17. So `points` also reads where the skin ends below the chin, how wide the neck is, and which neckline it is, and `judge` prints `NECK of ...` as a finding of its own. Skin between chin and cloth, at most: .18 of a head above a closed collar, .45 above a round neckline or an open shirt; wider than .70 of a head is too thick. A head bent by more than 25 degrees passes.
 
@@ -73,9 +75,10 @@ Tried on those 147 necks: 13 of the 17 pictures of that man, 13 of 16 that looke
 What follows from it:
 
 - **One neck is named: look at all necks of that person in these clothes.** A wrong neck comes from the body or the costume, so it is in every drawing. `judge` says so. This closes most of the gap.
+- **A neck nobody could see is skipped, not passed.** `judge` says how many were looked at, and which ones are covered or not in the picture. Nobody asks about a person who has not entered yet or has left.
 - **Asking again brings little** (one neck more in three rounds). Look at one large picture of each person in each costume yourself.
 - It costs 900 to 1,100 tokens for each neck and round, setup included (measured: 58,500 for 66 necks, 21,500 for 19).
-- Never measured: a neck in a style far from ours (paint, few lines), long hair over a wrong neck, animals. All faulty necks come from two films, and most of them from one costume.
+- Never measured: a neck in a style far from ours (paint, few lines), long hair over a wrong neck, animals. The faulty necks of the table come from two films, and most of them from one costume.
 - A patch on the chest or a second sleeve is no longer asked about here. The arms' pages ask for leftover pieces at the arm.
 
 ## Why it is cheap now
