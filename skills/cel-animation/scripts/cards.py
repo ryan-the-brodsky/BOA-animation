@@ -136,10 +136,10 @@ CLAIMS = 8                                                     # on one page
 
 
 def claims_page(d, name, mine, M):
-    """The last look before somebody gets an order: a stronger reader hears the claim AND what the film wants there. The narrow questions know nothing of the film, so they stumble over every mirror and every clone."""
+    """The last look before somebody gets an order: a stronger reader hears the claim AND what the film wants there. The narrow questions know nothing of the film, so they stumble over every mirror and every pair of twins."""
     T = ["# Is it really so?", "", "Checkers who saw nothing but one picture claim that something is wrong in a drawn film. Each knew one question and nothing of the story. Some claims are right, many are not. You decide, one by one: open the picture, "
          "look for exactly what is claimed, and decide by what is drawn. Below each claim stands what the film wants there. The audience never reads that. Use it for one thing only: to see whether the checker mistook something that is plain in the picture. "
-         "It is no excuse: \"those rings are his power\" does not help if the rings do not look like power, and \"she is at the door now\" does not help if nobody saw her go. "
+         "It is no excuse: \"that glow is her magic\" does not help if the glow does not look like magic, and \"she is at the door now\" does not help if nobody saw her go. "
          "But the way may lie where we looked at somebody else: whoever was seen three seconds ago, with another face in between, may have got up or crossed the room meanwhile. The seconds stand below.", "", *RULES]
     if M and (own := M.about.get("special")):
         T += ["## What is special in this film, and meant", *(f"- {x}" for x in own), ""]
