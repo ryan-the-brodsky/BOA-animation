@@ -1242,7 +1242,9 @@ def neckhole(S, G_of, st, o):
 
 def by_cuff(S, n, X, r):
     """Which of these points of the sheet lie at the curve of the cuff: there it has its one line already."""
-    c = getattr(S, 'cuff', {}).get(n); return np.zeros(len(X), bool) if c is None else np.array([((c.curve[::3] - x) ** 2).sum(1).min() for x in X]) < r * r
+    c, out = getattr(S, 'cuff', {}).get(n), np.zeros(len(X), bool)
+    if c is None or not len(X): return out
+    on = ((X > c.curve.min(0) - r) & (X < c.curve.max(0) + r)).all(1); Y = X[on]; out[on] = np.concatenate([((Y[i:i + 500, None] - c.curve[None, ::3]) ** 2).sum(2).min(1) for i in range(0, len(Y), 500)]) < r * r if len(Y) else False; return out
 
 
 OVER = (('arm', 'sleeve', .012), ('top', 'low', .05), ('top', 'belt', .05), ('leg', 'low', .03), ('arm', 'armc', .016), ('low', 'top', .05), ('sleeve', 'coat', .05), ('coat', 'low', .05))
