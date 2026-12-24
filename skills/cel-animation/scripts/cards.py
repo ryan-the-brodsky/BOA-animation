@@ -15,7 +15,7 @@ The usual words stand in about.json, "checkers", as for the swarm.
 A question is assets/forms/NAME.json: {"id", "finds": one line, "class", "about": what the checker is told, "per", "many": cards on a page, "ask": [{"id", "ask", "answers": [["healthy answer", 0],
 ["the fault", 2, "sentence for the repair"], ...]}]}. Instead of "answers": "choices": true and "wrong": 2, if every card brings its own answers: one is right, the program knows which, the checker does not.
 The program that makes its cards is gates/NAME.py: cards(material, pieces, folder) -> [{"key", "shot", "file", "say": what the checker may know, "seconds", "choices": {question: [answers]},
-"right": {question: number}}], and planted(folder) -> [(card, {question: numbers of the answers that are right, given that the fault is there})] for the exam.
+"right": {question: number}, "tell": {question: "a better sentence for the repair than: It should be ..."}}], and planted(folder) -> [(card, {question: numbers of the answers that are right, given that the fault is there})] for the exam.
 "ear": true in the form: the card is a sound or a clip. No small checker can hear, so outside.py sends it, but only if about.json says who may have it: "ears": {"who": "a critic of critics.json that can watch a clip",
 "yes": "who allowed it, and when"}. Without that nothing leaves this computer: the questions wait on out/line/ask/listen.html for a person with ears. A card with "twin" (the same thing in the other order) counts only if both say the same.
 Weights: 0 healthy, 1 look, 2 fault, 3 serious. Ends with 0 = OK, 1 = LOOK, 2 = CANNOT RUN."""
@@ -74,7 +74,7 @@ def answers_of(form, card, q):
     C, right = card["choices"][q["id"]], card.get("right", {}).get(q["id"])
     order = list(range(len(C)))
     random.Random(sha(card["key"], q["id"])).shuffle(order)
-    out = [(C[i], 0 if right is None or i == right else q.get("wrong", WRONG), "" if right is None or i == right else f"{NAMED}: {C[i]}. It should be: {C[right]}") for i in order]
+    out = [(C[i], 0 if right is None or i == right else q.get("wrong", WRONG), "" if right is None or i == right else f"{NAMED}: {C[i]}. " + card.get("tell", {}).get(q["id"], f"It should be: {C[right]}")) for i in order]
     return out + [("something else, or I cannot tell", q.get("cannot", 1), f"nobody can tell. It should be: {C[right]}" if right is not None else "")]
 
 
@@ -338,6 +338,9 @@ def exam(name, W=()):
         return 2
     judge(home, quiet=True)
     B, hit, wolf, miss = read(folder(home) / "book.json")[name], [], [], []
+    if not any(c["seen"] for c in B.values()):
+        print(f"LOOK {name}: nobody has answered, so nobody knows how much this question finds. {folder(home)}")
+        return 1
     for k, c in B.items():
         for v in c["seen"]:
             for q, x in zip(form["ask"], v["said"]):

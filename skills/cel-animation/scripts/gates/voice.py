@@ -7,7 +7,7 @@ import numpy as np
 
 import ears
 
-FLAT = 1.                                                      # flat peaks in a thousand numbers: accepted at most 0.43, a line that is cut off at half its height has 5 and more
+FLAT, PILE = .06, .7                                           # ears.flat and ears.pile: accepted at most 0 and 0.5; cut off at 0.8 of its height a line has 0.06 to 14, at half its height 0.4 to 140
 BREATH, HISS = .5, (.64, -15)                                  # share of the loud parts that has a pitch; and with it the energy over 5,000 Hz in dB. Finds 13 of the 15 refused ones, names 1 of the 78 accepted ones that last 1.5 s
 HALL = .31                                                     # seconds from 10 to 30 dB under the voice: 99 of 100 accepted ones fall quicker; in a hall of 1.2 seconds nine of ten do not
 HUM = -32                                                      # dB under the voice: accepted at most -34
@@ -39,7 +39,7 @@ def look(m, P):
         add = lambda w, t: says.append((w, t))
         n, one = ears.syllables(p.about["says"]), ears.person(m.home, who)
         others = [good[k][1] for k in by[who] if k != p.key]
-        if q["flat"] > FLAT or q["peak"] > .1:
+        if q["flat"] > FLAT or q["pile"] > PILE or q["peak"] > .1:
             add(2, "its peaks are cut off, it rattles. Record or make it again with less level")
         if q["talk"] >= 1.5 and (q["voiced"] < BREATH or q["voiced"] < HISS[0] and q["air"] > HISS[1]) or q["talk"] >= .7 and q["voiced"] < .3:
             add(2, f"it is whispered, close to the microphone: only {100 * q['voiced']:.0f} % of it has a voice. Ask for somebody who speaks to a person across the table")
@@ -50,7 +50,7 @@ def look(m, P):
         if len(others) >= 2:
             under = q["loud"] - float(np.median([o["loud"] for o in others]))
             if under < SOFT and "loud" not in p.about["row"]:
-                add(2 if under < SOFTER else 1, f"it is {-under:.0f} dB softer than the other lines of {who}: too quiet, it has to be said clearer")
+                add(2 if under < SOFTER and not p.about["says"].rstrip().endswith(("...", "…")) else 1, f"it is {-under:.0f} dB softer than the other lines of {who}: too quiet, it has to be said clearer")
         if n >= 4 and q["speed"] > FAST:
             add(2, f"{q['speed']:.1f} syllables a second: too fast to understand")
         elif n >= 4 and q["speed"] < SLOW:

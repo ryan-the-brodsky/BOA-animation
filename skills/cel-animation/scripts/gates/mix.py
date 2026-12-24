@@ -8,7 +8,7 @@ import ears
 
 PEAK = -1.                                                     # dB, also between two numbers: above it players and codecs begin to rattle (EBU R 128 s1, and the big video sites)
 LOW, HIGH = -31., -11.                                         # LUFS of the whole. The machine puts voices at -20, a film with long pauses then measures -21 to -26; sites play at -14 to -16
-FLAT = .02                                                     # share of a second's numbers that stand at one flat top: a healthy limiter leaves none
+FLAT = .3                                                      # ears.flat of the worst ten seconds: a healthy limiter leaves none
 APART = .1                                                     # seconds between the end of the picture and the end of the sound
 
 
@@ -30,8 +30,7 @@ def look(m, P):
         if peak > top:
             top, at = peak, i / RATE
         if np.abs(q).max() > .5:
-            edge = np.abs(q) >= .995 * np.abs(q).max()
-            flat = max(flat, float((edge[:-2] & edge[1:-1] & edge[2:]).sum() / RATE))
+            flat = max(flat, ears.flat(q))
     top = 20 * np.log10(top + 1e-9)
     if whole < -60:
         says.append((3, "it is silent"))

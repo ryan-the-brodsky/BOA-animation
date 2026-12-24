@@ -87,8 +87,6 @@ def measure(raw, words=""):
     speaks = L > loud - 22                                     # 22 dB under its own loudness a voice has ended; the breath before a word lies lower
     on = np.flatnonzero(speaks)
     a, b = on[0], on[-1] + 1
-    edge = np.abs(raw) >= .985 * top                           # a peak that is cut off is flat: several numbers in a row, all as high as the highest
-    flat = edge[:-2] & edge[1:-1] & edge[2:]
     f0, sure = pitch(y)
     n = min(len(f0), len(L))
     strong = L[:n] > loud - 12
@@ -98,11 +96,24 @@ def measure(raw, words=""):
     S = np.abs(np.fft.rfft(y)) ** 2
     share = lambda lo, hi: float(S[_band(len(y), lo, hi)].sum() / (S[_band(len(y), 60, 16000)].sum() + 1e-12))
     talk = max(.01, (b - a - gaps[gaps > 25].sum()) / 100)
-    out = dict(seconds=len(y) / RATE, loud=loud, peak=float(20 * np.log10(top + 1e-9)), flat=float(flat.sum() / len(raw) * 1000), before=a / 100, after=max(0, len(L) - b) / 100, gap=float(gaps.max() / 100) if len(gaps) else 0., talk=talk,
+    out = dict(seconds=len(y) / RATE, loud=loud, peak=float(20 * np.log10(top + 1e-9)), flat=flat(raw), pile=pile(raw), before=a / 100, after=max(0, len(L) - b) / 100, gap=float(gaps.max() / 100) if len(gaps) else 0., talk=talk,
                pitch=float(np.median(q)) if len(q) > 4 else 0., voiced=float(voiced.sum() / max(1, strong.sum())), air=float(10 * np.log10(share(5000, 16000) + 1e-9)), rings=rings(L, loud), hum=hum(y, L, loud), starts=float(L[0] - loud), stops=float(L[-1] - loud))
     if words:
         out["speed"] = syllables(words) / talk
     return out
+
+
+def flat(y):
+    """Of a thousand numbers, how many stand in a flat top: four and more in a row, all within half a percent of the highest one."""
+    x = np.abs(y if y.ndim == 1 else y[:, 0])
+    on = x >= .995 * x.max()
+    return float((on[:-3] & on[1:-2] & on[2:-1] & on[3:]).sum() / max(1, len(x)) * 1000)
+
+
+def pile(y):
+    """How many numbers lie in the highest fiftieth of the way up, against those a little below. A voice thins out towards its top; one that was cut off and then packed as mp3 is no longer flat, but it piles up there."""
+    x = y if y.ndim == 1 else y[:, 0]
+    return float(max((q >= .98 * q.max()).sum() / max(4, ((q >= .8 * q.max()) & (q < .98 * q.max())).sum()) for q in (x, -x)))
 
 
 def rings(L, loud):
@@ -217,7 +228,7 @@ def lines(M):
     for p in M.pieces("line"):
         if not p.about["file"]:
             continue
-        k = f"2 {M._content(p.about['file'])} {syllables(p.about['says'])}"
+        k = f"3 {M._content(p.about['file'])} {syllables(p.about['says'])}"
         if k not in new:
             if k not in keep:
                 y = load(p.about["file"])

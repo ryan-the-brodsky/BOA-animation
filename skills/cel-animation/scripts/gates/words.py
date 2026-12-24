@@ -9,7 +9,7 @@ import ears
 NOBODY = 'no program on this computer writes down speech: nobody has compared the recordings with the script. Name one in about.json ("listener": ["program", "{file}"]), or listen yourself and switch this gate off in line.json with who listened'
 CRY = re.compile(r"(a+r*g*h+|o+h+|o+w+|u+g*h+|h+u+h+|h+m+|m+h*m+|e+h+|(ha)+h?|w+o{2,}|p+s+t+|s+h+|y+e+a+h+|g+r+r+|\w*(\w)\3\3\w*)$")      # nobody spells these twice the same way
 NUMBER = {str(i): w for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve".split())}
-LIKE = .6                                                      # two words that share so many letters may be one word, heard: "gotta", "got to"
+LIKE = .78                                                     # two words that share so many letters may be one word, heard: "gotta", "got to". "Walk" and "talk" share fewer
 
 
 def plain(text):
