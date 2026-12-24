@@ -7,6 +7,8 @@ import math
 
 import numpy as np
 
+from material import card
+
 HANDS = {"left hand": "left wrist", "right hand": "right wrist"}
 PARTS = {"head": "skull on neck", **HANDS, "left elbow": "left elbow", "right elbow": "right elbow", "left knee": "left knee", "right knee": "right knee", "left foot": "left ankle", "right foot": "right ankle",
          "chest": "spine top"}
@@ -105,7 +107,6 @@ def strip(take, file, which, tall=460, across=4, ring=None, letters=None, box=No
     """Drawings of a take in their order, all cut the same way so that one sees the way they go. which: numbers of the drawings. ring: {number: joint} gets a red circle."""
     import cv2
     import chart
-    from material import card
     who, p = next(iter(take["people"].items()))
     near = box or around(take, which)
     k = tall / (near[3] - near[1])

@@ -14,7 +14,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE / "gates")]
-import busy, deed, jump, moving, path, row, swing
+import busy, deed, jump, moving, path, pops, row, swing
 from material import Material
 
 FILM, bad = HERE.parent / "assets" / "example-film", 0
@@ -166,6 +166,15 @@ ok("five different answers each", all(len(set(c["choices"]["what"])) == 5 for c 
 R = row.cards(M, M.pieces("take"), d)
 ok("row: cards for the takes that move", {c["piece"] for c in R} == {"ann-stands-up", "ann-turns", "ben-reads-watch"}, [c["key"] for c in R])
 ok("every card is a file", all(Path(c["file"]).stat().st_size > 10000 for c in D + R))
+ok("a person with two takes in one shot: both are pieces", {"ann-stands-up", "ann-takes-it-in"} <= {p.key for p in M.pieces("take", ["103"])})
+ok("pops: looks where one take hands over to the next", 20 in pops.places(M, M.shot("103")) or 132 in pops.places(M, M.shot("103")), pops.places(M, M.shot("103")))
+other = work / "other"
+other.mkdir()
+shutil.copy(next((FILM / "out").glob("*.mp4")), other / "film.mp4")
+(other / "about.json").write_text(json.dumps({"title": "any film", "movie": "film.mp4"}))
+O = Material(other)
+F = pops.cards(O, O.pieces("shot"), d)
+ok("pops: cards for a film of which there is only the file", len({c["shot"] for c in F}) == len(O.shots()) and all(Path(c["file"]).exists() for c in F), F)
 shutil.rmtree(work)
 print("ALL GOOD" if not bad else f"{bad} BAD")
 sys.exit(bool(bad))
