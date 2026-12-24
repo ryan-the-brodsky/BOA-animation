@@ -431,13 +431,16 @@ def out_now(M):
     return {n: o for n, o in (read(d / "given.json") or {}).items() if not o.get("back") and (d / f"{n}.md").exists() and time.time() - o["since"] < (o["minutes"] + GRACE) * 60}
 
 
-def orders(M, S, G, by=""):
+def orders(M, S, G, by="", instead=False):
     """One page for each piece of work. by="kind": for a film that is finished, one page for all faults of one kind instead of one for every shot: sixty faults are eight jobs, because the second mouth goes four times as fast as the first. A piece goes back to the first station that has to do with its faults: what is drawn again there passes all later gates anew by itself.
-    What somebody is working on stays with them until they hand in (line.py back)."""
+    What somebody is working on stays with them until they hand in (line.py back), and no fault stands on two pages. instead: somebody asks for pages by kind (line.py orders FILM by=kind), so they take the place of those for single shots."""
     _, faults, _ = standing(M, S, G)
     d = M.out / "orders"
     d.mkdir(parents=True, exist_ok=True)
     given, busy = read(d / "given.json") or {}, out_now(M)
+    if instead and (gone := [n for n, o in busy.items() if not o.get("kind")]):
+        print(f"   {len(gone)} orders for single pieces are gone, their faults stand on the pages by kind now. Has a helper got one already? Call them back: {', '.join(gone)}")
+        busy = {n: o for n, o in busy.items() if n not in gone}
     for f in d.glob("*.md"):
         if f.stem not in busy:
             f.unlink()
@@ -462,23 +465,29 @@ def orders(M, S, G, by=""):
             mine = [s for s in r["shots"] if s in mine][:1]
         for u in dict.fromkeys(units(M, unit, s, r, k) for s in (mine if unit != "film" else mine[:1] or [None])):
             work[i, unit, u].append((w, n, k, r))
+    called = lambda i, u: f"{S[i]['id']}-{str(u).replace('/', '-').replace(' ', '-')}"
+    taken = {tuple(k) for o in busy.values() for k in o.get("kind", ())}
+    for k, F in list(work.items()) if taken else ():           # what stands on a page by kind that is out
+        work[k] = [q for q in F if (q[1], q[2]) not in taken]
+        if len(work[k]) < len(F) and not any(q[0] > 1 for q in work[k]):
+            del work[k]
     if by == "kind":
         kinds = defaultdict(dict)
-        for (i, _, _), F in work.items():
-            for q in F:
+        for (i, _, u), F in work.items():
+            for q in F if called(i, u) not in busy else ():    # somebody has this piece already
                 kinds[i, q[1]][q[1], q[2]] = q
         work = {(i, "kind", g + (f"-{k // KIND + 1}" if len(F) > KIND else "")): list(F.values())[k:k + KIND] for (i, g), F in kinds.items() for k in range(0, len(F), KIND)}
     held = {s for o in busy.values() if next(q for q in S if q["id"] == o["station"]).get("unit") == "shot" for s in o["shots"]}
     helpers = mode.of(M.home)[1]["helpers"] if M.made else {}
     made = []
     for (i, unit, u), F in sorted(work.items(), key=lambda q: (q[0][0], str(q[0][2]))):
-        name = f"{S[i]['id']}-{str(u).replace('/', '-').replace(' ', '-')}"
+        name = called(i, u)
         if name in busy or unit == "shot" and u in held:       # a shot that somebody is drawing is not given to a second one
             continue
         text, minutes = order(M, S, G, S[i], unit, u, F, helpers)
         (d / f"{name}.md").write_text(text, encoding="utf-8")
         shots = [s["shot"] for s in M.shots() if any(s["shot"] in r["shots"] for *_, r in F)]
-        given[name] = {"since": time.time(), "minutes": minutes, "who": S[i]["who"], "station": S[i]["id"], "shots": shots, "faults": len(F), "times": given.get(name, {}).get("times", 0) + 1}
+        given[name] = {"since": time.time(), "minutes": minutes, "who": S[i]["who"], "station": S[i]["id"], "shots": shots, "faults": len(F), "times": given.get(name, {}).get("times", 0) + 1, **({"kind": [[g, k] for _, g, k, _ in F]} if unit == "kind" else {})}
         made.append((d / f"{name}.md", S[i]["who"], u, len(F)))
     write(d / "given.json", given, indent=0)
     for n, o in busy.items():
@@ -827,7 +836,7 @@ def main(W):
     S, G = table()
     if W[0] == "orders" and len(W) > 1:
         M = Material(W[1])
-        return int(bool(orders(M, S, wanted(M, G, words([])[0]), words(W[2:])[0]["by"])))
+        return int(bool(orders(M, S, wanted(M, G, words([])[0]), by := words(W[2:])[0]["by"], instead=by == "kind")))
     if len(W) == 1:
         M = Material(W[0])
         _, faults, open_ = show(M, S, wanted(M, G, words([])[0]))

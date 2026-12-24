@@ -187,6 +187,20 @@ for q in (["zcolour", few[5], "no"], ["zcolour", b, "perhaps"], ["znothing", b, 
 quiet(line.done, h)
 ok("the report says what was turned down, and why", "it is a lamp" in (h / "out/line/report.md").read_text(encoding="utf-8"))
 
+h1, form = film("kinds", "small"), work / "forms" / "zshape.json"
+form.write_text(json.dumps({**json.loads(form.read_text()), "back": "sound"}))      # a station whose pages are for whole scenes
+red.update((n, s) for n in ("zcolour", "zshape") for s in few[:3]), judge.update({s: "A" for s in few[:3]})
+quiet(line.round_, h1, [])
+P = lambda: {f.stem: f.read_text(encoding="utf-8") for f in (h1 / "out/line/orders").glob("*.md")}
+quiet(line.main, ["orders", str(h1), "by=kind"])
+ok("pages by kind take the place of those for single shots: no fault stands on two", sorted(P()) == ["drawing-zcolour"] and all(f"zcolour {s}]" in P()["drawing-zcolour"] for s in few[:3]), sorted(P()))
+quiet(line.verdict, h1, [str(work / "v1.csv")]) if (work / "v1.csv").write_text("gate,key,verdict,why\n" + "".join(f"zcolour,{s},no,\n" for s in few[:3])) else 0
+quiet(line.main, ["orders", str(h1), "by=kind"])
+first_ = sorted(P())
+quiet(line.round_, h1, [])
+ok("and the next round does not hand them out a second time", first_ == sorted(P()) == ["sound-zshape"], (first_, sorted(P())))
+form.write_text(json.dumps({**json.loads(form.read_text()), "back": "drawing"}))
+
 h1 = film("remark", "small")
 red.add(("zcolour", few[0])), judge.update({few[0]: "E"})      # nobody can tell: a remark
 quiet(line.round_, h1, [])
