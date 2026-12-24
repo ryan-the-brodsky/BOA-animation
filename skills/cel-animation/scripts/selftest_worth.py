@@ -54,7 +54,7 @@ def shots(self):
 material.Material._own = shots
 material.Material._shot_print = lambda self, s: material.sha(s["shot"], s["n"], s["row"])
 asked, red, judge = [], set(), {}                              # asked: (question, shot, page). red: shots that every checker names. judge: {shot: letter}
-PRICE = {"claims": 800, "zcolour": 1000, "zshape": 500}
+PRICE = {"claims": 800, "zcolour": 1000, "zshape": 500, "zmany": 500}
 
 
 def checker(d, s):
@@ -197,6 +197,19 @@ asked.clear()
 quiet(cards.make, h2, ["only=zcolour"]), quiet(cards.run, h2), quiet(cards.judge, h2)
 ok("its picture is cut again and goes to the judge, and no checker is asked twice", card(few[0])["court"]["said"] == "A" and len(card(few[0])["seen"]) == 2 and {p.split("-")[0] for _, _, p in asked} == {"claims"}, (card(few[0]), asked))
 ok("nobody cuts the pictures that nobody needs any more", not Path(card(few[3])["file"]).exists())
+
+print("A piece with several cards")
+(work / "forms" / "zmany.json").write_text(json.dumps({"id": "zmany", "finds": "a square that is not green", **ASK}))
+(work / "gates" / "zmany.py").write_text((work / "gates" / "zshape.py").read_text().replace("zshape-{p.key}", "zmany-{p.key}{i}").replace("    for p in P:\n", "    for p, i in [(p, i) for p in P for i in range(7)]:\n").replace("a[:] = [", "a[0, 0] = i + 1; a[1:] = [")
+                                             .replace("dict(key=p.key,", "dict(key=f'{p.key}{i}', piece=p.key,"))
+h3 = film("several", "small")
+quiet(line.round_, h3, ["only=zmany", "tokens=1000"])          # so few tokens that a page at a time is asked, and four pages are not all
+B = json.loads((h3 / "out/line/ask/book.json").read_text(encoding="utf-8"))["zmany"].values()
+left, half = {c["piece"] for c in B if not c["seen"]}, {c["piece"] for c in B if c["seen"]}
+ok("a piece of which one card is still to be asked has not passed", left & half and {k for n, k, _ in where(h3)[2] if n == "zmany"} == left, (left, half, where(h3)[2]))
+quiet(line.round_, h3, ["only=zmany"])
+ok("and when all are answered it has", not [q for q in where(h3)[2] if q[0] == "zmany"], where(h3)[2])
+(work / "forms" / "zmany.json").unlink(); judge.update({few[0]: "A"})
 
 print("What it is worth")
 A = json.loads((h / "accounts.json").read_text(encoding="utf-8"))["gates"]

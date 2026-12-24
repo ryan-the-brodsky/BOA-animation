@@ -340,7 +340,7 @@ def enter(M, G, mine, ready):
     """What the checkers have answered so far becomes the results of these gates."""
     found = cards.judge(M.home, quiet=True)
     prints = {n: {p.key: p for p in M.pieces(G[n]["per"])} for n in mine}
-    book = read(cards.folder(M.home) / "book.json") or {}
+    book, rest = read(cards.folder(M.home) / "book.json") or {}, cards.resting(M)
     for n in mine:
         R = defaultdict(lambda: {"weight": 0, "say": "", "picture": "", "numbers": {}, "cards": 0, "open": 0})
         for k, r in found.get(n, {}).items():
@@ -353,6 +353,9 @@ def enter(M, G, mine, ready):
             q["open"] += r["ok"] is None
             if r["weight"] >= max(1, q["weight"]):
                 q.update(weight=r["weight"], picture=r["picture"], say=r["say"] if r["weight"] > q["weight"] else f"{q['say']}; {r['say']}"[:600])
+        for c in book.get(n, {}).values() if n not in rest else ():      # some cards of this piece were answered and others not, they did not fit into the tokens or their answer was missing: it has not passed yet
+            if not c["seen"] and c["piece"] in R and c["print"] == R[c["piece"]].get("print") and not R[c["piece"]]["open"]:
+                R[c["piece"]]["open"] = f"{EARS}: {cards.folder(M.home) / 'listen.html'}" if G[n].get("ear") else "not all of its cards have been looked at yet"
         asked = {c["piece"] for c in book.get(n, {}).values()}
         for p in M.pieces(G[n]["per"], ready) if n in book else ():      # its program found nothing in this piece that one could ask about: that is an answer, not an open question
             if p.key not in asked and there(M, G[n], p):
