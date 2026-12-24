@@ -439,9 +439,6 @@ def main():
     for name in "sheet frame clip print join check alive hear moves faces gate yes no".split():
         q = sub.add_parser(name)
         q.add_argument("film")
-        if name == "print":                                     # helpers who print at the same time stop the computer: one after the other, without anybody having to think of it
-            import wait_turn
-            wait_turn.here("a place for printing")
         if name in ("sheet", "print", "check", "alive"):
             q.add_argument("shot", nargs="*")
         elif name == "moves":
@@ -461,6 +458,9 @@ def main():
         for flag, how in (("--wide", dict(type=int)), ("--out", {}), ("--again", dict(action="store_true")), ("--anyway", {})):
             q.add_argument(flag, **how)
     a = p.parse_args()
+    if a.command == "print":                                   # helpers who print at the same time stop the computer: one after the other, without anybody having to think of it
+        import wait_turn
+        wait_turn.here("a place for printing")
     try:
         F = film.Film(a.film) if a.command not in ("faces", "gate", "yes", "no") else _Folder(a.film)
         if a.command in ("yes", "no"):

@@ -636,6 +636,28 @@ def things_in_hands(home):
             ok(f"told: {what}", word in str(e), e)
 
 
+def only_print_waits():
+    """The only place on the computer is taken: a print waits for its turn, every other command answers at once."""
+    import os
+    with tempfile.TemporaryDirectory() as line:
+        (Path(line) / ".turns").write_text("1")
+        env = {**{k: v for k, v in os.environ.items() if k not in ("STAGE_TURN", "STAGE_FIRST", "STAGE_LAST")}, "STAGE_LINE": line}
+        start = lambda *a, **how: subprocess.Popen([sys.executable, "-B", *map(str, a)], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, **how)
+        holds = start("-c", f"import sys; sys.path.insert(0, {str(HERE / 'stage')!r}); import turn; turn.take(); print('has it', flush=True); sys.stdin.read()", stdin=subprocess.PIPE)
+        holds.stdout.readline()
+        prints, asks = start(HERE / "night" / "night.py", "print", line), start(HERE / "night" / "night.py", "--help")
+        try:
+            at_once = "night.py yes" in asks.communicate(timeout=60)[0]
+        except subprocess.TimeoutExpired:
+            at_once = False
+        waits = prints.poll() is None
+        holds.communicate("")                                  # now the place is free
+        said = prints.communicate(timeout=60)[0]
+        asks.kill()
+    ok("somebody prints: any other command of night.py answers at once", at_once)
+    ok("and a second print waits until the place is free, then it goes on by itself", waits and "waiting for a place for printing" in said and "there is no film.json" in said, said[-200:])
+
+
 def finished_drawings(home):
     """What only the real drawings can tell: is a head whole, do two takes of one person fit together, does a body move at all, does the camera go as fast as the one it follows?"""
     home = home / "shop"
@@ -790,6 +812,7 @@ def main():
         acts_of_a_place(home)
         behind_a_face(home)
         own_program()
+        only_print_waits()
         life(home)
         things_in_hands(home)
         finished_drawings(home)
