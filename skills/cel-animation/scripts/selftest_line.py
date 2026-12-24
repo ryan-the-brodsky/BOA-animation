@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""The studio line on a small film, with checkers that are played by this program: does it ask what is new and nothing twice, does it send a doubt to a second one, does a changed drawing open its gates
+again, does an order name the fault, can nobody talk himself past a gate? About ten seconds, costs nothing."""
+if __name__ == "__main__":
+    import right_python; right_python.go()
+import gzip
+import json
+import re
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE / "gates")]
+import cards, line, material, swarm
+
+bad = 0
+
+
+def ok(what, yes, more=""):
+    global bad
+    bad += not yes
+    print(f"{'  good' if yes else '  BAD '}  {what}" + (f"   {more}" if not yes else ""))
+
+
+work = Path(tempfile.mkdtemp(prefix="line-"))
+film = work / "film"
+shutil.copytree(HERE.parent / "assets" / "example-film", film)
+about = json.loads((film / "about.json").read_text())
+(film / "about.json").write_text(json.dumps({**about, "mode": "normal", "checkers": {"level": "light", "tokens": 300000}}))
+
+# a table and a question of our own, so that this test does not change with the real ones
+(work / "stations").mkdir(); (work / "forms").mkdir(); (work / "gates").mkdir()
+S0 = json.loads((HERE.parent / "assets" / "stations" / "00-line.json").read_text())
+(work / "stations" / "00.json").write_text(json.dumps({"stations": S0["stations"], "gates": [
+    {"id": "ztakes", "station": "drawing", "per": "take", "class": "a", "finds": "a take that is too short", "needs": ["takes"]},
+    {"id": "zbroken", "station": "shot", "per": "shot", "class": "h", "finds": "nothing, it breaks"}]}))
+(work / "forms" / "zcolour.json").write_text(json.dumps({"id": "zcolour", "station": "motion", "per": "person", "class": "c", "finds": "a square that is not green", "about": "Squares.", "many": 24, "back": "drawing",
+    "ask": [{"id": "c", "ask": "Which colour?", "answers": [["green", 0], ["red", 2, "the square is red"], ["cannot tell", 1]]}, {"id": "n", "ask": "What does it show?", "choices": True, "wrong": 2}]}))
+(work / "gates" / "ztakes.py").write_text("def look(m, P):\n    return {p.key: {'weight': 3 if p.key == 'ann-turns' and (m.home / 'short').exists() else 0, 'say': 'too short'} for p in P}\n")
+(work / "gates" / "zbroken.py").write_text("def look(m, P):\n    raise ValueError('this gate is broken')\n")
+(work / "gates" / "zcolour.py").write_text("import cv2, numpy as np\ndef cards(m, P, d):\n    out = []\n    for i, p in enumerate(P):\n        f = d / f'z-{p.key}.png'; a = np.zeros((40, 40, 3), np.uint8); a[:] = (0, 200, 0); a[:3, :3] = int(p.print[:2], 16); cv2.imwrite(str(f), a)\n"
+    "        out.append(dict(key=p.key, shot=p.shots[0], file=str(f), seconds=p.seconds, choices={'n': ['a square', 'a circle', 'a star']}, right={'n': 0}))\n    return out\n")
+line.TABLES, cards.FORMS = work / "stations", work / "forms"
+sys.path.insert(0, str(work / "gates"))
+line.programs = lambda M, G, shots, at_once=0: [n for n, g in G.items() if g["kind"] == "program" and not _one(M, n, shots)]
+
+
+def _one(M, n, shots):
+    try:
+        line.one(M.home, n, shots)
+        return True
+    except ValueError:
+        return False
+
+
+asked, red, seen_pages = [], set(), []
+
+
+def checker(d, s):
+    """Plays every checker: says red for the cards in `red`, green for all others."""
+    for f in sorted((d / "tasks").glob("*.md")):
+        a = d / "answers" / f"{f.stem}.json"
+        if a.exists():
+            continue
+        text, out = f.read_text(), {}
+        seen_pages.append((f.stem, text))
+        for q in re.finditer(r"^- (\S+): (\S+z-(\S+)\.png)\n   2: (.*)$", text, re.M):
+            letter = next(x[0] for x in q[4].split("   ") if x[2:] == "a square")
+            out[q[1]] = ["a square", "B" if (q[3], f.stem.split("-")[-1][0]) in red or q[3] in red else "A", letter]
+            asked.append((q[3], f.stem))
+        a.write_text(json.dumps(out))
+    return 0
+
+
+swarm.run = checker
+print("The studio line")
+line.round_(film, [])
+M = material.Material(film)
+P = {p.key for p in M.pieces("person")}
+ok("every person was asked about once", sorted(k for k, _ in asked) == sorted(P), asked)
+ok("a gate that breaks stops nobody else, and it is named", "zbroken" in (film / "out/line/rounds.csv").read_text())
+ok("nobody told the checker which answer is right", not any("should be" in t or "right" in t.partition("## Pictures")[2] for _, t in seen_pages))
+rows, faults, open_ = line.standing(M, *(lambda S, G: (S, line.wanted(M, G, line.words([])[0])))(*line.table()))
+ok("everything has passed but the broken gate", not faults and {q[0] for q in open_} == {"zbroken"}, (faults, open_))
+
+asked.clear()
+line.round_(film, [])
+ok("a second round asks nothing twice", not asked, asked)
+
+
+def touch(name):
+    f = film / "takes" / f"{name}.json.gz"
+    t = json.loads(gzip.open(f).read())
+    t["touched"] = t.get("touched", 0) + 1
+    with gzip.open(f, "wb") as h:
+        h.write(json.dumps(t).encode())
+
+
+touch("ben-waits")
+who = {p.key for p in material.Material(film).pieces("person") if material.Material(film).shot(p.shots[0])["takes"].get(p.about["who"]) == "ben-waits"}
+line.round_(film, [])
+ok("a changed take opens its own gate again, and no other", {k for k, _ in asked} == who, (asked, who))
+
+asked.clear(); touch("ben-waits")
+one = sorted(who)[0]
+red.add((one, "a"))                                            # the first checker says red, the second does not
+line.round_(film, [])
+two = [n for k, n in asked if k == one]
+ok("what one checker names goes to another one", len(two) == 3 and two[1].split("-")[-1][0] == "x", two)
+ok("and there it lies among healthy ones", len([k for k, n in asked if n == two[1]]) >= 4)
+M = material.Material(film)
+r = line.results(M, "zcolour")[one]
+ok("one against two is something to look at, not a fault", r["weight"] == 1, r)
+
+asked.clear(); touch("ben-waits"); red.clear(); red.add(one)
+line.round_(film, [])
+r = line.results(material.Material(film), "zcolour")[one]
+ok("two who name it: a fault", r["weight"] == 2 and "red" in r["say"], r)
+O = [f.read_text() for f in (film / "out/line/orders").glob("*.md")]
+ok("the order goes to the one who can repair it, with the picture and the fault", len(O) == 1 and "The drawings: take ben-waits" in O[0] and "the square is red" in O[0] and "z-" in O[0], [t[:200] for t in O])
+ok("the order says what the film wants here", "Shot " in O[0] and "says on picture" in O[0] or "Picture " in O[0], O[0][:900])
+
+(film / "line.json").write_text(json.dumps({"waive": {f"zcolour {one}": "ok"}}))
+try:
+    line.own(material.Material(film)); said = False
+except line.Wrong:
+    said = True
+ok("nobody gets past a gate with one word", said)
+(film / "line.json").write_text(json.dumps({"waive": {f"zcolour {one}": "the client wants this square red"}, "off": {"zbroken": "this gate is broken in the test"}}))
+ok("with a reason the piece is let through", line.done(film) == 0)
+ok("and the report says so", "the client wants this square red" in (film / "out/line/report.md").read_text())
+(film / "line.json").unlink()
+
+(film / "short").write_text("")
+touch("ann-turns"); asked.clear(); red.clear()
+line.round_(film, [])
+stopped = {s for s in ("101", "102", "103", "104") if "ann-turns" in material.Material(film).shot(s)["takes"].values()}
+ok("nobody is asked about a shot that a program has stopped", not any(k.split("-")[0] in stopped for k, _ in asked), asked)
+ok("the end refuses while a fault stands", line.done(film) == 1)
+print("ALL GOOD" if not bad else f"{bad} BAD")
+shutil.rmtree(work)
+sys.exit(bool(bad))

@@ -1,0 +1,315 @@
+#!/usr/bin/env python3
+"""What a film is made of, piece by piece, for every check: scenes, shots, cuts, people and takes, the pictures of them, and a fingerprint of each that changes when the piece changes.
+
+    m = Material(FILM)               a film of this skill, or any other film: a folder whose about.json says {"movie": "film.mp4"}. Its shots.csv (shot, first, stop, and if you know it scene, who, says,
+                                     what) is written by itself from the cuts, without the last four columns
+    m.pieces("shot")                 film, scene, shot, cut (two shots), person (one in one shot) or take -> [Piece]: key, shots, print, seconds, about
+    m.shot("102")                    what the storyboard and the table say about it: scene, first (in the whole film), n, reason, because, sentence, says, people, posture
+    m.pictures([("102", 12), ...])   -> {("102", 12): picture as BGR}, wide= pixels
+    m.people("102", 12)              -> {"ann": {"box": [x0, y0, x1, y1], "joints": {...}, "wears": "..."}} in pixels of a picture 1920 wide; of a foreign film only what stands in its joints.json
+    card(FILE, [picture, ...])       pictures side by side in one file for a checker
+
+material.py FILM   prints the pieces. Pictures and fingerprints of a foreign film come out of the file itself."""
+if __name__ == "__main__":                                     # the Python that has the packages
+    import right_python; right_python.go()
+import csv
+import gzip
+import hashlib
+import json
+import subprocess
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+
+
+class Wrong(Exception):
+    """Something the caller has to put right: CANNOT RUN."""
+
+
+@dataclass
+class Piece:
+    key: str
+    shots: list
+    print: str
+    seconds: float = 0.
+    about: dict = field(default_factory=dict)
+
+
+def read(f, other=None):
+    try:
+        return json.loads(Path(f).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return other
+
+
+def write(f, what, **how):
+    f = Path(f)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    new = f.with_name(f.name + ".new")
+    new.write_text(json.dumps(what, ensure_ascii=False, **how), encoding="utf-8")
+    new.replace(f)
+
+
+def sha(*what):
+    h = hashlib.sha256()
+    for w in what:
+        h.update(w if isinstance(w, bytes) else json.dumps(w, sort_keys=True, ensure_ascii=False, default=str).encode())
+    return h.hexdigest()[:16]
+
+
+class Material:
+    def __init__(self, home):
+        self.home = Path(home).resolve()
+        about = read(self.home / "about.json")
+        if about is None:
+            raise Wrong(f'there is no film in {self.home}: about.json is missing. start.py film {home} "Title"')
+        self.about, self.out = about, self.home / "out" / "line"
+        self.movie = self.home / about["movie"] if about.get("movie") else None
+        self.made, self._machine, self._shots, self._files = self.movie is None, None, None, None
+
+    # ---------------------------------------------------------------- what is there
+    @property
+    def machine(self):
+        """The film machine with the table of this film. Only when somebody needs a picture or a joint."""
+        if self._machine is None:
+            from night import film
+            self._machine = film.Film(self.home)
+        return self._machine
+
+    @property
+    def fps(self):
+        return float((read(self.home / "film.json") or self.about).get("fps", 24)) if self.made else self._foreign()[1]
+
+    def boards(self):
+        return [(f, read(f, {})) for f in sorted((self.home / "boards").glob("*.json"))]
+
+    def shots(self):
+        """One dictionary for each shot, in the order of the film."""
+        if self._shots is None:
+            self._shots = self._own() if self.made else self._foreign()[0]
+        return self._shots
+
+    def shot(self, name):
+        for s in self.shots():
+            if s["shot"] == str(name):
+                return s
+        raise Wrong(f"there is no shot {name}. There are: {', '.join(s['shot'] for s in self.shots())}")
+
+    def _own(self):
+        rows = {str(r.get("shot", i + 1)): r for i, r in enumerate((read(self.home / "film.json") or {}).get("shots", ()))}
+        out, at, seen = [], 0, set()
+        for number, (f, b) in enumerate(self.boards(), 1):
+            posture = {w: q.get("posture") for w, q in b.get("states", {}).get("start", {}).items() if isinstance(q, dict)}
+            changes = [c for c in b.get("states", {}).get("changes", ()) if c.get("what") == "posture"]
+            for i, s in enumerate(b.get("shots", ()), 1):
+                name, u = f"{number}{i:02d}", b.get("setups", {}).get(s.get("setup"), {})
+                row, first, n = rows.get(name, {}), s["first"], s["stop"] - s["first"]
+                people = row.get("people") or u.get("people") or []
+                now = lambda f_: {**posture, **{c["who"]: c["to"] for c in changes if c["at"] <= f_}}
+                out.append(dict(shot=name, scene=f.stem, first=at, n=n, setup=s.get("setup"), place=row.get("place") or u.get("place"), reason=s.get("reason", ""), because=s.get("because", ""),
+                                what=u.get("what", ""), sentence=b.get("sentence", ""), kind=b.get("kind", ""), angle=u.get("angle"), alive=s.get("alive", ()), row=row, people=[p["who"] for p in people if "who" in p],
+                                takes={p["who"]: p["take"] for p in people if p.get("take")}, says=[{"who": q["who"], "says": q["text"], "at": q["first"] - first, "for": q["stop"] - q["first"]}
+                                for q in b.get("lines", ()) if first <= q["first"] < s["stop"]], begins=now(first + 2), ends=now(s["stop"] - 1)))
+                at += n
+                seen.add(name)
+        for name, row in rows.items():                         # a table that was written by hand
+            if name not in seen:
+                out.append(dict(shot=name, scene=str(row.get("scene", "film")), first=at, n=int(row["frames"]), setup=None, place=row.get("place"), reason="", because=row.get("note", ""), what="", sentence="",
+                                kind="", angle=None, alive=(), row=row, people=[p["who"] for p in row.get("people", ())], takes={p["who"]: p["take"] for p in row.get("people", ()) if p.get("take")},
+                                says=[{"who": q["who"], "says": q["says"], "at": q.get("at", 0), "for": 0} for q in row.get("says", ())], begins={}, ends={}))
+                at += int(row["frames"])
+        return out
+
+    def _foreign(self):
+        """Any film: its cuts, and one small print of six moments of every shot, so that a shot which was only coded anew counts as the same."""
+        if self._files is not None:
+            return self._files
+        import cv2
+        import numpy as np
+        import filmcheck
+        import filmstats
+        if not self.movie.exists():
+            raise Wrong(f"{self.movie} is not there. about.json says it is the film")
+        stamp, kept = [self.movie.stat().st_size, self.movie.stat().st_mtime_ns], read(self.out / "movie.json") or {}
+        fps = filmstats.probe(str(self.movie))[2]
+        table = self.home / "shots.csv"
+        if kept.get("stamp") != stamp:
+            small = np.stack(list(filmstats.read(str(self.movie), "null", 64, 36)))
+            if not table.exists():
+                edges = [0, *(i for i, _ in filmcheck.find_cuts(list(small))), len(small)]
+                table.write_text("shot,first,stop,scene,who,says,what\n" + "".join(f"{k:03d},{a},{b},,,,\n" for k, (a, b) in enumerate(zip(edges, edges[1:]), 1)), encoding="utf-8")
+            kept = {"stamp": stamp, "n": len(small), "small": np.stack([cv2.cvtColor(p, cv2.COLOR_BGR2GRAY) for p in small])[:, ::2, ::2].reshape(len(small), -1).tolist() if len(small) < 60000 else []}
+            write(self.out / "movie.json", kept)
+        small, prints = np.array(kept["small"], np.int16), read(self.out / "prints.json") or {}
+        rows, at = [], 0
+        with open(table, encoding="utf-8", newline="") as t:
+            for r in csv.DictReader(t):
+                a, b = int(r["first"]), int(r["stop"])
+                six = small[[min(len(small) - 1, round(a + (b - 1 - a) * k / 5)) for k in range(6)]]
+                old = next((p for p in prints.get(r["shot"], ()) if p["n"] == b - a and np.abs(np.array(p["six"], np.int16) - six).mean(1).max() < 1.6), None)
+                if old is None:
+                    old = {"id": sha(r["shot"], b - a, six.tolist()), "n": b - a, "six": six.tolist()}
+                    prints.setdefault(r["shot"], []).append(old)
+                g = lambda k: (r.get(k) or "").strip()
+                rows.append(dict(shot=r["shot"], scene=g("scene") or "film", first=a, n=b - a, setup=None, place=g("place"), reason="", because=g("what"), what=g("what"), sentence="", kind="", angle=None,
+                                 alive=(), row={}, people=g("who").replace(",", " ").split(), takes={}, says=[{"who": x.partition(":")[0].strip(), "says": x.partition(":")[2].strip(), "at": 0, "for": 0}
+                                 for x in g("says").split("|") if ":" in x], begins={}, ends={}, print=old["id"]))
+        write(self.out / "prints.json", prints)
+        self._files = rows, float(fps)
+        return self._files
+
+    # ---------------------------------------------------------------- fingerprints
+    def _content(self, f):
+        """What is in a file, not when it was written. Packed takes are opened, the clock in their head would change every time."""
+        f, memory = Path(f), self.__dict__.setdefault("_known", read(self.out / "files.json") or {})
+        if not f.exists():
+            return "none"
+        k, s = str(f.relative_to(self.home)) if f.is_relative_to(self.home) else str(f), f.stat()
+        if k not in memory or memory[k][:2] != [s.st_size, s.st_mtime_ns]:
+            memory[k] = [s.st_size, s.st_mtime_ns, sha(gzip.open(f).read() if f.suffix == ".gz" else f.read_bytes())]
+            self._new = True
+        return memory[k][2]
+
+    def take_file(self, name):
+        return self.home / "takes" / f"{name}.json.gz"
+
+    def _shot_print(self, s):
+        if not self.made:
+            return s["print"]
+        row = {k: v for k, v in s["row"].items() if k not in ("note", "meant", "says", "sounds", "music")}
+        files = [self.home / "places" / f"{s['place']}{e}" for e in (".json", ".py")] + sorted((self.home / "places").glob(f"{s['place']}.*.png")) + [self.take_file(t) for t in s["takes"].values()]
+        files += [self.home / "things" / f"{q.get('thing')}.py" for q in s["row"].get("things", ())]
+        return sha(row or [s["n"], s["setup"], s["because"]], [self._content(f) for f in files])
+
+    def pieces(self, per, shots=()):
+        S, want = self.shots(), {str(x) for x in shots}
+        out = []
+        if per == "film":
+            out = [Piece("film", [s["shot"] for s in S], sha([self._shot_print(s) for s in S], [[s["says"], s["row"].get("sounds"), s["row"].get("music")] for s in S]), sum(s["n"] for s in S) / self.fps)] if S else []
+        elif per == "scene":
+            for name in dict.fromkeys(s["scene"] for s in S):
+                mine = [s for s in S if s["scene"] == name]
+                f = self.home / "boards" / f"{name}.json"
+                out.append(Piece(name, [s["shot"] for s in mine], sha({k: v for k, v in (read(f) or {}).items() if k != "note"}) if f.exists() else sha([self._shot_print(s) for s in mine]),
+                                 sum(s["n"] for s in mine) / self.fps))
+        elif per == "shot":
+            out = [Piece(s["shot"], [s["shot"]], self._shot_print(s), s["n"] / self.fps) for s in S]
+        elif per == "cut":
+            out = [Piece(f"{a['shot']}-{b['shot']}", [b["shot"]], sha(self._shot_print(a), self._shot_print(b)), min(a["n"], b["n"]) / self.fps, {"from": a["shot"], "to": b["shot"], "same scene": a["scene"] == b["scene"]})
+                   for a, b in zip(S, S[1:])]
+            if want:
+                return [p for p in out if want & {p.about["from"], p.about["to"]}]
+        elif per == "person":
+            for s in S:
+                for who in dict.fromkeys(s["people"]):
+                    row = next((p for p in s["row"].get("people", ()) if p.get("who") == who), {})
+                    out.append(Piece(f"{s['shot']}-{who}", [s["shot"]], sha(row, self._content(self.take_file(s["takes"][who])) if who in s["takes"] else self._shot_print(s)), s["n"] / self.fps, {"who": who}))
+        elif per == "take":
+            for t in dict.fromkeys(t for s in S for t in s["takes"].values()):
+                mine = [s for s in S if t in s["takes"].values()]
+                out.append(Piece(t, [s["shot"] for s in mine], self._content(self.take_file(t)), sum(s["n"] for s in mine) / self.fps, {"who": next(w for w, x in mine[0]["takes"].items() if x == t),
+                                 "file": str(self.take_file(t)), "chart": str(self.home / "charts" / f"{t}.json")}))
+        else:
+            raise Wrong(f"a piece is film, scene, shot, cut, person or take, not {per!r}")
+        if self.__dict__.pop("_new", False):
+            write(self.out / "files.json", self._known)
+        return [p for p in out if not want or want & set(p.shots)]
+
+    # ---------------------------------------------------------------- pictures
+    def pictures(self, wanted, wide=960):
+        """{(shot, picture of the shot): BGR}. Ask for all you need of a shot at once: a shot is laid out only one time."""
+        import cv2
+        import numpy as np
+        out, by = {}, {}
+        for s, f in wanted:
+            by.setdefault(str(s), set()).add(int(f))
+        for name, F in by.items():
+            n = self.shot(name)["n"]
+            F = sorted({max(0, min(n - 1, f)) for f in F})
+            if self.made:
+                import skia as sk
+                s = self.machine.shot(name)
+                s.arrange(1.)
+                for f in F:
+                    im = s.picture(f, 1.)
+                    a = np.array(im.toarray(colorType=sk.ColorType.kBGRA_8888_ColorType))[:, :, :3]
+                    out[name, f] = cv2.resize(a, (wide, round(a.shape[0] * wide / a.shape[1])), interpolation=cv2.INTER_AREA) if a.shape[1] != wide else a
+                s.forget()
+            else:
+                a, step = self.shot(name)["first"], 90        # in short stretches: a long one would keep hundreds of pictures
+                for k in range(0, len(F), step):
+                    P = F[k:k + step]
+                    pick = "+".join(f"eq(n\\,{f - P[0]})" for f in P)
+                    r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-ss", f"{max(0., (a + P[0] - .5) / self.fps):.5f}", "-i", str(self.movie), "-vf", f"select='{pick}',scale={wide}:-2:flags=area", "-fps_mode",
+                                        "passthrough", "-frames:v", str(len(P)), "-f", "image2pipe", "-c:v", "bmp", "-"], capture_output=True).stdout
+                    at = 0
+                    for f in P:
+                        size = int.from_bytes(r[at + 2:at + 6], "little") if r[at:at + 2] == b"BM" else 0
+                        if size:
+                            out[name, f] = cv2.imdecode(np.frombuffer(r[at:at + size], np.uint8), 1)
+                        at += size
+        for s, f in wanted:                                    # asked beyond the end: the last one
+            k = str(s), int(f)
+            if k not in out and (near := [q for q in out if q[0] == k[0]]):
+                out[k] = out[min(near, key=lambda q: abs(q[1] - k[1]))]
+        return out
+
+    def people(self, shot, f):
+        if not self.made:
+            J = self.__dict__.setdefault("_joints", read(self.home / "joints.json") or {})
+            return {w: {"joints": j, "box": j.get("box"), "wears": j.get("wears", w)} for w, j in J.get(f"{shot}_{int(f):03d}", {}).items()}
+        import swarm
+        from night import film
+        s, out = self.machine.shot(shot), {}
+        s.arrange(1.)
+        k = 1920 / self.machine.w
+
+        def place(m, q):
+            p = m.mapXY(float(q[0]), float(q[1]))
+            return [round(float(p.x()) * k, 1), round(float(p.y()) * k, 1)]
+        for p in s.persons:
+            if isinstance(p, film.Taken) and p.there(f) and (q := swarm._joints_of(p, s, f, self.machine, place)) is not None:
+                out[p.who] = {"joints": q[0], "box": q[1], "wears": swarm._wears(self.home, p.who)}
+        return out
+
+
+def card(file, pictures, across=0, tall=0, letters=None, gap=14, ground=(250, 250, 250)):
+    """Pictures side by side on white, each with a small letter above it: what a checker opens. letters=[] leaves them away."""
+    import cv2
+    import numpy as np
+    P = [cv2.resize(p, (max(2, round(p.shape[1] * tall / p.shape[0])), tall), interpolation=cv2.INTER_AREA) if tall else p for p in pictures]
+    across = across or len(P)
+    names = [chr(65 + i) for i in range(len(P))] if letters is None else list(letters)
+    top = 30 if names else 0
+    rows = [P[i:i + across] for i in range(0, len(P), across)]
+    w = max(sum(p.shape[1] + gap for p in r) + gap for r in rows)
+    h = sum(max(p.shape[0] for p in r) + top + gap for r in rows) + gap
+    out, y, n = np.full((h, w, 3), ground, np.uint8), gap, 0
+    for r in rows:
+        x = gap
+        for p in r:
+            if n < len(names) and names[n]:
+                cv2.putText(out, str(names[n]), (x + 2, y + 22), cv2.FONT_HERSHEY_SIMPLEX, .8, (20, 20, 20), 2, cv2.LINE_AA)
+            out[y + top:y + top + p.shape[0], x:x + p.shape[1]] = p
+            x, n = x + p.shape[1] + gap, n + 1
+        y += max(p.shape[0] for p in r) + top + gap
+    file = Path(file)
+    file.parent.mkdir(parents=True, exist_ok=True)
+    cv2.imwrite(str(file), out, [cv2.IMWRITE_JPEG_QUALITY, 90])
+    return file
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2 or sys.argv[1].startswith("-"):
+        sys.exit(print(__doc__) or 2)
+    try:
+        m = Material(sys.argv[1])
+        for per in ("film", "scene", "shot", "cut", "person", "take"):
+            P = m.pieces(per)
+            print(f"{per:7}{len(P):5}   " + "  ".join(f"{p.key} {p.print[:6]}" for p in P[:6]) + (" ..." if len(P) > 6 else ""))
+    except Wrong as e:
+        sys.exit(print(f"CANNOT RUN: {e}") or 2)
