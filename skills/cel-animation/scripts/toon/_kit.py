@@ -34,6 +34,7 @@ def next_please():
 
 queue()
 sys.path += [p for p in (str(SCRIPTS), str(KIT)) if p not in sys.path]      # at the end, as the film machine does it: a film's own files win
+import cutsafe                                                 # noqa: E402,F401  a shape that Skia cannot cut does not stop the brush
 
 
 def same(name):

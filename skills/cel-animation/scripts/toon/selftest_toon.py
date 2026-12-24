@@ -77,6 +77,18 @@ def pen():
         Path(d, "timing.py").write_text("A = 1\n")
         r = subprocess.run([sys.executable, "-B", "-c", f"import sys; sys.path[:0] = [{d!r}, {str(HERE.parent)!r}]; from toon import timing"], capture_output=True, text=True)
     check("another file with the name of a file of the kit is told", r.returncode and "Give it another name" in r.stderr, r.stderr.strip()[-200:] if "Give it" not in r.stderr else "")
+    import cutsafe
+    import skia
+    a, b, plain, tries = skia.Path().addCircle(50, 50, 30), skia.Path().addRect(skia.Rect.MakeLTRB(50, 0, 100, 100)), cutsafe._op, []
+
+    def fails(a, b, how):                                      # what Skia does now and then, when corners lie exactly on each other
+        tries.append(1)
+        if len(tries) < 3: raise RuntimeError("Failed to apply op")
+        return plain(a, b, how)
+    cutsafe._op = fails
+    try: got = skia.Op(a, b, skia.PathOp.kIntersect_PathOp)
+    finally: cutsafe._op = plain
+    check("a shape that Skia cannot cut does not stop the brush", len(tries) == 3 and 28 < got.getBounds().width() < 32, f"{len(tries)} tries, {got.getBounds().width():.1f} wide")
     same_everywhere("a form, a line, a coat of paint", lambda c: (brush.wash(c, brush.box(40, 380, 560, 200), "wall"), brush.form(c, brush.ell(320, 260, 150, 170), "skin", 5, 3), brush.ink(c, "60,600 300,560 600,610", 7, "ink", 4)))
 
 

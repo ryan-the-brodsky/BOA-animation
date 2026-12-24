@@ -91,5 +91,4 @@ Each of them was made by hand, or by eye, for one film. Most need no painting, o
 
 ## Self-tests that are red
 
-- `stage/test_necks.py`: a man in three quarters has a step of 0.054 heads where the neck comes out behind the ear, and 0.035 is allowed. It was 0.037 before the last changes to collar and neck. Not looked at: does one see it in a film, or is the limit too narrow?
 - `selftest_motion.py`, seen on one Mac with OpenCV 5.1.0: two pictures of one shot are repaired, and other shots count as new too. There OpenCV writes the small film of the test about 1.8 grey levels darker everywhere, and that is more than the comparison allows.
