@@ -145,7 +145,7 @@ def take_gate(M, pieces, found, name):
             continue
         F.sort(key=lambda f: (-f[0], -f[1]))
         first = F[0]
-        q = out[p.key] = {"weight": first[0], "say": ". ".join(dict.fromkeys(f[2] for f in F[:3])), "numbers": {k: v for f in F[:3] for k, v in f[3].items()}}
+        q = out[p.key] = {"weight": first[0], "say": ". ".join(dict.fromkeys(f[2][0].upper() + f[2][1:] for f in F[:3])), "numbers": {k: v for f in F[:3] for k, v in f[3].items()}}
         if first[4] is not None and first[0] > 1:
             n, i = len(take["people"][first[6]]["rows"]), first[4]
             near = list(range(max(0, i - 3), min(n, i + 3)))
