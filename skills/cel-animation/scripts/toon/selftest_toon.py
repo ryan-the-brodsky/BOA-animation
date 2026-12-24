@@ -241,6 +241,22 @@ def gouache():
         G.hole(c, G.box(60, 60, 80, 120))
     b = G.board(reworked, 640, 640, 1)
     check("rework() knits two shapes together, hole() cuts one out", (b[90:150, 80:120, 3] == 0).all() and b[300, 40, 3] == 255 and len(np.unique((b[120:520, 300:340, 0] > 130).sum(1))) > 5)
+    C, plain = G.paints(dict(olive="7f7b45")), lambda c, q, colour: G.flat(c, G.box(*q), colour, **quiet)
+
+    def mixed(n, most=9.):
+        with G.at_most(most), G.level(n):
+            return G.rgb(C("olive")).sum()
+    a = [mixed(n) for n in (0, 1, 2)] + [mixed(2, 1.)]
+    check("a colour of paints() is mixed for the light: shade, half light, lamp, and at_most() keeps the lamp out", a[0] + 60 < a[1] < a[2] - 60 and a[3] == a[1] and G.now() == 0, str([round(float(q)) for q in a]))
+    with G.at_most(1), G.at_most(2), G.level(2):
+        a = G.now()
+    check("an at_most() inside another one lets no more light in", (a, G.now()) == (1, 0), a)
+    same_everywhere("a room in lamplight, a lamp that goes out", lambda c: (G.lamplight(c, "200,560! 260,120 380,120 460,560! z", lambda c: G.flat(c, G.box(0, 0, 640, 640), C("olive"), seed=2), seed=3),
+                    G.dim(c, .5, lambda c: G.flat(c, G.box(40, 400, 160, 160), "d2a758", seed=4)), G.dim(c, .7, coats=G.NIGHT, stays=[G.box(420, 40, 160, 160)])))
+    a = [picture(lambda c, how=how: G.dim(c, 1, lambda c: plain(c, (60, 60, 200, 200), "d2a758"), **how)) for how in ({}, dict(coats="5a6078"), dict(dark=lambda c: plain(c, (60, 60, 200, 200), "332211")))]
+    check("dim() darkens a layer and not what is beside it", all(q[160, 160].sum() + 120 < 0xd2 + 0xa7 + 0x58 and (q[300:] == 200).all() for q in a), str([q[160, 160].tolist() for q in a]))
+    a = picture(lambda c: G.dim(c, 1, coats=G.NIGHT, stays=[G.box(60, 60, 200, 200)]))
+    check("dim(stays=) leaves the window its light", (a[80:240, 80:240] == 200).all() and a[400, 400].sum() < 300, str(a[400, 400].tolist()))
     b = G.board(lambda c: G.flat(c, G.box(60, 60, 500, 500), "f0dcb4", seed=2, dry=90, clouds=0, brush=0, rim=0), 640, 640, 1)
     a = picture(lambda c: (c.scale(.37, .37), c.drawImage(G._image(b), 0, 0, G.SOFT)), 240, 240, back="f0dcb4")
     check("a board laid down smaller has no dark edge", (b[..., 3] < 250).any() and np.abs(a - [0xf0, 0xdc, 0xb4]).max() < 14, f"farthest from the colour of the paint: {np.abs(a - [0xf0, 0xdc, 0xb4]).max()}")
@@ -260,6 +276,16 @@ def gouache():
             style.S.paint = {**style.S.paint, "cloth": "b4573f"}
             (one, a), (two, b), (night, n), (again, _) = paint(), paint(), paint(night=1), paint(night=1, door=1)
             check("a layer is painted once and kept, once more for a state that it knows", (one, two, night, again) == (["wall", "lamp"], [], ["lamp"], []) and not (a - b).any() and (a - n).any(), f"{one} {two} {night} {again}")
+            with G.level(2):
+                lit = paint()[0]
+            check("and once for every light in which it is asked for", (lit, paint()[0]) == (["wall", "lamp"], []), f"{lit}")
+            with G.level(-1):
+                paint()
+            boards = set((home / "out" / "paint").glob("*.png"))
+            lights = {p for p in boards if "_in_the_light" in p.name}
+            for p in boards - lights:
+                p.unlink()
+            check("the plain layer painted anew leaves the boards of the lights alone", (paint()[0], len(lights)) == (["wall", "lamp"], 4) and all(p.exists() for p in lights), sorted(p.name for p in lights))
             style.S.paint = {**style.S.paint, "scarf": "112233"}
             other = paint()[0]
             style.S.paint = {**style.S.paint, "cloth": "5d8683"}

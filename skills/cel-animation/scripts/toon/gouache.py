@@ -29,6 +29,8 @@ the painting, also inside at(): the brush stays the same brush.
     shade(c, shape, colour, a=)                     the shape of a shadow, a glaze: what lies under it stays visible
     halo(c, x, y, r, colour)                        a lamp in the evening: two or three rings of thin paint, no gradient
                                                     shade() and halo() change what lies under them ON THE SAME board. On a layer of its own nothing lies there: use halo(mode=None), and flat(a=.7) in a dark colour
+    lamplight(c, shape, room, n=2)                  the same room painted once more in another light, seen only inside the shape. C = paints(table) mixes its colours for the light, level(n) sets it
+    dim(c, much, layer)                             a lamp goes out: a finished layer, or everything that is there, with less light
     sky(c, colours, y0, y1)                         the evening in broad pulls of a brush. cloud(c, x, y, w, h, light, dark)
     foliage(c, shape, dark, mid, lit, size=)        bushes and crowns, dabbed with a sponge. blades() a row of grass, tuft() one tuft of weeds, palm() a palm
     boards(c, quad, colour, n)                      a wall or floor of planks, uneven. bricks(c, shape, colour) a few bricks here and there, never all
@@ -43,6 +45,7 @@ Paint inside a @painted layer. Outside of it everything is painted anew for ever
 HOW A BACKGROUND IS BUILT: 1 the three or four big shapes with flat(), nothing else, look at it small and grey. 2 ONE light() shape where people act, shade() and
 darker, quieter paint towards the frame. 3 rework() on the big shapes, but calm behind heads. 4 lines and details only in a few places, most of them where light
 meets shade. Nothing parallel, nothing evenly spaced: wonky(shape, 8) makes a drawn shape out of a ruled one."""
+import contextlib
 import functools
 import hashlib
 import math
@@ -77,6 +80,8 @@ def painted(f=None, *, knows=(), size=(3840, 2160), k=1.):
         def layer(c, state=None):
             own = {q: (state or {}).get(q, knows[q] if isinstance(knows, dict) else 0) for q in knows}
             own = {q: v if isinstance(v, str) else int(v) if float(v).is_integer() else round(float(v), 3) for q, v in own.items()}
+            if (_now[0], _most[0]) != (0., 9.):                # painted once for every light in which it is asked for
+                own["_in_the_light"] = f"{_now[0]:g}-{_most[0]:g}"      # a long name: _board() takes ten letters after the name of a layer for the stamp of an older version, and deletes it
             key = repr(sorted(own.items()))
             if key not in made:
                 made[key] = _board(f, own, size, k * DRAFT)
@@ -411,6 +416,105 @@ def halo(c, x, y, r, colour="ffc46a", a=.5, rings=3, seed=0, flatness=1., mode=S
     im[..., 3] = np.clip(v * 255, 0, 255)
     np.minimum(im[..., :3], im[..., 3:], out=im[..., :3])
     _lay(c, im, x0, y0, a, mode)
+
+
+# ------------------------------------------------------------------ one room in two lights
+_now, _most = [0.], [9.]                                       # the light of this moment, and the most there can be
+
+
+@contextlib.contextmanager
+def level(n):
+    """The light in which everything inside is painted: 0 shade, 1 half light, 2 the lamp, in between too. Colours that come from paints() follow it, six digits stay as they are."""
+    old, _now[0] = _now[0], min(float(n), _most[0])
+    try:
+        yield
+    finally:
+        _now[0] = old
+
+
+@contextlib.contextmanager
+def at_most(n):
+    """The lamp is out: nothing inside gets more light than this, whatever level() says there, or another at_most()."""
+    old, _most[0] = _most[0], min(_most[0], float(n))
+    try:
+        with level(_now[0]):
+            yield
+    finally:
+        _most[0] = old
+
+
+def now():
+    """The light of this moment. with level(now() * .6): the part of a wall that gets less of the lamp."""
+    return _now[0]
+
+
+def paints(table=(), dark=((.43, .425, .43), (15, 13, 15)), half=((.86, .82, .76), (0, 0, 0)), full=((.80, .76, .62), (84, 69, 31)), lit="ffe8b0"):
+    """The colours of a place, mixed for the light they lie in, as a painter mixes a second paint for the lamp instead of laying a glaze over the first one.
+        C = paints(dict(olive="7f7b45", door="868a62"))       names of your own. Names of the look and six digits go too
+        C("olive"), C("olive", -.4), C("olive", .3)            in the light of this moment, a step darker, a step lighter
+    dark, half, full: how a colour becomes the one in the shade, in half light, in the lamp: times (red, green, blue), plus (red, green, blue). The usual ones are a warm bulb in a
+    brown room. For the moon through a window full=((.8, .9, 1), (30, 44, 70)). lit: where a lighter step leads to."""
+    table, ways, top = dict(table), [np.array(q, float) for q in (dark, half, full)], rgb(lit).astype(float)
+
+    def C(c, n=0.):
+        v, t = rgb(table.get(c, c)).astype(float), min(max(_now[0], -1.), 2.4)
+        d, h, f = (v * q[0] + q[1] for q in ways)
+        v = d * (1 + .42 * t) if t < 0 else d + (h - d) * t if t < 1 else h + (f - h) * (t - 1)
+        if n:
+            v = v * (1 + .55 * n) if n < 0 else v + (top - v) * n * (.30 + .22 * min(max(t, 0), 2))
+        return hex6(np.clip(v, 0, 255))
+    return C
+
+
+def lamplight(c, v, draw, n=2., dry=70., seed=1, a=1., angle=None, edge=2., out=None):
+    """The same thing, draw(c), painted once more in the light n and seen only inside this shape. Its edge was laid down with a brush that ran dry (out: only on this side).
+    A lamp on a wall: wall(c), then lamplight(c, "900,300! 1500,200 ... z", wall). light() lays one colour over everything, here every colour becomes another one."""
+    b = path(v).getBounds()
+    c.save()
+    c.clipRect(sk.Rect.MakeLTRB(b.left() - 6, b.top() - 6, b.right() + 6, b.bottom() + 6))
+    c.saveLayer(None, sk.Paint(Alphaf=float(a)))
+    with level(n):
+        draw(c)
+    flat(c, v, "ffffff", seed=seed, dry=dry, angle=angle, edge=edge, out=out, rim=0, clouds=0, brush=0, mode=sk.BlendMode.kDstIn)
+    c.restore()
+    c.restore()
+
+
+LAMP_OUT = (("1e1418", .6, None),)                             # one layer when its lamp goes out
+NIGHT = (("5a7f8c", .9, MULTIPLY), ("142c36", .62, None))      # a whole room before somebody has found the switch
+
+
+def dim(c, much, draw=None, dark=None, coats=LAMP_OUT, stays=()):
+    """Less light on what is painted already. much: 0 as it was painted, 1 dark. In between a lamp flickers or burns down.
+        dim(c, much, draw)                 this layer, draw(c), under a thin dark coat. It lies only where the layer is painted: what one sees beside it keeps its light
+        dim(c, much, draw, dark=other)     it turns into other(c), its own dark board: the same room, painted in level(0). The best way for walls and floors
+        dim(c, much, coats=NIGHT)          everything that lies there already, the people too: for an effect in the foremost layer
+    coats: one colour that takes light away ("5a6078"), or a row of (colour, how strong, MULTIPLY, or None for paint that covers). stays: shapes that keep their light, a window."""
+    much = clip(float(much))
+    if much <= .01:
+        return draw(c) if draw else None
+    if draw:
+        c.saveLayer(None, sk.Paint())
+        draw(c)
+    else:
+        c.save()
+    for q in stays:
+        c.clipPath(path(q), sk.ClipOp.kDifference, True)
+    if dark:
+        c.saveLayer(None, sk.Paint(Alphaf=much))
+        dark(c)
+        c.restore()
+    for colour, a, mode in () if dark else ((coats, 1., MULTIPLY),) if isinstance(coats, str) else coats:
+        p = pen.solid(colour)
+        p.setAlphaf(a * much)
+        p.setBlendMode(mode or sk.BlendMode.kSrcOver)
+        if draw and mode == MULTIPLY:                          # on a layer that is empty in places, multiplied paint would stay where nothing lies under it
+            p = pen.solid(mix("ffffff", colour, a * much))
+            p.setBlendMode(sk.BlendMode.kModulate)
+        elif draw:
+            p.setBlendMode(sk.BlendMode.kSrcATop)
+        c.drawRect(sk.Rect.MakeLTRB(-4000, -4000, 12000, 12000), p)
+    c.restore()
 
 
 # ------------------------------------------------------------------ one pull of the brush
@@ -847,10 +951,28 @@ def _frond(c, o, q, L, sway, seed, colour, lit):
 
 
 # ------------------------------------------------------------------ the sheet of toon.py
+def show(out, cells, W=660, H=470):
+    """A sheet of small paintings, three beside each other: cells = [(name, draw(c)), ...]. Also for a place of your own that you try out in pieces."""
+    from night.drawing import font
+    letters = font(20)
+
+    def cell(name, f):
+        def draw(c):
+            flat(c, box(-40, -40, W + 80, H + 80), "4f6d72", seed=3, edge=0)
+            f(c)
+            c.drawString(name, 12, 26, letters, sk.Paint(AntiAlias=True, Color=0xffffffff))
+        return board(draw, W, H, 1)[..., :3]
+    done = [cell(*q) for q in [*cells, *[("", lambda c: None)] * (-len(cells) % 3)]]
+    im = pen.develop(np.concatenate([np.concatenate(done[i:i + 3], 1) for i in range(0, len(done), 3)], 0))
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    if not cv2.imwrite(str(out), im[..., ::-1]):
+        raise ValueError(f"{out} cannot be written. A name like sheet.png or sheet.jpg is needed")
+    print(out, im.shape[1], "x", im.shape[0])
+
+
 def demo(out):
     """Every tool once."""
-    from night.drawing import font
-    W, H = 660, 470
+    H = 470
 
     def flats(c):
         flat(c, "40,60! 300,48! 312,250! 52,262! z", "c8744f", seed=1)
@@ -909,20 +1031,45 @@ def demo(out):
         rework(c, box(345, 45, 270, 380), 70, 30, seed=3, amount=.7)
         speckle(c, box(20, 40, 280, 390), "fff0c8", 60, 3, 4)
 
-    cells = [("flat    to=   dry= out=0   dry=", flats), ("stroke dry 0 .. 1, thin, line", pulls), ("drybrush, scumble", thin), ("light out=, shade, halo", lights), ("sky, cloud", skies),
-             ("foliage, blades, tuft", green), ("palm", palms), ("boards, bricks", built), ("before | rework, speckle", again)]
-    letters = font(20)
+    C = paints(dict(olive="7f7b45", wood="a5713c", rail="3d3427", cup="ddd2b2"))
 
-    def cell(name, f):
-        def draw(c):
-            flat(c, box(-40, -40, W + 80, H + 80), "4f6d72", seed=3, edge=0)
-            f(c)
-            c.drawString(name, 12, 26, letters, sk.Paint(AntiAlias=True, Color=0xffffffff))
-        return board(draw, W, H, 1)[..., :3]
-    done = [cell(*q) for q in cells]
-    rows = [np.concatenate(done[i:i + 3], 1) for i in range(0, 9, 3)]
-    im = pen.develop(np.concatenate(rows, 0))
-    Path(out).parent.mkdir(parents=True, exist_ok=True)
-    if not cv2.imwrite(str(out), im[..., ::-1]):
-        raise ValueError(f"{out} cannot be written. A name like sheet.png or sheet.jpg is needed")
-    print(out, im.shape[1], "x", im.shape[0])
+    def room(c):
+        flat(c, box(-30, -30, 720, 300), C("wood"), seed=2, edge=0)
+        flat(c, box(-30, 262, 720, 250), C("olive"), seed=3, edge=0)
+        flat(c, wonky(box(-30, 250, 720, 20), 3), C("rail"), seed=4)
+
+    def cup(c):
+        flat(c, "0,-70! 62,-74! 54,0! 8,2! z", C("cup"), seed=5)
+        flat(c, "40,-72! 62,-74! 54,0! 34,0! z", C("cup", -.4), seed=6, rim=0)
+
+    def lamps(c):
+        room(c)
+        lamplight(c, "300,480! 330,150 420,60 520,60 600,160 640,480! z", room, 2, seed=7)
+        for x, n in ((60, 0), (190, 1), (440, 2)):
+            with at(c, x, 400), level(n):
+                cup(c)
+
+    def out_goes(c):
+        def bright(c):
+            with level(2):
+                room(c)
+        for i, much in enumerate((0, .5, 1)):
+            with at(c, 220 * i, 0):
+                c.save()
+                c.clipRect(sk.Rect.MakeWH(212, H))
+                dim(c, much, bright, dark=room)
+                with at(c, 70, 400), level(2):
+                    dim(c, much, cup)
+                c.restore()
+
+    def nights(c):
+        with level(1.6):
+            room(c)
+            with at(c, 90, 400):
+                cup(c)
+        flat(c, box(400, 60, 180, 150), "9fb4b0", seed=8)
+        dim(c, 1, coats=NIGHT, stays=[box(400, 60, 180, 150)])
+
+    show(out, [("flat    to=   dry= out=0   dry=", flats), ("stroke dry 0 .. 1, thin, line", pulls), ("drybrush, scumble", thin), ("light out=, shade, halo", lights), ("sky, cloud", skies),
+             ("foliage, blades, tuft", green), ("palm", palms), ("boards, bricks", built), ("before | rework, speckle", again), ("lamplight, a cup in level 0 | 1 | 2", lamps),
+             ("dim 0 | .5 | 1", out_goes), ("dim coats=NIGHT, stays=", nights)])

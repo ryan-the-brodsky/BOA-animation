@@ -207,6 +207,7 @@ People stand on 1950 (`"stands": [1500, 1950]`). `LIGHT`, the usual scale and wh
 | shapes | `flat` a coat of paint, `stroke` one pull of the brush, `line` a thin line that breaks off, `boards`, `bricks`, `plane` for slanting walls, `hole` for a window |
 | over it | `drybrush`, `scumble`, `rework`, `speckle` |
 | light | `light` and `shade` as painted shapes, `halo` for a lamp |
+| one room in two lights | `C = paints(table)` mixes every colour for the light it lies in, `level(n)` sets it (0 shade, 2 the lamp), `lamplight` paints the room once more inside a shape, `dim` lets the lamp go out |
 | outside | `sky`, `cloud`, `foliage`, `blades`, `tuft`, `palm` |
 
 All of them on one sheet: `toon.py sheet OUT.png gouache`. How a background is built, in four steps: the top of the file.
