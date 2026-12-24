@@ -672,7 +672,9 @@ def marks(home, places=(), wide=600, across=4, down=5, movie=None):
                     rows[-1] = f'{rows[-1]} {w}'.strip()
                 if len(rows) > 3: rows = rows[:3]; rows[-1] += ' ...'
                 for n, t in enumerate(rows): line(c, t, x, y + high + 44 + 20 * n, 17, 0xffb01818 if M else 0xff808080)
-            f = out / (f'{place}.jpg' if len(L) <= across * down else f'{place}-{page}.jpg'); q.makeImageSnapshot().save(str(f), sk.kJPEG, 92); made.append(f)
+            f = out / (f'{place}.jpg' if len(L) <= across * down else f'{place}-{page}.jpg')
+            try: f.write_bytes(bytes(q.makeImageSnapshot().encodeToData(sk.kJPEG, 92))); made.append(f)      # not .save(): that says nothing when the disk is full, and a sheet is announced that is not there
+            except OSError as e: raise Wrong(f'this sheet could not be saved: {e}')
     print(f"OK {len(made)} sheets: " + ' '.join(map(str, made)) + f'\nLook at them yourself, then give them to somebody who has not seen the film, with one question: "{QUESTION}"'); return 0
 
 

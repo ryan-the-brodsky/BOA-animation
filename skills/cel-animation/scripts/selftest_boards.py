@@ -759,6 +759,10 @@ def broken_stays_broken(folder):
     with contextlib.redirect_stdout(t): code = board.main(["marks", str(home), "stop", f"movie={home / 'x.mp4'}"])
     i = cv2.imread(str(home / "out" / "marks" / "stop.jpg")); blue = [int(i[180, 10 + 610 * k + 300, 0]) for k in range(4)]
     ok("movie=: the pictures come out of the printed film, each shot its own", code == 0 and all(abs(b - 40 * k - 30) < 9 for k, b in enumerate(blue)), blue)
+    sheet = home / "out" / "marks" / "stop.jpg"; sheet.unlink(); sheet.mkdir()                     # a place where nothing can be written, as on a full disk
+    try: board.marks(home, ["stop"]); said = "it said nothing"
+    except board.Wrong as e: said = str(e)
+    ok("refused: a sheet that could not be saved is not called finished", "could not be saved" in said, said); sheet.rmdir()
     try: board.marks(home, movie=FILM.parent / "templates" / "critic.md"); said = ""
     except board.Wrong as e: said = str(e)
     ok("refused: a film that is not this storyboard", "pictures, the storyboard 360" in said, said)
