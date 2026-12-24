@@ -9,21 +9,24 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from material import Material, sha
+from material import Material, card, sha
 
 LEAST = 150                                                     # pixels from hair to chin in a picture 1920 wide: a head as high as a seventh of the picture. In a smaller one nobody sees teeth
-OPENS = .02                                                     # so much more dark round the mouth at one moment than at another: it opens
-LOOKS = 9                                                       # moments of a shot at which the mouth is measured
+OPENS = .006                                                    # so much of the lower face is dark at one moment only: the mouth opens
+EVEN = 34                                                       # grey levels: so even is skin round a mouth, the line of a lip included
+LOOKS = 15                                                      # moments of a shot at which the mouth is measured
 FEELS = [("afraid", "afraid", r"\bafraid|\bfear|\bscared|terrif|\bpanic|\bflee"), ("hurt", "in pain", r"\bpain|\bhurts?\b|agony|electr(ic|o)|\bshocked by|\bis hit\b"),
          ("surprised", "surprised", r"surpris|startl|astonish|disbelie|cannot believe|\bwhat\?!|\bunderstands? (at last|suddenly)"), ("worried", "worried", r"worr|anxious|nervous|\bdoubts?\b|hesitat|uneasy"),
          ("sad", "sad", r"\bsad|\bcries\b|\bcrying|\bweep|\btears?\b|\bgrief|disappoint|remorse|mourn|lonely|despair|head sinks"), ("angry", "angry", r"\bangry|\banger|\bglare|\bfurious|\brage|\bshouts? at|threat|accus"),
-         ("disgusted", "disgusted", r"disgust|\bugh\b|\beww"), ("mocking", "mocking, looking down on somebody", r"mock|smirk|sneer|taunt|contempt|teas(es|ing)|jeer"), ("happy", "happy, friendly", r"\bsmil|\bgrin|\blaugh|\bhappy|\bcheers?\b|\bjoy|pleased|friendly|proud"),
+         ("disgusted", "disgusted", r"disgust|\bugh\b|\beww"), ("mocking", "mocking, looking down on somebody", r"mock|smirk|sneer|taunt|contempt|teas(es|ing)|jeer"), ("happy", "happy, friendly", r"\bsmil|\bgrin|\blaugh|\bhappy|\bcheers\b|\bcheering|\bjoy|pleased|friendly|proud"),
          ("tired", "tired, nearly asleep", r"\btired|exhaust|sleep|\byawn"), ("determined", "determined", r"determin|decides|resol(ve|ute)|\bfirm|an order|\borders\b"), ("calm", "calm, nothing special", r"\bcalm|\bquiet|\bwaits?\b|\blistens?\b|at rest")]
 NEAR = [{"afraid", "surprised", "worried", "hurt"}, {"worried", "sad", "tired", "hurt"}, {"angry", "determined", "disgusted", "mocking"}, {"mocking", "happy"}, {"calm", "tired", "determined"}, {"hurt", "angry", "disgusted"}, {"worried", "calm"}, {"happy", "calm"}]
 
 
 def feeling(words):
-    return next((n for n, _, w in FEELS if re.search(w, words.lower())), None)
+    """What these words say that somebody feels. Two different things in one sentence: nobody can tell which of them is meant."""
+    N = [n for n, _, w in FEELS if re.search(w, words.lower())]
+    return N[0] if len(N) == 1 else None
 
 
 def six(name, seed):
@@ -55,12 +58,38 @@ def face(im, h):
     return c
 
 
-def opening(im, h):
-    """How much dark lies where the mouth is: only to find the picture at which it is widest open."""
+def openings(P, H):
+    """Where a mouth opens, and how far: {f: (part of the lower face, x, y of its middle in parts of that cut-out)}. A mouth is a compact dark spot that is not there on most of the other pictures. Flames, shade and dark skin
+    are the same on all of them, and what the edge of a moving head leaves behind is long and thin."""
+    C, W, T = {}, 90, 54
+    for f, h in H.items():
+        c, _ = lower(P[f], h)
+        if min(c.shape[:2]) > 5:
+            C[f] = cv2.resize(cv2.GaussianBlur(c, (3, 3), 0).max(2), (W, T), interpolation=cv2.INTER_AREA).astype(np.int16)
+    out = {f: (0., .5, .5) for f in H}
+    if len(C) < 3:
+        return out
+    usual = np.percentile(np.stack(list(C.values())), 60, axis=0)
+    for f, c in C.items():
+        n, L, S, m = cv2.connectedComponentsWithStats(((usual - c > 28) & (c < 110)).astype(np.uint8), connectivity=4)
+        for i in range(1, n):
+            x, y, w, h, a = S[i]
+            if x > 3 and y > 3 and x + w < W - 3 and y + h < T - 3 and h > 2 and .5 < w / h < 4.5 and a > .45 * w * h and a / (W * T) < .09:
+                spot = (L[y - 4:y + h + 4, x - 4:x + w + 4] == i).astype(np.uint8)
+                ring = c[y - 4:y + h + 4, x - 4:x + w + 4][(cv2.dilate(spot, np.ones((7, 7), np.uint8)) > cv2.dilate(spot, np.ones((3, 3), np.uint8)))]
+                if ring.size < 8 or np.percentile(ring, 12) < np.median(ring) - EVEN:      # round a mouth lies skin, light and even
+                    continue
+                out[f] = max(out[f], (float(a / (W * T)), float(m[i][0] / W), float(m[i][1] / T)))
+    return out
+
+
+def lower(im, h):
+    """The lower face, and where it lies in the picture (x, y, width, height in pixels)."""
     x, a, b, _ = h
     t, k = b - a, im.shape[1] / 1920
-    c = im[max(0, int((a + .62 * t) * k)):int((b - .04 * t) * k), max(0, int((x - .42 * t) * k)):int((x + .42 * t) * k)]
-    return float((c.max(2) < 70).mean()) if c.size else 0.
+    x0, y0, x1, y1 = max(0, int((x - .5 * t) * k)), max(0, int((a + .5 * t) * k)), int((x + .5 * t) * k), int((b + .06 * t) * k)
+    c = im[y0:y1, x0:x1]
+    return c, (x0, y0, c.shape[1], c.shape[0])
 
 
 def told(M, s, who, f):
@@ -104,23 +133,33 @@ def cards(M, pieces, folder):
             H = {f: h for f in F if who in W[f] and (h := head_of(W[f][who]))}
             if not H:
                 continue
-            O = {f: opening(P[shot, f], H[f]) for f in H}
+            O = openings({f: P[shot, f] for f in H}, H)
             name = told(M, s, who, max(O, key=O.get))
-            speaks = any(q["who"] == who for q in s["says"]) if M.made else max(O.values()) - min(O.values()) > OPENS
+            speaks = any(q["who"] == who for q in s["says"]) if M.made else max(o[0] for o in O.values()) > OPENS
             if not speaks and name is None:                    # nobody said what is felt, and the mouth stays shut
                 continue
-            f = max(H, key=lambda f: (round(O[f], 3), -abs(f - n // 2)))
-            im = face(M.pictures([(shot, f)], 1920)[shot, f], H[f])
+            f = max(H, key=lambda f: (round(O[f][0], 3), -abs(f - n // 2)))
+            big = M.pictures([(shot, f)], 1920)[shot, f]
+            im = face(big, H[f])
             if min(im.shape[:2]) < 60:
                 continue
-            out.append({**make(f"{p.key}-{f:03d}", shot, folder / f"feeling-{p.key}-{f:03d}.jpg", im, name, p.seconds), "piece": p.key})
+            out.append({**make(f"{p.key}-{f:03d}", shot, folder / f"feeling-{p.key}-{f:03d}.jpg", im, mouth(big, H[f], O[f] if O[f][0] > OPENS else None), name, p.seconds), "piece": p.key})
     return out
 
 
-def make(key, shot, file, im, name, seconds):
+def mouth(im, h, at):
+    """The mouth once more, larger; without a measured place the whole lower face."""
+    c, (x0, y0, w, t) = lower(im, h)
+    if at is None or not c.size:
+        return c
+    x, y, r = x0 + at[1] * w, y0 + at[2] * t, .24 * (h[2] - h[1]) * im.shape[1] / 1920
+    return im[max(0, int(y - .75 * r)):int(y + .75 * r), max(0, int(x - r)):int(x + r)]
+
+
+def make(key, shot, file, im, low, name, seconds):
     C, right = six(name, key)
-    k = 520 / max(im.shape[:2])
-    cv2.imwrite(str(file), cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC), [cv2.IMWRITE_JPEG_QUALITY, 92])
+    P = [cv2.resize(p, None, fx=k, fy=k, interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC) for p, k in ((im, 420 / im.shape[0]), (low, 420 / low.shape[1]))]
+    card(file, P, letters=[])
     return dict(key=key, shot=shot, file=str(file), say="", seconds=seconds, choices={"feels": C}, right={} if right is None else {"feels": right})
 
 
@@ -163,8 +202,8 @@ def planted(folder):
                 v.update(full[k], **(dict(teeth=0., tongue=0., below=0.) if dark else {}))
             s = rows[i]["shot"]
             im, q = m.pictures([(s, 5)], 1920)[s, 5], next(iter(m.people(s, 5).values()))
-            c = make(f"{i:02d} {feels}, {mouth}, words {words}{', dark' if dark else ''}", "exam", Path(folder) / f"{sha('feels', i)}.jpg", face(im, head_of(q)), words, 1)
-            out.append((c, {**({"feels": [1]} if words != feels else {}), **({"mouth": [3]} if dark else {})}))
+            c = make(f"{i:02d} {feels}, {mouth}, words {words}{', dark' if dark else ''}", "exam", Path(folder) / f"{sha('feels', i)}.jpg", face(im, head_of(q)), lower(im, head_of(q))[0], words, 1)
+            out.append((c, {**({"feels": [1]} if words != feels else {}), **({"mouth": [2], "feels": "either"} if dark else {})}))
     finally:
         for k, v in N.MOUTHS.items():
             v.update(full[k])

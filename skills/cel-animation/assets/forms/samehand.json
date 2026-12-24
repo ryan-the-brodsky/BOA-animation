@@ -4,11 +4,11 @@
  "back": "drawing",
  "per": "shot",
  "class": "c",
- "from": "normal",
+ "from": "high-res",
  "needs": [
   "takes"
  ],
- "many": 14,
+ "many": 32,
  "title": "Which one comes from another film?",
  "finds": "a figure that falls out of the film: like a 3D model, painted, clumsy, with another line than all the others",
  "about": "Each picture shows five cut-outs, A to E, out of drawn films. Most of them, perhaps all, were drawn for one film by one hand. Who or what is shown, clothes, size, pose, place, light and colours differ from shot to shot and mean nothing. Compare only HOW they are drawn: the line (thickness, ends, corners), how shade is laid on, how much detail, how bodies, limbs, hands and faces are built.",
@@ -83,5 +83,12 @@
     ]
    ]
   }
- ]
+ ],
+ "measured": {
+  "found": "7 of 8",
+  "wolf": "0 of 32",
+  "model": "sonnet medium",
+  "on": "2026-12-23",
+  "note": "On a real film it named none of 4 complaints about figures that fall out of the film (one like a 3D model, two crowds, one copied) and none of 14 other shots: every checker answered \"no difference\". It finds only what is grossly different, so it is asked only in high-res"
+ }
 }

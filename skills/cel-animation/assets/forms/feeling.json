@@ -7,40 +7,43 @@
  "needs": [
   "takes"
  ],
- "many": 28,
+ "many": 36,
  "title": "A face",
  "finds": "a face that shows another feeling than the storyboard wants, and an open mouth that is only a black hole",
- "about": "Each picture shows one face out of a drawn film, at one moment. Look at the brows, the lids, the corners of the mouth. Then look into the mouth.",
+ "about": "Each picture shows one face out of a drawn film, at one moment, and beside it the lower part of the same face once more, larger. Look at the brows, the lids, the corners of the mouth. Then look into the mouth.",
  "ask": [
   {
    "id": "feels",
    "ask": "What does this person feel? Choose what fits best.",
    "choices": true,
    "wrong": 2,
-   "cannot": 1
+   "cannot": 2
   },
   {
    "id": "mouth",
    "ask": "What do you see of the mouth?",
    "answers": [
     [
-     "it is closed, covered or not in the picture",
+     "it is closed, covered or not in the picture, or only a line or a narrow slit",
      0
     ],
     [
-     "it is open only a little: a line or a small gap",
+     "it is open, and one sees teeth, a tongue or a lighter shape in it",
      0
     ],
     [
-     "it is open, and one sees teeth or a tongue in it",
-     0
-    ],
-    [
-     "it is wide open and nothing is in it: one dark patch, without teeth and without a tongue",
+     "it is open and nothing is in it: a dark patch or a dark dot, one colour, without teeth and without a tongue",
      2,
      "the open mouth is an empty black hole: draw the upper teeth as one light band, and the tongue"
     ]
    ]
   }
- ]
+ ],
+ "measured": {
+  "found": "14 of 14",
+  "wolf": "2 of 26",
+  "model": "sonnet medium",
+  "on": "2026-12-23",
+  "note": "On a real film, one reading each: the one complaint about black mouths was named, and 5 more black mouths that nobody had complained about, all of them really there. The feeling was asked in only 2 of 16 faces, because the words of a foreign film seldom name one"
+ }
 }

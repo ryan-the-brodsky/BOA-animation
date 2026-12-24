@@ -1,4 +1,4 @@
-"""Which of these was drawn by another hand? Every shot gives one or two crops: its largest figure, somebody small in the background, or the whole picture if nobody is in it. Five crops of one kind, out of five shots, lie on a card,
+"""Which of these was drawn by another hand? Every shot gives one or two crops: its largest figure, and the smallest one if there are large and small ones. Five crops out of five shots lie on a card,
 and every crop lies on three cards, each time among others. Nobody is judged by one card: what counts is how often a crop is picked out of how many cards, against chance."""
 import json
 import math
@@ -12,7 +12,8 @@ import onedrawing as D
 from material import card, read, sha, write
 
 FIVE, TIMES = 5, 3                                              # crops on a card; cards for every crop
-TALL, WIDE = 380, 300                                           # the room for one crop
+TALL, WIDE = 300, 240                                           # the room for one crop
+LEAST = 150                                                     # pixels a person must be high in a picture 1920 wide: enlarged any further, everybody looks blurred
 ALIKE = 7                                                       # mean difference of two small prints in grey levels: below it is the same picture in another shot, and one of them is enough
 # How rare a count must be, if every crop were picked as often as all others are on the average (at least one time in ten). With one in five: three of three .008, two of three .10, four of six .017
 FAULT, LOOK, SELDOM = .02, .11, .10
@@ -35,6 +36,8 @@ def crops_of(M, s, folder):
     note = folder / f"hand-{s['shot']}-{pr}-{sha(who)[:6]}.json"
     if (old := read(note)) is not None and all(Path(c["file"]).exists() for c in old):
         return old
+    if not who:
+        return []
     im = M.pictures([(s["shot"], f)], 1920)[s["shot"], f]
     h, w = im.shape[:2]
     P = []
@@ -42,18 +45,18 @@ def crops_of(M, s, folder):
         if q.get("box"):
             x0, y0, x1, y1 = q["box"]
             x0, y0, x1, y1 = max(0, x0), max(0, y0), min(w, x1), min(h, y1)
-            if x1 - x0 > 50 and y1 - y0 > 90:
+            if x1 - x0 > 80 and y1 - y0 > LEAST:
                 P.append((y1 - y0, (x0, y0, x1, y1)))
     P.sort(key=lambda q: -q[0])
-    take = [("figure", P[0][1])] if P else [("picture", (0, 0, w, h))]
-    if len(P) > 1 and P[-1][0] < .55 * P[0][0]:
+    take = [("figure", P[0][1])] if P else []                  # nobody in the picture: things and effects have a question of their own
+    if len(P) > 1 and P[-1][0] < .55 * P[0][0]:                # and somebody small behind: a crowd is often drawn by another hand
         take.append(("small", P[-1][1]))
     out = []
     for kind, (x0, y0, x1, y1) in take:
         m = .04 * (y1 - y0)
         c = im[int(max(0, y0 - m)):int(y1 + m), int(max(0, x0 - m)):int(x1 + m)]
-        if kind != "picture" and c.shape[0] > 1.6 * c.shape[1]:      # a long figure: down to the knees, so that the face is not too small
-            c = c[:int(1.6 * c.shape[1]) if c.shape[1] > 200 else c.shape[0]]
+        if c.shape[0] > 1.6 * c.shape[1] > 320:                # a long figure: down to the knees, so that the face is not too small
+            c = c[:int(1.6 * c.shape[1])]
         file = folder / f"hand-{s['shot']}-{pr}-{kind}.png"
         cv2.imwrite(str(file), room(c))
         out.append(dict(id=f"{s['shot']} {kind}", shot=s["shot"], kind=kind, file=str(file), print=pr))
@@ -68,35 +71,28 @@ def small(c):
 
 def deal(todo, pool, folder, seconds=lambda c: 1.):
     """The cards: every crop of `todo` on TIMES of them, each time with others; `pool` fills what is missing."""
-    out, by = [], {}
-    for c in pool:
-        by.setdefault(c["kind"], []).append(c)
-    for kind, all_ in by.items():
-        mine, met = [c for c in all_ if c["id"] in {t["id"] for t in todo}], {}
-        if len({c["shot"] for c in all_}) < FIVE:              # too few to compare with
-            continue
-        for r in range(TIMES if mine else 0):
-            rest = sorted(mine, key=lambda c: sha(c["id"], r))
-            while rest:
-                five = [rest.pop(0)]
-                for source in (rest, sorted(all_, key=lambda c: sha(c["id"], r, five[0]["id"]))):
-                    for c in list(source):
-                        if len(five) < FIVE and c["shot"] not in {x["shot"] for x in five} and not any(frozenset((c["id"], x["id"])) in met for x in five):
-                            five.append(c)
-                            if source is rest:
-                                rest.remove(c)
-                for c in sorted(all_, key=lambda c: sha(c["id"], r, [x["id"] for x in five])):      # a short film: the same two may meet again
-                    if len(five) < FIVE and c["shot"] not in {x["shot"] for x in five}:
+    out, met, mine = [], {}, [c for c in pool if c["id"] in {t["id"] for t in todo}]
+    if len({c["shot"] for c in pool}) < FIVE:                  # too few to compare with
+        return out
+    for r in range(TIMES if mine else 0):
+        rest = sorted(mine, key=lambda c: sha(c["id"], r))
+        while rest:
+            five = [rest.pop(0)]
+            for source in (rest, sorted(pool, key=lambda c: sha(c["id"], r, five[0]["id"]))):
+                for c in list(source):
+                    if len(five) < FIVE and c["shot"] not in {x["shot"] for x in five} and not any(frozenset((c["id"], x["id"])) in met for x in five):
                         five.append(c)
-                for a in five:
-                    for b in five:
-                        if a is not b:
-                            met[frozenset((a["id"], b["id"]))] = 1
-                first = five[0]
-                random.Random(sha([c["id"] for c in five], r)).shuffle(five)
-                key = f"{kind} {sha([(c['id'], c['print']) for c in five], r)[:8]}"
-                f = card(folder / f"samehand-{key.replace(' ', '-')}.jpg", [cv2.imread(c["file"]) for c in five])
-                out.append(dict(key=key, piece=first["shot"], shot=first["shot"], file=str(f), say="", seconds=seconds(first), of=[{k: c[k] for k in ("id", "shot", "print")} for c in five]))
+                        if source is rest:
+                            rest.remove(c)
+            for c in sorted(pool, key=lambda c: sha(c["id"], r, [x["id"] for x in five])):      # a short film: the same two may meet again
+                if len(five) < FIVE and c["shot"] not in {x["shot"] for x in five}:
+                    five.append(c)
+            met.update({frozenset((a["id"], b["id"])): 1 for a in five for b in five if a is not b})
+            first = five[0]
+            random.Random(sha([c["id"] for c in five], r)).shuffle(five)
+            key = f"five {sha([(c['id'], c['print']) for c in five], r)[:8]}"
+            f = card(folder / f"samehand-{key[5:]}.jpg", [cv2.imread(c["file"]) for c in five])
+            out.append(dict(key=key, piece=first["shot"], shot=first["shot"], file=str(f), say="", seconds=seconds(first), of=[{k: c[k] for k in ("id", "shot", "print")} for c in five]))
     return out
 
 
@@ -109,9 +105,9 @@ def cards(M, pieces, folder):
             continue
         for c in crops_of(M, s, folder):
             p = small(c)
-            if c["shot"] in now and any(k == c["kind"] and np.abs(p - q).mean() < ALIKE for k, q in known):
+            if c["shot"] in now and any(np.abs(p - q).mean() < ALIKE for q in known):
                 continue
-            known.append((c["kind"], p))
+            known.append(p)
             pool.append(c)
     return deal([c for c in pool if c["shot"] in now], pool, folder, lambda c: M.shot(c["shot"])["n"] / M.fps)
 
@@ -204,5 +200,5 @@ def planted(folder):
             im = D.on_paper(im, grounds[len(pool) % 5])
             f = folder / f"{sha('hand', name)}.png"
             cv2.imwrite(str(f), room(im[:int(1.6 * im.shape[1])]))
-            pool.append(dict(id=name, shot=n, kind=kind, file=str(f), print="exam"))
+            pool.append(dict(id=name, shot=name, kind=kind, file=str(f), print="exam"))
     return deal(pool, pool, folder), {c["id"]: c["id"] in bad for c in pool}
