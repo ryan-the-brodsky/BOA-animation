@@ -490,6 +490,7 @@ def stage():
     import turn
     turn.take()
     import stage as G, clothes, body, move
+    G.SOLID = True                                             # the larger head of a cast file ("film_head") belongs to the body that is drawn
     if not hasattr(G.Scene, "first_body"):                     # every body learns first how its own hand rests and how thick its cloth is: then grey test, walk and ink have the same hands
         import wardrobe
         G.Scene.first_body = G.Scene.body
@@ -1272,7 +1273,7 @@ def _alive(people, at, late, head, here, np, eye):
     return out
 
 
-MEASURES = ("sex", "age", "height", "kg", "muscle", "weight", "build", "origin")
+MEASURES = ("sex", "age", "height", "kg", "muscle", "weight", "build", "origin", "heads", "film_head", "film_hand")
 
 
 def _who(name, body):

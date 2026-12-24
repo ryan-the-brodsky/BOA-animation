@@ -106,7 +106,7 @@ O = orders(film)[0]
 ok("nobody knows what Ben looks like: the person first, Ann goes on", "people-ben" in O and not any(x.startswith("pose-ben") for x in O) and "pose-ann-takes-it-in" in O, O)
 for f in (film / "places").glob("stop_ben*"):
     f.unlink()
-ok("a place that is missing is painted beside the charts", "place-stop_ben" in orders(film)[0], orders(film))
+ok("a place that is missing is painted beside the charts, the whole room by one", "place-stop" in orders(film)[0], orders(film))
 (film / "film.json").unlink()
 O = orders(film)[0]
 ok("no film.json: the planner first, and nobody else", O == ["plan-1-stop"], O)
@@ -271,7 +271,7 @@ r = call("print")
 ok("film.json is older than a storyboard: no print, one line", r.returncode == 2 and "older than the storyboard 1-stop" in r.stdout, r.stdout + r.stderr)
 shutil.copy(EXAMPLE / "boards/1-stop.json", film / "boards/1-stop.json")
 M = material.Material(film)
-material.write(M.out / "gates/movement.json", {"ann-turns": {"weight": 2, "say": "pushed", "print": next(p.print for p in line.pieces(M, line.table()[1]["movement"]) if p.key == "ann-turns"), "shots": ["101"], "back": "motion", "by": "program"}})
+material.write(M.out / "gates/movement.json", {"ann-turns": {"weight": 2, "say": "pushed", "print": next(line.mark(M, line.table()[1]["movement"], p) for p in line.pieces(M, line.table()[1]["movement"]) if p.key == "ann-turns"), "shots": ["101"], "back": "motion", "by": "program"}})
 r = call("print")
 ok("a gate stands on FAULT: no print", r.returncode == 2 and "on FAULT" in r.stdout and "movement ann-turns" in r.stdout, r.stdout + r.stderr)
 r = call("join", "--anyway", "because")

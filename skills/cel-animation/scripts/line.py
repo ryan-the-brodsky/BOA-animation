@@ -116,6 +116,8 @@ def pieces(M, g, shots=()):
 def there(M, g, p):
     """Is everything there that this gate has to look at?"""
     for k in g.get("needs", ()):
+        if k == "places" and M.made and not all(any((M.home / "places" / f"{M.shot(s)['place']}{e}").exists() for e in (".py", ".json", ".png")) for s in p.shots if M.shot(s)["place"]):
+            return False
         if k == "takes" and not all(M.take_file(t).exists() for s in p.shots for _, t in M.shot(s)["every"]) or k == "table" and M.made and not (M.home / "film.json").exists() \
                 or k == "print" and not (printed(M) and all(shown(M, s) for s in p.shots)):
             return False
@@ -165,6 +167,8 @@ def mark(M, g, p):
     more = []
     if g["kind"] == "program" and "print" in g.get("needs", ()) and (f := printed(M)):
         more.append(file_mark(M, f))
+    if g["kind"] == "program" and (p_ := HERE / "gates" / Path(g.get("run", g["id"]).partition(":")[0].removesuffix(".py")).with_suffix(".py").name).exists():
+        more.append(M.__dict__.setdefault("_gates", {}).setdefault(p_.name, sha(p_.read_bytes())))      # a gate that was improved looks again
     if g["kind"] == "program" and g.get("with") == "film":
         more.append(M.__dict__.setdefault("_whole", [q.print for q in M.pieces("shot")]))
     return sha(p.print, more) if more else p.print
@@ -326,19 +330,19 @@ def standing(M, S, G):
     for n, g in G.items():
         R = results(M, n)
         for p in pieces(M, g):
-            r, name = R.get(p.key), f"{n} {p.key}"
+            r, name, now = R.get(p.key), f"{n} {p.key}", mark(M, g, p)
             if name in waive:
                 used.add(name)
                 c = "-"
             elif not there(M, g, p):
                 c = "."
                 open_.append((n, p.key, "waits for the print, or the print is older than the drawings (night.py print)" if "print" in g.get("needs", ()) else "waits for what is not made yet"))
-            elif r is None or r.get("print") != mark(M, g, p) or r.get("open"):
+            elif r is None or r.get("print") != now or r.get("open"):
                 c = "o"
-                open_.append((n, p.key, "new or changed" if not r or r.get("print") != p.print else r["open"] if isinstance(r["open"], str) else "nobody has looked everywhere yet" if n == "swarm" else "one checker doubts it"))
+                open_.append((n, p.key, "new or changed" if not r or r.get("print") != now else r["open"] if isinstance(r["open"], str) else "nobody has looked everywhere yet" if n == "swarm" else "one checker doubts it"))
             else:
                 c = "+?xx"[r["weight"]]
-            if c not in "-." and r and r.get("print") == p.print and r["weight"]:      # what was found stands, also while somebody still looks at the rest
+            if c not in "-." and r and r.get("print") == now and r["weight"]:      # what was found stands, also while somebody still looks at the rest
                 faults.append((r["weight"], n, p.key, r))
                 c = "o" if c == "o" and r["weight"] < 2 else "+?xx"[r["weight"]]
             for s in p.shots:
@@ -417,8 +421,8 @@ def units(M, unit, s, r, key):
         return (named or [t for _, t in T] or [f"shot {s}"])[0]
     if unit == "person":
         return key if key in M.shot(s)["people"] else (M.shot(s)["people"] or [s])[0]
-    if unit == "place":
-        return M.shot(s)["place"] or s
+    if unit == "place":                                        # the room, not one painted side of it: four hands would paint four rooms
+        return M.shot(s)["room"] or s
     return s if unit == "shot" else "film"
 
 
@@ -440,16 +444,19 @@ def told(M, st, mine):
 
 def order(M, S, G, st, unit, u, F, helpers):
     shots = [s for s in M.shots() if any(s["shot"] in r["shots"] for *_, r in F)] or M.shots()
-    mine = [s for s in shots if unit == "film" or unit == "scene" and s["scene"] == u or unit == "take" and u in [*(t for _, t in s["every"]), f"shot {s['shot']}"] or unit == "person" and u in s["people"] or unit == "place" and s["place"] == u or s["shot"] == u]
+    mine = [s for s in shots if unit == "film" or unit == "scene" and s["scene"] == u or unit == "take" and u in [*(t for _, t in s["every"]), f"shot {s['shot']}"] or unit == "person" and u in s["people"] or unit == "place" and (s["room"] == u or u == "things") or s["shot"] == u]
     if not mine and not any(r.get("units") for *_, r in F):
         mine = shots
+    sides = list(dict.fromkeys(s["place"] for s in mine if s["place"])) if unit == "place" and u != "things" else []
     names, cel = " ".join(s["shot"] for s in mine), f"{M.home / 'cel'}" if (M.home / "cel").exists() else f"python3 {HERE}/PROGRAM.py"
-    fill = lambda t: t.replace("{film}", str(M.home)).replace("{cel}", cel).replace("{unit}", str(u)).replace("{shots}", names).replace("{skill}", str(HERE.parent))
-    T = [f"# {st['title']}: {UNIT.get(unit, unit)} {u}" if unit != "film" else f"# {st['title']}: the whole film", "", f"You are the {st['who']}. Film: {M.home}. {st['does']}", "", "## What has to be put right"]
+    fill = lambda t: t.replace("{film}", str(M.home)).replace("{cel}", cel).replace("{unit}", str(u)).replace("{sides}", ", ".join(sides) or "none").replace("{shots}", names).replace("{skill}", str(HERE.parent))
+    T = [f"# {st['title']}: {UNIT.get(unit, unit) + ' ' if u != 'things' else ''}{u}" if unit != "film" else f"# {st['title']}: the whole film", "", f"You are the {st['who']}. Film: {M.home}. {st['does']}", "", "## What has to be put right"]
     for n, (w, g, k, r) in enumerate(sorted(F, key=lambda q: -q[0]), 1):
         T.append(f"{n}. {'' if w > 1 else '(only a remark) '}{r['say'] or G[g]['finds']}  [{g} {k}]" + (f"\n   Look at it: {r['picture']}" if r.get("picture") else ""))
     T += ["", "## What the film wants here"] + ([] if mine or (M.home / "bible" / "film.md").exists() else [f"Nothing is written about it yet. The film is called \"{M.about.get('title', M.home.name)}\". Its scenes so far: {', '.join(dict.fromkeys(s['scene'] for s in M.shots())) or 'none'}. "
                                                                f"What the client wants stands in {M.home}: about.json, and the folder bible if there is one."])
+    if len(sides) > 1:
+        T.append(f"One room with {len(sides)} painted sides: {', '.join(sides)}. Build it once and look at it from each side: the same walls, windows, things and light in all of them.")
     for s in mine[:12]:
         i = M.shots().index(s)
         before, after = M.shots()[i - 1] if i else None, M.shots()[i + 1] if i + 1 < len(M.shots()) else None

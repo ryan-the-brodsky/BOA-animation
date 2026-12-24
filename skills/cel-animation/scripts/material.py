@@ -125,7 +125,7 @@ class Material:
                 row, first, n = rows.get(name, {}), s["first"], s["stop"] - s["first"]
                 people = row.get("people") or board.rows_of(u, s, "people", "who")
                 now = lambda f_: {**posture, **{c["who"]: c["to"] for c in changes if c["at"] <= f_}}
-                out.append({"begins at": first, **dict(shot=name, scene=f.stem, first=at, n=n, setup=s.get("setup"), place=row.get("place") or u.get("place"), reason=s.get("reason", ""), because=s.get("because", ""),
+                out.append({"begins at": first, **dict(shot=name, scene=f.stem, first=at, n=n, setup=s.get("setup"), place=row.get("place") or u.get("place"), room=u.get("place") or row.get("place"), reason=s.get("reason", ""), because=s.get("because", ""),
                                 what=u.get("what", ""), sentence=b.get("sentence", ""), kind=b.get("kind", ""), angle=u.get("angle"), alive=[[a[0] - first, *a[1:]] if isinstance(a, (list, tuple)) and a else a for a in s.get("alive", ())], row=row, people=list(dict.fromkeys(p["who"] for p in people if "who" in p)),
                                 takes={p["who"]: p["take"] for p in people if p.get("take")}, every=every(people), says=[{"who": q["who"], "says": q["text"], "at": q["first"] - first, "for": q["stop"] - q["first"]}
                                 for q in b.get("lines", ()) if first <= q["first"] < s["stop"]], begins=now(first + 2), ends=now(s["stop"] - 1))})
@@ -133,7 +133,7 @@ class Material:
                 seen.add(name)
         for name, row in rows.items():                         # a table that was written by hand
             if name not in seen:
-                out.append(dict(shot=name, scene=str(row.get("scene", "film")), first=at, n=int(row["frames"]), setup=None, place=row.get("place"), reason="", because=row.get("note", ""), what="", sentence="",
+                out.append(dict(shot=name, scene=str(row.get("scene", "film")), first=at, n=int(row["frames"]), setup=None, place=row.get("place"), room=row.get("place"), reason="", because=row.get("note", ""), what="", sentence="",
                                 kind="", angle=None, alive=(), row=row, people=list(dict.fromkeys(p["who"] for p in row.get("people", ()))), takes={p["who"]: p["take"] for p in row.get("people", ()) if p.get("take")}, every=every(row.get("people", ())),
                                 says=[{"who": q["who"], "says": q["says"], "at": q.get("at", 0), "for": 0} for q in row.get("says", ())], begins={}, ends={}))
                 at += int(row["frames"])
@@ -182,7 +182,7 @@ class Material:
                     old = {"id": sha(r["shot"], b - a, six.tolist()), "n": b - a, "six": six.tolist()}
                     prints.setdefault(r["shot"], []).append(old)
                 g = lambda k: (r.get(k) or "").strip()
-                rows.append(dict(shot=r["shot"], scene=g("scene") or "film", first=a, n=b - a, setup=None, place=g("place"), reason="", because=g("what"), what=g("what"), sentence="", kind="", angle=None,
+                rows.append(dict(shot=r["shot"], scene=g("scene") or "film", first=a, n=b - a, setup=None, place=g("place"), room=g("place"), reason="", because=g("what"), what=g("what"), sentence="", kind="", angle=None,
                                  alive=(), row={}, people=g("who").replace(",", " ").split(), takes={}, every=[], says=[{"who": x.partition(":")[0].strip(), "says": x.partition(":")[2].strip(), "at": 0, "for": 0}
                                  for x in g("says").split("|") if ":" in x], begins={}, ends={}, print=old["id"]))
         write(self.out / "prints.json", prints)

@@ -46,7 +46,7 @@ def shots(M, P):
     for s in F.shots:
         if s.name not in want:
             continue
-        found = [(2 if q.kind in FAULT else 1, q.kind, q.frame, q.text) for q in checks.one_shot(F, s) + [q for q in pace if q.shot == s.name] if q.kind not in _meant(s)]
+        found = [(2 if q.kind in FAULT else 1, q.kind, q.frame, q.text) for q in checks.one_shot(F, s) + [q for q in pace if q.shot == s.name] if q.kind not in _meant(s) and not (q.kind == "missing" and ("no drawing of the" in q.text or "is not drawn yet" in q.text))]      # places, things and takes have gates of their own
         found += [(w, k, f, t) for w, k, f, t in _promised(M, F, s, boards) if k not in _meant(s)]
         s.forget()
         if found:

@@ -290,6 +290,13 @@ def _acts(s, f):
 NEAR = (8, 20)                                                 # pictures before and after the planned one. A small event lasts 14 (board.py), a windup up to 8
 
 
+def _visible(s, a):
+    """Has the picture itself changed, though nobody and no thing moved? A beam of light, a wave, a lamp that belongs to the place: a small picture before the event and one after it."""
+    import numpy as np
+    A, B = (np.asarray(s.picture(max(0, min(s.n - 1, f)), 320 / s.film.w).toarray(), int)[:, :, :3] for f in (a - 4, a + NEAR[1]))
+    return float((np.abs(A - B).max(2) > 25).mean()) > .003
+
+
 def kept(s, told, r):
     """Events that the storyboard promises in "alive" and nobody acts: [(picture of the shot, words, why)]. A line, a sound or an effect at that time is an event too. told: material.shot()."""
     out, first = [], 0                                         # material.py counts events in the pictures of the shot
@@ -303,7 +310,7 @@ def kept(s, told, r):
         if not window or s.row.get("effects") or any(near(q) for k in ("says", "sounds", "music") for q in s.row.get(k, ())) or any(q["at"] <= a <= q["at"] + q["for"] for q in told["says"]):
             continue
         moved = {w for x, y in zip(window, window[1:]) for w in {*x, *y} if x.get(w) != y.get(w)}
-        if not (moved & named if named else moved):
+        if not (moved & named if named else moved) and not (not named and _visible(s, a)):
             out.append((a, e[1], f"from picture {max(0, a - NEAR[0])} to {min(s.n - 1, a + NEAR[1])} there is no new drawing of {' or '.join(sorted(named)) or 'anybody'}, no line and no sound"))
     return out
 
@@ -409,6 +416,9 @@ def main():
     for name in "sheet frame clip print join check alive hear moves faces gate yes no".split():
         q = sub.add_parser(name)
         q.add_argument("film")
+        if name == "print":                                     # helpers who print at the same time stop the computer: one after the other, without anybody having to think of it
+            import wait_turn
+            wait_turn.here("a place for printing")
         if name in ("sheet", "print", "check", "alive"):
             q.add_argument("shot", nargs="*")
         elif name == "moves":
