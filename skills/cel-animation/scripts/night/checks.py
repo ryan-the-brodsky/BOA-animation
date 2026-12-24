@@ -369,6 +369,9 @@ def one_shot(film, s):
                 corners = max(((q - x) / (.40 * k)) ** 2 + ((r - y) / (.52 * k)) ** 2 for q in (b.left(), b.right()) for r in (b.top(), b.bottom()))
                 if far(.44 * k, .58 * k) < 1 and b.top() < y + .1 * k and corners > 1.3:
                     once((p.who, n), f, "grows", f"the {n} stands behind the head of {p.who} and touches it. Move the camera sideways, or move the {n}")
+    for q in s.items or ():
+        if getattr(q, "lost", ""):
+            say(0, "missing", f"the effect {q.lost}")
     # ---- what stands on nothing
     for t in s.things:
         if t.before and t.jump() > .5 and t.seen(t.row.get("from", 0)):

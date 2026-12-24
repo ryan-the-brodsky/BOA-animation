@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+SAME = 3.6                                                     # grey levels of 255 in one of 9 x 16 fields. Measured on two prints of a film of 202 shots: coded anew, a shot differs by at most 3.0; repaired, by at least 4.5. Six moments of a shot missed 20 of 48 repairs
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
@@ -140,7 +141,7 @@ class Material:
         return out
 
     def _foreign(self):
-        """Any film: its cuts, and one small print of six moments of every shot, so that a shot which was only coded anew counts as the same."""
+        """Any film: its cuts, and a small print of every picture of every shot, so that a shot which was only coded anew counts as the same, and one in which two pictures were repaired does not."""
         if self._files is not None:
             return self._files
         import cv2
@@ -171,22 +172,25 @@ class Material:
             np.save(self.out / "movie.npy", grey(small) if small.ndim > 2 else small)
             kept = {"stamp": stamp, "n": len(small), "pieces": pieces if sum(n for *_, n in pieces) == len(small) else []}
             write(self.out / "movie.json", kept)
-        small, prints = np.load(self.out / "movie.npy").astype(np.int16), read(self.out / "prints.json") or {}
-        rows, at = [], 0
+        small, prints, rows, new = np.load(self.out / "movie.npy"), read(self.out / "prints.json") or {}, [], False
+        known = dict(np.load(self.out / "prints.npz")) if (self.out / "prints.npz").exists() else {}
         with open(table, encoding="utf-8", newline="") as t:
             for r in csv.DictReader(t):
                 r["shot"] = "_".join(r["shot"].split())        # a name is a word of a command and of a file
                 a, b = int(r["first"]), int(r["stop"])
-                six = small[[min(len(small) - 1, round(a + (b - 1 - a) * k / 5)) for k in range(6)]]
-                old = next((p for p in prints.get(r["shot"], ()) if p["n"] == b - a and np.abs(np.array(p["six"], np.int16) - six).mean(1).max() < 1.6), None)
+                mine = small[a:b].reshape(-1, 9, 2, 16, 2).astype(np.float32).mean((2, 4)).reshape(b - a, -1).astype(np.float16)      # every picture in 9 x 16 fields
+                old = next((p for p in prints.get(r["shot"], ()) if p["n"] == b - a and p["id"] in known and np.abs(known[p["id"]] - mine).max() < SAME), None)
                 if old is None:
-                    old = {"id": sha(r["shot"], b - a, six.tolist()), "n": b - a, "six": six.tolist()}
+                    old, new = {"id": sha(r["shot"], b - a, mine.tobytes()), "n": b - a}, True
+                    known[old["id"]] = mine
                     prints.setdefault(r["shot"], []).append(old)
                 g = lambda k: (r.get(k) or "").strip()
                 rows.append(dict(shot=r["shot"], scene=g("scene") or "film", first=a, n=b - a, setup=None, place=g("place"), room=g("place"), reason="", because=g("what"), what=g("what"), sentence="", kind="", angle=None,
                                  alive=(), row={}, people=g("who").replace(",", " ").split(), takes={}, every=[], says=[{"who": x.partition(":")[0].strip(), "says": x.partition(":")[2].strip(), "at": 0, "for": 0}
                                  for x in g("says").split("|") if ":" in x], begins={}, ends={}, print=old["id"]))
-        write(self.out / "prints.json", prints)
+        if new:
+            write(self.out / "prints.json", prints)
+            np.savez_compressed(self.out / "prints.npz", **known)
         self._files = rows, float(fps)
         return self._files
 

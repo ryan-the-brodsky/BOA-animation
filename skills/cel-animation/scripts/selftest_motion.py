@@ -170,6 +170,27 @@ other.mkdir()
 shutil.copy(next((FILM / "out").glob("*.mp4")), other / "film.mp4")
 (other / "about.json").write_text(json.dumps({"title": "any film", "movie": "film.mp4"}))
 O = Material(other)
+import cv2, subprocess
+was = {s["shot"]: s["print"] for s in O.shots()}
+subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(other / "film.mp4"), "-c:v", "libx264", "-crf", "30", "-pix_fmt", "yuv420p", "-an", str(work / "again.mp4")], check=True)
+shutil.copy(work / "again.mp4", other / "film.mp4")
+ok("a film that was only coded anew: every shot is the same", {s["shot"]: s["print"] for s in Material(other).shots()} == was)
+v = cv2.VideoCapture(str(work / "again.mp4"))
+size = int(v.get(3)), int(v.get(4))
+w_ = cv2.VideoWriter(str(work / "mended.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), 24, size)
+at = O.shots()[1]["first"] + 17
+for k in range(int(v.get(7))):
+    a = v.read()[1]
+    if at <= k < at + 2:                                       # two pictures of the second shot are repaired, in one corner
+        q = a[size[1] // 3:size[1] // 2, size[0] // 3:size[0] // 2]
+        q[:] = 255 - q
+    w_.write(a)
+w_.release()
+shutil.copy(work / "mended.mp4", other / "film.mp4")
+now = {s["shot"]: s["print"] for s in Material(other).shots()}
+ok("two repaired pictures of one shot: that shot is new, and no other", [k for k in was if now[k] != was[k]] == [O.shots()[1]["shot"]], [k for k in was if now[k] != was[k]])
+shutil.copy(next((FILM / "out").glob("*.mp4")), other / "film.mp4")
+O = Material(other)
 F = pops.cards(O, O.pieces("shot"), d)
 ok("pops: cards for a film of which there is only the file", len({c["shot"] for c in F}) == len(O.shots()) and all(Path(c["file"]).exists() for c in F), F)
 T = json.loads((FILM / "film.json").read_text())

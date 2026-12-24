@@ -272,12 +272,9 @@ grip = lambda f: ben.at_frame("grip", f, "left")[0]
 way = lambda A, B: sum((x - y) ** 2 for x, y in zip(A, B)) ** .5
 ok("a flame in a hand goes the way of the hand", way(fx._spot(4), fx._spot(60)) > 20 and abs(way(fx._spot(4), fx._spot(60)) * s.camera.k - way(grip(4), grip(60))) < 1, (fx._spot(4), fx._spot(60), grip(4), grip(60)))
 change(film / "film.json", lambda t: t["shots"][1]["effects"][0].update(at="nobody left"))
-try:
-    machine.Film(film).shot("102").arrange(.25)
-    said = ""
-except machine.Wrong as e:
-    said = str(e)
-ok("a hand that is not there is named", "neither a hand" in said, said)
+from night import checks
+said = [q.text for q in checks.check(machine.Film(film), {"102"})[0] if "neither a hand" in q.text]
+ok("a hand that is not there is named, and the shot can still be painted", len(said) == 1 and machine.Film(film).shot("102").picture(4, .1).width() > 100, said)
 
 print("A thing in a hand")
 from night.drawing import Canvas, over_the_hand
@@ -302,7 +299,6 @@ s = machine.Film(film).shot("103")
 s.arrange(.25)
 ok("a thing that is gone does not come back with the next take", [(t.row["from"], t.row["until"]) for t in s.things] == [(0, 16)], [(t.row["from"], t.row.get("until")) for t in s.things])
 change(film / "film.json", lambda t: t["shots"][2]["things"][0].pop("until"))
-from night import checks
 said = [q.text for q in checks.check(machine.Film(film), {"103"})[0] if "both hands hold" in q.text]
 ok("and nobody takes the hand of the next take for a second hand", not said, said)
 c = Canvas(zoom=1.)

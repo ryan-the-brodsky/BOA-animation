@@ -960,8 +960,7 @@ class Fx(Item):
         self.goes_with, self.last = row["at"] if isinstance(row.get("at"), str) else None, None
         if self.goes_with:
             named = {str(t.get(k)) for t in shot.row.get("things", ()) for k in ("name", "thing")} | {f"{p['who']} {w}" for p in shot.people_rows for w in ("left", "right")}
-            if self.goes_with not in named:
-                raise Wrong(f"shot {shot.name}, {self.effect.name}: \"at\": {self.goes_with!r} is neither a hand (\"ann right\") nor a thing of this shot. There are: {', '.join(sorted(named - {'None'})) or 'none'}")
+            self.lost = "" if self.goes_with in named else f"{self.effect.name}: \"at\": {self.goes_with!r} is neither a hand (\"ann right\") nor a thing of this shot. There are: {', '.join(sorted(named - {'None'})) or 'none'}"      # night.py check says so. It is no reason to stop: some checks take a thing out of the picture on purpose
 
     def _spot(self, f):
         """Where it is when it goes with a hand ("at": "ann right") or with a thing ("at": "match": at the end farthest from the hand that holds it). "off": [x, y] beside that, in points of the painting."""
