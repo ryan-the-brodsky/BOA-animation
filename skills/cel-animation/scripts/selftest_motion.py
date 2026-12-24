@@ -254,6 +254,19 @@ for name, way in ("shaken to and fro", lambda f: (.09 * (-1) ** (f // 4) * .93 *
     N = film_of(name.split()[0], 44, way)
     r = pushed.look(N, N.pieces("shot"))
     ok(f"one drawing that is {name}", r and r["001"]["weight"] == 1, r)
+print("the exams of the four questions about tables, movement and cups")
+import contextlib, io
+import cards, line, meal, shelf
+for g in shelf, meal:
+    (work / g.__name__).mkdir()
+    C = g.planted(work / g.__name__)
+    names = [Path(c["file"]).name for c, _ in C]
+    ok(f"{g.__name__}: 8 faults or more, 10 healthy cards or more, and no name of a file gives the answer away", sum(bool(t) for _, t in C) >= 8 and sum(not t for _, t in C) >= 10 and len(set(names)) == len(C) and all(n.rsplit("-", 1)[1][:-4].isdigit() for n in names), names)
+for name, fn in ("cards.py list", cards.show), ("line.py list", line.names):
+    with contextlib.redirect_stdout(io.StringIO()) as said:
+        fn()
+    said = {x.split()[0]: x for x in said.getvalue().splitlines() if x.strip()}
+    ok(f"{name} says which questions need a film of this skill and which are only for others", all(k in said[n] for n, k in (("seam", "own films only"), ("deed", "own films only"), ("moves", "foreign films only"))) and "films only" not in said["pops"], [said[n] for n in ("seam", "deed", "moves", "pops")])
 shutil.rmtree(work)
 print("ALL GOOD" if not bad else f"{bad} BAD")
 sys.exit(bool(bad))

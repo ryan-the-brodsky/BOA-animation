@@ -1,4 +1,4 @@
-{"id": "why", "title": "Why does this happen?", "station": "plan", "per": "scene", "class": "i", "back": "plan", "many": 24,
+{"id": "why", "title": "Why does this happen?", "station": "plan", "per": "scene", "own films only": true, "class": "i", "back": "plan", "many": 24,
  "finds": "an action without a reason that the audience has seen, somebody or something that is suddenly there",
  "about": "Each file is a page of text: what the audience of a film has seen so far, and what happens now. The audience knows nothing but this. In the words that you write first, name the number of the shot that gives the reason, or write \"none\".",
  "ask": [

@@ -44,7 +44,7 @@ One page each. The orders name the one that is needed.
 
 ## A new film, from an empty folder
 
-FILM is your folder. All programs lie in `scripts/` of this skill; step 0 puts a short way to them into your folder: where a page says `chart.py make X`, type `FILM/cel chart make X`. What every file looks like: `assets/example-film`. **Copy its form, not its standard:** too little moves in it.
+FILM is your folder. All programs lie in `scripts/` of this skill; step 0 puts a short way to them into your folder: where a page says `chart.py make X`, type `FILM/cel chart make X`. What every file looks like: `assets/example-film`. **Copy its form, not its standard:** too little moves.
 
 | | Do | Done when |
 |---|---|---|
@@ -52,7 +52,7 @@ FILM is your folder. All programs lie in `scripts/` of this skill; step 0 puts a
 | 1 | **Story.** One page: who wants what, what stands in the way, what is different at the end. Few places (2 or 3), few people (2 to 4), every scene one sentence | each scene changes something for somebody |
 | 2 | **Voices.** Write the lines, record or make them, `sounds/`. No voices? The machine mumbles in their place | you know how long every line is |
 | 3 | **People.** `cast/NAME.json`, a sheet of each (`chart.py new pose NAME-sheet NAME FILM`, `make`, `large`). Page 3. Painted cartoon: `scripts/toon/Toon.md` | seen large, the client said yes |
-| 4 | **The line.** Storyboards first, all of them. Then the whole film in grey, `night.py print FILM`, and its movements, `cel proof desk FILM`: watch, move shots, show the client | nothing in the story has to change any more |
+| 4 | **The line.** Storyboards first, all of them. The client decides on their cards, `cel story desk FILM`, then on the movements, `cel proof desk FILM`. Watch it in grey: `night.py print FILM` | nothing in the story has to change any more |
 | 5 | **Round after round,** the places for most shots first | `line done` says OK, and a stranger understands it |
 
 After every change of a storyboard `board.py film FILM`. Never edit `film.json` by hand. `mode.py FILM sketch` keeps a film grey and cheap until the story is right.
@@ -95,7 +95,7 @@ Length, deadline, whose voices, whether paid services are allowed, how much of t
 
 | The job | Open |
 |---|---|
-| The client wants to see and decide before anything is drawn | `cel proof`, `references/plan-proof.md` |
+| The client wants to decide before anything is drawn | `cel story`, `cel proof`, `references/plan-proof.md` |
 | A grey draft only, or a finished film made better overnight | `cel mode FILM`, `cel highres`, `references/modes.md` |
 | Somebody's animation to check | `scripts/filmcheck.py all FILE OUT`, `references/checking.md` |
 | A finished film to improve, extend, match | `references/remake.md` |

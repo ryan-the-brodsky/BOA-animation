@@ -24,6 +24,8 @@ What is known to be missing or wrong: `references/open-points.md`.
 | `chart.py test FILE …` | The line test: a grey figure, strip and clip, in seconds |
 | `chart.py make FILE …` | The real drawings with clothes, hair, shade and ink. 3 to 4 seconds for each on a free computer. Finished ones are kept |
 | `chart.py take FILE …` | The take alone, without strip and clip. The strip is for looking, the film needs only the bones: whoever is drawn by your own code is not painted for it, 48 drawings in 4 seconds instead of 3 minutes |
+| `story.py desk FILM [SCENE …]`, `page FILM`, `say FILM SHOT good "WORDS"`, `decided FILM` | The story as cards for a person who wants to decide: a picture of each shot, what happens, who speaks, why we look there. What they want otherwise goes to the planner with the next round (gate `client`). `references/plan-proof.md` |
+| `desk.py` | No command of its own: the page on this computer that `story.py` and `proof.py` open. It saves every answer at once, and only this computer can reach it |
 | `proof.py film FILE …`, `use FILE PLAN` | Does the plan of a movement work? The grey body moves only on the planned drawings, beside the same movement on fewer and on more: one film and the numbers, about ten seconds each, nothing is drawn. `use` takes a better plan into the chart. `references/plan-proof.md` |
 | `proof.py desk FILM`, `page FILM`, `decided FILM` | For a person who wants to decide before anything is drawn: a page on this computer with all movements, the worst first. Answers are saved at once and come back as orders |
 | `proof.py ask FILM [--send]` | Without a person: a model that can watch a film judges every plan blind (`critics.json`) |
@@ -42,7 +44,7 @@ What is known to be missing or wrong: `references/open-points.md`.
 | `selftest_drawing.py` | The gates for one drawing of one person (`gates/doing.py`, `seam.py`, `twolegs.py`, `feeling.py`, `samelook.py`, `tracedlook.py`): plants faults, makes the cards of the example film. No checkers, no tokens |
 | `selftest_hands.py [OUT.jpg]` | Draws the hand at rest from eight sides for three bodies and counts tips that run into a spike and fingers that stand alone. After every change of the hands |
 | `selftest_boards.py [draw]` | Plants faults in storyboards and charts, and proves that they are found. With `draw` it also draws a movement |
-| `selftest_motion.py` | Plants jumps, machine-like ways, swivelling shoulders, sliding feet and too much movement at once into takes, and proves that the gates of the station motion find them. Half a minute |
+| `selftest_motion.py` | Plants jumps, machine-like ways, swivelling shoulders, sliding feet and too much movement at once into takes, and proves that the gates of the station motion find them. It also makes the exam cards of `shelf` and `meal`. Half a minute |
 | `selftest_who.py` | Reads the printed example film as if nobody knew it, with a played checker: boxes, finding people again, cards, the swarm |
 
 ## The checks: they look at any film
@@ -108,6 +110,7 @@ These read only finished pictures and sound, so it does not matter which program
 | `toon/one_piece.py FILM ANN [TAKE …] [--show OUT.png]` | Is a person whom your code draws in one piece, in every drawing of every take? Torn clothes, holes, an outline that breaks off, lines in the air, arms that run through the large head. Half a second for a drawing; `--bones` asks only for the arms, without painting, a thousand drawings in forty seconds |
 | `toon/handcheck.py FILM [TAKE …] [--numbers]` | Are the hands of such a person right in the finished takes? A palm that turns over and back, a hand or an elbow that leaps for one drawing, a wrist bent too far, a forearm that points at us, two arms that change places, a hand on the nose. From the bones, without painting, half a second for a take. A finding is a question |
 | `selftest_proof.py [KEEPDIR]` | The proof of a plan: a thin plan is named and a better one helps, whoever stands has a foot on his shadow, the desk saves and refuses, the viewer is asked blind. A minute |
+| `selftest_desk.py [KEEPDIR]` | The cards of the story: they show what happens, the desk saves and refuses, "Change it" reaches the planner and is gone when the storyboard was changed. Half a minute |
 | `selftest_by.py [--keep FOLDER]` | People whom a file of the film draws (`"by"` in the cast file, `toon/Toon.md`): the same figure in a chart, a bend, the film machine, the storyboard and the swarm. A minute |
 | `selftest_rubber.py [--keep FOLDER]` | Squash and stretch, the head that comes late, smears (`"rubber"` in the cast file, `night/rubber.py`, `toon/Toon.md`): volume, feet, holds, the thing in the hand, the same twice, and that without the word not one byte changes. Two minutes |
 | `selftest_puffs.py` | Dust, bits and gust painted with the brush in a painted film (`night/puffs.py`): which films get it, the same twice, it ends softly, it sits on its surface, paper blows out of a door. Ten seconds |

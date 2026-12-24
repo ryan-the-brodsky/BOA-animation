@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One narrow question, many small cards, small checkers who know nothing else. swarm.py does this for arms, hands and necks; this is for every other question. line.py calls it by itself.
 
-  cards.py list                        the questions there are, what each one finds, how well it was found with planted faults
+  cards.py list                        the questions there are, what each one finds, how well it was found, and which run only on films of this skill (own films) or only on others (foreign films)
   cards.py make  FILM [SHOT ...] [WORDS]   makes the cards that were never asked or have changed since, writes the pages, says what they cost
   cards.py run   FILM [WORDS]          starts the checkers. No Claude Code? Give each page in FILM/out/line/ask/tasks to a helper of your own with nothing but "Read PAGE and do exactly what it says."
   cards.py judge FILM                  what they found. What only one of them named goes to another one, among healthy cards, before anybody has to repair it
@@ -667,10 +667,19 @@ def exam(name, W=()):
     return 0
 
 
+WHERE = "own films only", "foreign films only"
+
+
+def where(q):
+    """Some questions need the drawings and charts of this skill, some are for films of which there is only the file. Words for the lists, or nothing."""
+    return next((k for k in WHERE if q.get(k)), "")
+
+
 def show():
     for n, q in forms().items():
         e = q.get("measured", {})
-        print(f"{n:12} {q.get('station', ''):8} {q['finds']}" + (f"   [{e['found']} found, {e['wolf']} false alarms, {e['model']}]" if e else "   [never examined]"))
+        print(f"{n:12} {q.get('station', ''):8} {q['finds']}" + (f"   ({where(q)})" if where(q) else "")
+              + (f"   [{e['found']} found, {e['wolf']} false alarms{', planted: ' + e['planted'] if e.get('planted') else ''}, {e['model']}]" if e else "   [never examined]"))
     return 0
 
 

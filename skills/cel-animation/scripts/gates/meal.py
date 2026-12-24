@@ -5,6 +5,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+import exam_scenes
 from material import card
 
 WORDS = re.compile(r"\b(drinks?|drinking|sips?|sipping|gulps?|swallow\w*|eats?|eating|bites?|biting|chew\w*|lick\w*|taste[sd]?|tasting|kiss\w*|smok\w+|forks?|spoons?|straws?|glass(es)? of|glass|cups?|mugs?|bottles?|wine|champagne|coffee|tea|soup|cigar\w*)\b", re.I)
@@ -29,6 +30,15 @@ def cards(M, pieces, folder):
             P = M.pictures([(s["shot"], f) for f in F], 960)
             P = [cv2.resize(P[s["shot"], f], (480, 270), interpolation=cv2.INTER_AREA) for f in F if (s["shot"], f) in P]
             if len(P) == 8:
-                f = card(Path(folder) / f"meal-{p.key}-{k + 1}.jpg", P, across=2, letters=[str(i) for i in range(1, 9)])
+                f = sheet(P, Path(folder) / f"meal-{p.key}-{k + 1}.jpg")
                 out.append(dict(key=f"{p.key}-{k + 1}", piece=p.key, shot=p.key, seconds=p.seconds, file=str(f)))
     return out
+
+
+def sheet(P, file):
+    return card(file, P, across=2, letters=[str(i) for i in range(1, 9)])
+
+
+def planted(folder):
+    """The two people of the kit with a glass, a mug or a roll. The faulty ones tip it before shut lips, bring it to the nose, the cheek or the chin, or hold it up for ever."""
+    return [({"key": n, "file": str(sheet(P, Path(folder) / f"meal-{i}.jpg"))}, truth) for i, (n, truth, P, _) in enumerate(exam_scenes.scene("meal"))]

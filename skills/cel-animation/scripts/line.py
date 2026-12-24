@@ -775,7 +775,7 @@ def names():
         print(f"\n{s['id'].upper()}  the {s['who']}. {s['does']}")
         for n, g in G.items():
             if g["station"] == s["id"]:
-                print(f"   {n:14}{'program ' if g['kind'] == 'program' else 'checkers'}  {g['finds']}  (each {g['per']}{', from ' + g['from'] if g.get('from', 'sketch') != 'sketch' else ''})")
+                print(f"   {n:14}{'program ' if g['kind'] == 'program' else 'checkers'}  {g['finds']}  (each {g['per']}{', from ' + g['from'] if g.get('from', 'sketch') != 'sketch' else ''}{', ' + cards.where(g) if cards.where(g) else ''})")
     return 0
 
 

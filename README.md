@@ -54,6 +54,8 @@ One chain, and each link has a form and a program that says no:
 | Film machine | faces that speak, camera, light, sound, print | a drawing nobody has looked at |
 | Checks | what the finished file shows | stiff bodies, popping things, light that pumps |
 
+Before anything is drawn you can decide yourself: `cel story desk FILM` opens the story as cards on your computer, one for each shot, and "Change it" goes to the planner with your words. If you do not answer, nothing waits.
+
 ## The studio line
 
 Nobody judges their own drawing. A film goes through stations, from the storyboard to the finished sound, and at each one stand gates that look at one thing:
