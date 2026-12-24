@@ -711,11 +711,36 @@ def steps_of(b, f, who):
     return sorted(out)
 
 
+def moment_of(b, f, text):
+    """The pictures of the scene on which one sees a moment of a real clip, "touch of jump-2". "touch of jump-2 + 2": two pictures later. The clip's folder knows its moments (toon/screen.py)."""
+    q, here, out = re.fullmatch(r'(.+?) of (\S+)(?: *([+-]) *(\d+))?', text.strip()), Path(f).name, []
+    if not q: raise Wrong(f'{here}: "at" is a picture of the scene, a list of them, "feet of ann", or "touch of jump-2" for a moment of a clip, not {text!r}')
+    sys.path[:0] = [str(Path(__file__).resolve().parent)]
+    from night import film as machine
+    home = Path(f).resolve().parent.parent
+    for s in b['shots']:
+        if not s.get('clip'): continue
+        try: out += [s['first'] + k for k in machine.screens(home).when(s['stop'] - s['first'], q[2], q[1], home=home, **s['clip'])]
+        except (LookupError, SystemExit) as e: raise Wrong(f'{here}, "at": {text!r}: {e}')
+    if not out: raise Wrong(f'{here}, "at": {text!r}: no shot of this scene shows this moment. Is the clip in "clip" of a shot, and does it run long enough?')
+    return [k + int((q[3] or '+') + (q[4] or '0')) for k in out]
+
+
+def when(b, f, a):
+    """The pictures of the scene that an "at" means: one picture, a list of them, "feet of ann", or "touch of jump-2"."""
+    if not isinstance(a, str): return a if isinstance(a, list) else [a]
+    return steps_of(b, f, a.removeprefix('feet of ').strip()) if a.startswith('feet of ') else moment_of(b, f, a)
+
+
+def hits_of(b, f, q):
+    """The hits of a piece of music: [(picture of the scene, what happens there or None), ...]."""
+    return [(p, h[1] if isinstance(h, list) else None) for h in q.get('hits', ()) for p in when(b, f, h[0] if isinstance(h, list) else h)]
+
+
 def heard(b, f):
-    """Noises and music of a scene, each with the picture on which it begins. "at" may be a list, or "feet of ann"."""
-    when = lambda a: steps_of(b, f, a.removeprefix('feet of ').strip()) if isinstance(a, str) and a.startswith('feet of ') else a if isinstance(a, list) else [a]
-    noises = [{**q, 'at': a} for q in b.get('sounds', ()) for a in when(q['at'])]
-    tunes = [{**{k: v for k, v in q.items() if k not in ('from', 'to')}, 'at': q['from'], 'for': q['to'] - q['from'], 'hits': [[h[0] - q['from'], h[1]] if isinstance(h, list) else h - q['from'] for h in q.get('hits', ())]} for q in b.get('music', ())]
+    """Noises and music of a scene, each with the picture on which it begins. "at" as in when()."""
+    noises = [{**q, 'at': a} for q in b.get('sounds', ()) for a in when(b, f, q['at'])]
+    tunes = [{**{k: v for k, v in q.items() if k not in ('from', 'to')}, 'at': q['from'], 'for': q['to'] - q['from'], 'hits': [[p - q['from'], how] if how else p - q['from'] for p, how in hits_of(b, f, q)]} for q in b.get('music', ())]
     first, stop = b['shots'][0]['first'], b['shots'][-1]['stop']
     for q in noises + tunes:
         if not first <= q['at'] < stop: raise Wrong(f"{Path(f).name}: {q.get('sound') or q.get('music')} begins on picture {q['at']}, the scene has the pictures {first} to {stop}")
@@ -775,14 +800,14 @@ def silent(home):
     from night import music, sound, soundkit
     said = []
     for f in sorted((home / 'boards').glob('*.json')):
-        fps = load(f).get('fps', 24)
-        for q in load(f).get('music', ()):
+        b = load(f); fps = b.get('fps', 24)
+        for q in b.get('music', ()):
             try:
                 music.mood_of(q['music'], home), music.said_of(q.get('how', ''), q.get('leave', 'ring'))
-                for h in q.get('hits', ()): music.hit_of(q['music'], h[1] if isinstance(h, list) else None, home)
-                if (e := music.misfit(home, q['music'], (q['to'] - q['from']) / fps, [((h[0] if isinstance(h, list) else h) - q['from']) / fps for h in q.get('hits', ())])): said.append(f"{f.name}, music from {q['from']}: {e}")
+                for _, how in hits_of(b, f, q): music.hit_of(q['music'], how, home)
+                if (e := music.misfit(home, q['music'], (q['to'] - q['from']) / fps, [(p - q['from']) / fps for p, _ in hits_of(b, f, q)])): said.append(f"{f.name}, music from {q['from']}: {e}")
             except music.Unknown as e: said.append(f"{f.name}, music from {q.get('from')}: {e}")
-        for q in load(f).get('sounds', ()):
+        for q in b.get('sounds', ()):
             if sound.own(home, q['sound']) is not None: continue
             try: soundkit.sort(q['sound'], q.get('how', ''))
             except soundkit.Unknown as e: said.append(f"{f.name}, noise at {q.get('at')}: {e}")

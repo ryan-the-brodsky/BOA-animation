@@ -48,7 +48,7 @@ The film machine makes noises, rooms and music by code. Your own recording with 
 
 | What | Where | How it is written |
 |---|---|---|
-| A noise | `sounds` of the scene | `{"sound": "door", "how": "shut, heavy", "at": 36}`. `at`: the picture of the contact; for what passes, the nearest; for what rubs, the beginning. `"at": "feet of ann"` for steps: the program knows when they land. A list also works. What lasts gets `"for": 60` |
+| A noise | `sounds` of the scene | `{"sound": "door", "how": "shut, heavy", "at": 36}`. `at`: the picture of the contact; for what passes, the nearest; for what rubs, the beginning. `"at": "feet of ann"` for steps, `"touch of jump-2"` for a clip's moment, or a list. What lasts gets `"for": 60` |
 | The tone of a place | `about.json` | `"rooms": {"kitchen": "kitchen", "stop": "street night"}`, for every painting. It fades over the cut and gives noises their echo |
 | Music | `music` of the scene | `{"music": "sad", "from": 330, "to": 560, "hits": [410], "leave": "ring"}`. A strong beat falls on each hit, the last chord on `to`. `[410, "warm"]` changes the mood there, `[410, "hush"]` silences it |
 

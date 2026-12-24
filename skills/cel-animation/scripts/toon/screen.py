@@ -242,6 +242,34 @@ class Reel:
                 yield f"{self.names(q)} is too long for its place: the last {late} pictures are not seen, " + ("the strip is over" if q is self.line[-1] else f"the next clip begins on {q['then']}")
 
 
+def moments(file):
+    """What happens in a clip on which of its pictures: {"touch": [44], "knocks": [61, 70]}. It stands beside the clip, in jump-2.json: {"moments": {"touch": 44, "knocks": [61, 70]}},
+    or for all clips of a folder in clips.json, under their names: {"jump-2": {"moments": {"touch": 44}}}. Lists of pictures beside "moments", as "cuts": [0, 40], count too."""
+    file, q = Path(file), {}
+    for f, name in (file.with_suffix(".json"), None), (file.with_name("clips.json"), file.stem):
+        if f.is_file():
+            q = json.loads(f.read_text(encoding="utf-8"))
+            q = q.get(name, {}) if name else q
+            break
+    lists = {k: v for k, v in q.items() if isinstance(v, list) and v and all(isinstance(x, int) for x in v)}
+    return {k: v if isinstance(v, list) else [v] for k, v in {**lists, **q.get("moments", {})}.items()}
+
+
+def when(n, name, moment, clip, start=0, clip_from=0., until=None, after="hold", each=1, home=None, **_):
+    """On which pictures of a strip of n pictures does one see this moment of the clip called name? A storyboard hangs noises on it, "at": "touch of jump-2", and they come along when the clip begins elsewhere or is cut anew."""
+    reel, out = Reel(cues(clip, start, clip_from, home), n if until is None else min(n, until), after, each), []
+    for q in reel.line:
+        for again in range(0, q["then"] - q["at"], q["n"] * each) if after == "loop" else (0,):
+            at = q["at"] + again
+            for c in q["clips"]:
+                if name in (c["file"].stem, c["file"].name):
+                    if moment not in (known := moments(c["file"])):
+                        raise LookupError(f"the clip {name} knows no moment {moment!r}. It knows: {', '.join(map(repr, known)) or 'none'} ({c['file'].stem}.json or clips.json beside it)")
+                    out += [k for m in known[moment] if c["first"] <= m < c["stop"] and (k := at + (m - c["first"]) * each) < q["then"]]
+                at += (c["stop"] - c["first"]) * each
+    return out
+
+
 def runs(n, clip, start=0, clip_from=0., until=None, after="hold", each=1, home=None, **_):
     """[(first, stop), ...]: the pictures of a strip of n pictures in which something moves on the screen. For those who ask whether a shot stands still."""
     q = Reel(cues(clip, start, clip_from, home), n if until is None else min(n, until), after, each)

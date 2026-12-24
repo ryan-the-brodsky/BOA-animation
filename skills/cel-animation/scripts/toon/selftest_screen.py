@@ -153,6 +153,15 @@ def times(d):
     stands, off, begins = shown(clip=line), shown(clip=line, after="off"), shown(clip=line, after="loop")
     check("clips on a time line: only some of their pictures, each on its own picture of the strip, and what stands in between",
           (stands, off, begins) == ("..34555555" + "0123456789" + "8999", "..345....." + "0123456789" + "89..", "..34534534" + "0123456789" + "8901"), f"{stands} {off} {begins}")
+    knows = {"moments": {"touch": 4, "knocks": [2, 7]}, "cuts": [0], "day": "today"}
+    clip.with_suffix(".json").write_text(json.dumps(knows))
+    at = lambda what="touch", **more: S.when(24, "clip", what, **{"clip": clip, **more})
+    got = at(start=4), at("knocks", start=4, each=2), at(start=4, after="loop", until=20), at(clip=line), at("cuts", start=9), at(start=22)
+    check("a noise finds the moment of a clip, wherever and however often the clip runs", got == ([8], [8, 18], [8, 18], [3, 14], [9], []), got)
+    try: no = at("tuch")
+    except LookupError as e: no = str(e)
+    clip.with_suffix(".json").unlink(), (d / "clips.json").write_text(json.dumps({"clip": knows, "other": {}}))
+    check("one list for the whole folder does it too, and a moment that the clip does not know is told", at(start=4) == [8] and "'cuts', 'touch', 'knocks'" in str(no), no)
     SAID.clear()
     shown(clip=[f"{clip}@0", f"{clip}@6"])
     wrong = [told(lambda: S.lay(strip, line, d / "x.mp4", q), SystemExit) for line in (f"{clip}:12", f"{clip}@10+{clip}@4", f"{d / 'nobody.mp4'}@3")]
@@ -227,6 +236,17 @@ def shot(d):
         dark, new = (np.abs(o - DARK).max(2) < 40) & free, (np.abs(a - o).max(2) > 24) & free
         out = max(out, (grow(dark, cv2.erode) & ~new).sum() / dark.sum(), (new & ~grow(dark, cv2.dilate)).sum() / dark.sum())
     check("it covers exactly the painted screen, on the first picture and on the last", out < .002, f"{out:.2%} of its area are wrong by more than one pixel")
+    import board
+    clip.with_suffix(".json").write_text('{"moments": {"touch": 4}}')
+    scene = {"shots": [{"first": 88, "stop": 100, "clip": {"clip": str(clip), "start": 6, "look": "plain"}}, {"first": 100, "stop": 112, "clip": {"clip": str(clip), "start": 2}}],
+             "sounds": [{"sound": "hit", "at": "touch of clip"}, {"sound": "door", "at": [90, 95]}], "music": [{"music": "sad", "from": 90, "to": 110, "hits": [104, ["touch of clip + 1", "hush"]]}]}
+    noises, tunes = board.heard(scene, d / "boards" / "1.json")
+    check("a storyboard hangs noises and hits on the moment of a clip", [q["at"] for q in noises] == [98, 106, 90, 95] and tunes[0]["hits"] == [14, [9, "hush"], [17, "hush"]], (noises, tunes))
+    lost = []
+    for text in ("tuch of clip", "touch of clap", "touch"):
+        try: board.heard({**scene, "sounds": [{"sound": "hit", "at": text}]}, d / "boards" / "1.json"); lost.append("nothing was said")
+        except board.Wrong as e: lost.append(str(e))
+    check("and hears what is wrong: another moment, another clip, no clip at all", all(w in x for w, x in zip(("knows no moment 'tuch'", "no shot of this scene shows", '"feet of ann"'), lost)), lost)
     s = F.shot("1")
     one = lambda f, **more: S.into(F, s, clip, wide=W, look="plain", grain=0, single=f, **more)
     far = [float(np.abs(one(f).astype("f4") - im).mean()) for f, im in zip((0, 11), ims)]
