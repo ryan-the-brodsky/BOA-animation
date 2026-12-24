@@ -111,7 +111,12 @@ def brush(out):
     sheet(out, [(n, cell(d)) for n, d in cells], 460, 380, 4)
 
 
-SHEETS = dict(bench=bench, letters=letters, gouache=gouache, brush=brush)
+def hands(out):
+    from toon import hands as H
+    H.demo(out)
+
+
+SHEETS = dict(bench=bench, letters=letters, gouache=gouache, brush=brush, hands=hands)
 
 
 def look():

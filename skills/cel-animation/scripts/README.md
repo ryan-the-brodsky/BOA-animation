@@ -82,6 +82,7 @@ These read only finished pictures and sound, so it does not matter which program
 | `toon/screen.py --film FILM --shot 12 CLIP.mp4 --look tv` | A real film file on a drawn screen: television, cinema, monitor, a print on a wall. The camera may move, and what stands before the screen stays before it. `--stills 0,40 SHEET.png` only looks. In a storyboard: the word `clip` of a shot. Page: `toon/Toon.md` |
 | `toon/selftest_screen.py [PART …]` | Does it lie exactly on the screen, keep its colours, begin and end where it was told? `corners` alone takes 15 seconds, everything two to four minutes |
 | `toon/selftest_toon.py [PART …]` | Every module of it alone, or some of them: `selftest_toon.py rig sheet`. Together under a minute |
+| `toon/selftest_hands.py` | The hands alone: thumbs, grips, what lies in front of what. Half a minute |
 | `lookcheck.py line`, `tones`, `share PICTURE …`, `compare OURS STILL …` | How a picture is drawn, in numbers: width of the pen at 1920, step from light to shadow, share of shadow and of black. `references/look-study.md` says how to use them. Its tests: `lookcheck.py selftest` (exact lines) and `selftest_look.py` (planted wrong looks), a minute |
 | `selftest_pages.py [NAMES]` | Follows every link in the pages of the skill, counts words, and looks for paths and for names that must not be there |
 
