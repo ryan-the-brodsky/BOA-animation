@@ -96,14 +96,14 @@ ok("the example film: nothing is missing but the recordings", healthy == {"voice
 film = new("no-takes")
 shutil.rmtree(film / "takes")
 O = orders(film)[0]
-ok("no takes: an order for each of the six, and the voices beside them", O == sorted(O) and len(O) == 7 and sum(x.startswith("drawing-") for x in O) == 6 and O[-1] == "sound-1-stop", O)
+ok("no takes: an order for each shot, and the voices beside them", O == sorted(O) and [x for x in O if x.startswith("drawing-")] == [f"drawing-10{k}" for k in (1, 2, 3, 4)] and O[-1] == "sound-1-stop", O)
 film = new("no-charts")
 shutil.rmtree(film / "takes"), shutil.rmtree(film / "charts")
 O = orders(film)[0]
-ok("no charts either: the charts first, nobody draws yet", sum(x.startswith("pose-") for x in O) == 6 and not any(x.startswith("drawing") for x in O), O)
+ok("no charts either: the charts first, nobody draws yet", sum(x.startswith("pose-") for x in O) == 4 and not any(x.startswith("drawing") for x in O), O)
 (film / "cast/ben.json").unlink()
 O = orders(film)[0]
-ok("nobody knows what Ben looks like: the person first, Ann goes on", "people-ben" in O and not any(x.startswith("pose-ben") for x in O) and "pose-ann-takes-it-in" in O, O)
+ok("nobody knows what Ben looks like: the person first, the shot with Ann alone goes on", "people-ben" in O and [x for x in O if x.startswith("pose-")] == ["pose-103"], O)
 for f in (film / "places").glob("stop_ben*"):
     f.unlink()
 ok("a place that is missing is painted beside the charts, the whole room by one", "place-stop" in orders(film)[0], orders(film))

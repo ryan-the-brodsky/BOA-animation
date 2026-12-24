@@ -125,7 +125,7 @@ line.round_(film, [])
 r = line.results(material.Material(film), "zcolour")[one]
 ok("two who name it: a fault", r["weight"] == 2 and "red" in r["say"], r)
 O = [f.read_text() for f in (film / "out/line/orders").glob("*.md")]
-ok("the order goes to the one who can repair it, with the picture and the fault", len(O) == 1 and "The drawings: take ben-waits" in O[0] and "the square is red" in O[0] and "z-" in O[0], [t[:200] for t in O])
+ok("the order goes to the one who can repair it, with the picture and the fault", len(O) == 1 and "The drawings: shot 101" in O[0] and "ben-waits" in O[0] and "the square is red" in O[0] and "z-" in O[0], [t[:200] for t in O])
 ok("the order says what the film wants here", "Shot " in O[0] and "says on picture" in O[0] or "Picture " in O[0], O[0][:900])
 
 (film / "line.json").write_text(json.dumps({"waive": {f"zcolour {one}": "ok"}}))

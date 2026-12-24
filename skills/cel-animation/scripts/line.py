@@ -397,6 +397,8 @@ def orders(M, S, G):
             continue
         if not mine and G[n]["per"] != "film":
             continue
+        if G[n]["per"] == "take" and unit == "shot":           # a take that several shots use is drawn once, by the one who draws the first of them
+            mine = [s for s in r["shots"] if s in mine][:1]
         for u in dict.fromkeys(units(M, unit, s, r, k) for s in (mine if unit != "film" else mine[:1] or [None])):
             work[i, unit, u].append((w, n, k, r))
     helpers = mode.of(M.home)[1]["helpers"] if M.made else {}
@@ -447,9 +449,11 @@ def order(M, S, G, st, unit, u, F, helpers):
     mine = [s for s in shots if unit == "film" or unit == "scene" and s["scene"] == u or unit == "take" and u in [*(t for _, t in s["every"]), f"shot {s['shot']}"] or unit == "person" and u in s["people"] or unit == "place" and (s["room"] == u or u == "things") or s["shot"] == u]
     if not mine and not any(r.get("units") for *_, r in F):
         mine = shots
+    takes = list(dict.fromkeys(q["wanted"] if "wanted" in q else q.get("take") for s in mine for q in s["row"].get("people", ()) if q.get("take") or q.get("wanted"))) if unit in ("shot", "take") else []
+    minutes = st.get("minutes", 45) + 12 * max(0, len({k for _, g, k, _ in F if G[g]["per"] == "take"}) - 3)      # one shot, one drawer; with many takes a little longer
     sides = list(dict.fromkeys(s["place"] for s in mine if s["place"])) if unit == "place" and u != "things" else []
     names, cel = " ".join(s["shot"] for s in mine), f"{M.home / 'cel'}" if (M.home / "cel").exists() else f"python3 {HERE}/PROGRAM.py"
-    fill = lambda t: t.replace("{film}", str(M.home)).replace("{cel}", cel).replace("{unit}", str(u)).replace("{sides}", ", ".join(sides) or "none").replace("{shots}", names).replace("{skill}", str(HERE.parent))
+    fill = lambda t: t.replace("{film}", str(M.home)).replace("{cel}", cel).replace("{unit}", str(u)).replace("{sides}", ", ".join(sides) or "none").replace("{charts}", ", ".join(takes) or "none yet").replace("{shots}", names).replace("{skill}", str(HERE.parent))
     T = [f"# {st['title']}: {UNIT.get(unit, unit) + ' ' if u != 'things' else ''}{u}" if unit != "film" else f"# {st['title']}: the whole film", "", f"You are the {st['who']}. Film: {M.home}. {st['does']}", "", "## What has to be put right"]
     for n, (w, g, k, r) in enumerate(sorted(F, key=lambda q: -q[0]), 1):
         T.append(f"{n}. {'' if w > 1 else '(only a remark) '}{r['say'] or G[g]['finds']}  [{g} {k}]" + (f"\n   Look at it: {r['picture']}" if r.get("picture") else ""))
@@ -474,11 +478,11 @@ def order(M, S, G, st, unit, u, F, helpers):
     T += ["", "## How"] + [f"{n}. {fill(x)}" for n, x in enumerate(do, 1)]
     if not M.made:
         T += ["", "## The gate", "You are finished when the fault is gone in a picture of the shot at full size and in its neighbours. The next round looks at it again as soon as the film is printed anew. Change nothing else in the film.",
-              f"You have {st.get('minutes', 45)} minutes. Then hand in the best you have.", "", "## Hand in", fill(st["hand in"])]
+              f"You have {minutes} minutes. Then hand in the best you have.", "", "## Hand in", fill(st["hand in"])]
         return "\n".join(T) + "\n"
     T += ["", "## The gate", f"You are finished when this says that {'the storyboards' if st['id'] == 'plan' else 'these shots'} have passed: `{fill('{cel} line gate {film} station=plan' if st['id'] == 'plan' else '{cel} line gate {film} {shots} until=' + st['id'])}`. It costs nothing, call it as often as you like. After you, others look who do not know what you intended.",
           "Repair the cause, never the gate: no limits, no line.json, no words in \"meant\". Change nothing else in the film. If a fault is wrong or cannot be repaired from here, say so in your report and why.",
-          f"You have {st.get('minutes', 45)} minutes. Then hand in the best you have.", "", "## Hand in", fill(st["hand in"])]
+          f"You have {minutes} minutes. Then hand in the best you have.", "", "## Hand in", fill(st["hand in"])]
     if helpers:
         T += ["", "<!-- for whoever hands this out: " + "; ".join(f"{k}: {v['model']}, effort {v['effort']}" for k, v in helpers.items() if v.get("model")) + " -->"]
     return "\n".join(T) + "\n"
