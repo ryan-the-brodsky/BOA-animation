@@ -414,11 +414,12 @@ def orders(M, S, G):
             mine = [s for s in r["shots"] if s in mine][:1]
         for u in dict.fromkeys(units(M, unit, s, r, k) for s in (mine if unit != "film" else mine[:1] or [None])):
             work[i, unit, u].append((w, n, k, r))
+    held = {s for o in busy.values() if next(q for q in S if q["id"] == o["station"]).get("unit") == "shot" for s in o["shots"]}
     helpers = mode.of(M.home)[1]["helpers"] if M.made else {}
     made = []
     for (i, unit, u), F in sorted(work.items(), key=lambda q: (q[0][0], str(q[0][2]))):
         name = f"{S[i]['id']}-{str(u).replace('/', '-').replace(' ', '-')}"
-        if name in busy:
+        if name in busy or unit == "shot" and u in held:       # a shot that somebody is drawing is not given to a second one
             continue
         text, minutes = order(M, S, G, S[i], unit, u, F, helpers)
         (d / f"{name}.md").write_text(text, encoding="utf-8")

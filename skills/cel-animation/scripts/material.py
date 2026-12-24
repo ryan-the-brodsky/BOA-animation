@@ -175,6 +175,7 @@ class Material:
         rows, at = [], 0
         with open(table, encoding="utf-8", newline="") as t:
             for r in csv.DictReader(t):
+                r["shot"] = "_".join(r["shot"].split())        # a name is a word of a command and of a file
                 a, b = int(r["first"]), int(r["stop"])
                 six = small[[min(len(small) - 1, round(a + (b - 1 - a) * k / 5)) for k in range(6)]]
                 old = next((p for p in prints.get(r["shot"], ()) if p["n"] == b - a and np.abs(np.array(p["six"], np.int16) - six).mean(1).max() < 1.6), None)
