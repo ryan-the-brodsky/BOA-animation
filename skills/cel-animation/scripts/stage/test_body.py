@@ -1,5 +1,5 @@
 """The bodies stay what they are: python test_body.py [NUMBER OF RANDOM POSES, 200] [--who NAME] [--people FILE]
-Every bone keeps its length, every joint stays in its socket, no joint loses or gains flesh when it bends, left is like right, nobody depends on who was made before."""
+Every bone keeps its length, every joint stays in its socket, no joint loses or gains flesh when it bends, left is like right, a foot lies before its shin, nobody depends on who was made before."""
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent)); sys.dont_write_bytecode = True
@@ -51,6 +51,16 @@ def check(b, spec, patches, worst):
     return bad, p
 
 
+def backwards(b):
+    """Legs set by angles, from a straight knee to a folded one: which feet point behind the shin?"""
+    out = []
+    for bend in (5, 60, 88, 90, 92, 112, 150):
+        for leg, e in (('left leg', '.L'), ('right leg', '.R')):
+            p = Person(b, {'pose': 'stand', leg: dict(own=True, front=80, bend=bend)}); v = p.P['toes' + e] - p.P['foot' + e]
+            if v @ (p.G['lowerleg01' + e] @ [0, -1., 0]) < .5 * np.linalg.norm(v): out.append('%s at %d degrees' % (leg, bend))
+    return out
+
+
 def order(names=('man', 'boy of 6', 'heavy woman')):
     """The same body, whoever was made before it in the same program."""
     seen = {}
@@ -63,6 +73,7 @@ def order(names=('man', 'boy of 6', 'heavy woman')):
 def main():
     a = sys.argv[1:]; n = int(a[0]) if a and a[0].isdigit() else 200; only = a[a.index('--who') + 1] if '--who' in a else None; r = np.random.default_rng(7); ok = True
     known = bodies.TYPES; same = order(); ok &= same; print('the same body in every order: ' + ('yes' if same else 'NO'))
+    behind = backwards(B.Body(name='man', locked=True, **bodies.TYPES['man'])); ok &= not behind; print('every foot lies before its shin: ' + ('NO, ' + ', '.join(behind) if behind else 'yes'))
     if '--people' in a: import runpy; known = {k: bodies.person(k, v) for k, v in runpy.run_path(a[a.index('--people') + 1])['PEOPLE'].items()}
     for who, t in known.items():
         if only and who != only: continue

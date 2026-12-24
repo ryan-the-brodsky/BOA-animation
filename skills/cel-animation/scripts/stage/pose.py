@@ -348,7 +348,7 @@ class Person:
             else:
                 M0 = R0 if k.get('own') else self.R @ Z(s['hips'].get('turn', 0)); fr, out, turn = k.get('front', 0), k.get('out', 4) * q, k.get('turn', 6) * q
                 B = M0 @ X(-fr) @ Y(-out) @ Z(turn); d = B @ [0, 0, -1.]; fwd = B @ [0, -1., 0]; sh = B @ X(k.get('bend', 5)) @ [0, 0, -1.]; ft = k.get('foot', 0)
-                A = H + d * l['L1'] + sh * l['L2']; front = unit(cross(cross(sh, fwd), sh))
+                A = H + d * l['L1'] + sh * l['L2']; front = B @ X(k.get('bend', 5)) @ [0, -1., 0]      # the front of the shin itself. Taken from the front of the thigh it turned round at 90 degrees, and the foot with it
                 S = np.stack([unit(cross(sh, front)) * 1., -front, -sh], 1); S[:, 0] = cross(S[:, 1], S[:, 2])
                 if ft == 'tucked':
                     back = unit((sh * [1, 1, 0])); Rf = np.stack([cross(back, UP) * 1., back, UP], 1); M = Rf @ X(68); toes = Rf
