@@ -124,7 +124,7 @@ M = material.Material(film)
 r = line.results(M, "zcolour")[one]
 ok("one against two is something to look at, not a fault", r["weight"] == 1, r)
 
-asked.clear(); touch("ben-waits"); red.clear(); red.add(one); claims.clear(); judge[0] = "B"
+asked.clear(); touch("ben-waits"); red.clear(); red.add(one); claims.clear(); judge[0] = "C"
 line.round_(film, [])
 r = line.results(material.Material(film), "zcolour")[one]
 ok("two who name it go to a judge, who hears what the film wants there", len(claims) == 1 and claims[0][1].count("The claim: ") == 1 and "the square is red" in claims[0][1] and "What the film wants in shot" in claims[0][1], claims)
