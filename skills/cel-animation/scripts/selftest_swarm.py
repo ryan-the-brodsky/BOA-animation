@@ -150,8 +150,35 @@ def more_necks(d, plant, film):
     check("a neck: in a film of this skill the chin lies on the drawing, and a close-up without arms is asked about too", len(chins) >= 8 and all(chins) and any(not a["right"] and not a["left"] for q in J.values() for a in q.values()), chins)
 
 
+def held_sheet():
+    """Somebody holds a sheet from picture 2 to 19 that covers both shoulders. One of its drawings stands four pictures; there an arm may end in the open, and nowhere else."""
+    class Box:
+        def __init__(self, *q): self.q = q
+        left, top, right, bottom = (lambda self, n=n: self.q[n] for n in range(4))
+
+    class Ann:
+        who, row, arms = "ann", {}, staticmethod(lambda f: "LR")
+        there = staticmethod(lambda f: True)
+        at_frame = staticmethod(lambda name, f: ((100 if "left" in name else 40, 90 if "shoulder" in name else 160), 0))
+
+    class Thing:
+        row, holder, seen = {"from": 2, "until": 20, "which": "left"}, Ann, staticmethod(lambda f: 2 <= f < 20)
+        box = staticmethod(lambda f: Box(0, 50, 140, 200))
+
+    class Shot:
+        things, n = [Thing], 30
+    runs = [(a, z, n) for n, (a, z) in enumerate(((0, 2), (2, 4), (4, 6), (6, 8), (8, 12), (12, 14), (14, 16), (16, 18), (18, 20), (20, 30)))]
+    got = swarm._covered(Ann, Shot, runs)
+    both = {f for f, why, _ in got if why == "covered" and {(f, why, w) for w in swarm.SIDES} <= set(got)}
+    check("a held sheet covers the shoulders: every second drawing is asked about, and the one between them that stands a little", {3, 7, 10, 13, 17, 19} <= both, got)
+    check("the drawings before and after a hand takes a thing and lets it go are asked about, for this hand", {(f, "covered", "left") for f in (1, 2, 19, 20)} <= set(got), got)
+    Thing.box = staticmethod(lambda f: Box(90, 170, 110, 190))
+    check("a pen in the hand covers no shoulder: only where it is taken and let go", {f for f, *_ in swarm._covered(Ann, Shot, runs)} == {1, 2, 19, 20}, got)
+
+
 def main(d):
     d.mkdir(parents=True, exist_ok=True)
+    held_sheet()
     tool, plant, log = d / "bin" / "claude", d / "plant.json", d / "log.txt"
     tool.parent.mkdir(exist_ok=True)
     tool.write_text(FAKE)
@@ -211,6 +238,11 @@ def main(d):
     check("the same drawing in another picture is named with it", r[("one", "ben", "right")]["also"] == "two" and ("two", "ben", "right") not in r, r)
     check("a left hand on the left arm is right", ("one", "ben", "left") not in r, r)
     check("what was named lies on a sheet, large", (f / "faults-1.jpg").exists() and not (f / "faults-2.jpg").exists())
+    (f / "fingers.json").write_text(json.dumps({"ann": 3}))                                                    # ann is a cartoon with large gloves: they hide half a forearm
+    ask("judge", f)
+    check("the large glove of a cartoon: a forearm counts as short only if the joints say so too", result(f)[("one", "ann", "right")]["state"] == "look", result(f))
+    (f / "fingers.json").unlink()
+    ask("judge", f)
 
     # a hand on the wrong arm; a repair; two rounds
     new = picture(f / "pictures" / "two.png", ("ann", 230, red, dict(right=((-90, 90), (-60, 20), (-40, -20)))), ("ben", 640, blue, dict(right=((-80, 120), (-140, 190), (-170, 220)))))
@@ -353,6 +385,10 @@ def main(d):
     (b / "joints.json").write_text(json.dumps(M))
     ask("judge", b)
     check("nor is one whose elbow lies below the picture", ("two", "ben", "right") not in result(b), result(b))
+    M["two"]["ben"]["right"].update(elbow=J["two"]["ben"]["right"]["elbow"], wrist=[620, H + 20])
+    (b / "joints.json").write_text(json.dumps(M))
+    ask("judge", b)
+    check("nor one whose hand lies below it: that arm does run up to the edge", ("two", "ben", "right") not in result(b), result(b))
     shutil.rmtree(b / "tasks"), (b / "asked.json").unlink()
     code, said = ask("make", b, "tokens=1")
     check("what does not fit into the limit is named by its kind", "Left out for now" in said and "that come in" in said and "drawings that stand" in said, said)
