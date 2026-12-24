@@ -3,5 +3,6 @@
  "finds": "somebody or something that appears, vanishes, jumps, turns round or changes the size from one picture to the next",
  "about": "Every card shows two pictures of a film, one above the other. 2 follows directly after 1, a twenty-fourth of a second later. In so short a time people can only go on a little with what they do. Compare each person and each large thing: is it on both pictures, in the same place, as large, turned to the same side?",
  "ask": [{"id": "same", "ask": "What has changed from picture 1 to picture 2?", "answers": [["nothing, or somebody has gone on a little with a movement", 0], ["a person or a thing is only on one of the two pictures", 3, "somebody or something appears or vanishes from one picture to the next"],
-  ["a person or a thing stands somewhere else, or is larger or smaller", 2, "somebody or something jumps to another place or another size from one picture to the next"], ["a person looks to the other side, as in a mirror", 2, "somebody is turned round from one picture to the next"], ["cannot tell", 1]]}]
+  ["a person or a thing stands somewhere else, or is larger or smaller", 2, "somebody or something jumps to another place or another size from one picture to the next"], ["a person looks to the other side, as in a mirror", 2, "somebody is turned round from one picture to the next"], ["cannot tell", 1]]}],
+ "measured": {"found": "10 of 10", "wolf": "0 of 12", "model": "sonnet medium", "on": "2026-12-23"}
 }

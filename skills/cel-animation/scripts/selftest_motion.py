@@ -83,7 +83,7 @@ ok("by a fifth of a head", "whole body leaves" in said(shifted(watch, 7, .2), cw
 ok("a hand that is off by 0.4 heads on one drawing", "left hand leaves" in said(shifted(watch, 5, .4, ("left wrist",)), cw, jump))
 ok("a head that is off by a quarter", "head leaves" in said(shifted(turns, 6, .25, ("skull on neck",)), ct, jump))
 ok("four drawings left out of the way of a hand", "left hand jumps" in said(without(watch, range(5, 9)), cw, jump))
-ok("two left out", "left hand jumps" in said(without(watch, range(6, 8)), cw, jump), "found only if the hand is fast there")
+ok("two left out", "in between are missing" in said(without(watch, range(6, 8)), cw, jump))
 ok("a smear that is meant is let through", "jumps" not in said(without(watch, range(5, 9)), {**cw, "drawings": [{"at": r, "smear": True} for r in range(60)]}, jump))
 
 print("path")
