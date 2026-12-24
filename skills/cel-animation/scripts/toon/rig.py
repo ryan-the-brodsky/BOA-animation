@@ -1,7 +1,7 @@
 """One posed body of the stage, as a cartoon needs it: joints and directions, no shapes. What you draw on them is yours.
 
     from toon.rig import Rig, load
-    r = load("stand")                one of the fifteen poses to try a drawing on. load() gives them all, {name: Rig}. A sheet of them: toon.py sheet OUT.png bench
+    r = load("stand")                one of the seventeen poses to try a drawing on. load() gives them all, {name: Rig}. A sheet of them: toon.py sheet OUT.png bench
     r = Rig(G, P, cam, body)         any pose: places of the joints P and rotations of the bones G as the stage has them (metres; x to the person's own left, y backwards,
                                      z up; at rest the person looks to -y), the camera of the take, the body (its height H, joints at rest J, ends of the bones T)
 

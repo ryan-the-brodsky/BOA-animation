@@ -45,9 +45,9 @@ A 3D model lies under every person, and nobody may see it. Arms like tubes, clot
 
 A held pose in a shot is a chart of its own (`chart.py new pose ben-waits ben FILM`). `"seen": {"looks": -50}`: to which side of the screen the person looks, minus is left.
 
-**Rest must look like rest.** Take a pose from the shelf by its name and change what you need: `{"pose": "sits, one hand on the seat", "head": {"turn": 26}}`. There are: sits, hands on the thighs; sits, one hand on the seat; sits, hands between the knees; sits, leans back; stands, weight on one leg; stands, one hand on the hip; stands, hands folded in front. Both hands should be seen, the arms not parallel.
+**Rest must look like rest.** Take a pose from the shelf by its name and change what you need: `{"pose": "sits, one hand on the seat", "head": {"turn": 26}}`. Seven are for everybody. Four, in thought or with the chin on a hand, are for heads as large as `scripts/toon/rig.py` draws them. `python scripts/stage/stage.py names` lists all of them. Both hands should be seen, the arms not parallel.
 
-![People at rest, all from the shelf](pictures/3-rests.jpg)
+![Rest, from the shelf](pictures/3-rests.jpg)
 
 Say what the body DOES, not its angles: this hand lies there, the eyes look there, the weight is on that leg.
 
@@ -56,7 +56,7 @@ Say what the body DOES, not its angles: this hand lies there, the eyes look ther
  "left hand": {"to": "left knee", "off": [0, 0.1, 0.02]}, "right arm": {"front": 4, "out": 8, "bend": 18}}
 ```
 
-`pose` is one of: stand, contrapposto, walk, sit, kneel, crouch, all fours, lie on the back, lie on the side, lean back, lean side. Hands: relaxed, flat, spread, fist, point, pinch, cup, claw, or `hold` with a diameter. All words: `scripts/stage/Stage.md`; `python scripts/stage/stage.py names` lists them. Left and right are always the person's own.
+`pose` is one of: stand, contrapposto, walk, sit, kneel, crouch, all fours, lie on the back, lie on the side, lean back, lean side. Hands: relaxed, flat, spread, fist, point, pinch, cup, claw, or `hold` with a diameter. All words: `scripts/stage/Stage.md`, or `stage.py names`. Left and right are always the person's own.
 
 - The whole person makes a gesture. The trunk helps, one shoulder is higher, the weight is on one leg.
 - A hand does not reach? Then the person leans, steps or sits nearer. Bones never stretch.
