@@ -20,8 +20,10 @@ def share(s, t, f):
     finally:
         t.hidden = keep
     if whole.sum() < 1:
-        return 0., 0.
+        return None, 0.
     mine = alpha_of(s, f, [t], OUT)
+    if t.holder is not None and mine.sum() < .05 * whole.sum():      # together with its hand behind the body: that may be meant ("she brings it out from behind her back")
+        return None, max(b.width(), b.height()) / s.film.h
     above = [q for q in s.items if q.order > t.order]
     over = alpha_of(s, f, above, OUT) if above else np.zeros_like(mine)
     return float((mine * (1 - over)).sum() / whole.sum()), max(b.width(), b.height()) / s.film.h
@@ -43,18 +45,19 @@ def look(m, P):
                 continue
             V = [share(s, t, f) for f in np.linspace(a + 2, z - 2, min(6, 2 + (z - a) // 12)).astype(int)]
             found.setdefault((p.key, t.name), []).append((t, a, z, V))
-            seen = max(v * size for v, size in V)
+            seen = max((v or 0) * size for v, size in V)
             large[told["scene"], t.name] = max(large.get((told["scene"], t.name), 0), seen)
         s.forget()
         out[p.key] = {"weight": 0, "say": ""}
     for (key, name), R in found.items():
         told, say, back, worst = m.shot(key), [], None, 0
         for t, a, z, V in R:
-            hidden = [v < LITTLE for v, _ in V]
+            shown = [v for v, _ in V if v is not None]
+            hidden = [v < LITTLE for v in shown] or [True]
             matters = re.search(rf"\b{re.escape(t.row['thing'])}\b", " ".join(str(e[1]) for e in told["alive"] if isinstance(e, (list, tuple)) and len(e) > 1), re.I)
             size = max(q for _, q in V)
             if t.holder is not None and np.mean(hidden) > MOST:
-                say.append(f"pictures {a} to {z}: nobody sees the {name} in the {t.row.get('which', 'right')} hand of {t.row.get('hand')} (at most {100 * max(v for v, _ in V):.0f} % of it is not covered). Let it look out of the hand: c.grip in things/{t.row['thing']}.py nearer to its end, "
+                say.append(f"pictures {a} to {z}: nobody sees the {name} in the {t.row.get('which', 'right')} hand of {t.row.get('hand')} (at most {100 * max(shown, default=0):.0f} % of it is not covered). Let it look out of the hand: c.grip in things/{t.row['thing']}.py nearer to its end, "
                            f"or turn the hand in the chart so that one sees what it holds (then say so in the report)")
                 back, worst = back or "place", 2
             elif matters and size < SMALL and large.get((told["scene"], name), 0) < SMALL:

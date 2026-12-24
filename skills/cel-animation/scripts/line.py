@@ -509,6 +509,7 @@ def order(M, S, G, st, unit, u, F, helpers):
         mine = shots
     takes = list(dict.fromkeys(q["wanted"] if "wanted" in q else q.get("take") for s in mine for q in s["row"].get("people", ()) if q.get("take") or q.get("wanted"))) if unit in ("shot", "take") else []
     minutes = st.get("minutes", 45) + 12 * max(0, len({k for _, g, k, _ in F if G[g]["per"] == "take"}) - 3)      # one shot, one drawer; with many takes a little longer
+    minutes = min(minutes, max((G[g].get("minutes", 99) for _, g, _, _ in F), default=99))      # a gate whose faults are small repairs says so: "minutes" in its line of the table
     sides = list(dict.fromkeys(s["place"] for s in mine if s["place"])) if unit == "place" and u != "things" else []
     names, cel = " ".join(s["shot"] for s in mine), f"{M.home / 'cel'}" if (M.home / "cel").exists() else f"python3 {HERE}/PROGRAM.py"
     fill = lambda t: t.replace("{film}", str(M.home)).replace("{cel}", cel).replace("{unit}", str(u)).replace("{sides}", ", ".join(sides) or "none").replace("{charts}", ", ".join(takes) or "none yet").replace("{shots}", names).replace("{skill}", str(HERE.parent))
