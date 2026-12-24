@@ -1,5 +1,7 @@
 """What the 3D stage knows about a movement, for the gates natural, body and movement: measured once for all three, from the chart, without drawing. No gate of its own."""
 import fcntl
+import gzip
+import json
 from pathlib import Path
 
 from material import read, sha, write
@@ -11,6 +13,11 @@ def of(m, p):
     f = Path(p.about["chart"])
     if not f.exists():
         return "waits for its chart"
+    t = m.take_file(p.key)
+    if t.exists() and not chart.stale(m.home, p.key):          # chart.py make has written down what it measured
+        kept = json.loads(gzip.decompress(t.read_bytes())).get("notes")
+        if kept:
+            return kept
     look = [chart.stamp(f), chart.load(f) and {w: m._content(m.home / "cast" / f"{w}.json") for w in [q.get("who") for q in [chart.load(f), *(chart.load(f).get("and") or ())]]}]
     look += [m._content(q) for q in sorted((m.home / "stage").glob("*.json"))]
     d = m.out / "bodies"

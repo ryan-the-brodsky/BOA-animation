@@ -92,7 +92,7 @@ def wanted(M, G, w):
     for k in "station", "until":
         if w[k] and w[k] not in order:
             raise Wrong(f"there is no station {w[k]}. There are: {', '.join(order)}")
-    near = lambda g: not w["until"] or g["station"] == w["until"] or not g.get("beside") and order.index(g["station"]) < order.index(w["until"])
+    near = lambda g: not w["until"] or w["until"] in (g["station"], g["back"]) or not g.get("beside") and order.index(g["station"]) < order.index(w["until"])
     return {n: g for n, g in G.items() if near(g) and MODES.index(g.get("from", "sketch")) <= level and n not in off and (not w["only"] or n in w["only"]) and (not w["station"] or g["station"] == w["station"])
             and (M.made or not g.get("own films only"))}
 

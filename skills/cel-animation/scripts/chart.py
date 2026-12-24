@@ -551,13 +551,15 @@ def note_of(text):
     return next((k for k, w in NOTES.items() if w in text), "chart")
 
 
-def stamp(file):
-    """Fingerprint of a chart: what its drawings were made from. A new clock on the file, other blanks or another note change nothing."""
+def stamp(file, seen=()):
+    """Fingerprint of a chart, the furniture it names and the movement it goes on from: what its drawings were made from. A new clock on the file, other blanks or another note change nothing."""
     try:
         c = json.loads(Path(file).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return ""
-    return hashlib.sha1(json.dumps({k: v for k, v in c.items() if k != "note"} if isinstance(c, dict) else c, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
+    room = Path(file).resolve().parent.parent / "stage" / f"{c.get('things')}.json" if isinstance(c, dict) and isinstance(c.get("things"), str) else None
+    before = [stamp(Path(file).with_name(f"{c[k]}.json"), (*seen, Path(file).stem)) for k in ("of", "begins") if isinstance(c, dict) and isinstance(c.get(k), str) and c[k] and c[k] not in (*seen, Path(file).stem)]
+    return hashlib.sha1(json.dumps([{k: v for k, v in c.items() if k != "note"} if isinstance(c, dict) else c, json.loads(room.read_text(encoding="utf-8")) if room and room.exists() else None, *before], sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
 
 
 def stale(home, name):
