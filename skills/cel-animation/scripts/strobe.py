@@ -115,10 +115,8 @@ def sheet(P, files, out):
         rows += [np.zeros_like(rows[0])] * (len(rows) % 2); cv2.imwrite(out, np.vstack([np.hstack(rows[i:i + 2]) for i in range(0, len(rows), 2)]), [1, 88])
 
 
-def main(words):
-    opt = dict(w.split('=', 1) for w in words if '=' in w); pos = [w for w in words if '=' not in w]
-    if not pos: raise SystemExit(__doc__)
-    a = int(opt.get('from', 0)); files = [(a, pos[0], a, int(opt['to']) if 'to' in opt else None)]
+def look(files):
+    """-> (pictures read, [places]), each with name, first, last, n, level, most, box in 1920 x 1080"""
     light, paper, last, n = Light(), Paper(), None, 0
     for i, x in pictures(files):
         n += 1
@@ -128,11 +126,20 @@ def main(words):
             d = x.astype(np.float32) - y; light.step(i, d); paper.step(j, i, y, x, d)
         last = (i, x)
     P = [dict(q, name='light') for q in light.places()] + [dict(q, name='paper') for q in paper.places()]
+    for q in P:
+        ys, xs = np.nonzero(q['map'] >= max(1, q['map'].max() / 2)); q['box'] = [int(k) * CELL * 4 for k in (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)]
+    return n, P
+
+
+def main(words):
+    opt = dict(w.split('=', 1) for w in words if '=' in w); pos = [w for w in words if '=' not in w]
+    if not pos: raise SystemExit(__doc__)
+    a = int(opt.get('from', 0)); files = [(a, pos[0], a, int(opt['to']) if 'to' in opt else None)]
+    n, P = look(files)
     for name, say in (('light', 'where light pumps'), ('paper', 'where the paper may jump')):
         R = [q for q in P if q['name'] == name]; print(f"{n} pictures read; {len(R)} places {say}" + (':' if R else ''))
         for q in R:
-            ys, xs = np.nonzero(q['map'] >= max(1, q['map'].max() / 2)); box = [int(k) * CELL * 4 for k in (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)]
-            print(f"  {q['first']}-{q['last']} ({q['first'] // 24 // 60}:{q['first'] / 24 % 60:04.1f})  {q['n']} times, up to {q['level']:.0f} levels, at most {q['most']:.0f} % of the picture at once, box {','.join(map(str, box))}")
+            print(f"  {q['first']}-{q['last']} ({q['first'] // 24 // 60}:{q['first'] / 24 % 60:04.1f})  {q['n']} times, up to {q['level']:.0f} levels, at most {q['most']:.0f} % of the picture at once, box {','.join(map(str, q['box']))}")
     if 'sheet' in opt: sheet(P, files, opt['sheet'])
     return bool(P)
 

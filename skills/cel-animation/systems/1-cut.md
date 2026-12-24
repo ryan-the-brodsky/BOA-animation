@@ -49,9 +49,9 @@ The commonest fault: to cut because a picture has stood long. A picture that is 
 
 | Where | Fields |
 |---|---|
-| Scene | `scene`, `sentence`, `kind` (talk, quarrel, comedy, action), `heat` (quiet, talk, tense, wild: how still may it be), `people` (how many), `key`, `line`, `beats` [{first, name}], `states` (page 2), `lines` [{who, first, stop, text, file, off, over}], `sounds` [{sound, how, at, for, loud, pan}], `music` [{music, from, to, hits, leave, how, loud}] (page 6); `meant` {words of a message: why this scene is an exception} |
+| Scene | `scene`, `sentence`, `kind` (talk, quarrel, comedy, action), `heat` (quiet, talk, tense, wild: how still may it be), `people` (how many), `key`, `line`, `beats` [{first, name}], `states` (page 2), `lines` [{who, first, stop, text, file, off, over}], `sounds` [{sound, how, at, for, loud, pan}], `music` [{music, from, to, hits, leave, how, loud}] (page 6); `meant` {words of one message: why this scene is an exception} |
 | `setups`, by letter | `place`, `painting` (its painted side, a file in `places/`; without it the place itself), `what`, `angle` on the floor plan (0 to 180 is our side of the line), `heads` {who: height of the head as a share of the picture}, `camera` [x, y, width] in the painting; `master` (whole place), `close`, `aside` (cutaway), `favours`; and the rows `people`, `things`, `light`, `effects` of the film machine |
-| `shots` | `first`, `stop`, `setup`, `reason`, `because`, `alive` [[picture, what]], `on`, `move`; `people` and `things`: only what differs from the set-up |
+| `shots` | `first`, `stop`, `setup`, `reason`, `because`, `alive` [[picture, what one sees]], `on`, `move`; `people` and `things`: only what differs from the set-up |
 
 Pictures count from the start of the scene, inside rows of `people` and `things` from the start of the shot.
 

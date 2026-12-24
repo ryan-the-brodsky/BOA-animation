@@ -40,5 +40,5 @@ def look(m, P):
         if said:
             out[p.key] = {"weight": said[0][0], "say": "A stranger watched it. " + "; ".join(f"shot {s}, {t}" for _, s, t in said[:6]), "shots": list(dict.fromkeys(s for w, s, _ in said if w == said[0][0]))}
         if lost:
-            out[p.key] = {**out.get(p.key, {}), "open": f"waits for a stranger who can watch and hear: the film and prompt.txt of each folder in {m.out / 'outside'}, the answer beside them as answer.txt. {why}"}
+            out[p.key] = {**out.get(p.key, {}), "open": f"waits for ears, and eyes, of a stranger: the film and prompt.txt of each folder in {m.out / 'outside'}, the answer beside them as answer.txt. {why}"}
     return out

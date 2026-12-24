@@ -6,7 +6,7 @@ from difflib import SequenceMatcher
 
 import ears
 
-NOBODY = 'no program on this computer writes down speech: nobody has compared the recordings with the script. Name one in about.json ("listener": ["program", "{file}"]), or listen yourself and switch this gate off in line.json with who listened'
+NOBODY = 'waits for ears: no program on this computer writes down speech: nobody has compared the recordings with the script. Name one in about.json ("listener": ["program", "{file}"]), or listen yourself and switch this gate off in line.json with who listened'
 CRY = re.compile(r"(a+r*g*h+|o+h+|o+w+|u+g*h+|h+u+h+|h+m+|m+h*m+|e+h+|(ha)+h?|w+o{2,}|p+s+t+|s+h+|y+e+a+h+|g+r+r+|\w*(\w)\3\3\w*)$")      # nobody spells these twice the same way
 NUMBER = {str(i): w for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve".split())} | {"okay": "ok"}
 LIKE = .78                                                     # two words that share so many letters may be one word, heard: "gotta", "got to". "Walk" and "talk" share fewer
@@ -44,7 +44,7 @@ def look(m, P):
     try:
         T = ears.wrote(command, [p.about["file"] for p in P])
     except OSError as e:
-        return {p.key: {"open": f"the program that writes down speech broke: {e}"[:300]} for p in P}
+        return {p.key: {"open": f"waits for ears: the program that writes down speech broke: {e}"[:300]} for p in P}
     out = {}
     for p in P:
         want, got = p.about["says"], T[p.about["file"]]

@@ -19,7 +19,7 @@ from .effects import FIELDS as EFFECT_FIELDS
 from .effects import Effect, paint
 from .face import Face
 
-FILM = {"title", "frame", "fps", "voices", "marks", "beds", "rooms", "loudness", "shots", "note"}
+FILM = {"made_of", "title", "frame", "fps", "voices", "marks", "beds", "rooms", "loudness", "shots", "note"}
 SHOT = {"shot", "place", "frames", "camera", "to", "ease", "follow", "depth", "state", "people", "things", "effects", "light", "blur", "says", "sounds", "music", "note", "gone", "meant", "wind", "still", "heat"}
 PERSON = {"who", "take", "posture", "wanted", "only_things", "stands", "arms_over", "from", "drawing", "at", "head", "size", "away", "mirror", "in_front_of", "face", "changes", "state", "blinks", "light", "enters", "leaves", "lives"}
 THING = {"thing", "which", "turns", "name", "on", "x", "y", "at", "hand", "path", "ends", "begins", "size", "away", "mirror", "in_front_of", "behind", "state", "changes", "from", "until", "shadow", "held"}

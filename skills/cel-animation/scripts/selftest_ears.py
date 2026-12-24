@@ -142,6 +142,7 @@ ok("it hangs over into the next scene", any(r["weight"] == 2 and "after the scen
 
 print("The finished file")
 y = np.concatenate([_talk.level(ears.load(home / "sounds" / q["file"]), -20) for q in rows]).astype("f4")
+y = np.resize(y, (sum(s["frames"] for s in table["shots"]) * RATE // 24, 2))      # as long as the film: a shorter file is not taken for its print
 
 
 def finished(v):
