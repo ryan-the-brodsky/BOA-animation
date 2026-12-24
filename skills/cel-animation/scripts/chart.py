@@ -144,7 +144,7 @@ def check(c, made=None):
             return [str(e)]
         if made and "still" in made and any(0 <= q["drawings"][-1]["at"] - made["still"][0] <= 16 for q in parts[:-1]):
             made = {k: v for k, v in made.items() if k not in ("still", "after")}      # the pause after it is meant
-        only = {k: v for k, v in (made or {}).items() if k not in ("still", "after", "largest", "trunk", "card", "hang", "sunk")} or None      # these are measured once, over the whole
+        only = {k: v for k, v in (made or {}).items() if k not in ("still", "after", "largest", "trunk", "card", "hang", "hop", "sunk")} or None      # these are measured once, over the whole
         return list(dict.fromkeys(b if b.startswith(("'because'", "'leaves'", "no field", "\"seen\"")) else f"{q['kind']}: {b}" for i, q in enumerate(parts) for b in check(q, only if i else made)))
     bad = []
     say = bad.append
@@ -270,6 +270,10 @@ def check(c, made=None):
     if (made or {}).get("hang") and not c.get("things") and "air" not in c and kind not in HEIGHT + ("run", "jump") and not meant("hang"):
         t, z = max(made["hang"], key=lambda q: q[1])
         say(f"nobody stands: on {len(made['hang'])} drawings, for example picture {t}, the lowest point of the body is {z * 100:.0f} cm over the ground. A foot that carries has \"to\" on the floor, or let the hips come down")
+    if kind in ("sit_down", "stand_up") and (hop := (made or {}).get("hop")) and not meant("hop"):
+        a, b, far, first, last = hop
+        way = f"the first pose \"at\": {first}" if kind == "sit_down" and not c.get("begins") else f"the last pose \"at\": {last}"
+        say(f"picture {a} to {b}: both feet go {far:.2f} m over the floor together. That is a hop. Who sits down or gets up keeps the feet where they are, and the hips go back or forward: give {way}")
     if kind in HEIGHT or any(x.get("part") == "body" for x in c.get("contacts", ())):
         hit = [r["at"] for r in rows if r["is"] == "contact"]
         if not hit and "contact" not in without:
@@ -408,6 +412,9 @@ def new(kind, who, height=1.7):
     rows += way
     t += settle
     rows.append({"at": t, "is": "rest", "name": words[-1] if words else "", "hold": max(12, n("rest_after")), "pose": {}})
+    if kind in ("sit_down", "stand_up"):                       # the feet stay where they are, the hips go: .44 metres for somebody of 1.80
+        stands, sits = {"pose": "stand", "at": [0, round(-.44 * height / 1.8, 2)]}, {"pose": "sits, hands on the thighs", "on": .45 if height >= 1.5 else round(.25 * height, 2), "at": [0, 0]}
+        rows[0]["pose"], rows[-1]["pose"] = (stands, sits) if kind == "sit_down" else (sits, stands)
     if len(set(follows.values())) > 1:
         c["stops"] = {p: min(max(0, v), t - land) if p not in ("hair", "cloth") else max(0, v) for p, v in follows.items()}
     if not wind and kind not in NO_WINDUP:
@@ -1170,6 +1177,17 @@ def _short(p, here, eye, np):
     return out
 
 
+def _hop(people, at, np):
+    """Do both feet go over the floor in the same drawings? (from, to, metres, where the first pose has to stand so that they stay, and where the last one), or None."""
+    feet = np.array([[(np.array(p.P["foot" + e]) + p.P["toes" + e])[:2] / 2 for e in (".L", ".R")] for p in people])
+    way = np.linalg.norm(np.diff(feet, axis=0), axis=2).min(1)      # of the foot that goes less far: in a step it stands
+    n = np.nonzero(way > .005)[0]
+    if not len(n) or way.sum() < limits_()["hop"]:
+        return None
+    off, stands = (feet[-1] - feet[0]).mean(0), lambda p: np.array(p.s.get("at", (0, 0)), float)[:2]      # as the chart says it. p.at of a movement is the joint of the hips, 2 cm behind
+    return (at[n[0]], at[n[-1] + 1], float(way.sum()), *([round(float(v), 2) + 0. for v in q] for q in (stands(people[0]) + off, stands(people[-1]) - off)))
+
+
 def _scoop(at, people):
     """{side: pictures}: how long an empty hand scoops before the belly without a stop. A held pose stands long."""
     out, since = {"left": 0, "right": 0}, {}
@@ -1198,7 +1216,7 @@ def _alive(people, at, late, head, here, np, eye):
         if far > .2 and np.abs(way - way.mean(0)).max() < lim:
             card.append((t, u, far))
     low = [(t, float(p.mesh()[:, 2].min())) for t, p in zip(at, people)]
-    out = dict(trunk=trunk, card=card, hang=[(t, z) for t, z in low if z > limits_()["hang"]], sunk=[(t, *q) for t, p in zip(at, people) for q in _sunk(p, np)],
+    out = dict(trunk=trunk, card=card, hang=[(t, z) for t, z in low if z > limits_()["hang"]], sunk=[(t, *q) for t, p in zip(at, people) for q in _sunk(p, np)], hop=_hop(people, at, np),
                short=[(t, *q) for t, p in zip(at, people) for q in _short(p, here, eye, np)], scoop=_scoop(at, people))
     if len(people) > 4:                                        # the same two numbers as in movement.py, from the joints and not from the picture
         go = np.array([np.linalg.norm(b - a, axis=1).mean() for a, b in zip(seen, seen[1:])])
@@ -1425,7 +1443,7 @@ def main(a):
         if file.exists():
             raise Wrong(f"{file} is there already")
         cast, height = file.parent.parent / "cast" / f"{rest[2]}.json", 1.7
-        if rest[0] in shelf() and cast.exists():
+        if cast.exists() and (rest[0] in shelf() or {"sit_down", "stand_up"} & set(rest[0].split("+"))):
             sys.path.append(str(HERE / "stage"))
             height = _height(json.loads(cast.read_text(encoding="utf-8")))
         c = new(rest[0], rest[2], height)
