@@ -214,7 +214,7 @@ ok("the example film passes", not any(r["weight"] for r in pushed.look(O, O.piec
 for name, way in ("shaken to and fro", lambda f: (.09 * (-1) ** (f // 4) * .93 ** (f // 4), 0, 1)), ("pushed across", lambda f: (.014 * f - .55, 0, 1)), ("turned and enlarged", lambda f: (.013 * f - .5, 3 * f - 40, .8 + f / 120)):
     N = film_of(name.split()[0], 44, way)
     r = pushed.look(N, N.pieces("shot"))
-    ok(f"one drawing that is {name}", r and r["001"]["weight"] == 2, r)
+    ok(f"one drawing that is {name}", r and r["001"]["weight"] == 1, r)
 shutil.rmtree(work)
 print("ALL GOOD" if not bad else f"{bad} BAD")
 sys.exit(bool(bad))

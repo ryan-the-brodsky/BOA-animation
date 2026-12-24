@@ -12,8 +12,9 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from material import card
 
-MOST = 40             # pictures round the liveliest moment of a shot
+MOST = 60             # pictures round the liveliest moment of a shot. With 40 there is too little to tell the ground from the figure
 HEAD = 1 / 7          # of the height of the picture: nobody has told us how large the people are. A guess, the head of a person who is seen down to the knees
+# It cannot tell a figure from a door or a shadow, which may be pushed. So it says "look" and refuses nothing
 PUSHES = 1            # so many steps may be only pushed. 23 professional movements, movement.py LIMITS
 
 
@@ -68,8 +69,8 @@ def look(M, pieces):
             first, F = M.shot(key)["first"], [a + x for x in r["pushes"][:3]]
             P = M.pictures([(key, f - first + k) for f in F for k in (-2, 0)], wide=520)
             f = card(M.out / "cards" / "pushed" / f"{key}.jpg", [P[key, f - first + k] for f in F for k in (-2, 0)], across=2, letters=[f"picture {f - first + k}" for f in F for k in (-2, 0)])
-            out[key] = {"weight": 2, "numbers": r, "picture": f, "say": f"on {len(r['pushes'])} of {r['steps']} steps nothing is drawn anew: one drawing is shifted, turned or made larger like a paper figure (pictures "
-                        f"{', '.join(str(x - first) for x in F)} of the shot). Every step of a movement needs its own drawing, in which limbs, trunk and cloth have gone on"}
+            out[key] = {"weight": 1, "numbers": r, "picture": f, "say": f"on {len(r['pushes'])} of {r['steps']} steps nothing is drawn anew: one drawing is shifted, turned or made larger like a paper figure (pictures "
+                        f"{', '.join(str(x - first) for x in F)} of the shot). Is it a person or an animal? Then every step needs its own drawing, in which limbs, trunk and cloth have gone on"}
     return out
 
 
