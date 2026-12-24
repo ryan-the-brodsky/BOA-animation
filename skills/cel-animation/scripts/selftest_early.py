@@ -64,9 +64,10 @@ def quick(film, only=None):
 
 def orders(film):
     """The names of the pages after a round with nothing but the quick gates."""
-    names = [n for n, g in line.table()[1].items() if g.get("quick")]
+    names, places = [n for n, g in line.table()[1].items() if g.get("quick")], [q["id"] for q in line.table()[0]]
+    (film / "out/line/orders/given.json").unlink(missing_ok=True)      # nobody is at work
     _, said = quiet(line.round_, film, ["free", "only=" + ",".join(names)])
-    return [f.stem.split("-", 1)[1] for f in sorted((film / "out/line/orders").glob("*.md"))], said
+    return sorted((f.stem for f in (film / "out/line/orders").glob("*.md")), key=lambda n: (places.index(n.split("-")[0]), n)), said
 
 
 def look(film, gate, key):
@@ -96,7 +97,7 @@ ok("the example film: nothing is missing but the recordings", healthy == {"voice
 film = new("no-takes")
 shutil.rmtree(film / "takes")
 O = orders(film)[0]
-ok("no takes: an order for each shot, and the voices beside them", O == sorted(O) and [x for x in O if x.startswith("drawing-")] == [f"drawing-10{k}" for k in (1, 2, 3, 4)] and O[-1] == "sound-1-stop", O)
+ok("no takes: an order for each shot, and the voices beside them", [x for x in O if x.startswith("drawing-")] == [f"drawing-10{k}" for k in (1, 2, 3, 4)] and O[-1] == "sound-1-stop", O)
 film = new("no-charts")
 shutil.rmtree(film / "takes"), shutil.rmtree(film / "charts")
 O = orders(film)[0]
