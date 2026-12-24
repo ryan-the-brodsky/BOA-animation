@@ -60,7 +60,7 @@ On the file itself, not on the parts:
 | Colour marks, size, frame rate, two channels, loudness, peak | the same |
 | Shows the pictures it was made from | `filmcheck.py same`: compare one frame of every strip, and the first and last frame of every shot |
 | No black, white or single-coloured frame that is not planned | the same |
-| Captions: none overlap, all inside the film, each one under its line | read the file, compare with the table of lines |
+| Captions: none overlap, all inside the film, each one under its line | `captions.py` makes them so from the table of the film. Run it again after every change of time, and read them once |
 | Chapters start on the first frame of their scene | open the frames |
 | Joins | one picture with the last and first frame of every shot (`filmcheck.py joins`) |
 

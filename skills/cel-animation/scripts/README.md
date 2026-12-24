@@ -53,6 +53,7 @@ These read only finished pictures and sound, so it does not matter which program
 | `filmcheck.py movie FILE [frames= size= loud= peak= …]` | Is the finished file whole, and what it should be? |
 | `filmcheck.py blind SOURCE OUTDIR FRAMES` | Pictures for a reader who must know nothing, and a key that is kept away from them |
 | `filmcheck.py first SOURCE OUTDIR [words=FILE about=TEXT ask=MINE.txt]` | A rough scene for somebody who has never seen it: pages with two pictures a second and the words under them, a page of questions, and a key that you fill in before (`references/checking.md`, "The first viewer") |
+| `captions.py FILM OUT.srt [--shots A B] [--names]` | What is said in a film of the film machine, as captions that break where the sentence breathes. `OUT.vtt` for web pages, `OUT.csv` word by word for `filmcheck.py first`. Test: `selftest_captions.py`, one second |
 | `filmcheck.py flicker SOURCE [SHOTS.csv]` | Dangerous flashes, light that goes up and down, lines that tremble |
 | `filmcheck.py holds SOURCE [SHOTS.csv] [min=2]` | Long stretches in which nothing moves |
 | `flashtest.py FILM [FILM ...]` | Flashes that can harm people with photosensitive epilepsy: more than three a second over a quarter of the picture. For every film with blows, lightning or alarms |
@@ -310,7 +311,7 @@ This cannot tell: whether the page works on the viewer's phone. Open it there on
 
 - Times are seconds (`83.5`), minutes (`"1:23.5"`) or frames (`"f2004"`).
 - `limit=` is the largest size of one movie part in MB. Parts begin at chapters where that is possible.
-- Captions come from `captions=FILE.srt`, or else from the master. Chapters come from `chapters=FILE.csv` (columns `at,name`), or else from the JSON, or else from the master.
+- Captions come from `captions=FILE.srt` (`captions.py` writes it from the table of the film), or else from the master. Chapters come from `chapters=FILE.csv` (columns `at,name`), or else from the JSON, or else from the master.
 - Only the words changed? Add `page=only`; the movie parts stay as they are.
 - `colours` and `texts` in the JSON change the look and every word on the page, for another language too. The names of the texts are at the top of `screening.py`.
 - The page asks for nothing from outside. Open `index.html` from the folder, or publish the whole folder.
