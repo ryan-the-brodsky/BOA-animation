@@ -298,7 +298,7 @@ class Sheet:
         s.shade(edge); new = []
         for p in list(s.p):
             if not p.how.get('open'): continue
-            back = p.mask & ~p.face[p.tid.clip(0)]; k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5)); back = cv2.morphologyEx(back.astype('u1'), cv2.MORPH_OPEN, k) > 0; p.how.get('points') and back.any() and s.within(p, back)
+            back = p.mask & ~p.face[p.tid.clip(0)]; k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5)); back = cv2.morphologyEx(back.astype('u1'), cv2.MORPH_OPEN, k) > 0; p.how.get('points') and not p.how.get('leaf') and back.any() and s.within(p, back)      # (leaf: a collar. Nobody looks up into it as into a sleeve)
             if back.sum() > 45 * s.u * s.u:      # the inside of a sleeve or a hem that one looks into
                 q = Piece(p.name + ' inside', p.V, p.T, (p.tone[1], p.tone[1]), N=p.N); q.q, q.far, q.tid, q.face, q.box, q.off, q.dark = p.q, p.far, p.tid, p.face, p.box, p.off, None; q.mask = cv2.dilate(back.astype('u1'), k) * p.mask > 0; new.append(q); r_ = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * int(1.5 * s.u) + 1,) * 2); p.mask, p.big = (cv2.morphologyEx((m_ & ~back).astype('u1'), cv2.MORPH_OPEN, r_) > 0 for m_ in (p.mask, p.big)); s.rules.append((q.name, p.name)); s.rules += [(q.name, b) for b, a in s.rules if a == p.name and b != q.name]
         s.p += new

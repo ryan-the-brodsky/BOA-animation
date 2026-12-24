@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Clothes that hang and lie: a wide skirt over walking legs, a collar round the neck, the knot of a tie. Half a minute, no checker is asked."""
+if __name__ == "__main__":
+    import right_python; right_python.go()
+import json
+import os
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE / "stage")]
+import cv2
+import numpy as np
+import chart, dressed, necks, wardrobe
+
+bad = 0
+
+
+def ok(what, yes, more=""):
+    global bad
+    bad += not yes
+    print(f"{'  good' if yes else '  BAD '}  {what}" + (f"   {more}" if not yes else ""))
+
+
+def parts(im, *colours, least=60):
+    """The pieces of these colours in a picture: (area, x, y of the middle, highest y)."""
+    m = np.zeros(im.shape[:2], bool)
+    for h in colours:
+        m |= np.abs(im[..., :3].astype(int) - [int(h[i:i + 2], 16) for i in (4, 2, 0)]).max(2) < 12
+    _, _, info, mid = cv2.connectedComponentsWithStats(cv2.morphologyEx(m.astype("u1"), cv2.MORPH_CLOSE, np.ones((5, 5), "u1")))
+    return [(int(a[4]), *(int(v) for v in c), int(a[1])) for a, c in zip(info[1:], mid[1:]) if a[4] > least]
+
+
+print("Collar and tie")
+LOW = {"kind": "trousers", "colour": "2f3440"}
+SUIT = {"body": {"who": "man"}, "hair": {"style": "short", "colour": "4a3428"}, "top": {"kind": "shirt", "colour": "dfe3e6", "neck": "collar"}, "tie": {"colour": "7a2f35"}, "bottom": LOW,
+        "coat": {"kind": "jacket", "colour": "3a4a66", "open": True}}
+WHITE, RED = ("dfe3e6", wardrobe.shade("dfe3e6")), ("7a2f35", wardrobe.shade("7a2f35"))
+for az in 100, 140, 180, 220, 260:
+    p = parts(necks.shown(SUIT, az, {}, size=520)[0], *WHITE)
+    ok(f"seen from {az} degrees the shirt collar is one band above the jacket collar", len(p) == 1, p)
+im, at = necks.shown(SUIT, 0, {}, size=520)[:2]
+p, r = parts(im, *WHITE), parts(im, *RED)
+ok("no scrap of the shirt lies on a shoulder", all(abs(x - 260) < 90 for _, x, _, _ in p), p)
+ok("the tie has a knot, up between the points of the collar", min(y for *_, y in r) < min(y for a, *_, y in p if a > 400) + 45, (r, p))
+old = {**SUIT, "body": {"who": "old man"}, "coat": {"kind": "uniform", "colour": "5d6b4e"}}
+p = [q for q in parts(necks.shown(old, 180, {}, size=520)[0], *WHITE) if q[2] > 290]
+ok("no window in the back of the uniform where the neck bends forward", not p, p)
+
+print("A wide skirt")
+work = Path(tempfile.mkdtemp(prefix="clothes-"))
+(work / "cast").mkdir()
+(work / "film.json").write_text("{}")
+(work / "cast" / "rose.json").write_text(json.dumps({"body": {"who": "woman"}, "top": {"kind": "dress", "colour": "b8483f", "sleeve": "short", "neck": "round", "length": .72, "loose": 1.6}}))
+here = os.getcwd()
+os.chdir(work)
+chart.main(["new", "walk", "rose-walks", "rose", "."])
+c = json.loads((work / "charts" / "rose-walks.json").read_text())
+(work / "charts" / "rose-walks.json").write_text(json.dumps({**c, "because": "she goes home", "leaves": "she is gone"}))
+
+
+class Enough(Exception):
+    pass
+
+
+def drawn(d, wear, *more):
+    raise Enough(next(iter(wear.values())))
+
+
+chart._drawn, kept = drawn, chart._drawn
+try:
+    chart.main(["make", "charts/rose-walks.json"])
+except Enough as e:
+    wearer = e.args[0]
+chart._drawn = kept
+os.chdir(here)
+D = wearer.cloth
+o, g = D.o, D.o.garment("top")
+net = g.get("swings", g["net"])
+hem, low = net.V[:, 2] < net.V[:, 2].min() + .03, net.V[:, 2] < o.R - .15
+legs = np.unique(o.b.faces[np.isin(o.b.face_part, [wardrobe.PARTS.index(x) for x in ("thigh.L", "thigh.R", "shin.L", "shin.R")])])
+a = np.arange(16) * np.pi / 8
+U, width, out = np.stack([np.cos(a), np.sin(a)]), [], 0.
+for t in range(24, 58, 2):
+    st = D.to(t)
+    X, L = D.soft["top"].X, st["V"][legs]
+    way = st["G"]["root"] @ np.array([0, -1., 0])
+    width.append(np.ptp(X[hem] @ way))
+    Y = st["top"]
+    ends = X[hem][(X[hem][:, :2] @ U).argmax(0), 2]            # how low the cloth hangs on each side: a lifted heel raises it, and below it one sees the leg
+    for z in np.arange(X[low, 2].min() + .04, o.R - .22, .05):
+        q, k = Y[np.abs(Y[:, 2] - z) < .03], L[np.abs(L[:, 2] - z) < .012]
+        if len(q) > 20 and len(k):
+            out = max(out, (((k[:, :2] @ U).max(0) - (q[:, :2] @ U).max(0)) * (ends < z - .03)).max())
+w = np.array(width) * 100
+ok("does not open and shut with every step like a bellows", np.abs(np.diff(w)).mean() < 4.5 and w.max() / w.min() < 1.4, w.round().tolist())
+ok("no leg goes through it", out < .015, f"{out * 100:.1f} cm")
+shutil.rmtree(work)
+print("ALL GOOD" if not bad else f"{bad} BAD")
+sys.exit(bool(bad))

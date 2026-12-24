@@ -121,6 +121,7 @@ class Soft:
         """leash: how far each point may stay behind the bones, in metres (inf: as far as it likes). A sleeve goes round an arm and cannot leave it, however fast the arm is."""
         s.leash = leash; s.c, s.solid, s.thick, s.stiff, s.drag, s.air, s.hang = cloth, solid, thick, stiff, drag, air, hang; l = cloth.loose; s.k = np.exp(np.log(stiff[1]) * (1 - l) + np.log(stiff[0]) * l); s.X = None
 
+    round = None      # what else holds it off: (corners, bones, places, skin) -> corners
     def step(s, G, P, V, N, dt):
         """V, N: the skin now."""
         c = s.c; S = c.skin(G, P)
@@ -131,6 +132,7 @@ class Soft:
         for _ in range(4):                                            # as long as it was: cloth hardly stretches, it may fold
             d = X[c.e[:, 1]] - X[c.e[:, 0]]; L = np.linalg.norm(d, axis=1); q = (L - c.rest) / np.maximum(L, 1e-9); q = np.where(q > 0, q * .5, q * .16)[:, None] * d; m = np.stack([np.bincount(c.e[:, 0], q[:, j], len(X)) - np.bincount(c.e[:, 1], q[:, j], len(X)) for j in range(3)], 1) / c.n[:, None] * 1.5; X = X + m * np.clip(l * 4, 0, 1)
         Q, M = V[s.solid], N[s.solid]; j = B_closest(Q, X); off = ((X - Q[j]) * M[j]).sum(1); deep = np.clip(s.thick - off, 0, .05); near = np.linalg.norm(X - Q[j], axis=1) < .07; X = X + M[j] * (deep * near)[:, None]
+        if s.round is not None: X = s.round(X, G, P, V)
         if s.leash is not None: D = X - S; n = np.linalg.norm(D, axis=1); m = np.where(np.isfinite(s.leash), s.leash, 1.); X = np.where((np.isfinite(s.leash) & (n > 1e-6))[:, None], S + D * (m * np.tanh(n / m) / np.maximum(n, 1e-6))[:, None], X)
         X[:, 2] = np.maximum(X[:, 2], .004); s.U = (X - s.X) / dt; hit = (deep * near > 0)[:, None]; vb = Vs; s.U = np.where(hit, s.U * .8 + vb * .2, s.U); s.X = X; return X
 
