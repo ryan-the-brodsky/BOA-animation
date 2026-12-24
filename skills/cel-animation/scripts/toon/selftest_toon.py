@@ -162,7 +162,33 @@ def poses():
     check("a walk is the walk of the charts", "walks 24" in made and max(np.abs(made["walks 24"].see(v) - q.see(q.P[b])).max() for b, v in made["walks 24"].P.items()) < .01)
 
 
-PARTS = {"pen": pen, "queue": queue, "rig": _rig, "sheet": sheet, "poses": poses}
+# ------------------------------------------------------------------ letters
+def letters():
+    from toon import letters as L
+    signs = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,:;!?'\"-/%&()+#"
+    lost = [h + " " + q for h in L.HANDS for q in signs if L.line_path(q, 100, h)[0].countPoints() < 12]
+    check("every hand has every sign, and another one is told", not lost and "A-Z a-z" in told(lambda: L.width("Straße", 50)), " ".join(lost))
+    a, b, d = (L.line_path("e", 100, "note", seed=s)[0].computeTightBounds() for s in range(3))
+    check("three variants of a letter", len({(round(q.width(), 2), round(q.height(), 2)) for q in (a, b, d)}) == 3)
+    off = []
+    for hand in L.HANDS:
+        for text in ("Tea room", "BACK AT FIVE", "Why? (12 % more)"):
+            path, wide = L.line_path(text, 80, hand)
+            q = path.computeTightBounds()
+            off += [abs(q.left()) / 80, abs(q.right() - wide) / 80, abs(-q.top() / 80 - 1) if text.isupper() else 0]
+    check("width() is as wide as the paint, and h is the height of a capital", max(off) < .14, f"at most {max(off):.0%} of the height beside it")
+    text = "A long text is broken into lines and never runs over the edge of its paper"
+    rows = L.lines_of(text, 40, 420, "note")
+    h, lines = L.fit(text, 600, 200, 3)
+    check("lines_of() and fit() keep inside, and no word is lost", " ".join(rows) == " ".join(lines) == text and max(L.width(q, 40, "note") for q in rows) <= 420 and len(lines) <= 3 and .8 * 600 < max(L.width(q, h) for q in lines) <= 600, f"{len(rows)} lines; {h:.0f} high on {len(lines)} lines")
+    same_everywhere("a sign and a note", lambda c: (L.write(c, "Tea room", 320, 150, 90, "accent", align="center"), L.block(c, "Back at five. Knock twice!", 40, 300, 60, 560)))
+    seen = np.abs(same_everywhere("a title with its drop side", lambda c: L.title(c, "Tram", 60, 400, 150)) - 200).max(-1) > 6
+    x = np.flatnonzero(seen.any(0))
+    wide = L.title_width("Tram", 150)
+    check("title_width() is as wide as the title, up to its outline", abs(60 - x[0]) < 15 and abs(x[-1] - 60 - wide) < 15, f"painted from {x[0] - 60} to {x[-1] - 60}, said {wide:.0f}")
+
+
+PARTS = {"pen": pen, "queue": queue, "rig": _rig, "sheet": sheet, "poses": poses, "letters": letters}
 
 
 def main(names):

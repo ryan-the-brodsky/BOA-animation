@@ -2,6 +2,7 @@
 """The cartoon look: figures, places and letters drawn with a brush.
 
     python3 scripts/toon/toon.py sheet OUT.png bench            the poses to try a drawing on, with their names. A bench file of your own: sheet OUT.png my-bench.json.gz
+    python3 scripts/toon/toon.py sheet OUT.png letters          every letter of the brush, a sign, a title, a note
 
 In your own program:   from toon import pen, rig      from toon.sheet import sheet, place"""
 if __name__ == "__main__":                                     # the Python that has the packages
@@ -38,7 +39,37 @@ def bench(out, file=None):
     sheet(out, [(n, one(r)) for n, r in rig.load(file=file).items()], 430, 560, 5)
 
 
-SHEETS = dict(bench=bench)
+def letters(out):
+    """Every letter that there is, and what one does with them."""
+    from toon import pen
+    from toon.letters import block, fit, title, title_width, write
+    from toon.sheet import sheet
+    W, H = 1160, 760
+    rows = ("ABCDEFGHIJKLM", "NOPQRSTUVWXYZ", "abcdefghijklm", "nopqrstuvwxyz", "0123456789", ".,:;!?'\"-/%&()+#")
+
+    def book(hand):
+        def draw(c):
+            pen.wash(c, pen.box(-20, -20, W + 40, H + 40), "paper")
+            for i, r in enumerate(rows):
+                write(c, " ".join(r), 40, 130 + 112 * i, 66, "ink", hand=hand, spread=.7)
+        return draw
+
+    def signs(c):
+        pen.wash(c, pen.box(-20, -20, W + 40, H + 40), "wall2")
+        title(c, "The Last Tram", W / 2, 300, 100 * 1000 / title_width("The Last Tram", 100), align="center")
+        pen.form(c, pen.box(120, 450, 920, 200), "wood", 6, 3)
+        h, lines = fit("Tea room. Back at five", 820, 150, lines=1)
+        write(c, lines[0], W / 2, 550 + h / 2, h, "paper", align="center")
+
+    def words(c):
+        pen.wash(c, pen.box(-20, -20, W + 40, H + 40), "paper")
+        y = block(c, "A long text is broken into lines, and the left edge wanders a little, as when somebody writes by hand.", 60, 130, 58, W - 120)
+        write(c, "eee sss ttt: never the same letter twice", 60, y + 110, 58, "wool2", hand="note")
+        write(c, "PLATFORM 2", 60, 690, 110, "accent", hand="title")
+    sheet(out, [('hand="sign"', book("sign")), ('hand="note"', book("note")), ("title(), fit(), write()", signs), ("block(), write()", words)], W, H, 2)
+
+
+SHEETS = dict(bench=bench, letters=letters)
 
 
 def look():
