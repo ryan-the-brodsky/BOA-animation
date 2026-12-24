@@ -21,7 +21,7 @@ The drawing stands. Then one thing changes, for a reason, and rests again. The s
 | anything that needs shoulders or hands | a chart (page 4) |
 | the body of whoever talks or listens | `"lives": true` in the row of the person |
 
-Order: eyes, two pictures later the head, then the chest, then the hand. A change begins 6 to 8 pictures before the stressed word and is there ON the word. The listener's face changes shortly after the word that hurts: frame `"hears"`.
+Order: eyes, two pictures later the head, then the chest, then the hand. A change begins 6 to 8 pictures before the stressed word and is there ON the word. The listener's face changes just after the word that hurts (`"hears"`: after the loudest).
 
 Hold the end. A reaction needs 24 pictures to be read, and a face that has just understood something needs no gesture.
 
@@ -31,7 +31,7 @@ Hold the end. A reaction needs 24 pictures to be read, and a face that has just 
 
 ## Faces
 
-`mouth`, `smile`, `lids`, `squint`, `brow`, `look`, `turn`, `nod`, `listen`: the values stand in `scripts/night/Night.md`, "A face". Mix them. Thick brows and a bent head look angry: give such a face `"brow": "worried"` or lift the head. Both eyes look at the same thing, and that thing is where the picture says it is. People blink every 3 to 6 seconds, and when they turn their eyes away. The program does it. Turn a speaker at least a little to us: in a full profile the open mouth stays inside the outline.
+`mouth`, `smile`, `lids`, `squint`, `brow`, `look`, `turn`, `nod`, `listen`: the values stand in `scripts/night/Night.md`, "A face". Mix them. Thick brows and a bent head look angry: add `"brow": "worried"` or lift the head. Both eyes look at the same thing, where the picture says it is. The program blinks every 3 to 6 seconds, and when eyes turn away. Turn a speaker at least a little to us: in a full profile the open mouth stays inside the outline. Many scenes: `scripts/faces.py` keeps all faces in one place (`references/voices.md`).
 
 ## Voices
 
@@ -52,7 +52,7 @@ The film machine makes noises, rooms and music by code. Your own recording with 
 | The tone of a place | `about.json` | `"rooms": {"kitchen": "kitchen", "stop": "street night"}`, for every painting. It fades over the cut and gives noises their echo |
 | Music | `music` of the scene | `{"music": "sad", "from": 330, "to": 560, "hits": [410], "leave": "ring"}`. A strong beat falls on each hit, the last chord on `to`. `[410, "warm"]` changes the mood there, `[410, "hush"]` silences it |
 
-`scripts/night/soundkit.py list` says all names and words. `soundkit.py film FILM` mixes without printing and draws every sound over its picture. By itself the machine puts the voices first and the film at -20 LUFS. `loud` is 1 as usual, for voices too; 0.5 is half.
+`scripts/night/soundkit.py list` has all words. `soundkit.py film FILM` mixes without printing, draws every sound over its picture and names the noises nobody hears. The machine puts the voices first and the film at -20 LUFS. `loud` is usually 1, for voices too; 0.5 is half.
 
 You decide:
 

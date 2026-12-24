@@ -71,6 +71,7 @@ Eight readers went through every drawing of our finished film. All of them said 
 - Choose the shape from the loudness and the sound of the voice, on twos, and never the same shape for four drawings running in a loud passage.
 - Closed lips on m, b and p matter more than all the others together.
 - The jaw moves with the mouth, a little.
+- If the lips are drawn by numbers, draw every shape with every face once, large. The smallest shape breaks first. In our film the corners of a pursed mouth (u, w) sank as far as those of a wide one, and one raised brow pulled at them as well: on every "you" the mouth became a fish hook, in 94 of 1089 spoken drawings. How far corners rise, sink or are pulled has to shrink with the width of the mouth.
 
 ## Things
 

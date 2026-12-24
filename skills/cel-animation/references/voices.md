@@ -2,7 +2,7 @@
 
 Read before you record a line or let a program speak it. You cannot hear. You can direct, measure, cut cleanly, and let somebody listen at the right moment.
 
-Contents: [whose voice](#whose-voice) · [directing a voice that a program makes](#directing-a-voice-that-a-program-makes) · [a person at the microphone](#a-person-at-the-microphone) · [the ruler](#the-ruler) · [from the take to the film](#from-the-take-to-the-film) · [what the word times are for](#what-the-word-times-are-for) · [what only an ear knows](#what-only-an-ear-knows)
+Contents: [whose voice](#whose-voice) · [directing a voice that a program makes](#directing-a-voice-that-a-program-makes) · [a person at the microphone](#a-person-at-the-microphone) · [the ruler](#the-ruler) · [from the take to the film](#from-the-take-to-the-film) · [what the word times are for](#what-the-word-times-are-for) · [faces on words](#faces-on-words) · [what only an ear knows](#what-only-an-ear-knows)
 
 ## Whose voice
 
@@ -55,6 +55,20 @@ Later you exchange a single line: change `take`, `cut SHEET LINE`, and tell ever
 A hand falls on the stressed word, a cut does not fall into a word, a listener reacts to the word that hurts. `scripts/boardtime.py words FILE` shows the picture on which each word begins, and a mark such as `"s1-02:nineteen"` in a storyboard follows its word when the line is recorded again.
 
 Raw times are not good enough for that. We measured them on the wave: a transcription is right inside a sentence, but 0.06 to 0.09 seconds late after a pause, and up to 0.2 late when a word begins with s, f or ch, because it waits for the vowel. The times of a voice program are late on long and last words. `cut` and `heard` correct this. If a red line still stands wrong, set the time in the sheet (`times`).
+
+## Faces on words
+
+A face says it before the mouth does: a brow or a lid moves about four pictures before the word it belongs to, the eyes two pictures before the nose. `scripts/faces.py` keeps all faces of a film in one place, `FILM/faces/`: a vocabulary for each person ("lazy", "caught", "the look at us"), and for each shot which face comes on which word. It puts them into the storyboards and changes no other letter there. When a line is recorded again or a board is built anew, one run brings every face back to its word.
+
+1. Write in words first who wants what, and what one sees on which word. Only then numbers.
+2. About fifteen faces carry five minutes. Draw them on one sheet, large and inked, and look: is the mouth straight that shall be straight? In our film the drawn mouth smiled by itself at `smile` 0 and still looked content at -0.38, where the numbers called it straight. It was crooked, so a head that looked the other way smiled again (`lower`, for one shot). One raised brow opened its eye to twice the size and pulled at the mouth. Measure such things once, from every side; `rest`, `speaks`, `pulls` and `opens` in the vocabulary then correct them everywhere.
+   An open mouth is neutral when its corners lie a third to a half of the way down the opening. At the height of the upper lip every word is a smile, also in the sad lines. We saw it only when a whole shot lay in one row.
+3. Wide eyes are the strongest thing a face has. We used them twice in five and a half minutes, for the same joke.
+4. Then draw every face of a shot in a row, with the word over it, and with the head turned, bent and tilted as the movement carries it in that very picture. A sheet shows single faces, the row shows whether they become a thought.
+   A bent head lifts the near corner of the mouth. A mouth that is straight on an upright head smirks as soon as the person looks down. We had judged nineteen shots on upright heads, called them right, and had to take them all back. Straight means that the corners are level in the picture, not in the head. `lower` takes a list for it, because a head rises and sinks within one shot: `[[0, 0.2], [40, 0]]`. Go back a step where the mouth begins to look sad.
+   A head in three-quarter view that nods more than about thirty degrees carries the far end of the mouth round the edge of the face, and a moustache then sticks out into the air. Let the back bend and the face nod less (`nod` below 0 in the change). When a movement is drawn again, look at its faces again too: the head lies differently now.
+
+The lips lie on the words by themselves, if somebody has measured the words. `scripts/faces.py lips FILM` holds them against the recordings: shut where a word begins with m, b or p, open where a word is loudest, still in the pauses. It draws nothing, so run it after every new recording. Letters that are only spread over a line are wrong more often than one thinks: of 30 such words in our film 12 had their lips shut at the wrong moment, with word times none.
 
 ## What only an ear knows
 
