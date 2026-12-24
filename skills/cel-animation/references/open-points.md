@@ -32,10 +32,11 @@ Contents: [hands and arms](#hands-and-arms) · [charts](#charts) · [held things
 
 - `covers` is judged for every drawing alone, so it can jump. It does not find a thing that is below the edge of a counter, and two small strokes can stay where the sleeve is cut.
 - `arms_over` counts for the whole shot.
+- Whether an arm is painted over a table is decided by the height of the hand alone (`high()` and `arms()` in `night/film.py`). Somebody who comes up from behind a desk, hand above the edge and elbow still below it, gets the whole arm as a stump on the desk. What a hand holds always lies over the table, with the hand or the whole arm, and `arms_over` cannot switch that off. Until then: three rows for one movement, the middle one with `"arms_over": []`.
 - A held thing has the angle of the hand, never one of its own.
 - A held sheet falls behind the counter as soon as the hand sinks below the edge, and the arms stay in front of it. `night.py check` does not name the drawing.
 - A thing that turns at the very moment it is grabbed stays beside the hand (`stay` in `night/film.py`).
-- `behind` counts for nothing while a hand holds the thing, and nothing says so.
+- `behind` and `in_front_of` count for nothing while a hand holds the thing (`arrange()` in `night/film.py` asks the holder first), and nothing says so.
 - There is no word for "in front of this person". Only the order in the set-up decides.
 - When `in_front_of` changes, nobody asks whether the figure still touches that layer. So somebody can step through a door frame.
 
