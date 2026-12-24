@@ -80,7 +80,8 @@ Memory is the limit, not the processor. Measured on a machine with 16 GB and eig
 
 - System time above 15 per cent, or a load far above the number of cores, means too many programs.
 - A program that grows above 1 GB and draws no posed figure probably has a leak. Look before you start the next.
-- A pause (`kill -STOP`, later `-CONT`) helps in seconds and loses nothing. Only for programs that you started, and tell the others, or somebody wakes them.
+- Start long tests with `wait_turn.py --nap`: they sleep while a print or a drawing wants their place, and go on afterwards.
+- A pause by hand (`kill -STOP`, later `-CONT`) helps in seconds and loses nothing. Only for programs that you started, and tell the others, or somebody wakes them.
 - **At the same time:** one figure, one place, layouts, sound, writing. **One after the other:** 3D pictures, printing, self tests.
 - Helpers from another company have an allowance. Agree with the client how much of it the night may use, and read it before each job, not when it is empty.
 

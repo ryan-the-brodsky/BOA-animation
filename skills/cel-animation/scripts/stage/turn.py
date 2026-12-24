@@ -8,6 +8,7 @@ import contextlib, os, sys, tempfile, time
 from pathlib import Path
 FILE = None
 SINCE = time.time()                                                   # from here on this program has been at work
+AT = 0.                                                               # the time on its ticket: who has an earlier one goes first
 LONG = 180                                                            # so many seconds nobody asks a program to let others go first
 HALF = 2                                                              # so many half-finished jobs may wait at a time: they keep their memory, 160 to 430 MB each
 MINE = 'STAGE_TURN'                                                   # tells programs started from here that the turn is already taken
@@ -28,16 +29,16 @@ def place():
 
 def take(what='the stage', again=False):
     """Waits until nobody else is at work. True if the turn was taken now, False if this program had it already. again: a long job goes on, after as many others as there are places."""
-    global FILE, SINCE
+    global FILE, SINCE, AT
     if FILE or os.environ.get(MINE): return False
     try: import fcntl
     except ImportError: return False                                  # Windows: no queue
     p = place()
     if not p: return False
     seats = [open(p if not i else p.with_name(f'.turn{i}'), 'a') for i in range(many(p))]
-    at = time.time() - 1200 * bool(os.environ.get(EXPRESS)) + 10800 * bool(os.environ.get(LATER))
-    if again and len(T := waiting(p)) >= len(seats): at = min(at, when(T[len(seats) - 1]) + 1e-6)
-    said = None; last = 0; mine = p.with_name('.turn-%017.6f-%d' % (at, os.getpid()))
+    late = bool(os.environ.get(LATER)); at = AT if again and late else time.time() - 1200 * bool(os.environ.get(EXPRESS)) + 10800 * late      # its three hours count from the first ticket
+    if again and not late and len(T := waiting(p)) >= len(seats): at = min(at, when(T[len(seats) - 1]) + 1e-6)
+    AT = at; said = None; last = 0; mine = p.with_name('.turn-%017.6f-%d' % (at, os.getpid()))
     try: mine.write_text('half finished' * again)                     # a ticket: who came first goes first
     except OSError: pass
     try:
@@ -85,6 +86,11 @@ def waiting(p):
 def others(p):
     """Does somebody wait whom a long job should let go first?"""
     T = waiting(p); return bool(T) and sum(map(half, T)) < HALF
+
+
+def sooner():
+    """Does somebody wait who goes before this program? wait_turn.py --nap asks once a second."""
+    T = waiting(Path(FILE.name)) if FILE else []; return any(when(t) < AT for t in T) and sum(map(half, T)) < HALF
 
 
 def half(ticket):

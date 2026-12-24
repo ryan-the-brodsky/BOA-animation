@@ -1,7 +1,8 @@
 """Does the queue of turn.py keep its order?    python test_turn.py
 On two copies of it and a line of their own with one place, so nobody waits for this test: who came first goes first, STAGE_FIRST=1 goes before all but the one who has waited very long, STAGE_LAST=1 after all,
-never two at once, each one says how many are before it, a crash gives the place back, and a long job lets others in between. About ten seconds."""
-import importlib.util, os, shutil, subprocess, sys, tempfile, time
+never two at once, each one says how many are before it, a crash gives the place back, and a long job lets others in between. wait_turn.py --nap: the program sleeps with everything it has
+started while somebody else wants its place, goes on afterwards, and does not sleep for ever if wait_turn.py is killed meanwhile. About fifteen seconds."""
+import importlib.util, os, shutil, signal, subprocess, sys, tempfile, time
 from pathlib import Path
 try: import fcntl
 except ImportError: sys.exit("no queue on this system")
@@ -21,6 +22,14 @@ turn.take("the test"); work()
 if more == "crash": os._exit(3)
 if more == "again": turn.LONG = 0; turn.next_please(); work()
 if more == "soon": turn.next_please(); work()
+"""
+
+
+BUSY = """import os, subprocess, sys, time; from pathlib import Path
+d = Path(sys.argv[1]); beat = "import sys, time\\nwith open(sys.argv[1], 'a') as f:\\n    while 1: f.write('.'); f.flush(); time.sleep(.02)"
+q = subprocess.Popen([sys.executable, "-c", beat, str(d / "beat")]); (d / "pids").write_text(f"{os.getpid()} {q.pid}")
+while not (d / "enough").exists(): time.sleep(.02)
+q.kill(); sys.exit(5)
 """
 
 
@@ -90,6 +99,32 @@ def main():
         check("and also when nobody waits", order == "long long", order)
         r = subprocess.run([*wait, sys.executable, "-c", "import sys; sys.exit(7)"], env=env)
         check("wait_turn.py hands on the exit code", r.returncode == 7, r.returncode)
+
+        # ---- a program that sleeps while somebody else wants its place
+        size = lambda: (d / "beat").stat().st_size if (d / "beat").exists() else 0
+        def still():
+            a = size(); time.sleep(.4); return a == size()
+        def grows():
+            a = size(); until(lambda: size() > a, "the heart of the busy one"); return True
+        def busy():
+            for f in ("log", "go", "beat", "enough", "pids"): (d / f).unlink(missing_ok=True)
+            ALL.append(subprocess.Popen([*wait, "--nap", sys.executable, "-B", "-c", BUSY, str(d)], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)); until(lambda: (d / "pids").exists() and size(), "the busy one"); return ALL[-1]
+        if hasattr(os, "killpg"):
+            b = busy(); other = start("whenever", STAGE_LAST="1"); until(lambda: tickets() == 1, "the ticket of whenever"); time.sleep(1.5)
+            check("--nap: somebody who has time as well does not stop it", not still() and not log(), log())
+            q = start("quick", go="go"); until(lambda: log() == ["in quick"], "quick"); asleep = still(); (d / "go").touch(); end(q); awake = grows()
+            check("--nap: somebody wants its place, and it sleeps with everything it has started. Then it goes on, before those who have time", asleep and awake and log() == ["in quick", "out quick"], (asleep, awake, log()))
+            (d / "enough").touch(); said = b.communicate(timeout=60)[1]; end(other)
+            check("... and hands on its exit code, and says how long it has slept", b.returncode == 5 and "has slept" in said, (b.returncode, said[-200:]))
+            b = busy(); q = start("quick", go="go"); until(lambda: log() == ["in quick"], "quick"); pids = [int(x) for x in (d / "pids").read_text().split()]
+            b.kill(); b.communicate(timeout=60)
+            def gone(pid):
+                try: os.kill(pid, 0); return False
+                except ProcessLookupError: return True
+            try: until(lambda: all(map(gone, pids)), "the end of the sleeping ones"); left = []
+            except SystemExit: left = [x for x in pids if not gone(x)]; [os.kill(x, signal.SIGKILL) for x in left]
+            check("--nap: if wait_turn.py is killed while its program sleeps, nobody is left asleep", not left, left)
+            (d / "go").touch(); end(q)
         for f in ("log", "go"): (d / f).unlink(missing_ok=True)
         a, plain = start("holder", go="go"), d / "plain.sh"; plain.write_text("echo hello\n"); until(lambda: log() == ["in holder"], "holder")
         r = [subprocess.run([*wait, str(q)], env=env, capture_output=True, text=True, timeout=60) for q in (plain, d / "nothing")]
