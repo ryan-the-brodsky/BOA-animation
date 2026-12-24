@@ -5,6 +5,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+import exam_scenes
 import printed
 from material import card
 
@@ -32,15 +33,31 @@ def cards(M, pieces, folder):
             P = M.pictures([(s, f) for f in F], 1280)
             if len(P) < 3:
                 continue
-            h, w = P[s, a].shape[:2]
-            k = w / 1920
-            x0, y0, x1, y1 = (v * k for v in box)
-            wide = min(w, max(1.7 * (x1 - x0), 1.7 * (y1 - y0) * w / h, .5 * w))
-            x, y = np.clip((x0 + x1 - wide) / 2, 0, w - wide), np.clip((y0 + y1 - wide * h / w) / 2, 0, h - wide * h / w)
-            cut = []
-            for f in F:
-                im = P[s, f][int(y):int(y + wide * h / w), int(x):int(x + wide)].copy()
-                cv2.rectangle(im, (max(1, int(x0 - x)), max(1, int(y0 - y))), (min(im.shape[1] - 2, int(x1 - x)), min(im.shape[0] - 2, int(y1 - y))), (40, 40, 255), 2)
-                cut.append(cv2.resize(im, (WIDE, round(WIDE * h / w)), interpolation=cv2.INTER_AREA))
-            out.append(dict(key=f"{s}-{a:03d}", piece=s, shot=s, seconds=seconds[s], file=str(card(Path(folder) / f"cutout-{s}-{a:03d}.jpg", cut, letters=["1", "2", "3"]))))
+            out.append(dict(key=f"{s}-{a:03d}", piece=s, shot=s, seconds=seconds[s], file=three([P[s, f] for f in F], [v * P[s, a].shape[1] / 1920 for v in box], Path(folder) / f"cutout-{s}-{a:03d}.jpg")))
+    return out
+
+
+def three(P, box, file):
+    """Three moments, cut out round the red frame. box: in points of these pictures."""
+    h, w = P[0].shape[:2]
+    x0, y0, x1, y1 = box
+    wide = min(w, max(1.7 * (x1 - x0), 1.7 * (y1 - y0) * w / h, .5 * w))
+    x, y = np.clip((x0 + x1 - wide) / 2, 0, w - wide), np.clip((y0 + y1 - wide * h / w) / 2, 0, h - wide * h / w)
+    cut = []
+    for p in P:
+        im = p[int(y):int(y + wide * h / w), int(x):int(x + wide)].copy()
+        cv2.rectangle(im, (max(1, int(x0 - x)), max(1, int(y0 - y))), (min(im.shape[1] - 2, int(x1 - x)), min(im.shape[0] - 2, int(y1 - y))), (40, 40, 255), 2)
+        cut.append(cv2.resize(im, (WIDE, round(WIDE * h / w)), interpolation=cv2.INTER_AREA))
+    return str(card(file, cut, letters=["1", "2", "3"]))
+
+
+def planted(folder):
+    """The people of the kit and the example film. The faulty ones are one drawing that goes along; healthy are a door, a car, a cloud, a camera that pans, and everybody who bends."""
+    out = []
+    film = [(n, {"what": [3]} if bad else {}, P, None) for n, (bad, P) in exam_scenes.film(3).items() if n != "ann sits down"]
+    for name, truth, P, _ in exam_scenes.scene("cutout") + film:
+        d = np.max([np.abs(p.astype(np.int16) - P[0]).max(2) for p in P[1:]], axis=0) > 28
+        ys, xs = np.where(cv2.morphologyEx(d.astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5))))
+        box = [np.percentile(xs, 1), np.percentile(ys, 1), np.percentile(xs, 99), np.percentile(ys, 99)]
+        out.append(({"key": name, "file": three(P, box, Path(folder) / f"cutout-{len(out)}.jpg")}, truth))
     return out

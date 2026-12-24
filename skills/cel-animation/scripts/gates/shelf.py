@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import exam_scenes
 import pictures as Q
 
 
@@ -28,3 +29,26 @@ def cards(M, pieces, folder):
     shots = [(p, M.shot(p.key)) for p in pieces if doubtful(M, p.key, M.shot(p.key)["n"] // 2)]
     P = M.pictures([(s["shot"], s["n"] // 2) for _, s in shots], 1000)
     return [dict(key=p.key, piece=p.key, shot=p.key, seconds=p.seconds, file=Q.save(Path(folder) / f"shelf-{p.key}.jpg", P[s["shot"], s["n"] // 2])) for p, s in shots if (s["shot"], s["n"] // 2) in P]
+
+
+def planted(folder):
+    """The people of the kit behind desks, rails, a sofa and the door of a car, and two people of the example film with a board before them."""
+    out = [({"key": n, "file": Q.save(Path(folder) / f"shelf-{i}.jpg", P[0])}, truth) for i, (n, truth, P, _) in enumerate(exam_scenes.scene("shelf"))]
+    s = Q.Stage()
+    G = s.get([("101", 60), ("104", 150)])
+    for n, shot, f, who, free in (("ben behind a board", "101", 60, "ben", 1.5), ("ann behind a board", "104", 150, "ann", 1.4), ("ben low behind a board", "101", 60, "ben", .3), ("ann low behind a board", "104", 150, "ann", .35)):
+        j = s.m.people(shot, f)[who]["joints"]
+        head = j["chin"][1] - j["hair_top"][1]
+        x, y = j["chin"][0], j["chin"][1] + free * head        # the board, and what is seen of the picture: seven heads wide
+        out.append(({"key": n, "file": Q.save(Path(folder) / f"shelf-{len(out)}.jpg", Q.fit(Q.near(board(G[shot, f], y), x / 1920, (y - .9 * head) / 1920, 7 * head / 1920), 1000))}, {"free": [3]} if free < 1 else {}))
+    s.close()
+    return out
+
+
+def board(p, y):
+    """A bar of wood across the whole picture, from this height down."""
+    p, y = p.copy(), int(y)
+    p[y:] = (58, 84, 122)
+    p[y:y + 14] = (74, 106, 150)
+    p[y - 2:y + 1] = p[y + 14:y + 16] = (28, 24, 34)
+    return p

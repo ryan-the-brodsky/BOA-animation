@@ -9,5 +9,5 @@
   ["half a head or less: the edge is at the armpits, the collar, the throat or the chin", 2, "somebody sits behind the edge like a child on a low chair, or like a head on a plate. Raise the person or lower the edge until the whole chest is free, about one head below the chin"],
   ["little is free, but one sees why: the person bends or leans far over the edge, lies, hides, or is a child", 0],
   ["cannot tell", 0]]}],
- "measured": {"found": "9 of 14 real ones, the other 5 as a remark", "wolf": "0 of 40", "model": "sonnet medium", "on": "2026-12-24", "note": "no planted faults: the exam were the faults that readers and a client had written down in an old version of a film of 22 minutes, and stretches of it that every reader had passed"}
+ "measured": {"found": "9 of 14 real ones, the other 5 as a remark", "wolf": "0 of 40", "model": "sonnet medium", "on": "2026-12-24", "planted": "11 of 12, 0 of 13", "note": "found and wolf: faults that readers and a client had written down in an old version of a film of 22 minutes, and stretches of it that every reader had passed. planted: cards.py exam"}
 }

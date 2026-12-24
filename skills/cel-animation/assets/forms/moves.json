@@ -11,5 +11,5 @@
   ["a thing falls, flies, rolls, opens or is carried as such a thing would", 0],
   ["a thing moves as it never would: it hangs in the air, goes by itself, stops dead, or is heavy and nobody feels it", 2, "a thing has no weight or no cause: show who or what moves it, let it speed up, land and settle, and let whoever carries it lean against it"],
   ["cannot tell", 0]]}],
- "measured": {"found": "31 of 67 real ones: only the arm 10 of 14, stiff walks 8 of 14, slides 7 of 14, lifts 5 of 14, things without weight 1 of 11", "wolf": "1 of 39", "model": "sonnet medium", "on": "2026-12-24", "note": "no planted faults: the exam were the faults that readers and a client had written down in an old version of a film of 22 minutes, and stretches of it that every reader had passed"}
+ "measured": {"found": "31 of 67 real ones: only the arm 10 of 14, stiff walks 8 of 14, slides 7 of 14, lifts 5 of 14, things without weight 1 of 11", "wolf": "1 of 39", "model": "sonnet medium", "on": "2026-12-24", "planted": "15 of 15, 0 of 16", "note": "found and wolf: faults that readers and a client had written down in an old version of a film of 22 minutes, and stretches of it that every reader had passed. planted: cards.py exam"}
 }

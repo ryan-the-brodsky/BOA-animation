@@ -59,7 +59,7 @@ Never answer a remark with a longer list for the drawer to remember.
 
 **A program:** a file `NAME.py` in `scripts/gates` with `look(material, pieces)`, and one line in `assets/stations`. The limit comes from a measurement of good films, and a comment says from which.
 
-**A question:** `NAME.json` in `assets/forms` and `NAME.py` in `scripts/gates` with `cards(material, pieces, folder)`. One thing on a card, large. The best question is a choice between several answers of which only the program knows the right one: "Which of these six is he doing?" instead of "Is the pose clear?" Then plant faults, `planted(folder)`, and ask `cel cards exam NAME`: a question that finds fewer than eight of ten or cries wolf more than once in ten is not taken in, and one that was never examined can only make a remark. Then let it run over a real film with real complaints. Three of our questions had perfect exams and named mostly mirrors and twins there: planted faults are easier than true ones.
+**A question:** `NAME.json` in `assets/forms` and `NAME.py` in `scripts/gates` with `cards(material, pieces, folder)`. One thing on a card, large. The best question is a choice between several answers of which only the program knows the right one: "Which of these six is he doing?" instead of "Is the pose clear?" Then plant faults, `planted(folder)`, and ask `cel cards exam NAME`: a question that finds fewer than eight of ten or cries wolf more than once in ten is not taken in, and one that was never examined can only make a remark. **Better still, examine it on real faults,** which a client or readers have written down, among stretches that they passed: planted ones are easier. One of our questions found 10 of 10 planted jumps, and in a real film half of what it named was wrong, until the judge saw eight pictures in a row. Another found 15 of 15 planted stiff movements and 31 of 67 real ones. Write both numbers into the form, under "measured".
 
 ## What it costs
 
@@ -68,5 +68,7 @@ Before every question it says how many tokens; the limit stands in `about.json`,
 ## What it does not do
 
 It does not find everything. Blind, on an old version of a film that nobody had opened while the gates were built, it named 7 of the client's 15 complaints by itself, and 22 of 42 on the one it was built with. It missed a face that changes slowly, a collar that does not fuse with the neck, shoulders that sway. In a film drawn with this skill most of that cannot arise, because chart and storyboard refuse it. So look yourself, once, from beginning to end, before you hand over.
+
+**On a film that this skill has not made** it knows less: no charts, no joints, no storyboard. `cel cards list` and `cel line list` print "own films only" beside every question that needs them. What remains asks the pictures (cuts, jumps, places, cups, people behind tables), and two questions, `moves` and `cutout`, are there only for such films. Questions about one person, such as `doing` and `feeling`, wait until `who.py` has found out who is where.
 
 It does not know whether the story is worth telling, whether a joke is funny, or whether the client likes it. Show early, and ask only that.

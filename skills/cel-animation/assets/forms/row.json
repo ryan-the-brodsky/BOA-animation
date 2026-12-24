@@ -1,5 +1,5 @@
 {
- "id": "row", "title": "Which drawing does not belong?", "station": "motion", "per": "take", "class": "e", "from": "normal", "back": "drawing", "many": 12, "needs": ["takes"],
+ "id": "row", "title": "Which drawing does not belong?", "station": "motion", "per": "take", "class": "e", "from": "normal", "back": "drawing", "many": 12, "needs": ["takes"], "own films only": true,
  "finds": "one drawing in a movement that is the wrong way round, of another size, out of its turn, or lacks a part of the body",
  "about": "Every picture shows six drawings of one person, one directly after another in a film: 1 to 6. Between two neighbours the body may go on a little, always in small steps of one movement. Sometimes one drawing is out of place: it breaks the movement and the next one goes on as if it had not been there, or it faces the other way, is larger or smaller, or a part of the body is missing on it.",
  "ask": [{"id": "odd", "ask": "Is one of the six drawings out of place?", "answers": [["no, each one follows from the one before", 0], ["drawing 1", 2, "drawing 1 of the strip does not belong in the movement"], ["drawing 2", 2, "drawing 2 of the strip does not belong in the movement"],

@@ -5,6 +5,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+import exam_scenes
 from material import card
 
 LEAST, MOST = 10, 34                                           # pictures that a strip lasts
@@ -44,8 +45,11 @@ def strip(M, s, file):
     F = [int(round(x)) for x in np.linspace(a, b, 6)]
     P = M.pictures([(s["shot"], f) for f in F], wide=1280)
     P = [P[s["shot"], min(f, s["n"] - 1)] for f in F if (s["shot"], min(f, s["n"] - 1)) in P]
-    if len(P) < 6:
-        return None
+    return sheet(P, file) if len(P) == 6 else None
+
+
+def sheet(P, file):
+    """Six pictures, cut out round what moves."""
     h, w = P[0].shape[:2]
     m = np.max([np.abs(q.astype(np.int16) - P[0]).max(2) for q in P[1:]], axis=0) > 28
     m = cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5)))
@@ -66,4 +70,14 @@ def cards(M, pieces, folder):
             continue
         if f := strip(M, M.shot(p.key), Path(folder) / f"moves-{p.key}.jpg"):
             out.append(dict(key=p.key, piece=p.key, shot=p.key, seconds=p.seconds, file=str(f)))
+    return out
+
+
+def planted(folder):
+    """The people of the kit, and the example film. What is faulty: one drawing that is shifted, raised or tilted, an arm without its body, legs under a body on rails, a thing that nobody carries."""
+    out = []
+    for name, truth, P, _ in exam_scenes.scene("moves"):
+        out.append(({"key": name, "file": str(sheet(P, Path(folder) / f"moves-{len(out)}.jpg"))}, truth))
+    for name, (bad, P) in exam_scenes.film().items():
+        out.append(({"key": name, "file": str(sheet(P, Path(folder) / f"moves-{len(out)}.jpg"))}, {"how": [2]} if bad else {}))
     return out

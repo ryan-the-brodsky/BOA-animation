@@ -1,6 +1,25 @@
-# Proof of a plan: does the movement work, before anybody draws it?
+# Before anything is drawn: a person decides
 
 Read when a person wants to see and decide before the drawings, when a movement is fast, large or important, or when nobody is there to look and an outside viewer shall do it.
+
+First the story, then the movements. Both open as a page on this computer. Start it in the background, give the person the address it prints, and go on with something else: **nothing ever waits for an answer.** Every answer is saved at once, and "I am done" ends the program and prints the answers as orders.
+
+## The story as cards
+
+```
+FILM/cel story desk FILM [SCENE ...]             the cards on this computer
+FILM/cel story page FILM                         the same for a phone: publish the folder FILM/story where only they can see it
+FILM/cel story say FILM 103 change "words"       what somebody has said in the chat, or sent back from the phone (good, change, out, or - for a note)
+FILM/cel story decided FILM                      what was decided, as orders
+```
+
+As soon as there are storyboards, every shot has a card: a picture, what happens, who speaks, why we look there, and under it "Good", "Change it", "Leave it out" and a note. The picture is what the film machine shows today, first grey figures, later the drawings. Once the film is printed, each card plays its shot.
+
+"Change it" needs nothing more from you: the next `cel line round` gives the wish to the planner in the client's own words (gate `client`). When the storyboard of the shot has changed, the wish counts as answered, and the card shows what was wanted.
+
+Ask early and rarely: all scenes in one go, before the first movement is planned.
+
+## Then the movements
 
 Three drawings for a fall look fine in a chart. On the screen they are a slide show. The proof shows it in ten seconds and costs no drawing: the grey body of the later drawings, with its joints, limits and clothes, moves **only on the drawings that are planned**, beside the same movement on fewer and on more.
 
@@ -14,6 +33,8 @@ FILM/cel proof use charts/ann-turns.json studio  takes a better plan into the ch
 - **The jump.** Head, chest or hips go further than one head from one drawing to the next (1.3 on every picture). That is speed, and only more drawings help.
 - **The standing.** In a slow movement the jumps are small, and still one sees each drawing stand for three pictures or more and then go on. If that happens in more than a third of the moving time, the plan is called jerky. A pause that is planned (`hold`) is no standing.
 
+**For the person:** `FILM/cel proof desk FILM` shows every movement, the worst first, with "The plan is good", "The studio plan", "Every picture", "The movement itself is wrong" and a note. `cel proof page FILM` writes it as a file for a phone (the folder `FILM/proofs`); "Copy my answers" gives them a text to send back. `cel proof decided FILM` says what is still open. All movements of a scene in one go, before the first is inked.
+
 ## Studio quality is the default, and nobody saves drawings
 
 `chart.py test`, `make` and `take` write into the chart what a fast stretch still needs: a drawing on every picture where two of them would carry the trunk further than 0.85 heads or a hand or foot further than one, and then for the whole fast stretch, because one, one, two, one stutters. Calm movements stay on every second picture, as in the studios. Walks and runs have their own table. Whoever wants fewer says why: `"without": {"drawings": "..."}`.
@@ -23,14 +44,6 @@ Measured on one fall of 20 pictures: 20 drawings were studio quality for our cli
 ## Good is more than smooth
 
 Smooth is not yet good. A proof also shows whether weight, cause and rest are right, and then the chart needs other poses, not more drawings.
-
-## With a person who decides
-
-`FILM/cel proof desk FILM` opens a page on this computer: every movement, the worst first, with "The plan is good", "The studio plan", "Every picture", "The movement itself is wrong" and a note. Start it in the background, give the person the address it prints, and go on with something else. Every answer is saved at once. When they press "I am done", the program ends and prints the answers as orders.
-
-They sit at another computer or a phone? `FILM/cel proof page FILM` writes the same page as a file. Publish the folder `FILM/proofs` where only they can see it; "Copy my answers" gives them a text to send back.
-
-Ask early and rarely: all movements of a scene in one go, before the first is inked. `proof decided FILM` says what is still open.
 
 ## Without a person
 

@@ -10,5 +10,5 @@
   ["it touches the cheek, the chin or the nose, or goes through the face", 2, "a glass, a fork or a spoon misses the mouth: bring it between the lips"],
   ["it is held up near the mouth in nearly all pictures, and nothing comes of it", 2, "somebody holds food or a glass up and neither eats nor puts it down: let them do one or the other"],
   ["cannot tell", 0]]}],
- "measured": {"found": "5 of 9 real ones", "wolf": "0 of 40", "model": "sonnet medium", "on": "2026-12-24", "note": "no planted faults: the exam were the faults that readers and a client had written down in an old version of a film of 22 minutes, and stretches of it that every reader had passed"}
+ "measured": {"found": "5 of 9 real ones", "wolf": "0 of 40", "model": "sonnet medium", "on": "2026-12-24", "planted": "10 of 10, 0 of 11", "note": "found and wolf: faults that readers and a client had written down in an old version of a film of 22 minutes, and stretches of it that every reader had passed. planted: cards.py exam"}
 }
