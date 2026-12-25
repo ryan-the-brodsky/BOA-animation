@@ -254,9 +254,23 @@ for name, way in ("shaken to and fro", lambda f: (.09 * (-1) ** (f // 4) * .93 *
     N = film_of(name.split()[0], 44, way)
     r = pushed.look(N, N.pieces("shot"))
     ok(f"one drawing that is {name}", r and r["001"]["weight"] == 1, r)
-print("the exams of the four questions about tables, movement and cups")
+print("the questions for films of which there is only the file")
 import contextlib, io
-import cards, line, meal, shelf
+import cards, cutout, line, meal, moves, printed, shelf
+s = O.shots()[1]["shot"]
+for name, J in ("the first", {f"{s}_005": {"p1": {}}, f"{s}_100": {}}), ("the last", {f"{s}_005": {}, f"{s}_100": {"p1": {}}}), ("none", {f"{s}_005": {}, f"{s}_100": {}}):
+    O._joints = J
+    ok(f"moves: somebody is there on {name} of the pictures that were read", bool(moves.cards(O, O.pieces("shot", [s]), d)) == (name != "none"))
+del O._joints
+true, printed.unbent = printed.unbent, lambda M, want: [(s, 2, 10, 22, "something (30 % of the picture) goes 30 points to the right without bending", [400, 200, 900, 900])]
+ok("cutout: the way counts, also when the size of the piece is the same number", len(cutout.cards(O, O.pieces("shot", [s]), d)) == 1)
+printed.unbent = true
+with contextlib.redirect_stdout(io.StringIO()):
+    cards.make(other)
+    asked = set(json.loads((other / "out/line/ask/book.json").read_text()))
+    cards.make(other, ["only=whyseen"])
+ok("cards.py make asks a film from elsewhere no question for films of this skill, unless somebody names it", "moves" in asked and not asked & {"whyseen", "why", "doing"} and "whyseen" in json.loads((other / "out/line/ask/book.json").read_text()), asked)
+print("the exams of the four questions about tables, movement and cups")
 for g in shelf, meal:
     (work / g.__name__).mkdir()
     C = g.planted(work / g.__name__)

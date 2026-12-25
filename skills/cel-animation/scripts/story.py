@@ -49,8 +49,27 @@ def stamp(M, s):
             for q in b.get("shots", ()):
                 if q["first"] == s.get("begins at") and q.get("setup") == s["setup"]:
                     bare = lambda x: {k: v for k, v in x.items() if k not in ("note", "first", "stop")}
-                    return sha(bare(q), q["stop"] - q["first"], bare(b["setups"].get(s["setup"], {})), [[x["who"], x["text"]] for x in b.get("lines", ()) if q["first"] <= x["first"] < q["stop"]])
+                    first = q["first"]                         # the storyboard counts its pictures from the beginning of the scene: a longer shot before this one changes nothing here
+                    count = {"alive": s["alive"], **({"move": [v - first for v in q["move"]]} if q.get("move") else {}),
+                             **({"camera": {k: v - first if k in ("first", "stop") else v for k, v in q["camera"].items()}} if isinstance(q.get("camera"), dict) else {})}
+                    return sha({**bare(q), **count}, q["stop"] - q["first"], bare(b["setups"].get(s["setup"], {})), [[x["who"], x["text"]] for x in b.get("lines", ()) if q["first"] <= x["first"] < q["stop"]])
     return sha(s["shot"], s["n"], s["because"])
+
+
+def placed(M):
+    """The decisions under the names that the shots have today. A name is only a number: when the planner puts a shot in or takes one out, every shot behind it gets another one, and what was wanted there would be lost or stand under the wrong card."""
+    D, now = table.decisions(M.home / "story"), {s["shot"]: stamp(M, s) for s in M.shots()}
+    called = {p: n for n, p in now.items()}
+    stays = {n: q for n, q in D.items() if n.startswith("scene ") or not q["print"] or now.get(n) == q["print"]}
+    moved = {called[q["print"]]: q for n, q in D.items() if n not in stays and q["print"] in called}
+    return {**{n: q for n, q in D.items() if q["print"] not in called}, **moved, **stays}
+
+
+def settle(M):
+    """The same in the file, before somebody writes a new answer under a name that belonged to another shot."""
+    if (D := placed(M)) != table.decisions(folder(M)):
+        write(folder(M) / "decisions.json", D, indent=1)
+    return D
 
 
 def events(s):
@@ -167,7 +186,7 @@ def page(M, scenes=(), desk=False):
     if not S:
         raise Wrong(f"there is no shot yet{' in ' + ', '.join(scenes) if scenes else ''}. Scenes: {', '.join(dict.fromkeys(s['scene'] for s in M.shots())) or 'none, first the storyboards (board.py new)'}")
     d = folder(M)
-    P, film, D, wrong, body = pictures(M, S), watch(M), table.decisions(d), found(M), []
+    P, film, D, wrong, body = pictures(M, S), watch(M), settle(M) if desk else placed(M), found(M), []
     for name in dict.fromkeys(s["scene"] for s in S):
         mine = [s for s in S if s["scene"] == name]
         who = list(dict.fromkeys(w for s in mine for w in s["people"]))
@@ -194,7 +213,7 @@ def page(M, scenes=(), desk=False):
 
 def wishes(M):
     """What still waits: [(scene, shot or "" for the scene, choice, note)]. A shot whose storyboard was changed after the decision has got its answer."""
-    D, out = table.decisions(M.home / "story"), []
+    D, out = placed(M), []
     for name in dict.fromkeys(s["scene"] for s in M.shots()):
         mine = [s for s in M.shots() if s["scene"] == name]
         q = D.get(f"scene {name}")
@@ -213,7 +232,7 @@ def told(shot, choice, note):
 
 
 def decided(M):
-    W, D = wishes(M), table.decisions(M.home / "story")
+    W, D = wishes(M), placed(M)
     for scene, shot, choice, note in W:
         print(f"LOOK {scene}, {told(shot, choice, note)}")
     good = sum(q["choice"] == "good" for q in D.values())
@@ -239,6 +258,7 @@ def main(W):
         mine = [s for s in M.shots() if s["scene"] == scene] if scene else [M.shot(name)]
         if not mine:
             raise Wrong(f"there is no scene {scene}")
+        settle(M)
         table.keep(folder(M), name, choice, note, sha([stamp(M, s) for s in mine]) if scene else stamp(M, mine[0]))
         return decided(M)
     if W[0] == "page":

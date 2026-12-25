@@ -3,6 +3,7 @@
 
   selftest_pages.py [WORD ...]      WORD: names from your own film or client that must not stand in the skill (they are not stored)
 """
+import json
 import re
 import sys
 from pathlib import Path
@@ -54,6 +55,11 @@ def main(names):
             say(n, f"{len(t.split())} words, at most {LONGEST[n]}")
         if n != "SKILL.md" and n not in texts["SKILL.md"] and not any(n in texts[m] for m in texts if (SKILL / "systems" / m).exists()):
             say(n, "is not named in SKILL.md or in a systems page, so nobody finds it")
+    for part in re.findall(r"^\*\*On a film that this skill has not made\*\*.*$", texts["line.md"], re.M):      # what it promises there must be asked there
+        for q in re.findall(r"`(\w+)`", part):
+            f = SKILL / "assets" / "forms" / f"{q}.json"
+            if f.exists() and json.loads(f.read_text(encoding="utf-8")).get("own films only"):
+                say("line.md", f"promises the question '{q}' for any film, but it is only for films of this skill")
     for p in [*pages, *old, *others]:
         t = p.read_text(encoding="utf-8", errors="ignore")
         if p.suffix in (".md", ".txt") and re.search(r"/Users/\w|/home/\w|[A-Z]:\\\w", t):
