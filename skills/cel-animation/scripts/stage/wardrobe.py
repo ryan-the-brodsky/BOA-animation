@@ -1469,8 +1469,9 @@ class Bend:
     def __call__(s, path, J, smile):
         if J == 0 and smile == 0: return path
         k = id(path)
-        if k not in s.memo: s.memo[k] = [(verb, [(a.x(), a.y()) for a in q]) for verb, q in path]
-        parts = s.memo[k]; flat = np.array([a for _, q in parts for a in q]).reshape(-1, 2)
+        if len(s.memo) > 200: s.memo.clear()
+        if k not in s.memo: s.memo[k] = path, [(verb, [(a.x(), a.y()) for a in q]) for verb, q in path]      # the path itself too: the line of the jaw is thrown away after every face, and the next path at its address got its points
+        parts = s.memo[k][1]; flat = np.array([a for _, q in parts for a in q]).reshape(-1, 2)
         if not len(flat): return path
         new = s.move(flat, J, smile); out = sk.Path(); out.setFillType(path.getFillType()); n = 0
         for verb, q in parts:
@@ -1489,7 +1490,13 @@ def head_place(o, G, P, X): return ((X - P) @ G + o.b.pivot['head'] - [0, o.mark
 class Paint:
     """A finished drawing: call it with a canvas. look(face): only the face is drawn again."""
     def __init__(s, ops, face, first): s.ops, s.again, s.face = ops, face, first
-    def look(s, face): s.face = s.again(face) if s.again else {}; return s
+    def look(s, face): s.face = s.again(face) if s.again else {}; return s.tidy()
+    def tidy(s):
+        """The names belong to what is painted now. A shape that is gone gives back its address, and the next one there would get its name too: an eye that was called hair."""
+        S, alive = s.sheet, set()
+        def seen(rows):
+            for q in rows: alive.add(id(q)); q[0] == 'group' and seen(q[2])
+        seen(s.shapes()); S.names = {i: n for i, n in S.names.items() if i in alive}; S.kept.clear(); return s
     def shapes(s):
         """Everything that is painted, in its order, with the face of now."""
         return [r for q in s.ops for r in (s.face.get(q[1], ()) if q[0] == 'bent' else (q,))]
@@ -1598,8 +1605,8 @@ def draw(skin, st, view, W, H, unit_, face={}, pen=1.15, sun=drawn.SUN):
     for x in 'LR': S.below('arm' + x, 'sleeve' + x); S.below('sock' + x, 'low' + x); S.below('shoe' + x, 'low' + x); S.below('sleeve' + x + ' inside', 'arm' + x); S.below('low' + x + ' inside', 'shoe' + x, 'sock' + x)
     for a, c in o.rules: [S.below(i, j) for i in (wide(a) or [a]) for j in (wide(c) or [c])]
     S.below('neck', 'head', 'cap'); S.below('head', 'cap'); S.below('cap inside', 'head', 'neck'); S.below('top inside', 'neck'); S.below('top', 'head')
-    S.look(); calm(S) and underjaw(S, o, skin); leaves(S); closed(S, G_of); tucked_in(S, skin.bare); calm(S) and cuffs(S, G_of, st, skin, o.g); calm(S) and tucked(S); px = view.f / max(.35, float((P['head'] - view.at) @ view.R[2])) * o.h; [behind(S, *q, size=.03 * px * (q[0] == 'collar') + .008 * px * q[0].startswith(('thing', 'strap', 'dial'))) for q in o.hide if not (q[0] in S.leaves and q[1] in ('neck', 'top'))]; quiet(S, 'head', 'neck', .035 * px); quiet(S, 'top', 'neck', .025 * px); quiet(S, 'collar', 'top', .030 * px); S.head = px; calm(S) and own and neckhole(S, G_of, st, o); rounded(S, 'collar', .016 * px); S.head = px; filled(S); calm(S) and crumbs(S, px); calm(S) and peeping(S); pile = S.order(); calm(S) and scraps(S); calm(S) and unseen(S, pile); settled(S, pile, px); S.part = 'body'; S.names, S.tint = {}, {}; ops = []; contour = []; again = None; first = {}; bent = {}
-    def named(l, a): l.append(a); S.names[id(a)] = S.part      # S.names: id of every painted shape -> the part it belongs to: body, armL, armR, hair, hat, beard, face, eye1 (own left), eye-1, iris1, iris-1, brow1, brow-1, mouth, glasses
+    S.look(); calm(S) and underjaw(S, o, skin); leaves(S); closed(S, G_of); tucked_in(S, skin.bare); calm(S) and cuffs(S, G_of, st, skin, o.g); calm(S) and tucked(S); px = view.f / max(.35, float((P['head'] - view.at) @ view.R[2])) * o.h; [behind(S, *q, size=.03 * px * (q[0] == 'collar') + .008 * px * q[0].startswith(('thing', 'strap', 'dial'))) for q in o.hide if not (q[0] in S.leaves and q[1] in ('neck', 'top'))]; quiet(S, 'head', 'neck', .035 * px); quiet(S, 'top', 'neck', .025 * px); quiet(S, 'collar', 'top', .030 * px); S.head = px; calm(S) and own and neckhole(S, G_of, st, o); rounded(S, 'collar', .016 * px); S.head = px; filled(S); calm(S) and crumbs(S, px); calm(S) and peeping(S); pile = S.order(); calm(S) and scraps(S); calm(S) and unseen(S, pile); settled(S, pile, px); S.part = 'body'; S.names, S.tint, S.kept = {}, {}, []; ops = []; contour = []; again = None; first = {}; bent = {}
+    def named(l, a): l.append(a); S.names[id(a)] = S.part; S.kept.append(a)      # S.names: id of every painted shape -> the part it belongs to: body, armL, armR, hair, hat, beard, face, eye1 (own left), eye-1, iris1, iris-1, brow1, brow-1, mouth, glasses
     def do(kind, *a): named(ops, (kind,) + a)
     hairy = lambda p: p.name.startswith('cap')
     done = []; deep = lambda v: float((np.asarray(v, float) - view.at) @ view.R[2]); spine = [P[k] for k in ('spine05', 'spine04', 'spine03', 'spine02', 'spine01', 'neck01') if k in P]
@@ -1653,7 +1660,7 @@ def draw(skin, st, view, W, H, unit_, face={}, pen=1.15, sun=drawn.SUN):
                 rest = sk.Path(); box = path.getBounds(); rest.addRect(box.makeOutset(60 + box.width(), 60 + box.height())); none = sk.Op(jaw_[0], S.jaw[2], sk.PathOp.kIntersect_PathOp) if S.jaw[2] is not None else jaw_[0]; rest = sk.Op(rest, none, sk.PathOp.kDifference_PathOp); put('clipline', none, a, 2.6 * u, p.tone[1]); put('clipline', rest, a, w); out[n + ' edge'] = []; named(out[n + ' edge'], ('clipline', rest, heavy(a), w * 1.7))
             else: put('line', a, w); out[n + ' edge'] = []; named(out[n + ' edge'], ('line', heavy(a), w * 1.7))
         return out
-    first = again(face) if bent else {}; paint = Paint(contour + ops, again if bent else None, first); paint.sheet = S
+    first = again(face) if bent else {}; paint = Paint(contour + ops, again if bent else None, first); paint.sheet = S; paint.tidy()
     if own: S.neck_before = necks.put(paint.ops, o, st, view, w, done, len(contour), S.c.skin)      # one column from the jaw into the collar
     return paint
 

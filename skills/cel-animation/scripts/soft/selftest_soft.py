@@ -68,6 +68,10 @@ on = f.sh.P[(f.fore['left'].d < -3) & (np.linalg.norm(f.sh.P - f.joints['left'][
 heads, v = (soft.cast_head(b, cast['suit']).look(('anger', 'O')), soft.cast_head(b, cast['suit'], ('anger', 'O')), soft.cast_head(b, cast['suit'])), []
 for h in heads: s, c = soft.sheet(960, 540); h(c); v.append(pixels(s))
 check('head.look(face) draws what a head made new with that face draws', np.abs(v[0] - v[1]).max() < 3 and np.abs(v[0] - v[2]).max() > 60)
+import wardrobe
+bends = wardrobe.Bend.__new__(wardrobe.Bend); bends.memo, bends.move = {}, lambda q, J, smile: q      # a short line that is thrown away gives back its address: the next one there must not get its points (until December 2026 a jaw line was now and then that of another shape)
+def bent(x): p = sk.Path(); p.moveTo(x, 0); p.lineTo(x, 9); return bends(p, .5, 0).getPoint(0).x()
+check('a line that is bent keeps its own points', all(bent(x) == x for x in range(300)) and len(bends.memo) <= 201)
 # ---- seams
 for name, kind, draw in soft_demo.PAIRS:
     def picture(how, closed):
