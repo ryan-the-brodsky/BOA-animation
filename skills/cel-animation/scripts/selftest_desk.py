@@ -23,6 +23,18 @@ import story
 from material import Material, read
 
 bad = []
+PLAY = r"""const [,, file, store, plays] = process.argv, fs = require("fs");
+const html = fs.readFileSync(file, "utf8"), kept = JSON.parse(store), sent = [], L = {};
+const thing = (dataset, text = "") => { const T = {}; return { dataset, textContent: text, value: "", style: {}, addEventListener: (k, f) => { (T[k] ||= []).push(f) }, fire: k => (T[k] || []).map(f => f({})), setAttribute() { }, querySelector() { }, querySelectorAll: () => [] } };
+const cards = [...html.matchAll(/<article[^>]*data-name="([^"]*)" data-print="([^"]*)"/g)].map(m => { const c = thing({ name: m[1], print: m[2] }), B = ["good", "change"].map(k => thing({ choice: k }, k)), t = thing({});
+  return Object.assign(c, { t, B, querySelector: q => q === "textarea" ? t : B.find(b => q.includes(`"${b.dataset.choice}"`)), querySelectorAll: () => B }) });
+const parts = {}, document = { title: "one title", getElementById: k => parts[k] ||= thing({}), querySelectorAll: q => q.startsWith("article[") ? cards : [] };
+const localStorage = { getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v } }, fetch = (to, q) => new Promise(r => setTimeout(() => { sent.push([to, q.body && JSON.parse(q.body)]); r({ ok: true }) }, sent.length ? 1 : 60));
+new Function("document", "localStorage", "fetch", "matchMedia", "IntersectionObserver", "navigator", "addEventListener", html.match(/<script>([^]*)<\/script>/)[1])(document, localStorage, fetch, () => ({}), class { observe() { } }, {}, () => { });
+const read = () => cards.map(c => [c.dataset.name, c.t.value]);
+const before = read();
+for (const [k, what, words] of JSON.parse(plays)) { if (what === "note") { cards[k].t.value = words; cards[k].t.fire("input") } else if (what === "done") parts.done.fire("click"); else cards[k].B.find(b => b.dataset.choice === what).fire("click") }
+setTimeout(() => { console.log(JSON.stringify({ before, kept, sent })); process.exit() }, 900);"""
 
 
 def ok(what, good, got=""):
@@ -111,6 +123,22 @@ def main():
     except ValueError as x:
         kept = f"the file is broken: {x}"
     ok("two desks at once lose no answer", codes == [0, 0] and kept == 160, (codes, kept))
+
+    if node := shutil.which("node"):
+        def play(cards, plays, store=None, kept=None):
+            """The page as a browser runs it, without a browser."""
+            (work / "play.js").write_text(PLAY, encoding="utf-8")
+            (work / "play.html").write_text(desk.page("T", "", "".join(f'<article data-name="{n}" data-print="{p}"></article>' for n, p in cards), "story", kept), encoding="utf-8")
+            r = subprocess.run([node, str(work / "play.js"), str(work / "play.html"), json.dumps(store or {}), json.dumps(plays)], capture_output=True, text=True)
+            return json.loads(r.stdout) if r.returncode == 0 else {"before": r.stderr, "kept": {}, "sent": []}
+        q = play([("101", "p")], [[0, "change"], [0, "note", "she must cry"], [0, "done"]], kept={})
+        ok("a note is saved also when \"I am done\" is pressed right after the last letter", [x[0] for x in q["sent"]][-2:] == ["save", "done"] and q["sent"][-2][1]["note"] == "she must cry", q)
+        one = play([("101", "p")], [[0, "note", "of the first scene"]])["kept"]
+        two = play([("201", "q")], [[0, "note", "of the second"]], one)["kept"]
+        ok("published pages with one title keep each other's answers", play([("101", "p"), ("201", "q")], [], two)["before"] == [["101", "of the first scene"], ["201", "of the second"]], two)
+        ok("a shot that was changed since does not come with the old answer", play([("101", "new")], [], one)["before"] == [["101", ""]])
+    else:
+        print("  (no node here: what the page does in a browser was not tried)")
 
     print("What becomes of an answer")
     code, said = run("story", "say", film, b, "out", "we have seen that")
