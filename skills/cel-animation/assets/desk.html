@@ -69,8 +69,8 @@ footer > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14p
 <script>
 "use strict";
 const DESK = {{DESK}}, KEPT = {{KEPT}}, cards = [...document.querySelectorAll("article[data-name]")], store = "desk " + document.title;
-let kept = KEPT;
-if (!DESK) { try { kept = JSON.parse(localStorage.getItem(store)) || {} } catch { kept = {} } }
+const here = () => { try { return JSON.parse(localStorage.getItem(store)) || {} } catch { return {} } };
+const kept = DESK ? KEPT : here();
 const all = {};
 const count = document.getElementById("count"), text = document.getElementById("text");
 function words() {
@@ -80,21 +80,28 @@ function tell(more) {
   const n = cards.filter(c => all[c.dataset.name].choice).length;
   count.textContent = `${n} of ${cards.length} decided` + (more ? ". " + more : "");
 }
-async function save(c) {
-  const q = all[c.dataset.name];
-  if (!DESK) { try { localStorage.setItem(store, JSON.stringify(all)) } catch { } tell(); return }
-  try {
-    const r = await fetch("save", { method: "POST", body: JSON.stringify({ name: c.dataset.name, print: c.dataset.print, ...q }) });
-    tell(r.ok ? "Saved" : "NOT saved: copy your answers");
-  } catch { tell("The desk is closed. Copy your answers") }
+/* one after the other, so that the last word is the last to arrive. unsaved: the cards whose last word is not saved yet */
+const unsaved = new Set(), body = c => JSON.stringify({ name: c.dataset.name, print: c.dataset.print, ...all[c.dataset.name] });
+let line = Promise.resolve();
+function save(c) {
+  if (!DESK) { try { localStorage.setItem(store, JSON.stringify({ ...here(), [c.dataset.name]: { ...all[c.dataset.name], print: c.dataset.print } })) } catch { } unsaved.delete(c); tell(); return }
+  unsaved.add(c);
+  line = line.then(async () => {
+    const b = body(c);
+    try {
+      const r = await fetch("save", { method: "POST", body: b });
+      if (r.ok && b === body(c)) unsaved.delete(c);
+      tell(r.ok ? "Saved" : "NOT saved: copy your answers");
+    } catch { tell("The desk is closed. Copy your answers") }
+  });
 }
 for (const c of cards) {
-  const old = kept[c.dataset.name], q = all[c.dataset.name] = { choice: old && old.choice || null, note: old && old.note || "" }, note = c.querySelector("textarea");
+  const was = kept[c.dataset.name], old = was && (DESK || was.print === c.dataset.print) ? was : null, q = all[c.dataset.name] = { choice: old && c.querySelector(`[data-choice="${old.choice}"]`) ? old.choice : null, note: old && old.note || "" }, note = c.querySelector("textarea");
   const show = () => c.querySelectorAll("[data-choice]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.choice === q.choice)));
   c.querySelectorAll("[data-choice]").forEach(b => b.addEventListener("click", () => { q.choice = q.choice === b.dataset.choice ? null : b.dataset.choice; show(); save(c) }));
   let wait = 0;
   note.value = q.note;
-  note.addEventListener("input", () => { q.note = note.value.trim(); clearTimeout(wait); wait = setTimeout(() => save(c), 500) });
+  note.addEventListener("input", () => { q.note = note.value.trim(); unsaved.add(c); clearTimeout(wait); wait = setTimeout(() => { if (unsaved.has(c)) save(c) }, 500) });
   show();
 }
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -124,7 +131,8 @@ document.getElementById("copy").addEventListener("click", async () => {
 });
 const done = document.getElementById("done");
 done.hidden = !DESK;
-done.addEventListener("click", async () => { try { await fetch("done", { method: "POST" }) } catch { } done.disabled = true; tell("Thank you. You can close this page") });
+addEventListener("pagehide", () => unsaved.forEach(c => { if (DESK) fetch("save", { method: "POST", body: body(c), keepalive: true }).catch(() => { }); else save(c) }));
+done.addEventListener("click", async () => { unsaved.forEach(save); await line; if (unsaved.size) return; try { await fetch("done", { method: "POST" }) } catch { } done.disabled = true; tell("Thank you. You can close this page") });
 tell();
 </script>
 </body>

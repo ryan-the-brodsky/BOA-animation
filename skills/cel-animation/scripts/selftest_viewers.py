@@ -178,6 +178,12 @@ A = json.loads((film / "accounts.json").read_text(encoding="utf-8"))["gates"]["v
 ok("the accounts: four claims, two right, 150,000 tokens with the answer that was asked for again", [A[k] for k in ("looked", "named", "yes", "small", "no", "waits", "tokens")] == [len(S), 4, 1, 1, 1, 1, 150000] and worth.price(A) == 75000 and "1 claims wait" in worth.sentence(A), (A, worth.sentence(A)))
 ok("and a row in the table", any(x.startswith("viewers") and "75,000" in x for x in worth.table({"viewers": A})))
 
+Mm = material.Material(film)
+Mm.shots()[0]["shot"], Mm.shots()[1]["shot"], Mm.shots()[2]["shot"] = "1-1", "1-2", "1-3"
+got = []
+quiet(lambda: got.extend(s["shot"] for s in viewers.chosen(Mm, ["1-1-1-2"])))
+ok("a stretch of shots whose names have a dash", got == ["1-1", "1-2"], got)
+
 print("The second round")
 code, said = quiet(viewers.make, film, ["again"])
 V = viewers.book(film)["views"]
@@ -199,6 +205,28 @@ F, *_ = stand()
 ok("then one stands for both", f"{a}-3" not in F and F[k1] == 2, F)
 quiet(viewers.same, film, f"{a}-3", k1, True)
 ok("or they are two", f"{a}-3" in stand()[0] and "none of the 3 from before" in quiet(viewers.show, film)[1])
+k5 = f"{Q[0][9]['shot']}-1"
+quiet(line.verdict, film, ["viewers", k5, "yes"]), quiet(viewers.same, film, k5, k3)
+ok("a yes about the one that goes holds for the one that stays", stand()[0].get(k3) == 2, stand()[0])
+code, said = quiet(viewers.same, film, k3, k2)
+ok("a yes and a no are not the same", code == 2 and "First the same verdict" in said, said)
+
+print("Two at once")
+said = []
+
+
+def watched(d, name, prompt, s):
+    if len(said) < 2:
+        said.append(())
+        said[-1] = quiet(viewers.make, film, ["again"]), quiet(viewers.run, film, [])
+    return viewer(d, name, prompt, s)
+
+
+viewers.ask = watched
+quiet(viewers.make, film, ["again"])
+code, more = quiet(viewers.run, film, [])
+ok("while viewers watch, nobody makes other pages and nobody sends a second viewer", code == 0 and said and all(x[0] == 2 for q in said for x in q) and all(v["answered"] for v in viewers.book(film)["views"].values()), (more, said))
+viewers.ask = viewer
 
 print("A shot is repaired")
 shoot({a})

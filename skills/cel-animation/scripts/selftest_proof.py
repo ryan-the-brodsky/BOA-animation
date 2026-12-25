@@ -126,6 +126,9 @@ def page(home):
             r = c.getresponse()
             return r.status, r.read(), dict(r.getheaders())
         ok("the desk shows the page and gives a part of a film", b"DESK = true" in get(f"/{key}/")[1] and get(f"/{key}/ann-turns.mp4", Range="bytes=0-99")[0] == 206)
+        odd = "an odd #1 \u00fcber.mp4"
+        shutil.copy(home / "proofs" / "ann-turns.mp4", home / "proofs" / odd)
+        ok("a movement with spaces and other letters in its name is shown as well", get(f"/{key}/{proof.table.quote(odd)}")[0] == 200 and get(f"/{key}/..%2Fout.jpg")[0] == 404)
         no = [get("/"), get("/other/"), get(f"/{key}/../about.json"), get(f"/{key}/ann-turns.json"), get(f"/{key}/", Host="else.example"), get(f"/{key}/save", "POST", '{"name": "ann-turns", "choice": "ones"}', Origin="https://else.example"),
               get(f"/{key}/save", "POST", '{"name": "nobody", "choice": "ones"}'), get(f"/{key}/save", "POST", '{"name": "ann-turns", "choice": "delete"}'), get(f"/{key}/save", "POST", "hello")]
         ok("it refuses whoever has no key, other pages, other files, other words", all(r[0] >= 400 for r in no), [r[0] for r in no])
@@ -141,6 +144,19 @@ def page(home):
     f.write_text(was.replace('"because": "', '"because": "suddenly '))
     ok("a chart that was changed after its proof is asked again", "ann-turns: the chart has changed since" in run("decided", home)[1])
     f.write_text(was)
+
+
+def again(home):
+    print("After the answer")
+    f = home / "charts" / "ben-trips-thin.json"
+    d = next(d for d in proof.proofs(home) if d["name"] == f.stem)
+    proof.table.keep(home / "proofs", f.stem, "ones", "like a slide show", d["chart"])
+    ok("the order stands", "proof.py use charts/ben-trips-thin.json ones" in run("decided", home)[1])
+    was, old = f.read_text(), (home / "proofs" / f"{f.stem}.json").read_text()
+    run("use", f, "ones")
+    (home / "proofs" / f"{f.stem}.json").write_text(json.dumps({**json.loads(old), "chart": proof.chart.stamp(f)}))      # proved again
+    ok("the plan was used and proved again: the order is done", "proof.py use" not in run("decided", home)[1] and "slide show" not in proof.page(home, desk=True), run("decided", home)[1])
+    f.write_text(was), (home / "proofs" / f"{f.stem}.json").write_text(old)
 
 
 def viewer(home):
@@ -168,7 +184,7 @@ print('Here it is: ' + json.dumps(dict(positions=5, movement="very jerky", appro
 with tempfile.TemporaryDirectory() as d:
     home = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(d) / "film"
     shutil.copytree(HERE.parent / "assets" / "example-film", home, ignore=shutil.ignore_patterns("out"))
-    for part in (plans, ground, page, viewer):
+    for part in (plans, ground, page, again, viewer):
         part(home)
 print("\n" + (f"{len(bad)} BAD: " + "; ".join(bad) if bad else "ALL GOOD"))
 sys.exit(bool(bad))

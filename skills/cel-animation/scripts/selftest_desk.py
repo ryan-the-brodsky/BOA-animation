@@ -18,10 +18,23 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
 os.environ["STAGE_TURN"] = "1"
+import desk
 import story
 from material import Material, read
 
 bad = []
+PLAY = r"""const [,, file, store, plays] = process.argv, fs = require("fs");
+const html = fs.readFileSync(file, "utf8"), kept = JSON.parse(store), sent = [], L = {};
+const thing = (dataset, text = "") => { const T = {}; return { dataset, textContent: text, value: "", style: {}, addEventListener: (k, f) => { (T[k] ||= []).push(f) }, fire: k => (T[k] || []).map(f => f({})), setAttribute() { }, querySelector() { }, querySelectorAll: () => [] } };
+const cards = [...html.matchAll(/<article[^>]*data-name="([^"]*)" data-print="([^"]*)"/g)].map(m => { const c = thing({ name: m[1], print: m[2] }), B = ["good", "change"].map(k => thing({ choice: k }, k)), t = thing({});
+  return Object.assign(c, { t, B, querySelector: q => q === "textarea" ? t : B.find(b => q.includes(`"${b.dataset.choice}"`)), querySelectorAll: () => B }) });
+const parts = {}, document = { title: "one title", getElementById: k => parts[k] ||= thing({}), querySelectorAll: q => q.startsWith("article[") ? cards : [] };
+const localStorage = { getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v } }, fetch = (to, q) => new Promise(r => setTimeout(() => { sent.push([to, q.body && JSON.parse(q.body)]); r({ ok: true }) }, sent.length ? 1 : 60));
+new Function("document", "localStorage", "fetch", "matchMedia", "IntersectionObserver", "navigator", "addEventListener", html.match(/<script>([^]*)<\/script>/)[1])(document, localStorage, fetch, () => ({}), class { observe() { } }, {}, () => { });
+const read = () => cards.map(c => [c.dataset.name, c.t.value]);
+const before = read();
+for (const [k, what, words] of JSON.parse(plays)) { if (what === "note") { cards[k].t.value = words; cards[k].t.fire("input") } else if (what === "done") parts.done.fire("click"); else cards[k].B.find(b => b.dataset.choice === what).fire("click") }
+setTimeout(() => { console.log(JSON.stringify({ before, kept, sent })); process.exit() }, 900);"""
 
 
 def ok(what, good, got=""):
@@ -53,6 +66,16 @@ def main():
     run("story", "page", film)
     ok("a second call draws nothing again", before == {f.name: f.stat().st_mtime_ns for f in (film / "story").glob("*.jpg")})
 
+    import line
+    M, g = Material(film), line.table()[1]["speakers"]
+    p = line.pieces(M, g)[0]
+    (M.out / "gates").mkdir(parents=True, exist_ok=True)
+    (M.out / "gates" / "speakers.json").write_text(json.dumps({p.key: {"weight": 2, "say": "two lines at once", "shots": [names[1]], "print": line.mark(M, g, p), "by": "program", "back": "plan"}}), encoding="utf-8")
+    there = "two lines at once" in story.page(M)
+    run("line", "verdict", film, "speakers", p.key, "no", "she interrupts him")
+    ok("a card names what the checks have found, until somebody turns it down", there and "two lines at once" not in story.page(Material(film)))
+    shutil.rmtree(film / "out")
+
     print("The desk")
     p = subprocess.Popen([sys.executable, "-B", str(HERE / "story.py"), "desk", str(film)], stdout=subprocess.PIPE, text=True)
     line = ""
@@ -63,18 +86,69 @@ def main():
     def ask(method, path, body=None, **head):
         c = http.client.HTTPConnection(host, timeout=30)
         c.request(method, path, body=json.dumps(body) if body is not None else None, headers=head)
-        r = c.getresponse()
-        return r.status, r.read()
+        try:
+            r = c.getresponse()
+            return r.status, r.read()
+        except (OSError, http.client.HTTPException) as x:
+            return 0, str(x).encode()
     a, b = names[1], names[2]
     stamp = lambda n: re.search(rf'data-name="{n}" data-print="([^"]+)"', t)[1]
     ok("an answer is saved at once", ask("POST", f"/{key}/save", {"name": a, "choice": "change", "note": "she must not look away here", "print": stamp(a)})[0] == 200 and read(film / "story" / "decisions.json")[a]["choice"] == "change")
     ok("it is there when the page is opened again", b"she must not look away here" in ask("GET", f"/{key}/")[1])
+    ask("POST", f"/{key}/save", {"name": names[3], "choice": "good", "note": "long " * 2000})
+    ok("a long note is kept to its last word", len(read(film / "story" / "decisions.json")[names[3]]["note"]) == 10000)
     ok("nobody without the key gets anything, and no other file goes out", ask("GET", "/")[0] == 404 and ask("GET", f"/{key}/../film.json")[0] == 404 and ask("GET", f"/{key}/decisions.json")[0] == 404)
     ok("another page in the same browser cannot answer", ask("POST", f"/{key}/save", {"name": a, "choice": "good"}, Origin="http://evil.example")[0] == 404)
     ok("what is no shot and no decision is refused", ask("POST", f"/{key}/save", {"name": "999", "choice": "good"})[0] == 400 and ask("POST", f"/{key}/save", {"name": a, "choice": "burn it"})[0] == 400)
+    row, look = film / "film.json", lambda: [f.read_bytes() for f in sorted((film / "story").glob(f"{a}-*.jpg"))]
+    now, empty = look(), json.loads(row.read_text(encoding="utf-8"))
+    was = row.read_text(encoding="utf-8")
+    empty["shots"][1]["people"] = []
+    row.write_text(json.dumps(empty), encoding="utf-8"), ask("GET", f"/{key}/")
+    gone = look()
+    row.write_text(was, encoding="utf-8"), ask("GET", f"/{key}/")
+    ok("a shot that changes twice while the desk is open is drawn anew both times", gone != now and look() == now)
+    board, table = next((film / "boards").glob("*.json")), film / "film.json"
+    was, q, r = (board.read_text(encoding="utf-8"), table.read_text(encoding="utf-8")), json.loads(board.read_text(encoding="utf-8")), json.loads(table.read_text(encoding="utf-8"))
+    end = q["shots"][-1]["stop"]
+    q["shots"].append({**q["shots"][-1], "first": end, "stop": end + 48, "alive": [[end + 4, "nothing more"]]})
+    board.write_text(json.dumps(q), encoding="utf-8")
+    code, said = ask("GET", f"/{key}/")
+    ok("a page that cannot be made now says why", code == 500 and b"105" in said and b"Your answers are kept" in said, said)
+    r["shots"].append({**r["shots"][-1], "shot": "105", "frames": 48})
+    table.write_text(json.dumps(r), encoding="utf-8")
+    code, said = ask("GET", f"/{key}/")
+    ok("a shot that is new since the desk was opened can be decided as well", code == 200 and b'data-name="105"' in said and ask("POST", f"/{key}/save", {"name": "105", "choice": "good"})[0] == 200, code)
+    board.write_text(was[0], encoding="utf-8"), table.write_text(was[1], encoding="utf-8")
     ask("POST", f"/{key}/done", {})
     said = p.communicate(timeout=60)[0]
     ok("\"I am done\" closes it and prints the answers as orders", p.returncode == 1 and "she must not look away here" in said and "1 to change" in said, said)
+
+    two = work / "two"
+    two.mkdir(exist_ok=True)
+    P = [subprocess.Popen([sys.executable, "-B", "-c", f"import sys; sys.path.insert(0, {str(HERE)!r}); import desk; [desk.keep({str(two)!r}, f'{w}-{{i}}', 'good', '', '') for i in range(80)]"], stderr=subprocess.DEVNULL) for w in "ab"]
+    codes = [p.wait() for p in P]
+    try:
+        kept = len(desk.decisions(two))
+    except ValueError as x:
+        kept = f"the file is broken: {x}"
+    ok("two desks at once lose no answer", codes == [0, 0] and kept == 160, (codes, kept))
+
+    if node := shutil.which("node"):
+        def play(cards, plays, store=None, kept=None):
+            """The page as a browser runs it, without a browser."""
+            (work / "play.js").write_text(PLAY, encoding="utf-8")
+            (work / "play.html").write_text(desk.page("T", "", "".join(f'<article data-name="{n}" data-print="{p}"></article>' for n, p in cards), "story", kept), encoding="utf-8")
+            r = subprocess.run([node, str(work / "play.js"), str(work / "play.html"), json.dumps(store or {}), json.dumps(plays)], capture_output=True, text=True)
+            return json.loads(r.stdout) if r.returncode == 0 else {"before": r.stderr, "kept": {}, "sent": []}
+        q = play([("101", "p")], [[0, "change"], [0, "note", "she must cry"], [0, "done"]], kept={})
+        ok("a note is saved also when \"I am done\" is pressed right after the last letter", [x[0] for x in q["sent"]][-2:] == ["save", "done"] and q["sent"][-2][1]["note"] == "she must cry", q)
+        one = play([("101", "p")], [[0, "note", "of the first scene"]])["kept"]
+        two = play([("201", "q")], [[0, "note", "of the second"]], one)["kept"]
+        ok("published pages with one title keep each other's answers", play([("101", "p"), ("201", "q")], [], two)["before"] == [["101", "of the first scene"], ["201", "of the second"]], two)
+        ok("a shot that was changed since does not come with the old answer", play([("101", "new")], [], one)["before"] == [["101", ""]])
+    else:
+        print("  (no node here: what the page does in a browser was not tried)")
 
     print("What becomes of an answer")
     code, said = run("story", "say", film, b, "out", "we have seen that")
@@ -115,6 +189,24 @@ def main():
     ok("its card says what was wanted and asks again", "You wanted: Change it. “she must not look away here”" in story.page(Material(film)))
     run("story", "say", film, b, "good")
     ok("nobody has a wish left: the gate finds nothing", not story.wishes(Material(film)) and "she must not" not in run("line", "gate", film, "only=client")[1])
+    was, q = f.read_text(encoding="utf-8"), json.loads(f.read_text(encoding="utf-8"))
+    run("story", "say", film, names[0], "out"), run("story", "say", film, names[2], "change", "he must cry here")
+    cut = q["shots"].pop(0)["stop"]
+    for x in q["shots"] + (L := [x for x in q["lines"] if x["first"] >= cut]):
+        x["first"], x["stop"] = x["first"] - cut, x["stop"] - cut
+    for x in q["shots"]:
+        x["alive"] = [[t[0] - cut, *t[1:]] for t in x["alive"]]
+        if x.get("move"):
+            x["move"] = [t - cut for t in x["move"]]
+    f.write_text(json.dumps({**q, "lines": L}), encoding="utf-8")
+    W = story.wishes(Material(film))
+    ok("a shot is left out and the others move up: what was wanted of the third is wanted of the second now", [(w[1], w[3]) for w in W] == [(names[1], "he must cry here")], W)
+    run("story", "say", film, names[2], "good")
+    ok("and it still is when somebody answers about the shot that has its old number", [w[1] for w in story.wishes(Material(film))] == [names[1]], story.wishes(Material(film)))
+    run("story", "say", film, names[1], "good")
+    desk.keep(film / "story", names[2], "out", "no, away with it", story.stamp(Material(film), Material(film).shot(names[1])))
+    ok("a window that was open before the numbers changed: the last word counts, not the number", [w[1:] for w in story.wishes(Material(film))] == [(names[1], "out", "no, away with it")], story.wishes(Material(film)))
+    f.write_text(was, encoding="utf-8")
     if not keep:
         shutil.rmtree(work)
     print(f"{'ALL GOOD' if not bad else 'BAD: ' + '; '.join(bad)}")

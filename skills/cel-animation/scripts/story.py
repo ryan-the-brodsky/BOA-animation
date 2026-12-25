@@ -56,20 +56,17 @@ def stamp(M, s):
     return sha(s["shot"], s["n"], s["because"])
 
 
-def placed(M):
-    """The decisions under the names that the shots have today. A name is only a number: when the planner puts a shot in or takes one out, every shot behind it gets another one, and what was wanted there would be lost or stand under the wrong card."""
-    D, now = table.decisions(M.home / "story"), {s["shot"]: stamp(M, s) for s in M.shots()}
-    called = {p: n for n, p in now.items()}
-    stays = {n: q for n, q in D.items() if n.startswith("scene ") or not q["print"] or now.get(n) == q["print"]}
-    moved = {called[q["print"]]: q for n, q in D.items() if n not in stays and q["print"] in called}
-    return {**{n: q for n, q in D.items() if q["print"] not in called}, **moved, **stays}
-
-
-def settle(M):
-    """The same in the file, before somebody writes a new answer under a name that belonged to another shot."""
-    if (D := placed(M)) != table.decisions(folder(M)):
-        write(folder(M) / "decisions.json", D, indent=1)
-    return D
+def answers(M):
+    """{shot, or "scene NAME": the last answer about it}, under the names of today. Shots are counted, so one less moves all that follow: an answer goes with its storyboard and not with the number."""
+    now, out, there = {s["shot"]: stamp(M, s) for s in M.shots()}, {}, {}
+    at = {p: n for n, p in reversed(now.items())}
+    for k, q in table.decisions(M.home / "story").items():
+        n = k.partition(" | ")[0]
+        if q["print"] and q["print"] in at:
+            there[n if now.get(n) == q["print"] else at[q["print"]]] = q
+        elif n == k:
+            out[n] = q
+    return {**out, **there}
 
 
 def events(s):
@@ -90,6 +87,7 @@ def moments(s):
 def pictures(M, shots):
     """The pictures of these shots, drawn only when something in them has changed. -> {shot: [(moment, file name)]}"""
     d, out, todo = folder(M), {}, []
+    _films.clear()                                             # the desk stays open while somebody works on the film: what was drawn a moment ago may be another film now
     known = read(d / "pictures.json") or {}
     for s in shots:
         F = moments(s)
@@ -140,7 +138,8 @@ def watch(M):
         return False
     if not small.exists() or small.stat().st_mtime < f.stat().st_mtime:
         new = small.with_name("new.mp4")
-        r = subprocess.run(["ffmpeg", "-nostdin", "-y", "-v", "error", "-i", str(f), "-vf", f"scale={WIDE}:-2", "-c:v", "libx264", "-crf", "27", "-preset", "veryfast", "-g", "12", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", str(new)], capture_output=True, text=True)
+        import filmcheck
+        r = subprocess.run([filmcheck.FF, "-nostdin", "-y", "-v", "error", "-i", str(f), "-vf", f"scale={WIDE}:-2", "-c:v", "libx264", "-crf", "27", "-preset", "veryfast", "-g", "12", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", str(new)], capture_output=True, text=True)
         if r.returncode:
             print(f"   the film cannot be shown on the cards: {r.stderr.strip()[-160:]}")
             return False
@@ -149,11 +148,12 @@ def watch(M):
 
 
 def found(M):
-    """{shot: [what the line says against it]}: only faults, not what somebody should look at."""
-    out = {}
+    """{shot: [what the line says against it]}: only faults, not what somebody should look at, and not what somebody has turned down."""
+    import line
+    out, G = {}, line.table()[1]
     for f in sorted((M.out / "gates").glob("*.json")):
-        if f.stem != "client":
-            for r in (read(f) or {}).values():
+        if f.stem != "client" and f.stem in G:
+            for r in line.heard(M, f.stem, G[f.stem]).values():
                 if r.get("weight", 0) > 1 and r.get("say"):
                     for s in r.get("shots", ())[:3]:
                         out.setdefault(s, []).append(r["say"].partition(" [the judge")[0][:220])
@@ -164,16 +164,16 @@ def card(M, s, P, film, proofs, said, old):
     fps, name = M.fps, s["shot"]
     first = P[len(P) // 2]
     rows = sorted([(f, 0, t) for f, t in events(s)] + [(q["at"], 1, q) for q in s["says"]], key=lambda r: r[:2])
-    near = lambda f: min(P, key=lambda p: (p[0] < f, abs(p[0] - f)))[1]
-    L = [f'<li><button type="button" data-src="{near(x[0])}" aria-current="{str(near(x[0]) == first[1]).lower()}">{e(x[2])}</button></li>' if not x[1] else f'<li class="says"><b>{e(x[2]["who"].replace("-", " ").title())}</b> “{e(x[2]["says"])}”</li>' for x in rows]
+    near = lambda f: table.quote(min(P, key=lambda p: (p[0] < f, abs(p[0] - f)))[1])
+    L = [f'<li><button type="button" data-src="{near(x[0])}" aria-current="{str(near(x[0]) == table.quote(first[1])).lower()}">{e(x[2])}</button></li>' if not x[1] else f'<li class="says"><b>{e(x[2]["who"].replace("-", " ").title())}</b> “{e(x[2]["says"])}”</li>' for x in rows]
     who = ", ".join(w.replace("-", " ").title() for w in s["people"][:5])
     why = s["because"] or s["what"]
-    out = f'<article data-name="{e(name)}" data-print="{stamp(M, s)}"><div class="pic"><img src="{first[1]}" alt="{e(why or "shot " + name)}" loading="lazy" width="{WIDE}" height="{WIDE * 9 // 16}">'
+    out = f'<article data-name="{e(name)}" data-print="{stamp(M, s)}"><div class="pic"><img src="{table.quote(first[1])}" alt="{e(why or "shot " + name)}" loading="lazy" width="{WIDE}" height="{WIDE * 9 // 16}">'
     if film:
         out += f'<button type="button" class="watch" data-at="{s["first"] / fps:.3f}" data-stop="{(s["first"] + s["n"]) / fps:.3f}">Watch</button>'
     out += f'</div><h3>{e(name)}<span>{s["n"] / fps:.1f} s{" · " + e(who) if who else ""}</span></h3>' + (f'<p class="why">{e(why[:1].upper() + why[1:])}</p>' if why else "") + (f"<ol>{''.join(L)}</ol>" if L else "")
     if proofs:
-        out += f'<details><summary>{"The movement" if len(proofs) == 1 else f"The {len(proofs)} movements"} in grey</summary>' + "".join(f'<p>{e(t.replace("-", " "))}</p><video src="proof-{e(t)}.mp4" muted loop playsinline controls preload="none"></video>' for t in proofs) + "</details>"
+        out += f'<details><summary>{"The movement" if len(proofs) == 1 else f"The {len(proofs)} movements"} in grey</summary>' + "".join(f'<p>{e(t.replace("-", " "))}</p><video src="proof-{table.quote(t)}.mp4" muted loop playsinline controls preload="none"></video>' for t in proofs) + "</details>"
     if said:
         out += f'<details><summary class="old">The checks name {"one thing" if len(said) == 1 else f"{len(said)} things"}</summary>' + "".join(f"<p>{e(x)}</p>" for x in said[:6]) + "</details>"
     if old:
@@ -186,7 +186,7 @@ def page(M, scenes=(), desk=False):
     if not S:
         raise Wrong(f"there is no shot yet{' in ' + ', '.join(scenes) if scenes else ''}. Scenes: {', '.join(dict.fromkeys(s['scene'] for s in M.shots())) or 'none, first the storyboards (board.py new)'}")
     d = folder(M)
-    P, film, D, wrong, body = pictures(M, S), watch(M), settle(M) if desk else placed(M), found(M), []
+    P, film, D, wrong, body = pictures(M, S), watch(M), answers(M), found(M), []
     for name in dict.fromkeys(s["scene"] for s in S):
         mine = [s for s in S if s["scene"] == name]
         who = list(dict.fromkeys(w for s in mine for w in s["people"]))
@@ -213,7 +213,7 @@ def page(M, scenes=(), desk=False):
 
 def wishes(M):
     """What still waits: [(scene, shot or "" for the scene, choice, note)]. A shot whose storyboard was changed after the decision has got its answer."""
-    D, out = placed(M), []
+    D, out = answers(M), []
     for name in dict.fromkeys(s["scene"] for s in M.shots()):
         mine = [s for s in M.shots() if s["scene"] == name]
         q = D.get(f"scene {name}")
@@ -232,7 +232,7 @@ def told(shot, choice, note):
 
 
 def decided(M):
-    W, D = wishes(M), placed(M)
+    W, D = wishes(M), answers(M)
     for scene, shot, choice, note in W:
         print(f"LOOK {scene}, {told(shot, choice, note)}")
     good = sum(q["choice"] == "good" for q in D.values())
@@ -258,7 +258,6 @@ def main(W):
         mine = [s for s in M.shots() if s["scene"] == scene] if scene else [M.shot(name)]
         if not mine:
             raise Wrong(f"there is no scene {scene}")
-        settle(M)
         table.keep(folder(M), name, choice, note, sha([stamp(M, s) for s in mine]) if scene else stamp(M, mine[0]))
         return decided(M)
     if W[0] == "page":
