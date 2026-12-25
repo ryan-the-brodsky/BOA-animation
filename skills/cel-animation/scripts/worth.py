@@ -55,7 +55,7 @@ def account(M, G, results):
             q.update(looked=sum(r["by"].startswith("checkers") for r in results(n).values()), named=len(K), second=len(K), kept=sum(bool(k["said"]) and swarm.COURT[ord(k["said"]) - 65][1] == "FAULT" for k in K),
                      waits=sum(not k["said"] for k in K), tokens=sum(p["tokens"] for p in pages.values()), lost=sum(f.stem not in pages for f in (s / "answers").glob("*.json")))
         elif g["kind"] == "viewers":
-            q.update(viewers.sums(M))
+            q.update(viewers.sums(M, n))
         else:
             R, was = results(n).values(), sum(r.get("was", 0) for r in results(n).values())      # was: named before, and repaired since
             q.update(looked=len(R) + was, named=sum(r["weight"] > 0 for r in R) + was)

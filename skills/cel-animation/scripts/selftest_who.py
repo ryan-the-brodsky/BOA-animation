@@ -61,6 +61,26 @@ ok("the question about the staging gets its cards", len(C) == 6, len(C))
 who.to_swarm(m)
 ok("the swarm of arms, hands and necks gets everybody", len(swarm.rows(alien / "out" / "swarm")) == 6)
 ok("nobody is read twice", who.make(m) == 0 and len(list((alien / "out/line/who/tasks").glob("*.md"))) == 1)
+
+who.names(m)                                                   # who is who? In a film whose list has no names yet, and then in one that has them
+page = next((alien / "out/line/who/tasks").glob("names-*.md"))
+L = re.findall(r"^- (\d+): (\S+: (.*))$", page.read_text(), re.M)
+(alien / "out/line/who/answers" / f"{page.stem}.json").write_text(json.dumps({"people": {"ann": "the one with the tea"}, "who": {i: w for i, _, w in L[1:]}}))
+who.take(m)
+N = json.loads((alien / "names.json").read_text())
+ok("a checker gives them names, and who they are", len(N["who"]) == len(L) - 1 > 2 and all(k.endswith(f": {n}") for k, n in N["who"].items()) and who.about(m, "ann") == "the one with the tea", N)
+ok("a face is found by its name", all(m.joints()[f"{s}_{f:03d}"][p]["wears"] == n for s, q in who.faces(m).items() for n, (f, p) in q.items() if n), who.faces(m))
+mine = L[1][1]
+N["who"][mine] = "somebody"
+(alien / "names.json").write_text(json.dumps(N))
+who.names(m)
+page = max((alien / "out/line/who/tasks").glob("names-*.md"))
+ok("who has a name keeps it on the next page", f"{mine} = somebody" in page.read_text() and page.stem == "names-2", page.read_text()[-600:])
+(alien / "out/line/who/answers" / f"{page.stem}.json").write_text(json.dumps({"who": {i: "other" for i, *_ in L}}))
+who.take(m)
+N = json.loads((alien / "names.json").read_text())["who"]
+ok("what a person has written stays, only the missing one is filled in", N[mine] == "somebody" and N[L[0][1]] == "other" and list(N.values()).count("other") == 1, N)
+ok("of a film of this skill the names are known", any("ann" in q for q in who.faces(true).values()), who.faces(true))
 print("ALL GOOD" if not bad else f"{bad} BAD")
 shutil.rmtree(work)
 sys.exit(bool(bad))

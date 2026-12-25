@@ -1,6 +1,7 @@
 {
  "note": "What nobody has asked for: viewers with fresh eyes watch the finished film without a list (viewers.py). The gate is there only when somebody has called them, because they cost much. Nobody is an open question here: a claim is a remark until somebody has looked at it large and said yes.",
  "gates": [
-  {"id": "viewers", "kind": "viewers", "station": "scene", "per": "shot", "class": "i", "finds": "what threw somebody with fresh eyes, who had no list, out of the story"}
+  {"id": "viewers", "kind": "viewers", "station": "scene", "per": "shot", "class": "i", "finds": "what threw somebody with fresh eyes, who had no list, out of the story"},
+  {"id": "oneface", "kind": "viewers", "station": "scene", "per": "shot", "class": "i", "finds": "a face that does not fit the moment, read by somebody who saw only this one person through the film"}
  ]
 }

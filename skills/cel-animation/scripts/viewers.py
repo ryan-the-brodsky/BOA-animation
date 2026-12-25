@@ -5,7 +5,9 @@ The last look before a film goes to the client, and the first look at somebody e
   viewers.py make FILM [SHOT ...]      cuts the film where scenes end and makes for each part the contact sheets with the spoken words, what was said before, and the page of its viewer. Says how many tokens that will be.
                                        SHOT: a name, or 118-159. What has been watched as it is now is left out
   viewers.py make FILM again           the same parts for other viewers, who hear nothing of the first ones
-  viewers.py run  FILM [WORDS]         starts one viewer for each page. No Claude Code? It prints the pages for helpers of your own. WORDS: viewer_model=opus viewer_effort=high at_once=5, or in about.json, "checkers"
+  viewers.py make FILM faces [NAME or SHOT ...]      other readers, one for each person: nothing but this face, shot after shot, with the words beside it. Where does it not fit the moment? Cheap, and no substitute for a viewer.
+                                       Then run, list and same as for viewers; the verdict: line.py verdict FILM oneface KEY yes|no|small. Of a film of which there is only the file who.py must know who is where
+  viewers.py run  FILM [WORDS]         starts one viewer for each page. No Claude Code? It prints the pages for helpers of your own. WORDS: viewer_model=opus viewer_effort=high face_model=opus face_effort=medium at_once=5, or in about.json, "checkers"
   viewers.py list FILM                 all claims, the worst first, with your verdicts; sheets of proof for those that nobody has judged; how much both rounds have in common
   viewers.py same FILM KEY KEY [no]    you have looked at two claims: they are the same fault, or they are not
   viewers.py see  FILM large NAME PICTURE[:x,y,w,h] ...               for the viewer: whole pictures or a cut-out of them, large, at most eight. PICTURE is a red number of the sheets
@@ -45,7 +47,12 @@ ACROSS, DOWN, ROW, SHORT = 6, 6, 4, 8                          # a sheet: pictur
 WIDE, PROOF = 420, 620                                         # pixels of a picture on a sheet of the film, and on a sheet of proof
 MOST = 12                                                      # claims of one viewer
 TOKENS, EACH = 60000, 2700                                     # one viewer, and each row of the sheets. From two measurements with Opus: nine viewers with about 45 rows took 180,000 each, one with 12 rows 92,000
-AGENT = {"film-viewer": {
+FACES, FEW, SIDE, SHEET, LATE = (.15, .55), 4, 168, (3, 6, 60), 12     # moments of a face, and the last picture that is held; fewer shots than FEW say nothing about a person; pixels of a face; shots across, rows of a sheet, shots for one reader; pictures before the cut
+FACE_TOKENS, FACE_EACH = 6000, 140                             # one reader of faces, and each shot. From two films: 11 readers with 387 shots took 118,000, 13 with 321 shots 121,000
+AGENT = {"face-reader": {
+    "description": "Looks at the face of one person through a film and says where it does not fit the moment.", "tools": ["Read", "Write"],
+    "prompt": "You are the acting coach of one person in a finished drawn film. First read the page you are given. Then open all pictures it names in one single turn. Then write the one file that the page asks for."},
+    "film-viewer": {
     "description": "Watches a part of a finished film on contact sheets and says what threw them out of the story.", "tools": ["Read", "Write", "Bash"],
     "prompt": "You watch a part of a finished drawn film for the first time, and you say what threw you out of the story. You did not make it, you know nobody who did, and nobody has told you what to look for.\n\n"
               "First read the page you are given. Then open everything it names in one single turn. What bothers you, you look at large with the one command of the page, several calls in one turn. "
@@ -63,6 +70,15 @@ def folder(home):
 def book(home):
     """views: every page that was made: its round, its shots, the fingerprint of each shot as the viewer sees it, when it was answered. claims: what they said. same: what you have said about two claims, "" is: they are not the same."""
     return read(Path(home) / "out" / "line" / "viewers" / "book.json") or {"views": {}, "claims": {}, "same": {}}
+
+
+def gate(name):
+    """Who has read this page: a viewer without a list, or a reader of one face? They share the queue and the list, but whoever has seen faces has not watched the film: two gates, two rows in the accounts."""
+    return "oneface" if name.startswith("faces-") else "viewers"
+
+
+def answered(B, of="viewers"):
+    return {n: v for n, v in B["views"].items() if v["answered"] and gate(n) == of}
 
 
 def prints(M):
@@ -132,6 +148,13 @@ def parts(S, fps):
     return out
 
 
+def number(a, p, x=0, y=0):
+    """The number of the picture in the film, in red on white: by it a claim is found again."""
+    import cv2
+    cv2.rectangle(a, (x, y), (x + 10 * len(str(p)) + 6, y + 17), (255, 255, 255), -1)
+    cv2.putText(a, str(p), (x + 3, y + 14), cv2.FONT_HERSHEY_SIMPLEX, .46, (0, 0, 170), 1, cv2.LINE_AA)
+
+
 def rows(S, fps):
     """-> [[(shot, its pictures, does it begin here)]]: six pictures for every four seconds of a shot. A very short one gets one or two and shares its row with its neighbours: six times the same picture tells nobody anything."""
     import numpy as np
@@ -184,8 +207,7 @@ def sheets(film, R, fps, d, name):
                 p = s["first"] + f
                 if p in P:
                     body[:h, x:x + w] = P[p]
-                cv2.rectangle(body, (x, 0), (x + 10 * len(str(p)) + 6, 17), (255, 255, 255), -1)
-                text(body, str(p), x + 3, 14, (0, 0, 170))
+                number(body, p, x)
                 x += w + 4
         out.append(np.vstack([top, body]))
     files = []
@@ -215,6 +237,11 @@ def see_words():
     return f"{shlex.quote(sys.executable)} -B {shlex.quote(str(HERE / 'viewers.py'))} see"
 
 
+def meant(M):
+    own = M.about.get("special") or []
+    return "\n".join(f"- {x}" for x in ["Held drawings, few movements at a time, flat paint, a visible line: this is drawn by hand, picture by picture.", *([own] if isinstance(own, str) else own)])
+
+
 def page(M, d, name, S, files, film):
     """What the viewer is told: the film in a sentence or two, how to look, what is meant. That others look for things which can be listed, and that their list is not here. Nothing about earlier viewers of this part."""
     import filmcheck
@@ -222,8 +249,6 @@ def page(M, d, name, S, files, film):
     src, whole = filmcheck.Source(film), sum(s["n"] for s in L) / fps
     first = L[0]["sentence"] or L[0]["what"] or L[0]["because"]
     about = str(A.get("about") or f"It begins with \"{L[0]['scene']}\"" + (f": {first}" if first else "")).strip().rstrip(".")
-    own = A.get("special") or []
-    own = [own] if isinstance(own, str) else own
     a, b = S[0]["first"], S[-1]["first"] + S[-1]["n"]
     old = before(M, S[0]["shot"])
     (d / "before" / f"{name}.md").write_text(f"# What was said before shot {S[0]['shot']}\n{old or 'Nothing.' + ('' if S[0] is not L[0] else ' The film begins with your part.')}\n", encoding="utf-8")
@@ -246,8 +271,7 @@ You were given no list of faults, on purpose. Others look for things that can be
    {name}-a is a name that you choose, another one each time; the command says which file to open. Write the command exactly like this, one in each call, several calls in one turn. Run nothing else, and never wait.
 
 ## What is meant, so do not name it
-- Held drawings, few movements at a time, flat paint, a visible line: this is drawn by hand, picture by picture.
-{chr(10).join(f'- {x}' for x in own)}
+{meant(M)}
 
 ## What you hand in
 Write `{d / 'answers' / (name + '.json')}`, one JSON object:
@@ -260,6 +284,83 @@ Write `{d / 'answers' / (name + '.json')}`, one JSON object:
 You have 15 minutes. Reply with nothing but the three worst in one line each.
 """
     (d / "tasks" / f"{name}.md").write_text(text, encoding="utf-8")
+
+
+# -------------------------------------------------------------------- the readers of faces
+def portraits(M, film, S, where):
+    """-> {person: [(shot, a strip of three moments of the face)]}. The last one is the last held picture before the cut: a face often goes wrong there, when the gesture is over. A head that has moved is found again; if not, more of the picture is shown."""
+    import cv2
+    import numpy as np
+    import filmcheck
+    import who
+    src, out = filmcheck.Source(film), {}
+    for s in S:
+        here, n = where.get(s["shot"], {}), s["n"]
+        if not here:
+            continue
+        late, read_ = range(max(1, n - LATE), n), {f for f, _ in here.values()}
+        P = {p - s["first"]: a for p, a in src.grab([s["first"] + f for f in {round((n - 1) * u) for u in FACES} | read_ | {n - 1, max(0, n - LATE - 1), *late}], 1920).items()}
+        small = {f: cv2.resize(a, (480, round(a.shape[0] / 4)), interpolation=cv2.INTER_AREA) for f, a in P.items()}
+        change = {f: float(np.abs(small[f].astype(np.int16) - small[f - 1]).mean()) for f in late if f in small and f - 1 in small and small[f].std() > 10}      # not in a movement, a wipe or the black after a fade
+        last = max((f for f, c in change.items() if c <= min(change.values()) + 1), default=n - 1)
+        F = sorted({f for f in [*(round((n - 1) * u) for u in FACES), last] if f in P})
+        if M.made:
+            J = {f: M.people(s["shot"], f) for f in {*F, *read_}}
+        else:                                                  # the whole person is found again, or at least the head
+            two = {(s["shot"], f): a for f, a in small.items()}
+            J = {f: {k: {"box": q["box"], "joints": q} for k, q in who.follow(M, s["shot"], f, two).items()} for f in {*F, *read_}}
+            cards.program("wholearms").by_head(two, s["shot"], J, sorted(J))
+        for name, (g, key) in here.items() if F else ():
+            strip, known = [], J[g][key]["joints"]
+            for f in F:
+                q = J[f].get(key, {}).get("joints", {})
+                q, wide = (q, .95) if q.get("chin") and q.get("wears") == known.get("wears") else (known, 1.4)      # p1 of another picture may be somebody else
+                (x, a), (u, b) = q["hair_top"], q["chin"]
+                r = max(8, round(wide * (b - a)))
+                x, y, e = round((x + u) / 2), round((a + b) / 2), cv2.copyMakeBorder(P[f], r, r, r, r, cv2.BORDER_CONSTANT, value=(235, 235, 235))
+                x, y = min(max(x, 0), P[f].shape[1]), min(max(y, 0), P[f].shape[0])
+                strip.append(cv2.resize(e[y:y + 2 * r, x:x + 2 * r], (SIDE, SIDE), interpolation=cv2.INTER_AREA))
+                number(strip[-1], s["first"] + f)
+            strip += [np.full_like(strip[0], 255)] * (3 - len(strip))
+            out.setdefault(name, []).append((s, np.hstack(strip)))
+    return out
+
+
+def face_page(M, d, name, who_, about, T):
+    """One reader: the sheets, what happens and what is said beside each shot, and three questions."""
+    across, down, _ = SHEET
+    files = [card(d / "sheets" / f"{name}-s{i // (across * down) + 1:02d}.jpg", [a for _, a in T[i:i + across * down]], across, letters=[s["shot"] for s, _ in T[i:i + across * down]]) for i in range(0, len(T), across * down)]
+    L, all_ = [], M.shots()
+    for s, _ in T:
+        old = said(all_[max(0, all_.index(s) - 1)])
+        L.append(f"- {s['shot']} ({s['n'] / M.fps:.1f} s). {s['what'] or s['because']} Said: {' | '.join(said(s)) or 'nothing' + (f' (just before: {chr(32).join(old)})' if old else '')}")
+    (d / "tasks" / f"{name}.md").write_text(f"""# Only one face
+
+You are the acting coach of ONE person in **{M.about.get('title', M.home.name)}**, a finished drawn film: **{who_}**{f' ({about})' if about else ''}. You see nothing but this face, shot after shot. Under the name of each shot stand three moments of it: near its beginning, a little after its middle, and the last held picture before the cut. The red numbers are pictures of the film. Below you read what happens in the shot, what is said, and by whom.
+
+Open these pictures, all in one turn:
+{chr(10).join(f'- {f}' for f in files)}
+
+## The shots
+{chr(10).join(L)}
+
+## What to look for
+Go through the shots one by one. Ask of each: what has this person just heard, done or been through, and what would they feel? Then look at the mouth and the brows. Name the shots in which
+- the face shows the OPPOSITE of the moment (a worried mouth in a triumph, a smile at bad news), or drops into another feeling between the person's own words or at the end of the shot;
+- something important happens to this person, and the face gives NOTHING: the same face as in all the shots around it;
+- the mouth stands open or shows teeth as if speaking, although somebody else speaks and nothing makes this person gape or grin.
+
+A face that listens calmly is no fault. Neither is a mouth in the middle of the person's own words. Some people look sour, tired or sly by nature: name it only if the moment really asks for something else. Where you see no face, or somebody else, leave the shot out. If you are not sure, leave it out.
+What is meant, so do not name it:
+{meant(M)}
+
+## What you hand in
+Write `{d / 'answers' / (name + '.json')}`, one JSON object:
+{{"bothers": [{{"shot": "{T[0][0]['shot']}", "pictures": "the red number, or several", "seen": "what the face shows, in at most 12 words", "why": "what the moment wants, in at most 15 words", "how_much": 3, "sure": 3, "cure": "the face you would draw, in at most 12 words"}}]}}
+At most {MOST}, the worst first, one fault in each. how_much: 3 = I would not show the film like this, 2 = one notices it, 1 = only somebody who looks for it. sure: 3 to 1. Better 3 that are right than {MOST}; none at all is a good answer too.
+Reply with one line: how many.
+""", encoding="utf-8")
+    return files
 
 
 @contextmanager
@@ -282,53 +383,77 @@ def _make(home, W):
     import line
     M = Material(home)
     film, d, B = movie(M), folder(home), take(M)
-    again, S, now, fps = "again" in W, chosen(M, [w for w in W if w != "again"]), prints(M), M.fps
-    open_ = [n for n, v in B["views"].items() if not v["answered"]]
+    if faces := "faces" in W:
+        import who
+        W, where = [w for w in W if w != "faces"], who.faces(M)
+        people = [w for w in W if any(w in q for q in where.values())]
+        W = [w for w in W if w not in people]
+    again, S, now, fps = "again" in W and not faces, chosen(M, [w for w in W if w != "again" or faces]), prints(M), M.fps
+    open_ = [n for n, v in B["views"].items() if not v["answered"] and faces == (gate(n) == "oneface")]
     if broken := [n for n in open_ if (d / "answers" / f"{n}.json").exists()]:
         raise Wrong(f"{', '.join(broken)}: somebody has watched it, only the form of the answer is broken. First: viewers.py run {home}")
     for n in open_:                                            # a page that nobody has answered is made anew
         del B["views"][n]
         for f in (d / "tasks" / f"{n}.md", d / "before" / f"{n}.md", *(d / "sheets").glob(f"{n}-s*.jpg")):
             f.unlink(missing_ok=True)
-    names = {s["shot"] for s in S}
-    if again:
-        if not B["views"]:
+    names, watched_ = {s["shot"] for s in S}, [v for n, v in B["views"].items() if gate(n) == "viewers"]
+    if faces:
+        known, many = {(v["who"], s, p) for v in answered(B, "oneface").values() for s, p in v["prints"].items()}, Counter(w for q in where.values() for w in q if w)
+        few = sorted(w for w, x in many.items() if x < FEW and (not people or w in people))
+        ask_ = lambda w, s: many[w] >= FEW and (not people or w in people) and (w, s, now[s]) not in known
+        T = portraits(M, film, S, {s: h for s, q in where.items() if (h := {w: x for w, x in q.items() if ask_(w, s)})})
+        cut = lambda t, k: [t[len(t) * i // k:len(t) * (i + 1) // k] for i in range(k)]
+        Q, number_ = [(w, q) for w, t in T.items() for q in cut(t, -(-len(t) // SHEET[2]))], 1
+        if few:
+            print(f"left out, in fewer than {FEW} shots: {', '.join(few)}")
+        if lost := sum("" in q for q in where.values()):
+            print(f"in {lost} shots there is a face without a name: {M.home / 'names.json'}")
+        if not M.made and (blind := len(M.shots()) - len({k.rpartition("_")[0] for k in M.joints()} & set(now))):
+            print(f"in {blind} shots nobody has looked yet who is there: who.py make {home} says what that costs")
+    elif again:
+        if not watched_:
             raise Wrong("nobody has watched this film yet, so there is no second round: make, then run")
-        last, Q, have = max(v["round"] for v in B["views"].values()), [], set()
-        for v in B["views"].values():
+        last, Q, have = max(v["round"] for v in watched_), [], set()
+        for v in watched_:
             if v["round"] == last and names & set(v["shots"]) and set(v["shots"]) - have:
                 Q.append([s for s in M.shots() if s["shot"] in v["shots"]])
                 have |= set(v["shots"])
         Q = sorted((q for q in Q if q), key=lambda q: q[0]["first"])
-        number = last + 1
+        number_ = last + 1
     else:
-        known = {(s, p) for v in B["views"].values() for s, p in v["prints"].items()}
-        Q, number = [q for q in parts(S, fps) if any((s["shot"], now[s["shot"]]) not in known for s in q)], 1
+        known = {(s, p) for v in watched_ for s, p in v["prints"].items()}
+        Q, number_ = [q for q in parts(S, fps) if any((s["shot"], now[s["shot"]]) not in known for s in q)], 1
     if not Q:
         write(d / "book.json", B, indent=0)
-        print(f"OK somebody has watched all of it as it is now. What they said: viewers.py list {home}. Other viewers for the same parts: viewers.py make {home} again")
+        print(f"OK somebody has {'read all these faces' if faces else 'watched all of it'} as it is now. What they said: viewers.py list {home}" + ("" if faces else f". Other viewers for the same parts: viewers.py make {home} again"))
         return 0
-    old = [s["shot"] for q in Q for s in q if not line.shown(M, s["shot"])]
+    if faces:
+        Q, T = [[s for s, _ in q] for _, q in Q], Q
+    old = {s["shot"] for q in Q for s in q if not line.shown(M, s["shot"])}
     B["movie"], mark, tokens = str(film), line.file_mark(M, film), 0
-    print(f"{len(Q)} {'part' if len(Q) == 1 else 'parts'} of {film.name}" + (f", round {number}" if again else ""))
-    for q in Q:
-        n = base = re.sub(r"[^\w.-]", "-", f"r{number}-{q[0]['shot']}")
+    print(f"{len(Q)} {'page of faces' if faces and len(Q) == 1 else 'pages of faces' if faces else 'part' if len(Q) == 1 else 'parts'} of {film.name}" + (f", round {number_}" if again else ""))
+    for i, q in enumerate(Q):
+        n = base = re.sub(r"[^\w.-]", "-", f"faces-{T[i][0]}" if faces else f"r{number_}-{q[0]['shot']}")
         k = 1
         while n in B["views"]:
             k += 1
             n = f"{base}.{k}"
-        R = rows(q, fps)
-        files = sheets(film, R, fps, d, n)
-        page(M, d, n, q, files, film)
-        B["views"][n] = {"round": number, "shots": [s["shot"] for s in q], "prints": {s["shot"]: "an older drawing" if s["shot"] in old else now[s["shot"]] for s in q}, "film": mark, "made": time.strftime("%Y-%m-%d %H:%M"), "answered": ""}
-        tokens += TOKENS + EACH * len(R)
+        if faces:
+            files = face_page(M, d, n, T[i][0], who.about(M, T[i][0]), T[i][1])
+            tokens += FACE_TOKENS + FACE_EACH * len(q)
+        else:
+            R = rows(q, fps)
+            files = sheets(film, R, fps, d, n)
+            page(M, d, n, q, files, film)
+            tokens += TOKENS + EACH * len(R)
+        B["views"][n] = {"round": number_, "shots": [s["shot"] for s in q], "prints": {s["shot"]: "an older drawing" if s["shot"] in old else now[s["shot"]] for s in q}, "film": mark, "made": time.strftime("%Y-%m-%d %H:%M"), "answered": "", **({"who": T[i][0]} if faces else {})}
         print(f"  {n}: shots {q[0]['shot']} to {q[-1]['shot']}, {len(q)} shots, {clock(sum(s['n'] for s in q) / fps)}, {len(files)} sheets")
     write(d / "book.json", B, indent=0)
     if old:                                                    # only what is in the file is seen: such a claim stands on the list, but it is no claim about the film as it is now
-        print(f"LOOK {len(old)} shots were drawn anew since the print, and viewers will see the old ones: {', '.join(old[:12])}. What they say about those does not count for the line. Better first: night.py print {home}")
+        print(f"LOOK {len(old)} shots were drawn anew since the print, and viewers will see the old ones: {', '.join(sorted(old)[:12])}. What they say about those does not count for the line. Better first: night.py print {home}")
     if not any(s["says"] for q in Q for s in q):
-        print("LOOK nobody has written down what is said" + ("" if M.made else f": the column says in {M.home / 'shots.csv'}, as \"ann: Good morning. | ben: Is it?\"") + ". Without the words a viewer cannot follow the story")
-    print(f"OK about {round(tokens, -4):,} tokens for {len(Q)} {'viewer' if len(Q) == 1 else 'viewers'}. Then: viewers.py run {home}")
+        print("LOOK nobody has written down what is said" + ("" if M.made else f": the column says in {M.home / 'shots.csv'}, as \"ann: Good morning. | ben: Is it?\"") + ". Without the words nobody can follow the story")
+    print(f"OK about {round(tokens, -4):,} tokens for {len(Q)} {'reader' if faces else 'viewer'}{'' if len(Q) == 1 else 's'}. Then: viewers.py run {home}")
     return 0
 
 
@@ -365,7 +490,8 @@ def see(home, W):
 # -------------------------------------------------------------------- the viewers
 def ask(d, name, prompt, s):
     """One viewer: a session of its own with nothing in it. It may read what lies in its folder, write its answer and use the magnifying glass; everything else is refused without a question, because nobody sits there to answer one."""
-    r = subprocess.run([shutil.which("claude"), "-p", prompt, "--agents", json.dumps(AGENT), "--agent", "film-viewer", "--tools", "Read,Write,Bash", "--allowedTools", "Edit(answers/**)", f"Bash({see_words()} *)",
+    a = "face-reader" if gate(name) == "oneface" else "film-viewer"
+    r = subprocess.run([shutil.which("claude"), "-p", prompt, "--agents", json.dumps({a: AGENT[a]}), "--agent", a, "--tools", ",".join(AGENT[a]["tools"]), "--allowedTools", "Edit(answers/**)", f"Bash({see_words()} *)",
                         "--permission-mode", "dontAsk", "--model", s["viewer_model"], "--effort", s["viewer_effort"], "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
                         "--output-format", "json"], cwd=d, stdin=subprocess.DEVNULL, capture_output=True, text=True)
     try:
@@ -396,7 +522,9 @@ def _run(home, W):
         raise Wrong('the command "claude" is not here. Give each of these to a helper of your own that can open pictures and run one command, the strongest you have, with nothing but this line. Then: list\n' + "\n".join(map(words, left)))
     began, book_, used = time.time(), Lock(), Counter()
 
-    def one(n):
+    def one(n, s=s):
+        if gate(n) == "oneface":
+            s = {**s, "viewer_model": s["face_model"], "viewer_effort": s["face_effort"]}
         for turn in range(1 if file(n).exists() else 2):
             a = ask(d, n, words(n), s)
             u = a.get("usage") or {}
@@ -412,7 +540,7 @@ def _run(home, W):
     with ThreadPoolExecutor(max(1, int(s["at_once"]))) as pool:
         good = sum(pool.map(one, left))
     take(M)
-    print(f"{'OK' if good == len(left) else 'LOOK'} {good} of {len(left)} viewers have answered in {time.time() - began:.0f} seconds. Used: {used['new']:,} tokens; {used['again']:,} more were read again from the store, they count a tenth" + (f". Then: viewers.py list {home}" if good else ""))
+    print(f"{'OK' if good == len(left) else 'LOOK'} {good} of {len(left)} pages answered in {time.time() - began:.0f} seconds. Used: {used['new']:,} tokens; {used['again']:,} more were read again from the store, they count a tenth" + (f". Then: viewers.py list {home}" if good else ""))
     return int(good < len(left))
 
 
@@ -457,6 +585,9 @@ def take(M):
         now = now or prints(M)
         v["answered"] = time.strftime("%Y-%m-%d %H:%M")
         for c in a["claims"]:
+            if "who" in v:
+                s = M.shot(c["shot"])
+                c.update(seen=f"{v['who']}: {c['seen']}", within=[s["first"], s["first"] + s["n"] - 1])
             k = f"{c['shot']}-{1 + sum(q['shot'] == c['shot'] for q in B['claims'].values())}"
             B["claims"][k] = new[k] = {**c, "view": n, "round": v["round"], "prints": {s: v["prints"].get(s) or now.get(s, "") for s in c["shots"]}}      # as the viewer has seen it, also if it was drawn anew meanwhile
     if now:
@@ -470,8 +601,9 @@ def moments(c):
     """Four pictures out of those that the viewer has named, from the first to the last."""
     import numpy as np
     P = list(dict.fromkeys(round(float(x)) for a, b in c["pictures"][:4] for x in np.linspace(a, b, max(1, 4 // len(c["pictures"][:4])))))
-    while len(P) < 4:
-        P.append(P[-1] + 4)                                    # one single picture was named: what comes after it says whether it is a movement
+    a, b = c.get("within") or (0, P[-1] + 12)
+    while len(P) < 4:                                          # one single picture was named: what comes after it says whether it is a movement. Of a face what comes before, if the shot ends there: behind the cut is another one
+        P = [*P, P[-1] + 4] if P[-1] + 4 <= b else [max(a, P[0] - 4), *P]
     return P[:4]
 
 
@@ -504,58 +636,64 @@ def proof(M, B, new):
 
 # -------------------------------------------------------------------- the gate of the line
 def enter(M, B):
-    """The results of the gate "viewers": each claim a remark with a name of its own, because one shot may have three, and of two that you called the same only the first; and each shot that was watched and bothered nobody."""
-    R, f = {}, M.home / "out" / "line" / "viewers" / "proof"
-    row = lambda weight, say, shots, P, **more: {"weight": weight, "say": say, "numbers": {}, "picture": "", "back": "scene", "print": sha(P), "shots": shots, "by": "viewers without a list", **more}
-    for k, c in B["claims"].items():
-        if not B["same"].get(k):
-            say = c["seen"] + (f" Why it matters: {c['why']}" if c["why"] else "") + (f" One way to repair it, only a proposal: {c['cure']}" if c["cure"] else "")
-            R[k] = row(1, say, c["shots"], c["prints"], numbers={"how_much": c["how_much"], "sure": c["sure"]}, picture=str(f / f"{k}.jpg") if (f / f"{k}.jpg").exists() else "")
-    bad = {q for c in B["claims"].values() for q in c["prints"].items()}
-    for v in B["views"].values():
-        for s, p in v["prints"].items() if v["answered"] else ():
-            if (s, p) not in bad:
-                R[s] = row(0, "", [s], {s: p})
-    write(M.out / "gates" / "viewers.json", R, indent=0)
+    """The results of the gates "viewers" and "oneface": each claim a remark with a name of its own, because one shot may have three, and of two that you called the same only the first; and each shot that was looked at and bothered nobody."""
+    f = M.home / "out" / "line" / "viewers" / "proof"
+    for of, by in ("viewers", "viewers without a list"), ("oneface", "a reader of one face"):
+        if not (views := answered(B, of)):
+            continue
+        R, C = {}, {k: c for k, c in B["claims"].items() if gate(c["view"]) == of}
+        row = lambda weight, say, shots, P, **more: {"weight": weight, "say": say, "numbers": {}, "picture": "", "back": "scene", "print": sha(P), "shots": shots, "by": by, **more}
+        for k, c in C.items():
+            if not B["same"].get(k):
+                say = c["seen"] + (f" Why it matters: {c['why']}" if c["why"] else "") + (f" One way to repair it, only a proposal: {c['cure']}" if c["cure"] else "")
+                R[k] = row(1, say, c["shots"], c["prints"], numbers={"how_much": c["how_much"], "sure": c["sure"]}, picture=str(f / f"{k}.jpg") if (f / f"{k}.jpg").exists() else "")
+        bad = {q for c in C.values() for q in c["prints"].items()}
+        for v in views.values():
+            for s, p in v["prints"].items():
+                if (s, p) not in bad:
+                    R[s] = row(0, "", [s], {s: p})
+        write(M.out / "gates" / f"{of}.json", R, indent=0)
 
 
-def been(M):
-    """Has anybody watched this film? Only then does the gate exist: viewers are called by somebody who wants to pay for them, so nothing waits for them."""
-    return (M.out / "gates" / "viewers.json").exists()
+def been(M, of="viewers"):
+    """Has anybody watched this film, or read its faces? Only then does the gate exist: they are called by somebody who wants to pay for them, so nothing waits for them."""
+    return (M.out / "gates" / f"{of}.json").exists()
 
 
-def pieces(M):
+def pieces(M, of="viewers"):
     """What the gate has looked at and what is still as it was then. A claim about a shot that was drawn anew is gone: whoever wants to know whether it is better now asks a new viewer."""
     now = prints(M)
-    return [Piece(k, r["shots"], r["print"]) for k, r in (read(M.out / "gates" / "viewers.json") or {}).items() if r["print"] == sha({s: now.get(s) for s in r["shots"]})]
+    return [Piece(k, r["shots"], r["print"]) for k, r in (read(M.out / "gates" / f"{of}.json") or {}).items() if r["print"] == sha({s: now.get(s) for s in r["shots"]})]
 
 
 def verdicts(M, B):
     """{claim: the last word about it}. Two that are the same share it."""
-    V = {v["key"]: v["verdict"] for v in cards.verdicts(M.home) if v["gate"] == "viewers"}
+    V = {v["key"]: v["verdict"] for v in cards.verdicts(M.home) if v["gate"] in ("viewers", "oneface")}
     return {k: V.get(k) or V.get(B["same"].get(k)) or "" for k in B["claims"]}
 
 
-def sums(M):
-    """For worth.py: shots that were watched, claims, those that wait for a verdict, tokens, and answers whose price nobody kept because a helper of your own gave them."""
+def sums(M, of="viewers"):
+    """For worth.py: shots that were watched, or faces that were read, claims, those that wait for a verdict, tokens, and answers whose price nobody kept because a helper of your own gave them."""
     d, B = M.home / "out" / "line" / "viewers", book(M.home)
-    done, S, V, now = {n: v for n, v in B["views"].items() if v["answered"]}, read(d / "spent.json") or {}, verdicts(M, B), {p.key for p in pieces(M)}
-    return dict(looked=sum(len(v["shots"]) for v in done.values()), named=sum(not B["same"].get(k) for k in B["claims"]), waits=sum(k in now and not V[k] for k in B["claims"]), tokens=sum(p["tokens"] for p in S.values()), lost=sum(n not in S for n in done))
+    done, S, V, now = answered(B, of), read(d / "spent.json") or {}, verdicts(M, B), {p.key for p in pieces(M, of)}
+    C = [k for k, c in B["claims"].items() if gate(c["view"]) == of]
+    return dict(looked=sum(len(v["shots"]) for v in done.values()), named=sum(not B["same"].get(k) for k in C), waits=sum(k in now and not V[k] for k in C), tokens=sum(p["tokens"] for n, p in S.items() if gate(n) == of), lost=sum(n not in S for n in done))
 
 
 def state(M):
     """For the report: has anybody with fresh eyes seen the film, when, and what has changed since?"""
     B = book(M.home)
-    done = [v for v in B["views"].values() if v["answered"]]
+    done, F = list(answered(B).values()), answered(B, "oneface").values()
+    more = [f"Beside them somebody has read the faces of {', '.join(sorted({v['who'] for v in F}))}, one by one."] if F else []
     if not done:
-        return ["Nobody has watched the film without a list of questions (viewers.py)."]
+        return ["Nobody has watched the film without a list of questions (viewers.py).", *more]
     now, V = prints(M), verdicts(M, B)
     ever, as_now = {s for v in done for s in v["shots"]}, {s for v in done for s, p in v["prints"].items() if now.get(s) == p}
     some = lambda L: f"{len(L)}" + (f": {', '.join(L[:40])}{' ...' if len(L) > 40 else ''}" if L else "")
-    n = Counter(V[k] or "not judged" for k in V if not B["same"].get(k))
+    n = Counter(V[k] or "not judged" for k, c in B["claims"].items() if not B["same"].get(k) and gate(c["view"]) == "viewers")
     return [f"{len(done)} {'viewer' if len(done) == 1 else 'viewers'} in {max(v['round'] for v in done)} {'round' if max(v['round'] for v in done) == 1 else 'rounds'}, the last on {max(v['answered'] for v in done)}. {len(as_now)} of {len(now)} shots were watched as they are now.",
             f"Changed since somebody watched them: {some([s for s in now if s in ever - as_now])}", f"Never watched: {some([s for s in now if s not in ever])}",
-            f"Their claims: {sum(n.values())}" + (f" ({', '.join(f'{x} {w}' for w, x in n.items())})" if n else "")]
+            f"Their claims: {sum(n.values())}" + (f" ({', '.join(f'{x} {w}' for w, x in n.items())})" if n else ""), *more]
 
 
 # -------------------------------------------------------------------- two rounds
@@ -567,7 +705,7 @@ def twins(B):
         if k in B["same"]:
             continue
         for q, o in C.items():
-            if o["round"] < c["round"] and q not in out.values() and q not in out and set(o["prints"].items()) & set(c["prints"].items()) and any(a <= y and x <= b for a, b in o["pictures"] for x, y in c["pictures"]):
+            if o["round"] < c["round"] and gate(o["view"]) == gate(c["view"]) and q not in out.values() and q not in out and set(o["prints"].items()) & set(c["prints"].items()) and any(a <= y and x <= b for a, b in o["pictures"] for x, y in c["pictures"]):
                 out[k] = q
                 break
     return out
@@ -575,7 +713,7 @@ def twins(B):
 
 def unseen(M, B):
     """How much has nobody seen yet? As one counts fish: catch some, mark them, catch again, and look how many of the second catch have a mark. Only shots that both rounds have watched in the same state count, and no claim that you turned down."""
-    done = [v for v in B["views"].values() if v["answered"]]
+    done = list(answered(B).values())
     last = max((v["round"] for v in done), default=0)
     if last < 2:
         return ""
@@ -584,7 +722,7 @@ def unseen(M, B):
     V = {**V, **{k: V[k] or V[q] for k, q in T.items()}}       # what you have said about one of the two holds for both
     V.update({q: V[q] or V[k] for k, q in T.items()})
     late = lambda k: B["claims"][k]["round"] == last
-    real = [k for k, c in B["claims"].items() if V[k] != "no" and set(c["prints"].items()) & both and not (k in T and late(k) == late(T[k]))]      # said twice in one round is said once
+    real = [k for k, c in B["claims"].items() if gate(c["view"]) == "viewers" and V[k] != "no" and set(c["prints"].items()) & both and not (k in T and late(k) == late(T[k]))]      # said twice in one round is said once
     one, two = [k for k in real if not late(k)], [k for k in real if late(k)]
     same = sum(T.get(k) in one for k in two)
     open_ = sum(not V[k] for k in real)
@@ -615,7 +753,7 @@ def same(home, a, b, no=False):
     enter(M, B)
     if not no and V[b] and not V[a] and not old(a):            # what you have said about the one that goes holds for the one that stays
         import line
-        line.verdict(home, ["viewers", a, V[b], f"said about {b}, which is the same"])
+        line.verdict(home, [gate(B["claims"][a]["view"]), a, V[b], f"said about {b}, which is the same"])
     print(f"OK {b} and {a} are {'two faults' if no else f'the same: {a} stands for both'}")
     return 0
 
@@ -629,10 +767,11 @@ def show(home):
     done = {n: v for n, v in B["views"].items() if v["answered"]}
     if not done:
         raise Wrong(f"nobody has answered yet. " + (f"viewers.py run {home}" if B["views"] else f"viewers.py make {home}"))
-    V, T, now, C = verdicts(M, B), twins(B), {p.key for p in pieces(M)}, B["claims"]
+    V, T, now, C = verdicts(M, B), twins(B), {p.key for of in ("viewers", "oneface") for p in pieces(M, of)}, B["claims"]
     order = sorted(C, key=lambda k: (-C[k]["how_much"], -C[k]["sure"]))
     waits = [k for k in order if k in now and not V[k]]
-    print(f"{'LOOK' if waits else 'OK'} {len(C)} claims of {len(done)} {'viewer' if len(done) == 1 else 'viewers'}, {len(waits)} wait for your verdict. In front: how much it matters, how sure they are")
+    by = " and ".join(f"{n} {w}{'' if n == 1 else 's'}" for n, w in ((len(answered(B)), "viewer"), (len(answered(B, "oneface")), "reader")) if n)
+    print(f"{'LOOK' if waits else 'OK'} {len(C)} claims of {by}, {len(waits)} wait for your verdict. In front: how much it matters, how sure they are")
     for k in order:
         c = C[k]
         what = V[k] or ("the shot has changed since" if k not in now and not B["same"].get(k) else "")
@@ -645,7 +784,7 @@ def show(home):
         w = max(a.shape[1] for a in r)
         cv2.imwrite(str(d / f"proof-{i // 5 + 1:02d}.jpg"), np.vstack([np.pad(a, ((0, 0), (0, w - a.shape[1]), (0, 0)), constant_values=255) for a in r]), [cv2.IMWRITE_JPEG_QUALITY, 86])
     short = lambda x: " ".join(str(" ".join(str(v) for k, v in x.items() if k != "instead") if isinstance(x, dict) else x).split())[:170]
-    for n, v in done.items():
+    for n, v in answered(B).items():
         a = answer(M, d / "answers" / f"{n}.json")[0] or {}
         print(f"\n{n}, shots {v['shots'][0]} to {v['shots'][-1]}")
         for k in "unclear", "weakest", "best":
@@ -656,7 +795,8 @@ def show(home):
     if t := unseen(M, B):
         print(f"\n{t}")
     if waits:
-        print(f"\nLook at {d / 'proof-01.jpg'}" + (f" and the next ones, to proof-{(len(P) + 4) // 5:02d}.jpg" if len(P) > 5 else "") + f", at what you doubt in the running film, then: line.py verdict {home} viewers KEY yes|no|small. After that: line.py orders {home}")
+        say = " or ".join(f"line.py verdict {home} {of} KEY yes|no|small" for of in ("viewers", "oneface") if any(gate(C[k]["view"]) == of for k in waits)) + (", oneface where a name stands before the claim" if any(gate(C[k]["view"]) == "oneface" for k in waits) else "")
+        print(f"\nLook at {d / 'proof-01.jpg'}" + (f" and the next ones, to proof-{(len(P) + 4) // 5:02d}.jpg" if len(P) > 5 else "") + f", at what you doubt in the running film, then: {say}. After that: line.py orders {home}")
     return int(bool(waits))
 
 

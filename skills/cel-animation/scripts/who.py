@@ -4,6 +4,8 @@
   who.py make  FILM [SHOT ...] [WORDS]     one picture of every shot that nobody has read yet, on pages for the checkers; says what they cost
   who.py run   FILM [WORDS]                starts the checkers. No Claude Code? Give each page in FILM/out/line/who/tasks to a helper of your own with nothing but "Read PAGE and do exactly what it says."
   who.py read  FILM                        FILM/joints.json: {"SHOT_PICTURE": {"p1": {"box", "hair_top", "chin", "wears", "seen", "whole"}}} in pixels of a picture 1920 wide; p1 is the one farthest to the left
+  who.py names FILM                        one page: which of these people are the same person, and which name of the column who (shots.csv) is theirs? Then run and read once more: FILM/names.json, in which you
+                                           may correct a name or say better who somebody is. It stays. "" is: nobody can tell
   who.py show  FILM OUT.jpg [SHOT ...]     the boxes drawn into the pictures: look at it once
   who.py swarm FILM [SHOT ...]             the same people for the swarm of arms, hands and necks: FILM/out/swarm with pictures/ and people.csv. Then swarm.py points, run, make, run, judge with this folder
 
@@ -12,6 +14,7 @@ line.py does make, run and read by itself for a film that was not made with this
 Ends with 0 = OK, 1 = LOOK, 2 = CANNOT RUN."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()
+import re
 import sys
 from pathlib import Path
 
@@ -26,6 +29,7 @@ from material import Material, Wrong, read, write
 
 WIDE, MANY, MOST = 720, 14, 6                                  # width of a picture on a page, pictures on a page, people in a picture: more than six are a crowd
 STANDS, FITS = 2.5, .97                                        # grey levels of 255 between two pictures of a person who has not moved; as alike as this in the same size, and no other size is tried
+FACE = 90                                                      # so high is a head, in a picture 1920 wide, whose face one can read
 SURE = .75                                                     # how much alike a person must be to count as found again (1 = the same). In the example film the right places had .82 and more, somebody who was just getting up .71 at a wrong one
 ABOUT = ["# Where are the people?", "",
          "Each picture is one moment of a drawn film, in a frame with rulers: x from the ruler above, y from the ruler at the left. Write down every person, also those from behind and those who are cut by the edge.",
@@ -38,6 +42,21 @@ ABOUT = ["# Where are the people?", "",
          "6. y of the chin. null if the head is not in the picture",
          '7. "front", "side" or "back": how the head is turned',
          '8. "feet" if the feet are in the picture, else "cut"', "", '{"NAME": [["old man, grey hair, green shirt", 410, 60, 505, 360, 112, "side", "feet"], ...], "NEXT NAME": [], ...}', ""]
+
+NAMES = """# Who is who?
+
+Somebody has described the people in one picture of each shot of a drawn film, from left to right, and knew none of them. Say who each one is. Read this page only; there are no pictures.
+
+- Behind the number of a shot stands who is in it, as far as somebody has written that down, and what happens. Of these names, and no others, each person of this shot gets one. Not everybody of the list is described: some are small or turn their back.
+- Look at the whole film before you decide. One person wears the same clothes over many shots in a row, and may change them later. A shot with one name and one person tells you what that person looks like. The same words may mean two people who look alike: then the clothes and what happens decide.
+- If no name is written down in the whole film, find out yourself who is the same person, and give each one short name of one word.
+- Somebody of a crowd, or you cannot tell: "". Where a name stands already behind "=", it is right: leave this number out of your answer.
+
+Write this one JSON object with the Write tool into FILE. Then reply with one line: how many people.
+{"people": {"NAME": "who this is, for somebody who has not seen the film: looks, clothes, what they are in the story, at most 15 words", ...}, "who": {"1": "NAME", "2": "", ...}}
+
+## Shots
+"""
 
 
 def folder(m):
@@ -129,13 +148,90 @@ def take(m):
         b["read"], n = True, n + 1
     write(m.home / "joints.json", J, indent=0)
     write(d / "book.json", book)
+    called(m, d)
     print(f"{'OK' if not left else 'LOOK'} {n} pictures read, {sum(len(v) for v in J.values())} people in {len(J)} pictures" + (f". {left} pictures have no answer yet" if left else ""))
     return int(bool(left))
 
 
+# -------------------------------------------------------------------- who is who
+def _faces(m):
+    """[(the shot, the picture, p1, what is read there, its name in names.json)] of everybody whose face one can read. The name in the file has the clothes in it: whoever was read anew is asked about anew."""
+    return [(s, int(f), w, q, f"{k}-{w}: {q.get('wears', '')}") for k, P in m.joints().items() for s, _, f in [k.rpartition("_")] for w, q in P.items() if q.get("seen") != "back" and _large(q)]
+
+
+def _large(q):
+    return bool(q.get("hair_top") and q.get("chin")) and q["chin"][1] - q["hair_top"][1] >= FACE
+
+
+def names(m):
+    """The page for all who have no name yet. The others stand on it too as soon as one is missing: without them nobody can say who that is."""
+    if m.made:
+        raise Wrong("the skill has made this film: it knows who everybody is")
+    if not (F := _faces(m)):
+        raise Wrong(f"nobody knows yet where the people are. First who.py make {m.home}, run, read")
+    d, N = folder(m), (read(m.home / "names.json") or {}).get("who", {})
+    if all(k in N for *_, k in F):
+        print(f"OK everybody has a name: {m.home / 'names.json'}")
+        return 0
+    L, i, name = [], 0, f"names-{1 + len(list((d / 'tasks').glob('names-*.md')))}"
+    for s in m.shots():
+        if mine := [q for q in F if q[0] == s["shot"]]:
+            here = list(dict.fromkeys(s["people"] or [q["who"] for q in s["says"]]))
+            L.append(f"\n{s['shot']} ({' '.join(here) or 'nobody is written down'}) {s['what'][:200]}".rstrip())
+            for *_, k in mine:
+                i += 1
+                L.append(f"- {i}: {k}" + (f" = {N[k]}" if N.get(k) else ""))
+    text = NAMES.replace("FILE", str(d / "answers" / f"{name}.json")) + "\n".join(L) + "\n"
+    (d / "tasks" / f"{name}.md").write_text(text, encoding="utf-8")
+    print(f"OK one page with {i} people. About {swarm.SMALL + len(text) // 3 + 12 * i:,} tokens. Then who.py run {m.home}, who.py read {m.home}")
+    return 0
+
+
+def called(m, d):
+    """The answers -> names.json. What stands there already stays: a person may have written it."""
+    N = read(m.home / "names.json") or {}
+    was, people, who = len(N.get("who", {})), N.setdefault("people", {}), N.setdefault("who", {})
+    here = {s["shot"]: s["people"] for s in m.shots()}
+    word = lambda n: "_".join(str(n or "").split())
+    for f in sorted((d / "tasks").glob("names-*.md")):
+        A = read(d / "answers" / f"{f.stem}.json")
+        if not isinstance(A, dict) or not isinstance(A.get("who"), dict):
+            continue
+        for i, k, shot in re.findall(r"^- (\d+): ((\S+)_\d+-[^\s:]+: .*?)(?: = \S+)?$", f.read_text(encoding="utf-8"), re.M):
+            if i in A["who"]:
+                n = word(A["who"][i])
+                who.setdefault(k, n if n in here.get(shot, ()) or not here.get(shot) else "")
+        for n, about in (A.get("people") or {}).items():
+            people.setdefault(word(n), str(about))
+    if len(who) > was:
+        write(m.home / "names.json", N, indent=0)
+        print(f"OK {len(who) - was} people have been given their names, {sum(not n for n in who.values())} of {len(who)} are nobody we know: {m.home / 'names.json'}")
+
+
+def faces(m):
+    """-> {shot: {name: (the picture that was read, p1)}}, the largest if two have the same name; "" are those whom nobody can name. Of a film of this skill the name is the one of the table."""
+    out = {}
+    if m.made:
+        for s in m.shots():
+            out[s["shot"]] = {w: (s["n"] // 2, w) for w, q in m.people(s["shot"], s["n"] // 2).items() if _large(q["joints"])}
+        return out
+    F, N = _faces(m), (read(m.home / "names.json") or {}).get("who", {})
+    if not F:
+        raise Wrong(f"nobody knows yet where the people are. First who.py make {m.home}, run, read (it says what that costs), then who.py names {m.home}, run, read")
+    if not any(N.get(k) for *_, k in F):
+        raise Wrong(f"nobody knows yet who is who. First who.py names {m.home}, run, read: one small page")
+    for s, f, w, q, k in sorted(F, key=lambda q: q[3]["chin"][1] - q[3]["hair_top"][1], reverse=True):
+        out.setdefault(s, {}).setdefault(N.get(k, ""), (f, w))
+    return out
+
+
+def about(m, name):
+    return swarm._wears(m.home, name) if m.made else (read(m.home / "names.json") or {}).get("people", {}).get(name, "")
+
+
 # -------------------------------------------------------------------- between the pictures that were read
-def follow(m, shot, f):
-    """Where the people of this shot are on another picture than the one that was read: {who: like joints.json}. Whoever cannot be found again is left out."""
+def follow(m, shot, f, P=None):
+    """Where the people of this shot are on another picture than the one that was read: {who: like joints.json}. Whoever cannot be found again is left out. P: both pictures, 480 wide, if you have them: to open them takes longer than to look."""
     J = m.joints()
     known = sorted((int(k.rpartition("_")[2]) for k in J if k.rpartition("_")[0] == shot), key=lambda g: abs(g - f))
     if not known:
@@ -146,7 +242,7 @@ def follow(m, shot, f):
     if (shot, f) in memory:
         return memory[shot, f]
     g, out, W = known[0], {}, 480
-    P = m.pictures([(shot, g), (shot, f)], W)
+    P = P or m.pictures([(shot, g), (shot, f)], W)
     if (shot, g) in P and (shot, f) in P:
         a, b, k = P[shot, g], P[shot, f], W / 1920
         h, w = a.shape[:2]
@@ -232,12 +328,14 @@ def to_swarm(m, shots=(), least=.3):
 
 
 def main(W):
-    if len(W) < 2 or W[0] not in ("make", "run", "read", "show", "swarm"):
+    if len(W) < 2 or W[0] not in ("make", "run", "read", "names", "show", "swarm"):
         print(__doc__)
         return 2
     m = Material(W[1])
     if W[0] == "read":
         return take(m)
+    if W[0] == "names":
+        return names(m)
     if W[0] == "show":
         return show(m, W[2], W[3:])
     if W[0] == "swarm":

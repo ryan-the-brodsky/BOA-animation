@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Do the viewers with fresh eyes work, from the parts of the film to the order? A film of four minutes made of coloured squares, and viewers who are played by this program: do parts end where scenes end, is nobody asked twice, is a claim a
-remark until somebody says yes, and gone after a no, is a broken answer asked for once more, does the second round count what both have named? Half a minute, costs nothing."""
+remark until somebody says yes, and gone after a no, is a broken answer asked for once more, does the second round count what both have named? And the readers of one face each: do they get a person of their own with the words beside it, and does nobody take them for viewers? Half a minute, costs nothing."""
 if __name__ == "__main__":
     import right_python; right_python.go()
 import contextlib
@@ -17,7 +17,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import cards, line, material, swarm, viewers, worth
+import cards, line, material, swarm, viewers, who, worth
 
 bad, work = 0, Path(tempfile.mkdtemp(prefix="viewers-")).resolve()
 
@@ -64,8 +64,10 @@ def shoot(changed=()):
         im = np.full((180, 320, 3), (40 + 37 * i % 180, 60 + 71 * i % 170, 50 + 53 * i % 190), np.uint8)
         x = 20 + 47 * i % 240
         cv2.rectangle(im, (x, 60), (x + 50, 120), (255, 255, 255) if name not in changed else (0, 0, 0), -1)
-        for _ in range(a, b):
-            out.write(im)
+        for k in range(a, b):
+            if name == "013" and k == a + 60:                  # a head that goes elsewhere
+                im = np.roll(im, 60, 1)
+            out.write(im if name != "012" or k < b - 4 else im * 0)      # and a shot that ends in black
     out.release()
 
 
@@ -193,10 +195,55 @@ got = []
 quiet(lambda: got.extend(s["shot"] for s in viewers.chosen(Mm, ["1-1-1-2"])))
 ok("a stretch of shots whose names have a dash", got == ["1-1", "1-2"], got)
 
+print("The readers of faces")
+code, said = quiet(viewers.make, film, ["faces"])
+ok("nobody knows where the people are: it says what to do, and starts nothing", code == 2 and "who.py make" in said, said)
+J, N = {}, {}
+for i, (name, _, _, *_) in enumerate(S):                       # who.py has read it: ann everywhere, beside her in some shots somebody else
+    x = 6 * (20 + 47 * i % 240) + 150
+    J[f"{name}_048" if S[i][2] - S[i][1] > 48 else f"{name}_002"] = P = {"p1": {"box": [x - 220, 300, x + 220, 780], "hair_top": [x, 360], "chin": [x, 720], "wears": "a square", "seen": "front"}}
+    if 10 <= i < 15 or 20 <= i < 23:
+        P["p2"] = {**P["p1"], "wears": "ben's hat" if i < 15 else "cat's hat"}
+(film / "joints.json").write_text(json.dumps(J))
+code, said = quiet(viewers.make, film, ["faces"])
+ok("nobody knows who is who: the same", code == 2 and "who.py names" in said, said)
+N = {f"{k}-{p}: {q['wears']}": {"a": "ann", "b": "ben", "c": "cat"}[q["wears"][0]] for k, P in J.items() for p, q in P.items()}
+(film / "names.json").write_text(json.dumps({"people": {"ann": "a square who looks for herself"}, "who": N}))
+viewers.SHEET = 3, 6, 40                                       # so many shots for one reader
+before_ = (film / "out" / "line" / "gates" / "viewers.json").read_text(), viewers.state(material.Material(film))
+code, said = quiet(viewers.make, film, ["faces"])
+V = {n: v for n, v in viewers.book(film)["views"].items() if not v["answered"]}
+ok("pages for each person: two for ann, one for ben, and none for cat, who is there three times", code == 0 and [(v["who"], len(v["shots"])) for v in V.values()] == [("ann", 30), ("ann", 30), ("ben", 5)] and "fewer than 4 shots: cat" in said and "tokens for 3 readers" in said, (said, list(V)))
+T = {n: (d / "tasks" / f"{n}.md").read_text(encoding="utf-8") for n in V}
+ok("the words stand beside the faces, and who it is, and what is meant", all(x in T["faces-ann"] for x in ("- 001 (4.0 s). a square Said: ann: This is line 1.", "a square who looks for herself", "All squares are white on purpose.", "faces-ann-s02.jpg")) and "- 011 " in T["faces-ben"] and "- 010 " not in T["faces-ben"], T["faces-ben"][:1500])
+F = {s["shot"]: a for s, a in viewers.portraits(material.Material(film), film / "film.mp4", [s for s in material.Material(film).shots() if s["shot"] in ("011", "012", "013")], who.faces(material.Material(film)))["ann"]}
+light = lambda a: [float(a[70:100, k * viewers.SIDE + 70:k * viewers.SIDE + 98].mean()) for k in range(3)]
+ok("the third moment is the last held picture, not the black after it", min(light(F["012"])) > 230, light(F["012"]))
+ok("a head that has gone elsewhere is found again", min(light(F["013"])) > 230, light(F["013"]))
+asked.clear()
+plays["faces", "001"] = [says(claim("004", 95, 95, "a smile at bad news", 3))]
+plays["faces", "011"] = [says(claim("012", 80, 90, "the same face as before"))]
+quiet(viewers.run, film, ["face_model=calm"])
+B = viewers.book(film)
+ok("they are read by a model of their own, and each claim says whose face it is", {m for *_, m in asked} == {"calm"} and [B["claims"][k]["seen"] for k in ("004-1", "012-1")] == ["ann: a smile at bad news", "ben: the same face as before"], (asked, list(B["claims"])))
+ok("the proof of a face does not show what comes behind the cut", viewers.moments(B["claims"]["004-1"]) == [first["004"] + k for k in (83, 87, 91, 95)], viewers.moments(B["claims"]["004-1"]))
+code, said = quiet(viewers.make, film, ["faces"])
+ok("no face is asked twice", code == 0 and "read all these faces" in said and all(v["answered"] for v in viewers.book(film)["views"].values()), said)
+ok("nobody has watched the film because of that", (film / "out" / "line" / "gates" / "viewers.json").read_text() == before_[0] and viewers.state(material.Material(film))[:-1] == before_[1] and "faces of ann, ben" in viewers.state(material.Material(film))[-1], viewers.state(material.Material(film)))
+code, said = quiet(viewers.show, film)
+ok("they stand on the same list, with their proof", "004-1" in said and "oneface KEY" in said and (d / "proof" / "012-1.jpg").exists(), said[-600:])
+code, more = quiet(line.verdict, film, ["oneface", "004-1", "yes"])
+ok("a yes makes a fault of it", code == 0 and stand()[0].get("004-1") == 2 and stand()[0].get("012-1") == 1, (more, stand()[0]))
+quiet(line.done, film)
+A = json.loads((film / "accounts.json").read_text(encoding="utf-8"))["gates"]
+ok("the accounts have a row for each of the two", [A["oneface"][k] for k in ("looked", "named", "yes", "waits", "tokens")] == [len(S) + 5, 2, 1, 1, 150000] and [A["viewers"][k] for k in ("looked", "named", "tokens")] == [len(S), 4, 150000], A)
+asked.clear()
+
 print("The second round")
 code, said = quiet(viewers.make, film, ["again"])
 V = viewers.book(film)["views"]
 two = [n for n, v in V.items() if v["round"] == 2]
+ok("no reader of faces is taken for a viewer", not any(n.startswith("faces") for n in two), two)
 ok("the same parts for other viewers, who hear nothing of the first", code == 0 and [V[n]["shots"] for n in two] == [V[n]["shots"] for n in (n1, n2)] and not any("not square" in (d / "tasks" / f"{n}.md").read_text() or "second round" in (d / "tasks" / f"{n}.md").read_text() for n in two), said)
 plays["r2", Q[0][0]["shot"]] = [says(claim(a, 30, 50, "this square leans"), claim(Q[0][9]["shot"], 5, 9, "a crooked door"))]
 plays["r2", Q[1][0]["shot"]] = [None]
@@ -245,6 +292,9 @@ ok("the report names it", f"Changed since somebody watched them: 1: {a}" in "\n"
 code, said = quiet(viewers.make, film, [])
 new = [n for n, v in viewers.book(film)["views"].items() if not v["answered"]]
 ok("only the part with this shot is made for a new viewer", len(new) == 1 and a in viewers.book(film)["views"][new[0]]["shots"], (new, said))
+code, said = quiet(viewers.make, film, ["faces"])
+again = {n: v for n, v in viewers.book(film)["views"].items() if not v["answered"] and "who" in v}
+ok("and of the faces only the one in this shot, beside the page that waits for its viewer", [v["shots"] for v in again.values()] == [[a]] and new[0] in viewers.book(film)["views"], (said, again))
 shutil.which = lambda n, *a, **k: None if n == "claude" else which(n, *a, **k)
 code, said = quiet(viewers.run, film, [])
 ok("without the program claude the pages are printed for helpers of your own", code == 2 and str(d / "tasks" / f"{new[0]}.md") in said, said)

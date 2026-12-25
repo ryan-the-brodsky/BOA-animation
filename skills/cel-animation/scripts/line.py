@@ -108,7 +108,7 @@ def wanted(M, G, w):
         if w[k] and w[k] not in order:
             raise Wrong(f"there is no station {w[k]}. There are: {', '.join(order)}")
     near = lambda g: not w["until"] or w["until"] in (g["station"], g["back"]) or not g.get("beside") and order.index(g["station"]) < order.index(w["until"])
-    return {n: g for n, g in G.items() if near(g) and (g["kind"] != "viewers" or viewers.been(M)) and MODES.index(g.get("from", "sketch")) <= level and n not in off and (not w["only"] or n in w["only"]) and (not w["station"] or g["station"] == w["station"])
+    return {n: g for n, g in G.items() if near(g) and (g["kind"] != "viewers" or viewers.been(M, n)) and MODES.index(g.get("from", "sketch")) <= level and n not in off and (not w["only"] or n in w["only"]) and (not w["station"] or g["station"] == w["station"])
             and not g.get("foreign films only" if M.made else "own films only")}
 
 
@@ -120,7 +120,7 @@ def fitting(M):
 def pieces(M, g, shots=()):
     """The pieces of a gate, each with the fingerprint of everything this gate looks at."""
     if g["kind"] == "viewers":                                 # every claim is a piece of its own: one shot may have three, and one of them may be wrong
-        return [p for p in viewers.pieces(M) if not shots or set(shots) & set(p.shots)]
+        return [p for p in viewers.pieces(M, g["id"]) if not shots or set(shots) & set(p.shots)]
     P = M.pieces(g["per"], shots)
     if not P and g["per"] == "film" and g.get("empty"):
         P = [Piece("film", [], "no shot yet")]
