@@ -1,13 +1,13 @@
 {
  "id": "cutout", "title": "What goes along there?", "station": "scene", "per": "shot", "class": "e", "from": "normal", "back": "motion", "many": 14, "needs": ["print"], "foreign films only": true,
  "finds": "a person who slides, rises or sinks as one unchanged drawing, like a paper figure on a stick",
- "about": "Every card shows the same place of a drawn film at three moments, from 1 to 3, within about half a second. A program has found that something goes along in or near the RED FRAME and hardly changes its shape on the way. It cannot see what that is. You can. Compare 1 with 3: does the head stand at another angle to the shoulders, is the back bent, is an arm or a leg elsewhere? Then it is not the same drawing.",
+ "about": "Every card shows the same place of a drawn film at three moments, from 1 to 3, within about half a second. A program has found that something goes along in or near the RED FRAME and hardly changes its shape on the way. It cannot see what that is. You can.",
  "ask": [{"id": "what", "ask": "What goes along there, and may it go like this?", "answers": [
   ["a thing, a door, a car, letters, a light, a cloud, or a piece of the background: it may go like this", 0],
   ["nothing goes there by itself: the whole picture shifts or grows, because the camera does", 0],
-  ["a person, an animal or a hand that does change on the way: it bends, straightens, turns, steps or swings, and in 2 or 3 its outline is another one than in 1", 0],
+  ["a person, an animal or a hand that does change on the way: it bends, turns, steps or swings, and in 3 its outline is another one than in 1", 0],
   ["a person or an animal that slides, rises, sinks or tilts by a good piece as the very same drawing: head, shoulders and arms keep their shape and only the place is another one", 2, "somebody slides, rises or sinks as one unchanged drawing, like a paper figure on a stick. Draw how the body does it: it leans, pushes off, bends and settles, with another outline in every drawing"],
   ["the same, but only by a hair: a breath, a nod, a slight lean", 0],
   ["cannot tell", 0]]}],
- "measured": {"found": "38 of 96 real ones, of those that the program had suspected", "wolf": "0 of 13", "model": "sonnet medium", "on": "2026-12-24", "planted": "11 of 11, 1 of 14", "note": "found and wolf: faults that readers and a client had written down in an old version of a film of 22 minutes, and stretches of it that every reader had passed. planted: cards.py exam. The words were made clearer after the real ones (before: 11 of 11, 3 of 14)"}
+ "measured": {"found": "38 of 96 real ones, of those that the program had suspected", "wolf": "0 of 13", "model": "sonnet medium", "on": "2026-12-24", "planted": "11 of 11, 3 of 14", "note": "found and wolf: faults that readers and a client had written down in an old version of a film of 22 minutes, and stretches of it that every reader had passed. planted: cards.py exam. Words that seemed clearer were tried on the same day: they named only 1 of the 14 good planted ones, but found 27 of the 96 real faults instead of 38 (16 lost, 5 won). So these words stayed: whoever changes them has to measure on real faults, not only on planted ones"}
 }
