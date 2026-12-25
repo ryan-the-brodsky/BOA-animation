@@ -6,7 +6,7 @@
 |---|---|---|---|
 | **Cuts** | | | |
 | Average shot, seconds | 2.9 to 7.3; three scenes with talk 3.4 to 8.8 | talk 5 to 8, quarrel and comedy 4 to 7, action 2 to 5; longer only gets a LOOK | `board.py check` |
-| How unequal the lengths (spread through average) | .62 to .83 | at least .45 | `board.py check` |
+| How unequal the lengths are (spread through average) | .62 to .83 | at least .45 | `board.py check` |
 | Cuts that stay in the same painting | 0 to 5 % | 20 % | `board.py check` |
 | Shots with a moving camera | 22 to 63 %, mostly pans over a journey | 1 in 8, for talk lower on purpose; one push in a scene | `board.py check` |
 | **Life** | | | |
@@ -41,4 +41,4 @@
 
 **Measure any film the same way,** `python scripts/filmstats.py FILM --name X --out FOLDER --sheet`.
 
-**To change a limit,** change it in the program that is named, or in `scripts/chart-limits.csv`. `scripts/selftest_boards.py` compares.
+**To change a limit,** change the program that is named, or `scripts/chart-limits.csv`. `scripts/selftest_boards.py` compares.

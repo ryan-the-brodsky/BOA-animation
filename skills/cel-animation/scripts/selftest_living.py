@@ -131,7 +131,7 @@ else:
 print("the gate and the cards of its question")
 film = work / "film"
 shutil.copytree(FILM, film, ignore=shutil.ignore_patterns("*.mp4", "out"))
-gate, ask = cards.program("living"), cards.program("whatmoves")
+gate, ask = cards.program("beside_people"), cards.program("whatmoves")
 M = Material(film)
 r = gate.look(M, M.pieces("shot"))
 ok("the example film passes", len(r) == 4 and not any(q["weight"] for q in r.values()), r)
@@ -179,6 +179,13 @@ with contextlib.redirect_stdout(io.StringIO()):
     chest, hand = chart.make(film / "charts" / "ben-reads-watch.json", quick=True, whole_way=bodies)
 there_ = lambda x: int(np.argmax(x >= .97 * x.max()))
 ok("the chest goes on when the hand is there: it arrives 3 to 14 pictures after it", 3 <= there_(chest) - there_(hand) <= 14, (there_(chest), there_(hand)))
+c, w = chart.new("gesture+24+gesture", "ben"), json.loads((FILM / "charts" / "ben-reads-watch.json").read_text())["drawings"]
+c["drawings"][0]["pose"], ends = w[0]["pose"], [r for r in c["drawings"] if r["is"] == "rest"]
+ends[0]["pose"], ends[1]["pose"] = w[-1]["pose"], w[0]["pose"]
+(film / "charts" / "twice.json").write_text(json.dumps(c))
+with contextlib.redirect_stdout(io.StringIO()):
+    drawn = chart.make(film / "charts" / "twice.json", quick=True, whole_way=lambda d: d["union"])
+ok("in a rest between two gestures there are drawings too, until the chest is there", sum(ends[0]["at"] < t <= ends[0]["at"] + 10 for t in drawn) >= 3, (ends[0]["at"], drawn))
 shutil.rmtree(work)
 print("ALL GOOD" if not bad else f"{bad} BAD")
 sys.exit(bool(bad))

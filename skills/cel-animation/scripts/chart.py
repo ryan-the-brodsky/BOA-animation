@@ -466,6 +466,8 @@ def _row(kinds, who, height):
         else:
             full = begin
         c["drawings"] += [{**r, "at": r["at"] + begin} for r in q["drawings"][1:]]
+        if "stops" in c:                                       # one order of parts for all: nothing comes to rest later than the shortest of them allows
+            c["stops"] = {p: min(v, q.get("stops", {}).get(p, v)) for p, v in c["stops"].items()}
         c["without"] = {**c.get("without", {}), **q.get("without", {})}
         if not c["without"]:
             del c["without"]
@@ -733,20 +735,26 @@ def make(file, quick=False, bones=False, only=False, whole_way=None):
         return 1
     union = sorted({r["at"] for q in all_ for r in q["drawings"]})
     late = list(range(union[-1] + 2, union[-1] + _Swing.LONG + 1, 2)) if len(union) > 1 else []
+    pauses = [[t for t in range(r["at"] + 2, min(r["at"] + _Swing.LONG, z["at"] - 2) + 1, 2) if t not in union] for q in all_ if not {"curves", "walk"} & set(q) for r, z in zip(q["drawings"], q["drawings"][1:]) if r.get("hold")]      # a rest inside the chart
     got = {}
     for n, q in zip(names, all_):
         m = people[n]
         when = _times(m, q["drawings"], np) if isinstance(m, M.Move) else {t: t for t in union}
+        for r, z in zip(q["drawings"], q["drawings"][1:]) if isinstance(m, M.Move) else ():
+            if r.get("hold") and r["at"] < (end := min(r["at"] + r["hold"], z["at"] - 1)):
+                when[end] = when[r["at"]]                      # so long it really rests
         ts = sorted(when)
         if isinstance(m, M.Move):
             m = people[n] = _Swing(m, when, q, B, np) if q["kind"] not in EVEN and not q.get("air") else _Still(m, when, np)
-        got[n] = {t: m.at(t) if callable(getattr(m, "at", None)) else m for t in union + late}
+        got[n] = {t: m.at(t) if callable(getattr(m, "at", None)) else m for t in sorted({*union, *late, *(t for p in pauses for t in p)})}
     about = _fly(c, got[names[0]], np)
     hang = {n: _hanging(got[n], np) for n in names}
     loose = lambda n: {k for k, x in (("hair", looks[who[names.index(n)]].get("hair", {}).get("style") in ("bob", "long", "tail")), ("skirt", (looks[who[names.index(n)]].get("bottom") or {}).get("kind") == "skirt" or (looks[who[names.index(n)]].get("top") or {}).get("kind") == "dress" or "coat" in looks[who[names.index(n)]])) if x}
     went = lambda a, b: max(float(np.mean([np.linalg.norm(got[n][a].P[k] - got[n][b].P[k]) for k in ("head", "spine01", "lowerarm01.L", "lowerarm01.R", "wrist.L", "wrist.R")])) for n in names) / .23
     tail = [t for t in late if went(t - 2, t) > limits_()["visible"] or any(np.linalg.norm(hang[n](t)[k]) > .003 for n in names for k in loose(n))]
-    tail = [t for t in late if tail and t <= tail[-1]]        # what comes after the arrival without anybody asking: arms, hands and head swing out, hair and cloth fall
+    tail = [t for t in late if tail and t <= tail[-1]]        # what comes after the arrival without anybody asking: arms, hands and head swing out, the chest goes on, hair and cloth fall
+    swings = {t for p in pauses for i, t in enumerate(p) if any(went(u - 2, u) > limits_()["visible"] for u in p[i:])}
+    union = sorted({*union, *swings})
     every = union + tail
     f0 = got[names[0]][union[0]]
     cam = _camera(G, eye, aim, mid, [got[n][t] for n in names for t in every], f0, np)
@@ -764,7 +772,7 @@ def make(file, quick=False, bones=False, only=False, whole_way=None):
     sc = G.Scene(dict(room, people=first, things=[]), cast)
     sc.build(first)
     sc.look()
-    times = lambda q: sorted({r["at"] for r in q["drawings"]} | set(tail))
+    times = lambda q: sorted({r["at"] for r in q["drawings"]} | set(tail) | swings)
     out["points"] = {w: {str(t): _points(got[n][t], here, o, size[n]) for t in every} for n, w in zip(names, who)}
     said = {q["who"]: check(q, {**out["points"][q["who"]], "air": about, **_alive([got[n][t] for t in times(q)], times(q), tail, size[n], here, np, eye)}) for n, q in zip(names, all_)}
     keys = {q["who"]: [r["at"] for r in q["drawings"] if r["is"] in KEYS] for q in all_}
@@ -1106,9 +1114,15 @@ class _Swing(_Still):
         free = np.minimum(*(np.interp(t, [k["frame"] for k in m.keys], [goes(k, x) for k in m.keys]) for x in "LR")) * ~held
         bent = [p.G["root"].T @ p.G["spine01"] for p in go]
         v = np.array([vec(bent[0].T @ r) for r in bent])
-        done = lambda x: (lambda w: (w + np.arange(len(w)) * 1e-6) / max(w[-1], 1e-6))(np.r_[0, np.cumsum(np.linalg.norm(np.diff(x, axis=0), axis=1))])
+        done = lambda x: (lambda w: w / w[-1] if w[-1] > 1e-3 else w * 0.)(np.r_[0, np.cumsum(np.linalg.norm(np.diff(x, axis=0), axis=1))])      # share of its way
         hand = max((np.array([p.P["wrist." + x] - p.P["spine01"] for p in go]) for x in "LR"), key=lambda w: np.linalg.norm(np.diff(w, axis=0), axis=1).sum())
-        when = np.maximum.accumulate(t + done(v) * (np.clip(np.interp(done(v), done(hand), t) - t, 0, 8) + self.LATE[0]))      # the poses let the chest go ahead of the hand, and that is right when it starts. It arrives after the hand
+        when, begins = t.astype(float), [t[0], *(r["at"] + r["hold"] for r in c["drawings"][:-1] if r.get("hold")), t[-1] + 1]
+        for lo, hi in zip(begins, begins[1:]):                 # from rest to rest. The poses let the chest go ahead of the hand, and that is right when it starts. It arrives after the hand
+            i = (t >= lo) & (t < hi)
+            if i.sum() > 3:
+                chest = done(v[i])
+                when[i] += chest * (np.clip(np.interp(chest, done(hand[i]) + np.arange(i.sum()) * 1e-6, t[i]) - t[i], 0, 8) + self.LATE[0])
+        when = np.maximum.accumulate(when)
         late = living.spring(np.stack([np.interp(t, when, v[:, i]) for i in range(3)], 1), share=1., reach=self.LATE[1])
         q = np.array([vec(p.G["root"] @ bent[0] @ turn(v) @ r.T @ p.G["root"].T) for p, r, v in zip(go, bent, late)])
         size = np.degrees(np.linalg.norm(q, axis=1))
