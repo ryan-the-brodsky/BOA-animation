@@ -377,6 +377,9 @@ def make(home, W=(), M=None, book=None, stock=None):
     if not rounds:
         print("OK the checkers are off in this film: nobody but you looks. Say so in the report")
         return 0
+    if stock is None and not only:                             # a question that was never right in films of this kind is asked only if somebody names it, as in line.py
+        M = M or Material(home)
+        F = {n: q for n, q in F.items() if not q.get("foreign films only" if M.made else "own films only")}
     fresh, again, held, rested = defaultdict(list), defaultdict(list), 0, 0
     H, V, samples = remember(d, B), verdicts(home), read(d / "sample.json") or {}      # before a card of a piece that has changed is thrown away: what it found was found
     none = read(d / "none.json") or {}                         # {form: {piece: print}}: pieces in which there is nothing to ask about. Else they would stay open for ever
