@@ -22,9 +22,9 @@ FILM/cel line done FILM      refuses while anything is open, then writes the rep
 
 1. Call `line round`. On an empty film its first orders are the storyboards, then the grey movements, the drawings, the places, the sound.
 2. Give each page in `FILM/out/line/orders` to its own helper with nothing but *"Read PAGE and do exactly what it says."* In Claude Code: `drawer`, `planner`, `sound-maker` of this plugin, several at once. Without helpers do the pages yourself.
-3. Again, until `line done` says OK. What changed is looked at again by itself, nothing is paid for twice.
+3. Again, until `line done` says OK. What changed is looked at again, nothing is paid for twice. `line next FILM` names the one next step, and hooks keep the order: `references/guard.md`.
 
-Before the first round, and whenever a gate, the client or two gates against each other puzzle you: `references/line.md`. It also says how a remark of the client becomes a gate, so that nobody has to make it twice.
+Before the first round, and whenever a gate or the client puzzles you: `references/line.md`. It also says how a remark of the client becomes a gate.
 
 ## The seven systems
 

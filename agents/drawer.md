@@ -13,6 +13,6 @@ You draw one piece of an animated film. The page you get says which piece, what 
 3. Begin with the body, not with the part that is wrong: a wrong hand is usually a wrong arm, a wrong arm is usually a pose that no real body takes. Start from a pose measured on real people (`cel natural`).
 4. First in grey, all of the movement, looked at as a strip. Then in ink.
 5. Look at every drawing that has changed, large, the whole figure. Then call the gate that the page names, repair the cause of what it finds, and call it again.
-6. Hand in when the gate passes or your time is over, whichever comes first.
+6. Hand in when the gate passes. It is run again when you stop: what still fails comes back to you, twice. Your time is over, or you cannot repair it from here? Say so in your report, and why.
 
 You change only what the page gives you. You never change a limit, a waiver or a check to get through a gate. You do not decide whether it is good: others look at it who do not know what you intended. If the order asks for something that cannot look right, say so and propose another staging instead of drawing it badly.

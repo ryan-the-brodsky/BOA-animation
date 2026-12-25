@@ -6,6 +6,7 @@
   line.py orders FILM [by=kind]        one page of work for one helper each, for the first station at which a piece is stopped. Give each to a helper of its own with nothing but "Read PAGE and do exactly what it says."
   line.py back FILM NAME "WORDS"       a helper has handed in the order NAME: measures their shots, keeps their words, writes what comes next at once
   line.py gate FILM SHOT ... [station=NAME] [until=NAME] [only=GATE]    the programs alone, for these shots: for the drawer, before handing in. Costs nothing
+  line.py next FILM [FILE ...] [json]  the one thing that comes next: measure, repair, let others look, print, hand over. FILE: only for what this chart, this cast file, this storyboard has to do with. The hooks ask this (guard.py)
   line.py done FILM                    may it be handed over? Refuses while a gate is open or a fault stands, and writes what was checked and by whom: FILM/out/line/report.md
   line.py missed FILM SHOT "WORDS"     the client found something that no gate had named: what did each gate say about this shot? Keeps the words, so that a gate can be made of them (references/line.md)
   line.py verdict FILM GATE KEY yes|no|small ["WHY"]    you have looked at this claim large: is it right? "no" takes it off the list as long as the piece does not change, "small" makes a remark of it. Many at once: verdict FILM FILE.csv with the columns gate,key,verdict,why
@@ -426,6 +427,72 @@ def show(M, S, G, most=14):
     return rows, faults, open_
 
 
+# -------------------------------------------------------------------- the order of the work
+STEPS = {"measure": "the programs have not measured it since it changed", "repair": "faults stand", "look": "nobody who did not draw it has looked at it since it changed", "print": "everything has passed, it can be printed",
+         "judge the print": "the print has not been looked at", "hand over": "everything has passed"}
+
+
+def touched(M, files):
+    """The shots a file belongs to: a chart or a take by the movement, a cast file by the person, a place by the room, a storyboard by its scene. A file that belongs to nothing one can name: all shots."""
+    out = set()
+    for f in files:
+        kind, _, rest = str(f).partition("/")
+        name = Path(rest).name.partition(".")[0]
+        mine = [s["shot"] for s in M.shots() if kind in ("charts", "takes") and name in [t for _, t in s["every"]] or kind in ("cast", "people") and name in s["people"] or kind == "places" and name in (s["place"], s["room"])]
+        if kind == "boards":                                   # shot 203 is the third one of the second storyboard
+            mine = [s["shot"] for n, (g, _) in enumerate(M.boards(), 1) if Path(g).name == Path(rest).name for s in M.shots() if s["shot"][:-2] == str(n)]
+        out |= set(mine or [s["shot"] for s in M.shots()])
+    return out
+
+
+def glance(home, files=()):
+    """Where the film stands and the ONE step that comes next. Always in this order: what is new is measured, faults are repaired, others look, what they name is repaired, and round again; then it is printed, and the print is
+    looked at the same way. files: only what they have to do with. Asks nobody and costs nothing. -> {"step": .., "why": .., "do": a command, "shots": the shots it is about, "faults": [..], "measure": [..], "look": [..], "of": shots, "passed": shots}"""
+    M = Material(home)
+    S, G = table()
+    G = wanted(M, G, words([])[0])
+    refresh(M, G)
+    rows, faults, open_ = standing(M, S, G)
+    where = {(n, p.key): list(p.shots) for n, g in G.items() for p in pieces(M, g)} if open_ else {}
+    if files:                                                  # a piece that is about the whole film is nobody's in particular
+        mine = touched(M, files)
+        own_ = lambda S_: S_ and set(S_) & mine and (len(S_) <= 2 or len(S_) < len(rows))
+        faults, open_, rows = [q for q in faults if own_(q[3]["shots"])], [q for q in open_ if own_(where.get(q[:2]))], {s: r for s, r in rows.items() if s in mine}
+    later = lambda why: why.startswith("waits for the print")
+    kind = lambda n: "measure" if G[n]["kind"] == "program" else "look"
+    never = lambda n, why: why.startswith((EARS, "waits for what is not made yet")) or kind(n) == "measure" and why != "new or changed"      # measured, and it waits for another repair
+    q = {"of": len(rows), "passed": sum(all(c in " +-" for c in r.values()) for r in rows.values()), "faults": [{"gate": n, "key": k, "say": r["say"], "shots": r["shots"], "picture": r.get("picture", ""), "station": r.get("back") or G[n]["back"]}
+         for w, n, k, r in faults if w > 1], "measure": [], "look": [], "after the print": [], "waits": [f"{n} {k}: {why}" for n, k, why in open_ if never(n, why) and not later(why)]}
+    for n, k, why in open_:
+        if later(why) or not never(n, why):
+            q["after the print" if later(why) else kind(n)].append([n, k, where.get((n, k), [])])
+    printed_ = [n for n, g in G.items() if "print" in g.get("needs", ())]
+    of = lambda L: [s for s in rows if any(s in x[2] for x in L)]
+    first = [x for x in q["measure"] + q["look"] if x[0] not in printed_]
+    step = ("measure" if any(x in q["measure"] for x in first) else "repair" if q["faults"] else "look" if first else "print" if q["after the print"] else "judge the print" if q["measure"] or q["look"] else "hand over") if rows else "repair"
+    L = {"measure": [x for x in first if x in q["measure"]], "look": first, "print": q["after the print"], "judge the print": q["measure"] + q["look"]}.get(step, [])
+    f = shlex.quote(str(M.home))
+    cel = f"{shlex.quote(str(M.home / 'cel'))} " if (M.home / "cel").exists() else f"python3 {shlex.quote(str(HERE))}/"
+    prog = lambda name: cel + name if cel.endswith(" ") else f"{cel}{name}.py"
+    shots = of(L) if step != "repair" else [s for s in rows if any(s in x["shots"] for x in q["faults"])]
+    some = " ".join(shots) if len(shots) < len(rows) else ""
+    q.update(step=step, first=len(first), why=STEPS[step] if rows else "there is no shot yet", shots=shots, do={"measure": f"{prog('line')} gate {f} {some}", "repair": f"{prog('line')} orders {f}", "look": f"{prog('line')} round {f} {some}",
+             "print": f"{prog('night')} print {f}" if M.made else "print the film anew", "judge the print": f"{prog('line')} round {f} {some}", "hand over": f"{prog('line')} done {f}"}[step].strip())
+    return q
+
+
+def next_(home, as_json=False, files=()):
+    q = glance(home, files)
+    if as_json:
+        print(json.dumps(q, ensure_ascii=False))
+        return 0
+    print(f"{q['passed']} of {q['of']} shots have passed everything. {len(q['faults'])} faults, {len(q['measure'])} pieces to measure, {len(q['look'])} that nobody has looked at")
+    for x in q["faults"][:8]:
+        print(f"  FAULT {x['gate']} {x['key']}: {x['say'][:200]}")
+    print(f"next: {q['step']}, because {q['why']}" + (f" ({', '.join(q['shots'][:12])}{' ...' if len(q['shots']) > 12 else ''})" if q["shots"] and len(q["shots"]) < q["of"] else "") + f"\n  {q['do']}")
+    return int(q["step"] != "hand over")
+
+
 # -------------------------------------------------------------------- the work
 KIND = 8                                                       # faults of one kind on one page
 GRACE = 15                                                     # minutes after its time in which an order still counts as out: then it is written anew for somebody else
@@ -831,6 +898,8 @@ def main(W):
         return round_(W[1], W[2:])
     if W[0] == "gate" and len(W) > 1:
         return gate(W[1], W[2:])
+    if W[0] == "next" and len(W) > 1:
+        return next_(W[1], "json" in W[2:], [w for w in W[2:] if w != "json"])
     if W[0] == "done" and len(W) == 2:
         return done(W[1])
     if W[0] == "back" and len(W) in (3, 4):

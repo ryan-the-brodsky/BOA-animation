@@ -1,0 +1,36 @@
+# The guard: hooks keep the order
+
+In Claude Code the plugin keeps the order of the work by itself. Nobody has to remember it, and nobody gets past it by saying "done":
+
+**draw → measure → let others look → repair → look again → print → look at the print → hand over**
+
+| When | What happens by itself |
+|---|---|
+| a storyboard, a chart, a person, a place changes | it counts as not measured and not looked at |
+| a turn ends in which something changed | the programs measure it. A fault, or a piece that only its maker has seen, keeps the session at work, with the one next command: up to three times, as long as something is done about it |
+| it stops all the same | the person reads what is open |
+| a drawer, planner or sound maker hands in | the gate of the page is run. What fails goes back to them, twice; then the page goes to somebody else, and the third one hears "another staging" |
+| somebody prints with `--anyway` | the person is asked |
+| somebody writes a result by hand, or a helper changes a limit | refused |
+
+`cel line next FILM` names the one next step at any time. **Without hooks** (Codex, other agents) the programs hold the same line: `night.py print` refuses while a fault stands, and a film in full size of which not every piece has been looked at is called `preview_…`.
+
+**Stop only for a reason, and say it.** The person asked for a part, or has to decide first? Then stop, and write plainly what is drawn and what nobody has looked at. "Finished" is what `cel line done` says, nobody else.
+
+## A film with a machine of its own
+
+`FILM/line.json`:
+
+```
+{"guard": {"watch": ["shots/*.py", "sets/*.py"], "locked": ["press.py print", "join"], "measure": "python3 checks/ready.py"}}
+```
+
+`watch`: the files a drawing is made of. `locked`: parts of the commands that print or hand over; they wait until `measure` ends with 0. Its last lines are read out as the faults. `"times": 1` reminds once instead of three times, `"guard": false` switches it off.
+
+## Why it is there
+
+Our test scene lay on the client's page while the line said "0 of 7 shots have passed, 5 faults". In a film of 22 minutes 75 shots went into print with cuffs like stickers, although the gate `seam` asks for exactly that: nobody had run it. Twice "all done" was said too early. Good checks were there. Nothing forced anybody to listen.
+
+**Measure the finished thing, not the plan.** Twenty shots had lost their movement on the way into the film; the plan, which was measured, had it.
+
+`cel guard log FILM` counts how often it has spoken and how many pages were right afterwards. Tried with 40 played cases, and the end of a turn in a real session; handing in only played so far.

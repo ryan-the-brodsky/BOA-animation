@@ -1,0 +1,286 @@
+#!/usr/bin/env python3
+"""guard: the order of the work is kept by hooks and not by good intentions. Drawn, measured, looked at by somebody who did not draw it, repaired, looked at again, and only then printed. Page: references/guard.md
+
+Claude Code calls it by itself (hooks/hooks.json of the plugin). Where there are no hooks, night.py print and line.py done refuse the same things, and `line.py next FILM` names the step.
+
+  guard.py start FILM      a session begins: where the film stands, and the one next step
+  guard.py changed FILM    after every tool: did a drawing, a chart, a storyboard change? Then it counts as not looked at. Says so once
+  guard.py before FILM     before a command: printing although something stands ("--anyway") is asked of the person; what the film locks (below) waits until everything has passed; a helper changes no limit and no result
+  guard.py handin FILM     a helper wants to hand in: the gate of the page is run. Faults go back to them, twice, then the page goes to somebody else
+  guard.py end FILM        the session wants to stop and has changed something: it is measured now. Faults, and drawings nobody has looked at, keep it at work, three times in one turn, as long as it does something about it. Then it may stop, and the person reads what is open
+  guard.py log FILM        how often it has spoken, and how often it was right
+
+FILM/line.json: {"guard": false} switches it off. {"guard": {"times": 3, "watch": ["shots/*.py"], "locked": ["press.py print", "upload"], "measure": "python3 check.py {film}"}} for a film with a machine of its own: which files are drawings,
+which commands hand over (parts of a command), what measures it (0 = passed; its last lines are the faults). It never breaks the work: if the guard itself fails, everything goes on, and out/line/guard.log says why."""
+import csv
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import traceback
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+WATCH = ("boards/**/*.json", "charts/**/*.json", "cast/**/*.json", "people/**/*", "places/**/*", "things/**/*", "takes/*", "stage/**/*")      # what a drawing is made of
+HELPERS = re.compile(r"(^|:)(drawer|planner|sound-maker)$")
+PAGE = re.compile(r"(/[^\s\"'`]*?/out/line/orders/([^\s\"'`/]+?)\.md)")
+TIMES, BACK = 3, 2                                             # so often the end of one turn is held up; so often a page goes back to the same helper
+
+
+class Film:
+    def __init__(s, home):
+        s.home, s.out = Path(home).resolve(), Path(home).resolve() / "out" / "line"
+        s.rules = read(s.home / "line.json", {}).get("guard", {})
+        s.on = s.rules is not False
+        s.rules = s.rules if isinstance(s.rules, dict) else {}
+        s.file = s.out / "guard.json"
+        s.now = read(s.file, {})
+        s.own = not (s.home / "boards").is_dir()               # a machine of its own
+
+    def keep(s):
+        s.out.mkdir(parents=True, exist_ok=True)
+        new = s.file.with_suffix(f".{time.time_ns()}")
+        new.write_text(json.dumps(s.now, ensure_ascii=False), encoding="utf-8")
+        new.replace(s.file)
+
+    def drawings(s):
+        """{file: mark} of everything a drawing is made of. Some hundred files take a few milliseconds."""
+        found = {}
+        for w in s.rules.get("watch", ()) or WATCH:
+            for f in s.home.glob(w):
+                if f.is_file() and "__pycache__" not in f.parts and not f.name.endswith((".new", ".lock")):
+                    q = f.stat()
+                    found[str(f.relative_to(s.home))] = f"{q.st_mtime_ns} {q.st_size}"
+        return found
+
+    def python(s):
+        """The Python that has the packages of this film, found as its file "cel" finds it -> (path, environment)"""
+        cel = (s.home / "cel").read_text(encoding="utf-8", errors="replace") if (s.home / "cel").is_file() else ""
+        word = lambda k: (re.search(rf'^{k}="([^"]*)"', cel, re.M) or [""] * 2)[1]
+        for p in (s.home / ".venv/bin/python", s.home.parent / ".venv/bin/python", s.home / ".venv/Scripts/python.exe"):
+            if p.exists():
+                return str(p), None
+        if word("first") and Path(word("first")).exists():
+            return word("first"), {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, (word("libs"), os.environ.get("PYTHONPATH"))))}
+        return sys.executable, None
+
+    def ask(s, *words, wait=540):
+        """line.py of this skill -> (0, 1 or 2, what it said)"""
+        python, env = s.python()
+        r = subprocess.run([python, "-B", str(HERE / "line.py"), *map(str, words)], capture_output=True, text=True, cwd=s.home, timeout=wait, env=env)
+        return r.returncode, (r.stdout.strip() or r.stderr.strip())
+
+    def stands(s, files=()):
+        """What line.py next says, for everything or for what these files have to do with; for a film with a machine of its own what its "measure" says."""
+        if s.own:
+            if not s.rules.get("measure"):
+                return None
+            r = subprocess.run(s.rules["measure"].replace("{film}", str(s.home)), shell=True, capture_output=True, text=True, cwd=s.home, timeout=540)
+            said = (r.stdout + r.stderr).strip().splitlines()[-14:]
+            return {"step": "repair" if r.returncode else "print", "why": "its own check names faults" if r.returncode else "everything has passed", "do": s.rules["measure"], "shots": [], "faults": [{"gate": "check", "key": "", "say": x} for x in said] if r.returncode else [], "measure": [], "look": [], "passed": 0, "of": 0}
+        code, said = s.ask("next", s.home, "json", *files)
+        try:
+            return json.loads(said.splitlines()[-1])
+        except (ValueError, IndexError):
+            raise RuntimeError(f"line.py next: {said[-300:]}")
+
+    def note(s, what, did, why=""):
+        """One row for each time it has spoken: `guard.py log` counts how often something was really repaired afterwards."""
+        f = s.out / "guard.csv"
+        s.out.mkdir(parents=True, exist_ok=True)
+        new = not f.exists()
+        with open(f, "a", encoding="utf-8", newline="") as h:
+            c = csv.writer(h)
+            if new:
+                c.writerow(["when", "hook", "did", "why"])
+            c.writerow([time.strftime("%Y-%m-%d %H:%M:%S"), what, did, why[:300]])
+
+
+def read(f, other=None):
+    try:
+        return json.loads(Path(f).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return other
+
+
+def answer(event, **what):
+    """hookSpecificOutput for everything that belongs to one event; decision, reason and systemMessage stand beside it."""
+    top = {k: what.pop(k) for k in ("decision", "reason", "systemMessage") if k in what}
+    print(json.dumps({**top, **({"hookSpecificOutput": {"hookEventName": event, **what}} if what else {})}, ensure_ascii=False))
+
+
+def list_of(faults, most=8):
+    L = [f"- {x['gate']} {x['key']}: {x['say'][:260]}" + (f" ({x['picture']})" if x.get("picture") else "") for x in faults[:most]]
+    return "\n".join(L + ([f"- and {len(faults) - most} more"] if len(faults) > most else []))
+
+
+# ---------------------------------------------------------------- the hooks
+def start(F, j):
+    F.now["files"] = F.drawings()
+    F.keep()
+    if F.own or not (F.out / "rounds.csv").exists() and not (F.out / "gates").exists():
+        return
+    q = F.stands()
+    answer("SessionStart", additionalContext=f"The film {F.home}: {q['passed']} of {q['of']} shots have passed everything, {len(q['faults'])} faults stand, {len(q['look'])} pieces nobody has looked at. The one next step is \"{q['step']}\", because {q['why']}: {q['do']}")
+
+
+def changed(F, j):
+    now, old = F.drawings(), F.now.get("files")
+    new = [] if old is None else sorted([k for k in now if old.get(k) != now[k]] + [k for k in old if k not in now])
+    if old is None or new:
+        F.now["files"] = now
+    if new:
+        who = j.get("session_id", "")
+        t = F.now.setdefault("turns", {}).setdefault(who, {})
+        t["prompt"], t["since"], t["what"] = j.get("prompt_id") or t.get("prompt", ""), time.time(), sorted(set(t.get("what", [])) | set(new))[:60]
+        told, t["told"] = t.get("told"), True
+        F.now["turns"] = dict(sorted(F.now["turns"].items(), key=lambda x: x[1].get("since", 0))[-8:])
+        if not told and not HELPERS.search(j.get("agent_type") or ""):
+            F.keep()
+            return answer("PostToolUse", additionalContext=f"Changed in the film: {', '.join(new[:4])}{' ...' if len(new) > 4 else ''}. It counts as not measured and not looked at until the line has seen it. The order is fixed: draw, measure (line.py gate), "
+                          f"let others look (line.py round), repair, look again, then print. When this turn ends, what has changed is measured by itself.")
+    if old is None or new:
+        F.keep()
+
+
+def before(F, j):
+    tool, what, who = j.get("tool_name", ""), j.get("tool_input") or {}, j.get("agent_type") or ""
+    no = lambda d, why: (F.note("before", d, why), answer("PreToolUse", permissionDecision=d, permissionDecisionReason=why))
+    if "files" not in F.now:                                   # what there was before the very first change
+        F.now["files"] = F.drawings()
+        F.keep()
+    if (t := F.now.get("turns", {}).get(j.get("session_id", ""), {})).get("held", {}).get("still"):
+        t["held"]["still"] = False                             # after a reminder something is being done
+        F.keep()
+    if tool != "Bash":
+        try:
+            f = str(Path(what.get("file_path") or "").resolve().relative_to(F.home))
+        except ValueError:
+            return
+        if tool == "Read":
+            if (m := re.fullmatch(r"out/line/orders/(.+)\.md", f)) and HELPERS.search(who) and j.get("agent_id"):
+                F.now["pages"] = {**dict(list(F.now.get("pages", {}).items())[-30:]), j["agent_id"]: m[1]}
+                F.keep()
+            return
+        if f.startswith(("out/line/gates/", "out/line/guard")):
+            return no("deny", "A result is measured, never written by hand. If a gate is wrong about a piece: line.py verdict FILM GATE KEY no \"why\", or a \"waive\" with a reason in line.json.")
+        if f == "line.json" and HELPERS.search(who):
+            return no("deny", "A helper does not change what a gate lets through. Repair the cause, or say in your report that the gate is wrong and why.")
+        return
+    said = what.get("command", "")
+    if HELPERS.search(who) and re.search(r"line(\.py)? +verdict\b", said):
+        return no("deny", "Whoever drew it does not judge it. Say in your report that the gate is wrong and why.")
+    if "--anyway" in said and re.search(r"night(\.py)?[\"']? +(print|join)\b", said):
+        q = F.stands()
+        if q and (q["faults"] or q["measure"] or q["look"]):
+            return no("ask", f"Print although {len(q['faults'])} faults stand and {len(q['measure']) + len(q['look'])} pieces have not been looked at? Next would be: {q['why']} ({', '.join(q['shots'][:8])}).")
+        return
+    lock = next((x for x in F.rules.get("locked", ()) if x in said), None)
+    if lock:
+        q = F.stands()
+        if q and q["step"] in ("measure", "repair", "look"):
+            return no("deny", f"\"{lock}\" is locked in this film until everything has passed. Now: {q['why']}.\n{list_of(q['faults'])}\nNext: {q['do']}")
+
+
+def page_of(F, j):
+    """The page a helper was given. It opens it (before() has noted who), or it stands at the beginning of what was said to it: "Read PAGE and do exactly what it says." """
+    if (p := F.now.get("pages", {}).get(j.get("agent_id", ""))):
+        return p, p
+    f = Path(j.get("agent_transcript_path") or "")
+    if f.is_file():
+        with open(f, encoding="utf-8", errors="replace") as h:
+            for _, x in zip(range(12), h):
+                if m := PAGE.search(x):
+                    return m[1], m[2]
+    return None
+
+
+def handin(F, j):
+    p = page_of(F, j)
+    o = (read(F.out / "orders" / "given.json", {}) or {}).get(p[1]) if p else None
+    if not o:
+        return
+    tries = F.now.setdefault("tries", {})
+    n = tries[p[1]] = tries.get(p[1], 0) + 1
+    F.keep()
+    code, said = F.ask("gate", F.home, *o["shots"], *(["station=plan"] if o["station"] == "plan" else [f"until={o['station']}"]))
+    faults = [x for x in said.splitlines() if x.startswith(("FAULT", "open "))]
+    if code == 1 and faults and n <= BACK:
+        F.note("handin", "back to the helper", f"{p[1]}, time {n}: {len(faults)} left. {faults[0]}")
+        return answer("SubagentStop", decision="block", reason=f"The gate of your page has not passed ({len(faults)} left):\n" + "\n".join(x[:300] for x in faults[:10]) + "\nLook at each one large. Repair the cause, not the gate: no limits, no line.json. Then hand in again. "
+                      + ("If one of them is wrong, say why in your report." if n < BACK else "This was the last time it comes back to you: what you cannot repair, say so in your report, and why."))
+    F.note("handin", "handed in" if code == 0 else "handed in with faults", f"{p[1]}, time {n}")
+    tries.pop(p[1], None)
+    F.keep()
+
+
+def end(F, j):
+    t = F.now.get("turns", {}).get(j.get("session_id", ""), {})
+    if not t.get("what") or j.get("background_tasks"):         # nothing has changed, or helpers are still at work and will wake the session
+        return
+    prompt = j.get("prompt_id") or t.get("prompt", "")
+    held = t["held"] = t["held"] if t.get("held", {}).get("prompt") == prompt else {"prompt": prompt, "times": 0}
+    q = F.stands(t["what"])
+    if q and q["step"] == "measure":                           # what costs nothing is done here and now
+        F.ask("gate", F.home, *q["shots"])
+        q = F.stands(t["what"])
+        if q and q["step"] == "measure":                       # a gate that cannot run must not hold up anybody
+            q["step"] = "repair" if q["faults"] else "look" if q["look"] else "print"
+    if not q or q["step"] not in ("repair", "look"):
+        F.now["turns"].pop(j.get("session_id", ""), None)
+        F.note("end", "let go", q["step"] if q else "nothing measures this film")
+        return F.keep()
+    mine = f"{len(q['faults'])} faults stand" if q["step"] == "repair" else f"{len(q['look'])} pieces have not been looked at by anybody who did not draw them"
+    names = f" ({', '.join(q['shots'][:10])}{' ...' if len(q['shots']) > 10 else ''})" if q["shots"] else ""
+    if held["times"] < int(F.rules.get("times", TIMES)) and not held.get("still"):      # still: it was told, did nothing and stops again. It has its reason, and has said it
+        held["times"], held["still"] = held["times"] + 1, True
+        F.keep()
+        F.note("end", "goes on", f"{q['step']}: {mine}{names}")
+        return answer("Stop", decision="block", reason=f"What you changed in {F.home.name} in this turn is not finished: {mine}{names}.\n{list_of(q['faults'])}\nThe one next step: {q['do']}\n"
+                      "Do this step now. If the person has to decide something first, or asked you only for a part, then stop, but say in plain words what is drawn and what nobody has looked at yet. Do not call it finished.")
+    F.now["turns"].pop(j.get("session_id", ""), None)
+    F.keep()
+    F.note("end", "let go with open work", f"{q['step']}: {mine}{names}")
+    answer("Stop", systemMessage=f"{F.home.name} is not finished: {mine}{names}. Next: {q['do']}")
+
+
+def log(F):
+    f = F.out / "guard.csv"
+    if not f.exists():
+        return print("the guard has not spoken in this film yet") or 0
+    with open(f, encoding="utf-8", newline="") as h:
+        R = list(csv.DictReader(h))
+    for k in dict.fromkeys((r["hook"], r["did"]) for r in R):
+        print(f"{sum((r['hook'], r['did']) == k for r in R):4} times  {k[0]}: {k[1]}")
+    back = [r["why"].split(",")[0] for r in R if r["did"] == "back to the helper"]
+    good = {r["why"].split(",")[0] for r in R if r["did"] == "handed in"}
+    if back:
+        print(f"{len(set(back))} pages went back to their helper, {len(set(back) & good)} of them passed after that")
+    return 0
+
+
+def main(W):
+    if len(W) != 2 or W[0] not in ("start", "changed", "before", "handin", "end", "log"):
+        print(__doc__)
+        return 2
+    F = Film(W[1])
+    if W[0] == "log":
+        return log(F)
+    try:
+        j = json.loads(sys.stdin.read() or "{}")
+        if F.on:
+            {"start": start, "changed": changed, "before": before, "handin": handin, "end": end}[W[0]](F, j)
+    except Exception:                                          # a guard that is broken must not hold up anybody
+        try:
+            F.out.mkdir(parents=True, exist_ok=True)
+            with open(F.out / "guard.log", "a", encoding="utf-8") as h:
+                h.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {W[0]}\n{traceback.format_exc()}\n")
+        except OSError:
+            pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

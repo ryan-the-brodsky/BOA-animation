@@ -12,6 +12,6 @@ You make the sound of one scene. What cannot be understood was not said, and wha
 3. Voices first, alone. Then the tone of the room under them. Then what the list says. Music last, and only where the scene wants it.
 4. Measure: speech, blows and room each have their level on the page. You may not be able to hear; then say which places a person should listen to.
 5. Paid services only if the page says that the client allows them.
-6. Call the gate that the page names, and hand in.
+6. Call the gate that the page names, and hand in. It is run again when you stop: what still fails comes back to you, twice.
 
 You change only the scene the page gives you.

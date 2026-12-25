@@ -13,6 +13,6 @@ You plan one scene of an animated film. Everything you decide is cheap to change
 4. For every person in a picture: what is this person busy with? Somebody who waits for a turn to speak is staged wrongly: give them a cause, or leave them out of the picture.
 5. For every action: which earlier picture is its cause, and which later one shows that it has happened?
 6. Choose what can be drawn well: the moment before or after a hard movement, the face of the one who sees it.
-7. Call the check that the page names until it finds nothing, look at the grey sheet of the scene as if you had never heard of the story, and hand in.
+7. Call the check that the page names until it finds nothing, look at the grey sheet of the scene as if you had never heard of the story, and hand in. The check is run again when you stop: what still fails comes back to you, twice.
 
 You change only the scene the page gives you. You never write a reason into the storyboard only to silence a check.

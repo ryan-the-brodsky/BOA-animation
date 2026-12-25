@@ -183,7 +183,7 @@ def print_(a):
         return 0
     F = the_film(a, a.out)
     file, said = joining(a, F, got["wide"], press.through(a.film, "look", (), got["wide"], a.out)[1] if got["printed"] else got["rows"])
-    print(f"OK {len(set(done))} of {n} shots printed: {file}{said}")
+    print(f"OK {len(set(done))} of {n} shots printed: {as_what(a, file, got['wide'])}{said}")
     if done:
         found = questions(a, done)[1]
         print(f"   the checks have {len(found)} questions about what is new: night.py check {a.film} {' '.join(dict.fromkeys(done))}" if found else "   the checks have no question about what is new")
@@ -195,7 +195,21 @@ def join(a):
     wide, looked = press.through(a.film, "look", (), a.wide, a.out)
     allowed(a, [k for k, q in looked if q["why"] and q["why"] != press.NEVER])
     file, said = joining(a, the_film(a, a.out), wide, looked)
-    print(f"OK {file}{said}")
+    print(f"OK {as_what(a, file, wide)}{said}")
+
+
+def as_what(a, file, wide):
+    """A film in full size of which somebody has still not looked at every piece is called a preview, so that nobody hands it over as finished. The gates that look at the print wait for the real one."""
+    file = Path(file)
+    if not getattr(a, "unseen", ""):
+        file.with_name(f"preview_{file.name}").unlink(missing_ok=True)
+        return file
+    if wide < 1920:
+        return file
+    new = file.with_name(f"preview_{file.name}")
+    file.replace(new)
+    print("LOOK this is only a preview, as said above: it gets its real name when everything has been looked at")
+    return new
 
 
 def allowed(a, old=()):
@@ -206,16 +220,14 @@ def allowed(a, old=()):
         why += [f"film.json is older than the storyboard {k} ({v}): board.py film {a.film}" for k, v in list(board.outdated(home).items())[:3]]
     except board.Wrong as e:
         why.append(f"a storyboard cannot be read: {e}")
-    d = home / "out" / "line"
-    if not (d / "rounds.csv").exists() and not (d / "gates").exists():
-        print(f"   the studio line was never run on this film: line.py round {a.film}")
-    else:
-        import line
-        M = line.Material(home)
-        S, G = line.table()
-        G = line.wanted(M, G, line.words([])[0])
-        line.refresh(M, G)
-        stands = [f"{n} {k}" for w, n, k, _ in line.standing(M, S, G)[1] if w > 1]
+    import line
+    d, q = home / "out" / "line", line.glance(home)
+    if q["first"]:                                             # it may be watched, but it is not the film yet
+        never = not (d / "rounds.csv").exists() and not (d / "gates").exists()
+        a.unseen = f"the studio line was never run on this film: line.py round {a.film}" if never else f"{q['first']} pieces have changed since somebody looked at them ({', '.join(q['shots'][:8])}{' ...' if len(q['shots']) > 8 else ''}): {q['do']}"
+        print(f"   {a.unseen}")
+    if (d / "rounds.csv").exists() or (d / "gates").exists():
+        stands = [f"{x['gate']} {x['key']}" for x in q["faults"]]
         if stands:
             why.append(f"{len(stands)} gate{'s stand' if len(stands) > 1 else ' stands'} on FAULT ({', '.join(stands[:4])}{' ...' if len(stands) > 4 else ''}): line.py {a.film}")
     if old:

@@ -281,8 +281,8 @@ ALONG = (.10, .24, .38, .52, .68, .84)                        # where the upper 
 class Figure:
     """Everything about one drawn body: fields, joints, edges. figure() makes and draws it."""
 
-    def __init__(s, b, more=0., low=.075, legs=False, room=(-160, -120, 1120, 700)):
-        """more: how far the cloth stands off the body, low: height on the trunk where the garment ends."""
+    def __init__(s, b, more=0., low=.075, legs=False, room=(-160, -120, 1120, 700), stop=None):
+        """more: how far the cloth stands off the body, low: height on the trunk where the garment ends. stop(s, side): does this sleeve end under a cuff?"""
         s.b, s.T, s.low = b, Torso(b.room, b.see, b.sizes['rows'], more), low; s.J = {q: tuple(b.room(f'{q} {j}') for j in ('shoulder', 'elbow', 'wrist')) for q in SIDES}
         s.r = r = [x + more * .6 for x in b.sizes['arm']]; k = s.k = b.scale(b.see(b.room('neck')[None])[0, 2]); neck, side, up, _ = s.T.frame(1.)
         ends = np.concatenate([b.see(s.T.ring(np.arange(0, 360, 15)[None], np.linspace(low, 1., 12)[:, None])).reshape(-1, 3), *[b.see(np.array(v)) for v in s.J.values()]])[:, :2]
@@ -295,6 +295,8 @@ class Figure:
             t = np.array(ALONG); belly = np.exp(-((t - .50) / .20) ** 2)[:, None] * .0050 - np.exp(-((t - .30) / .16) ** 2)[:, None] * .0030; mid = S + (E - S) * t[:, None] + crook * belly
             s.up[q] = Limb(sh, b, [o, *mid, E], [r[0] + .006, *np.interp(ALONG, (0, .24, .52, .84, 1), (r[0] + .005, r[1], r[2], r[3], r[3] - .001)), r[3] - .001], soft)
             s.fore[q] = Limb(sh, b, [E - crook * .006, E + (W - E) * .26 - crook * .002, E + (W - E) * .52, W], [r[3] - .004, r[4], (r[4] + r[5]) / 2 + .002, r[5]], soft)
+            if stop and stop(s, q):                           # beside a cuff that is no wider than the sleeve its round end would look out
+                e, w = b.see(np.array([E, W]))[:, :2]; u = unit(w - e); n = _unit_of(s, q); x, y = (sh.P - w) @ np.array([-u[1], u[0]]) / n, (w - sh.P) @ u / n; s.fore[q].d = np.maximum(s.fore[q].d, n * (9. + _bow(s, q) * np.sqrt(np.clip(1 - (x / 26.6) ** 2, 0, 1)) - y))
             s.trap[q] = Limb(sh, b, [neck + side * sg * .034 + up * .004, o], [.044, r[0] + .005], soft)
         s.joints = {z: tuple(b.see(np.array(v))[:, :2]) for z, v in s.J.items()}; s.join()
 
@@ -651,7 +653,7 @@ def figure(c, b, look, head=None, hands=None, light=(.45, .62), legs=True, late=
     """One posed person. look: the words of the cast file. head: function(c) that draws the head in the units of the drawing (cast_head() or plain_head() of soft_heads.py, or your own; if it has .behind(c), that is drawn before everything: long hair).
     hands: dict(left=function(c)): your own hand with its wrist at (0, 0), fingers up, 985 units for a metre; False: none; left out: the hand of the pose. late=('left',): not drawn yet; draw your table or glass, then call s.hand(c, 'left').
     light: the way it falls in the picture: (.45, .62) from the left, (-.45, .62) from the right. legs=False: only from the waist up. clothes: sewn(look), if you have changed something in it."""
-    w = clothes or sewn(look); s = Figure(b, w['more'], _hem(b, w), room=(-160, -120, 1120, 2 * b.mid[1] + 120)); sh, k = s.sh, s.k; q, lw = w['cloth'], max(1.6, 3.3 * (k / U) ** .6); L = unit(np.array([-light[0], -light[1], -.78])); crease = tone(q['shade'], .70)
+    w = clothes or sewn(look); own = hands or {}; s = Figure(b, w['more'], _hem(b, w), room=(-160, -120, 1120, 2 * b.mid[1] + 120), stop=lambda s, z: cuffs and own.get(z) is not False and (own.get(z) or (b.p['parts'].get(f'{z} hand') or {}).get('outline')) and not _comes(s, z)); sh, k = s.sh, s.k; q, lw = w['cloth'], max(1.6, 3.3 * (k / U) ** .6); L = unit(np.array([-light[0], -light[1], -.78])); crease = tone(q['shade'], .70)
     s.w, s.lw, s.light, s.hands, s.cuffs = w, lw, light, hands or {}, cuffs
     if abs((_facing(s, .7) + 90) % 360 - 180) > 100: raise CannotSew(f'the soft look draws nobody from behind, and {b.name} turns the back to the camera. The ink look of scripts/stage can')
     if hasattr(head, 'behind'): head.behind(c)
@@ -735,8 +737,7 @@ def _visible(s, z):
 
 def _hand(s, c, z):
     """Hand and cuff of one arm; for a hand that was left for later (late=) call it when your table or glass is drawn."""
-    b, w, lw, k = s.b, s.w, s.lw, s.k; E, H = s.joints[z][1:]; a = H - E; kw = b.scale(b.see(s.J[z][2][None])[0, 2]); own = s.hands.get(z); h = b.p.get('hands in the room', {}).get(f'{z} hand')
-    comes = abs(_away(s, z)) > .60 or bool(h) and np.dot(h['fingers'], b.cam['fwd']) < -.5 and _away(s, z) < -.2      # seen shorter than .8, or the hand lies before its wrist
+    b, w, lw, k = s.b, s.w, s.lw, s.k; E, H = s.joints[z][1:]; a = H - E; kw = b.scale(b.see(s.J[z][2][None])[0, 2]); own = s.hands.get(z); comes = _comes(s, z)
     if np.hypot(*a) < .09 * k: a = b.at(f'{z} middle 1') - b.at(f'{z} wrist')
     ang = math.degrees(math.atan2(a[0], -a[1]))
     if own is False: return
@@ -749,23 +750,45 @@ def _hand(s, c, z):
     else: shown = hand(c, b, z, w['skin'], lw * .92)
     if not s.cuffs or not shown: return
     with layer(c, clipper=free):
-        if not comes: _cuff(c, s, H, kw * s.r[5] / 26.6 * 1.06, ang, lw)
+        if not comes: _cuff(c, s, z, H, ang, lw)
         elif _away(s, z) >= 0: _ring(c, s, z)
 
 
 Figure.behind, Figure.hand = _behind, _hand
 
 
-def _cuff(c, s, H, size, ang, lw):
-    """The end of a sleeve over the heel of the hand."""
-    w = s.w; q = w['cloth']; lw = lw / size
+def _comes(s, z):
+    """Is this forearm seen shorter than .8, or does the hand lie before its wrist? Then its sleeve ends in a ring."""
+    h = s.b.p.get('hands in the room', {}).get(f'{z} hand'); return abs(_away(s, z)) > .60 or bool(h) and np.dot(h['fingers'], s.b.cam['fwd']) < -.5 and _away(s, z) < -.2
+
+
+def _unit_of(s, z): return s.b.scale(s.b.see(s.J[z][2][None])[0, 2]) * s.r[5] / 26.6 * 1.06      # one unit of a cuff in the picture: the sleeve is 26.6 of them wide, from the middle
+
+
+def _bow(s, z): return 5. + float(np.clip(-33 * _away(s, z), -14, 18))      # how far the edge of a sleeve bends: to the elbow if the arm comes at us
+
+
+def _cuff(c, s, z, H, ang, lw):
+    """The cuff is the END OF THE SLEEVE: as wide as the sleeve is there, its sides go on in the sleeve's, light and shade fall on it as on the sleeve, and below there is only a fold.
+    Until December 2026 it was a closed shape with four corners and a line all round, laid on the wrist: the client saw a sticker."""
+    size, bow, w = _unit_of(s, z), _bow(s, z), s.w; q, rib, hem = w['cloth'], w['trim'] == 'rib', w['trim'] == 'hem'; lw = lw / size; top, low = -13.5, 14. if hem else 19.; a = math.radians(ang)
+    n, u = np.array([math.cos(a), math.sin(a)]), np.array([math.sin(a), -math.cos(a)]); t = np.linspace(4, 56, 105); e = []
+    for g in (-1, 1): i = np.flatnonzero(s.sh.read(s.fore[z].d, np.asarray(H)[:2] - u * (low + 3) * size + g * n * t[:, None] * size) <= 0); e.append(float(np.clip(t[i[-1]], 24, 46)) if len(i) and i[-1] < len(t) - 1 else 31.)
+    e = np.array(e); v = np.linspace(math.pi, 0, 19); edge = lambda r, y: np.c_[np.where(np.cos(v) < 0, r[0], r[1]) * np.cos(v), y + bow * np.sin(v)]; A, Z = edge(np.maximum(e, 30.5), top), edge(e, low)
+    col = q['main'] if rib or hem else q['cuff']; dark = q['shade'] if rib or hem else shades(col)['shade']; fold = mixed(dark, LINE, .28)
+    m, f = math.atan2(-(n @ np.array(s.light)), .78), math.acos(min(1., .12 * math.hypot(*s.light, .78) / math.hypot(n @ np.array(s.light), .78))); lo, hi = (1. if x >= math.pi / 2 else -1. if x <= -math.pi / 2 else math.sin(x) for x in (m - f, m + f))      # between these the light falls
     with layer(c, *H, size, ang):
-        if w['trim'] == 'rib':
-            fill(c, 'M-32 -15 Q0 -6 32 -15 L35 22 Q0 31 -35 22Z', q['main'], lw * .92)
-            for j in range(9): x = -25 + j * 6.3; ink(c, f'M{x:.1f} {-9 - abs(x) * .1:.1f} L{x * 1.1:.1f} {23 - abs(x) * .12:.1f}', lw * .45, q['shade'])
-            ink(c, 'M-27 -9 Q0 -1 24 -9', lw, q['light'])
-        elif w['trim'] == 'hem': fill(c, 'M-32 -13 Q0 -4 32 -13 L33 13 Q0 22 -33 13Z', q['main'], 0); ink(c, 'M-33 13 L-32 -13 Q0 -4 32 -13 L33 13', lw * .88); ink(c, 'M-29 5 Q0 14 29 5', lw * .6, q['shade'])
-        else: col = q['cuff']; fill(c, 'M-32 -14 Q0 -5 32 -14 L34 17 Q0 27 -34 17Z', col, lw * .92); draw(c, 'M4 -8 Q20 -9 30 -12 L32 16 Q16 21 6 22Z', wash(shades(col)['shade'], .69)); ink(c, 'M-27 -8 Q0 0 24 -8', lw, mixed(col, 'fffaf0', .6)); oval(c, 15, 6, 4.2, 4.0, tone(shades(col)['shade'], .8), LINE, lw * .45)
+        fill(c, [*A, *Z[::-1]], col, 0)
+        with layer(c, clipper=[*A, *Z[::-1]]):
+            for x, y in ((hi, 1.6), (lo, -1.6)):
+                if abs(x) < .93: r = lambda x: e[int(x > 0)] * x; draw(c, [(r(x), top - 9), (r(y), top - 9), (r(y), low + 30), (r(x), low + 30)], wash(dark, .69))
+            if rib:
+                for j in range(-5, 6): x = math.sin(j / 5.4 * math.pi / 2); y = bow * math.sqrt(max(0, 1 - x * x)); ink(c, [(e[int(x > 0)] * x, top + y + 3), (e[int(x > 0)] * x, low + y - 1)], lw * .45, fold)
+            elif hem: ink(c, edge(e * .98, top + 8.5)[2:-2], lw * .5, fold)
+            else: x = .46 * e[1]; oval(c, x, (top + low) / 2 + bow * .89, 3.9, 3.7, tone(dark, .8), LINE, lw * .45)
+        if not hem: ink(c, Z, lw * .5, fold)
+        for i in (0, -1): ink(c, [Z[i], (Z[i] + A[i]) / 2, A[i]], lw * .9)
+        ink(c, A, lw * .9)
 
 
 def _ring(c, s, z):

@@ -69,6 +69,8 @@ Nobody judges their own drawing. A film goes through stations, from the storyboa
 
 It was built from 252 remarks of one client. Then two old versions of the films went through it blind: it named 22 of 42 and 7 of 15 of the client's complaints by itself. That is a lot less than all, so look at your film once yourself.
 
+**Nobody can skip it.** In Claude Code hooks keep the order: draw, measure, let others look, repair, look again, print. What was changed is measured when a turn ends, a helper whose gate still fails gets the page back, and a film of which not every piece has been looked at is called a preview. In other projects the hooks end after some milliseconds. How they work, and how to switch them off: [`references/guard.md`](skills/cel-animation/references/guard.md).
+
 ## How much is drawn
 
 We measured seven professional films and our own beside them, movement by movement. What we found became limits in the programs:

@@ -21,7 +21,7 @@ cel line done FILM           may it be handed over? And the report of what was c
 
 **A finished film that is repaired:** `cel line orders FILM by=kind`: one page for all faults of one kind instead of one for every shot. The pages for single shots that lie there go away, so ask for it before you hand them out. On a film of 202 shots 62 faults became eight jobs.
 
-Go on until `cel line done` says OK. An empty film works too: its first orders are the storyboards.
+Go on until `cel line done` says OK. An empty film works too: its first orders are the storyboards. `cel line next FILM` names the one next step, and in Claude Code hooks keep the order: `guard.md`.
 
 ## Who does what
 

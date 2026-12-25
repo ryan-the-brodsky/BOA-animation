@@ -100,6 +100,7 @@ These read only finished pictures and sound, so it does not matter which program
 | `natural.py list`, `show GESTURE`, `find "words"`, `POSE.json [--as GESTURE] [--picture OUT.jpg]` | How recorded people make a gesture, and whether anybody would stand like a given pose. Names the hand that scoops before the belly (`scoop.py`; `chart.py` asks the same of a movement). Not a picture check: it reads joints in space. `references/natural-poses.md` |
 | `screening.py MASTER OUTDIR FILM.json [limit=29]` | The page for the viewer's phone |
 | `line.py verdict FILM GATE KEY yes`, `worth FILM [FILM2 …]` | Was a claim right, and which check is worth its tokens (`worth.py`)? Page: `references/line.md`. Its test calls no model: `selftest_worth.py`, a few seconds |
+| `guard.py log FILM` | The hooks of the plugin call this program by themselves: they keep the order draw, measure, let others look, repair, look again, print. `log` counts how often it has spoken and was right. `references/guard.md` |
 | `selftest.py`, `selftest_measure.py` | Test the tools themselves, a minute and ten seconds |
 | `soft/soft.py sheet OUT.jpg`, `draw cast/ANN.json POSE OUT.png`, `seams OUT.jpg`, `time` | The seam pass and the soft renderer: joints that become one shape, whole figures as if painted on paper (`references/soft-renderer.md`) |
 | `soft/selftest_soft.py` | 20 checks of both, 20 seconds |
