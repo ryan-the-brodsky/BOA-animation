@@ -9,7 +9,7 @@ Every picture is a drawing made by a program: ink line, flat paint, held until s
 
 **plan → people → pose → drawing → motion → place → shot → sound → scene**
 
-Most faults are decided before anything is drawn, and there they cost a minute.
+Most faults are decided before anything is drawn. There they cost a minute.
 
 ## The studio line: how every job runs
 
@@ -40,7 +40,7 @@ One page each. The orders name the one that is needed.
 | `systems/6-acting-and-voice.md` | what one wants, faces, voices, sound |
 | `systems/7-print.md` | checks, readers, handing over |
 
-**The measured limits on one screen,** studios beside ours: `references/numbers.md`. **If two pages contradict each other, these seven win,** then the programs, then `references/`.
+**The measured limits, studios beside ours:** `references/numbers.md`. **If two pages contradict each other, these seven win,** then the programs, then `references/`.
 
 ## A new film, from an empty folder
 
@@ -57,7 +57,7 @@ FILM is your folder. All programs lie in `scripts/` of this skill; step 0 puts a
 
 After every change of a storyboard `board.py film FILM`. Never edit `film.json` by hand. `mode.py FILM sketch` keeps a film grey and cheap until the story is right.
 
-**How much is drawn.** Every movement from beginning to end: 12 new drawings a second for whoever moves, 24 where it is fast (the program adds them), and for 16 pictures after that at least 12. Over the whole picture 16 to 20 a second, as in the studios: something always lives. With 12 our client said "not fluid". Nothing moves for at most 15 % of the film. So plan, for 6 seconds of talk, one movement that counts and one to three small ones, and in every wide picture something with its own cause: wind, water, light.
+**How much is drawn.** Every movement from beginning to end: 12 new drawings a second for whoever moves, 24 where it is fast (the program adds them), and for 16 pictures after that at least 12. Over the whole picture 16 to 20 a second: something always lives. Nothing moves for at most 15 % of the film. So plan, for 6 seconds of talk, one movement that counts and one to three small ones, and in every wide picture something with its own cause: wind, water, light.
 
 **A film of five minutes:** 6 to 10 scenes, 45 to 70 shots, 20 to 30 set-ups, 40 to 80 movements with a chart, half of them small. If time gets short, make a shorter film; never hurry a movement.
 
@@ -101,6 +101,7 @@ Length, deadline, whose voices, whether paid services are allowed, how much of t
 | Fresh eyes on a finished film | `cel viewers`, `references/line.md` |
 | A finished film to improve, extend, match | `references/remake.md` |
 | "Like that series" | `references/look-study.md`, `references/look.md` |
+| People move like puppets, or shimmy | `cel living FILM`, `references/living.md` |
 | Something looks wrong, and why? | `scripts/faults.py find "what you see"` |
 | Before a difficult action | `scripts/faults.py before "she takes the glass"`, `scripts/natural.py show GESTURE` |
 | Hands and arms in your own drawing code | `references/arms-and-hands.md`, `assets/kit` |

@@ -70,7 +70,7 @@ You decide:
 ## What you must look at yourself
 
 - Sound off: is the scene understood? Then only the words, no picture: does the picture add something?
-- Whoever speaks moves with head, shoulders and hand on the most important word, and then rests. `night.py alive` names everybody with fewer than 8 new drawings a second. No fidgeting.
+- Whoever speaks takes the most important word with the head, and a hand if it is up, never with the shoulders. Then rest. `night.py alive` names who stands still, `living.py` who shimmies.
 - Every close-up of a talking person, drawing by drawing: is the mouth shut at m, b, p, and does anything besides the mouth live?
 - The listeners: do they do something else than wait?
 

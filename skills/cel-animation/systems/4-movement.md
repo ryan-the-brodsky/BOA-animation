@@ -11,8 +11,8 @@ What separates us from a studio is not the number of drawings in a second. It is
 3. **Fill in** the cause, what is left behind, a sentence and a pose for each key.
 4. **`chart.py check`, then `proof.py film`**: the grey body on your plan, beside fewer and more (`references/plan-proof.md`); `chart.py test` gives a rough strip. Look at every drawing. **Correct the movement HERE**, where a round costs seconds.
 5. **`chart.py make`**: the same poses, dressed, in ink, 2 to 10 seconds for a drawing. What a fast stretch still needs it adds by itself. Own figures need only bones: `chart.py take`. **Every finished drawing is kept** (`takes/kept`): a stopped make goes on. Then `chart.py large`: heads and hands.
-   Whatever hangs free (arms, head, hair, skirt) swings on after the stop by itself.
-6. **`line.py gate FILM SHOT station=motion`**: jumps, one speed, everything together, trembling, swivelling shoulders, sliding feet, weight beside the feet.
+   What hangs free (arms, head, hair, skirt) swings on after the stop by itself, and the chest arrives after the hand.
+6. **`line.py gate FILM SHOT station=motion`**: jumps, one speed, trembling, swivelling shoulders, sliding feet, weight beside the feet, and everybody beside recordings of real people: does the body live, or does it shimmy? **`references/living.md`.**
 7. In the storyboard: `{"who": "ann", "take": "ann-NAME", "from": 12, "stands": [x, y], "then": [[96, "ann-nods"]]}`. `from`: the picture of the shot on which the take begins; until then its first drawing waits. `then`: what follows in the same shot. After the print: `night.py moves FILM`.
 
 ## The chart
@@ -56,7 +56,7 @@ Found by measuring: 46 movements chosen by hand and 72 out of whole films, half 
 | Rule | Professional | Ours | Who sees to it |
 |---|---|---|---|
 | 1. Whoever moves more than a third of a head gets a **new drawing**, not a path | 7 % of steps only pushed | 25 % | `make` draws every picture anew; `chart.py` finds a pose that only travels |
-| 2. After the largest step a new drawing **at least every second picture for 16 pictures**, each change smaller than the last. Only then hold. The parts arrive one after another: trunk, arm, hand, other arm, hair and cloth | longest wait 1 picture | 4, in our worst fall 10 | `chart.py`: every part runs in its own time (`follows`), a free arm swings out, and up to five drawings come after the last one of the chart |
+| 2. After the largest step a new drawing **at least every second picture for 16 pictures**, each change smaller than the last. Only then hold. The parts arrive one after another: arm, hand, chest, hair and cloth | longest wait 1 picture | 4, in our worst fall 10 | `chart.py`: every part runs in its own time (`follows`), a free arm swings out, and up to five drawings come after the last one of the chart |
 | 3. **No step holds more than a quarter** of all change | largest step 13 % | 22 % | `chart.py` |
 | 4. **Twos.** Ones for a whole fast part. No single ones and threes in between | 0 % uneven | 31 % | `chart.py` |
 | 5. **Before the arm is drawn, decide what the trunk does** | a stiff trunk in 3 of 23 | 10 of 23 | you; `chart.py` refuses a trunk that never turns |
@@ -77,7 +77,7 @@ One level down, from the teaching of the trade, also tested by `chart.py`: a pre
 - **Last:** hair, cloth and thing arrive after the body.
 - **Rest:** it stands 12 pictures, a face or gesture 24.
 
-**Quiet, but alive.** One thing at a time. Six seconds of talk have one movement that counts (15 to 25 drawings) and one to three small ones out of it: a nod on the stressed word, weight onto the other foot, a breath (kind `bend`, 4 to 8 drawings, a second of work). In a wide picture the place lives too.
+**Quiet, but alive:** one movement that counts (15 to 25 drawings), then one to three small ones out of it: a nod, weight onto the other foot, a breath (kind `bend`, a second of work).
 
 ## After the print
 

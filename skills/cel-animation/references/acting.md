@@ -24,7 +24,7 @@ Eight readers went through every drawing of our finished film. All of them said 
 1. **Find the word** that changes something, and the frame on which the voice is loudest there: `python scripts/filmcheck.py accents voice.wav` lists them.
 2. **Choose one:** lean in, draw back, straighten up, sink, turn to somebody or away, tip the head, drop the shoulders, put the weight on the other elbow. If the listener has more to lose, let the listener do it: a swallow, eyes to the door, a look at the hand on their arm.
 3. **Time it:** start 6 to 8 frames before the word and be there on it. Eyes first, head two frames later, shoulders and arms two to four frames after the head. Go a little too far, come back in one or two drawings, stay.
-4. **Size it for a phone:** when the bust fills half the picture, the head moves 12 to 24 pixels of 1920 and turns 3 to 6 degrees, the shoulders half of that. Less looks like a mistake.
+4. **Size it for a phone:** when the bust fills half the picture, the head moves 12 to 24 pixels of 1920 and turns 3 to 6 degrees. Less looks like a mistake. The shoulders stay down (`living.md`).
 5. **Lean from the hips.** Body, collar, neck, head and both arms go together. A hand that rests on a table stays where it is, and the elbow gives.
 6. Look at the lower edge and the sides of the picture: nothing may open there. And end in the pose with which the next shot of the same person begins.
 

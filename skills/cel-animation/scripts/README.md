@@ -30,6 +30,7 @@ What is known to be missing or wrong: `references/open-points.md`.
 | `proof.py desk FILM`, `page FILM`, `decided FILM` | For a person who wants to decide before anything is drawn: a page on this computer with all movements, the worst first. Answers are saved at once and come back as orders |
 | `proof.py ask FILM [--send]` | Without a person: a model that can watch a film judges every plan blind (`critics.json`) |
 | `chart.py large FILE [PICTURE …]` | A drawing as on a desk: person, head, both hands. Before anybody says that it is good |
+| `living.py FILM [SHOT or TAKE …]`, `TABLE.csv`, `CLIP.mp4` | Everybody beside recordings of real people: too little, like people, too much, and what to change in the chart. A film of this skill from its joints, any table of joints, and on a Mac any movie. With `spring()`, `calm()`, `budget()` for your own drawing code. Page: `references/living.md`. Its test, a minute: `selftest_living.py` |
 | `movement.py FILM FIRST LAST head=PIXELS [chart= from= strip=]` | After the print: is this movement drawn, or only pushed? Does it lie where the chart says? It finds suspects, it does not judge |
 | `places/places.py shelf`, `new NAME LIKE FILM`, `plan`, `views`, `paint NAME VIEW FILM [HOUR]`, `words` | Rooms and streets from a floor plan in metres, painted for every camera. Page: `places/Places.md`. Its test: `selftest_places.py` |
 | `night/night.py moves FILM` | Measures every movement of the printed film with `movement.py` and lays out the strips of the doubtful ones |
