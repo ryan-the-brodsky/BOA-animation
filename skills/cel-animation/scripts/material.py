@@ -305,6 +305,9 @@ class Material:
                                      {"who": q["who"], "says": q["says"], "at": q.get("at", 0), "file": str(f) if f else "", "row": q}))
         elif per == "heard":
             out = [Piece(s["shot"], [s["shot"]], self._sound_print(s), s["n"] / self.fps) for s in S]
+        elif per == "said":                                    # a shot and its words, without the sound itself: a shot list that gets its words later opens these pieces again
+            known = 3 * sum(bool(s["says"]) for s in S) >= len(S)
+            out = [Piece(s["shot"], [s["shot"]], sha(self._shot_print(s), s["says"], known), s["n"] / self.fps, {"words known": known}) for s in S]
         elif per == "sound":
             for name in dict.fromkeys(s["scene"] for s in S):
                 mine = [s for s in S if s["scene"] == name]
@@ -318,7 +321,7 @@ class Material:
                 files = [self.home / "cast" / f"{k}.json"] if per == "cast" else [self.home / "places" / f"{k}{e}" for e in (".json", ".py")] + sorted((self.home / "places").glob(f"{k}.*.png"))
                 out.append(Piece(k, [s["shot"] for s in mine], sha([self._content(f) for f in files]), sum(s["n"] for s in mine) / self.fps, {"who" if per == "cast" else "place": k}))
         else:
-            raise Wrong(f"a piece is film, scene, shot, cut, person, take, cast, place, line, heard, sound or mix, not {per!r}")
+            raise Wrong(f"a piece is film, scene, shot, cut, person, take, cast, place, line, heard, said, sound or mix, not {per!r}")
         if self.__dict__.pop("_new", False):
             write(self.out / "files.json", self._known)
         return [p for p in out if not want or want & set(p.shots)]

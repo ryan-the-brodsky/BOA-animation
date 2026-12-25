@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Little scenes for the exams of the questions shelf, moves, cutout, meal and stillthere: the people of the drawing kit in front of tables, on their feet and with a glass in the hand, once as it should be and once with a fault that was
+"""Little scenes for the exams of the questions shelf, moves, cutout, meal, stillthere and silentlips: the people of the drawing kit in front of tables, on their feet and with a glass in the hand, once as it should be and once with a fault that was
 put in on purpose. Never copy from here for a film. planted() in the gates calls scene(NAME); it runs in a Python of its own, because the kit has a film.py and a timing.py too."""
 import json
 import math
@@ -565,6 +565,26 @@ def meals():
         ("held up glass", {"mouth": [5]}, mouthful(held(), "mara")), ("held up mug", {"mouth": [5]}, F(mouthful(held(), "teo", "mug"))), ("held up roll", {"mouth": [5]}, mouthful(held(1), "mara", "roll"))]
 
 
+def lips():
+    """Twelve pictures of one or two faces in a shot without words."""
+    def face(mouths, who="teo", k=.46, x=240, y=176, lids=None, tilt=None, view="front", other=None):
+        def fn(c, u):
+            i = min(11, int(round(u * 11)))
+            wash(c, box(-50, -50, 700, 400), "wall")
+            if other:
+                Person(other, 350, y, k, look=(-.6, 0)).draw(c)
+            Person(who, x, y, k, view=view, mouth=mouths[i], lids=lids[i] if lids else 0., tilt=tilt[i] if tilt else 3 * math.sin(2 * u)).draw(c)
+        return fn
+    R, F, many = "rest", flipped, lambda *q: [m for m, n in q for _ in range(n)]
+    blink = [0, 0, 0, .6, 1, .4, 0, 0, 0, 0, 0, 0]
+    talk, ask, chat = many((R, 1), ("ah", 1), ("ee", 1), ("mm", 1), ("oh", 2), (R, 1), ("ee", 1), ("ah", 1), ("mm", 1), ("ee", 1), (R, 1)), many(("oh", 1), ("ah", 1), (R, 2), ("ee", 1), ("oh", 1), ("mm", 1), ("ah", 2), (R, 1), ("ee", 1), ("mm", 1)), many((R, 2), ("ah", 1), (R, 1), ("oh", 1), ("ee", 1), (R, 1), ("ah", 1), ("mm", 1), ("oh", 1), (R, 2))
+    sip = next(fn for n, _, fn in meals() if n == "ok glass teo")
+    bite = next(fn for n, _, fn in meals() if n == "ok bites mara")
+    return [("ok rests", {}, face([R] * 12, lids=blink)), ("ok rests, turned", {}, F(face([R] * 12, "mara", view="right", lids=blink))), ("ok looks up", {}, face([R] * 12, "mara", tilt=[-i for i in range(12)])), ("ok smiles", {}, face(many((R, 5), ("smile", 7)))),
+            ("ok gasps", {}, face(many((R, 4), ("oh", 8)), "mara")), ("ok two rest", {}, face([R] * 12, x=130, k=.38, other="mara", lids=blink)), ("ok drinks", {}, sip), ("ok bites", {}, bite), ("ok a yawn", {}, face(many((R, 3), ("ah", 5), (R, 4)), lids=[0, 0, .3, .7, 1, 1, 1, .8, .4, .2, 0, 0])),
+            *((n, {"lips": [3]}, fn) for n, fn in (("talks", face(talk)), ("asks", F(face(ask, "mara"))), ("chats", face(chat, "mara", k=.3)), ("talks to the side", face(talk, view="right")), ("one of two talks", face(ask, x=130, k=.38, other="mara")), ("talks far away", F(face(talk, "mara", k=.2))), ("chats, eyes closed", face(chat, lids=[.8] * 12))))]
+
+
 def moving():
     """{name: scene}. The two questions about movement share them."""
     F = flipped
@@ -633,6 +653,8 @@ def exams(name):
         return [(n, t, fn, [i / 7 for i in range(8)], 480, {}) for n, t, fn in meals()]
     if name == "stillthere":
         return [(n, t, fn, [0, 1], 960, {}) for n, t, fn in still()]
+    if name == "silentlips":
+        return [(n, t, fn, [i / 11 for i in range(12)], 960, {}) for n, t, fn in lips()]
     good, bad = moving()
     if name == "moves":
         use = "gets up,sits down,walks,walks fast,steps aside,leaps,throws,lifts,reaches,pushes,pot falls,talks,pans".split(",")

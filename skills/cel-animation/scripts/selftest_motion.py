@@ -256,7 +256,7 @@ for name, way in ("shaken to and fro", lambda f: (.09 * (-1) ** (f // 4) * .93 *
     ok(f"one drawing that is {name}", r and r["001"]["weight"] == 1, r)
 print("the questions for films of which there is only the file")
 import contextlib, io
-import cards, cutout, line, meal, moves, printed, shelf, stillthere
+import cards, cutout, line, meal, moves, printed, shelf, silentlips, stillthere
 s = O.shots()[1]["shot"]
 for name, J in ("the first", {f"{s}_005": {"p1": {}}, f"{s}_100": {}}), ("the last", {f"{s}_005": {}, f"{s}_100": {"p1": {}}}), ("none", {f"{s}_005": {}, f"{s}_100": {}}):
     O._joints = J
@@ -268,13 +268,22 @@ printed.unbent = true
 names = [q["shot"] for q in O.shots()]
 two = stillthere.pairs(O, set(names))
 ok("stillthere: a shot is laid beside an earlier one of the same street, never beside a later one, at most two times", two and all(names.index(a) < names.index(b) for a, b in two) and max(sum(b == n for _, b in two) for n in names) <= 2, two)
+table, said = (other / "shots.csv").read_text(), io.StringIO()
+with contextlib.redirect_stdout(said):
+    none = silentlips.cards(O, O.pieces("said"), d)
+ok("silentlips: a shot list without words, no cards and one sentence why", not none and said.getvalue().count("asks nothing") == 1, said.getvalue())
+head, *rows = table.splitlines()
+(other / "shots.csv").write_text("\n".join([head, *(",".join([*r.split(",")[:5], "ann: Then I walk.", *r.split(",")[6:]]) for r in rows[:-1]), rows[-1]]) + "\n")
+N = Material(other)
+ok("silentlips: with words it asks about the shot without any, and all its pieces are open again", {c["piece"] for c in silentlips.cards(N, N.pieces("said"), d)} == {rows[-1].split(",")[0]} and not {p.print for p in O.pieces("said")} & {p.print for p in N.pieces("said")})
+(other / "shots.csv").write_text(table)
 with contextlib.redirect_stdout(io.StringIO()):
     cards.make(other)
     asked = set(json.loads((other / "out/line/ask/book.json").read_text()))
     cards.make(other, ["only=whyseen"])
 ok("cards.py make asks a film from elsewhere no question for films of this skill, unless somebody names it", "moves" in asked and not asked & {"whyseen", "why", "doing"} and "whyseen" in json.loads((other / "out/line/ask/book.json").read_text()), asked)
-print("the exams of the questions about tables, movement and cups")
-for g in shelf, meal, stillthere:
+print("the exams of the questions about tables, cups, lips and what is still there")
+for g in shelf, meal, silentlips, stillthere:
     (work / g.__name__).mkdir()
     C = g.planted(work / g.__name__)
     names = [Path(c["file"]).name for c, _ in C]
