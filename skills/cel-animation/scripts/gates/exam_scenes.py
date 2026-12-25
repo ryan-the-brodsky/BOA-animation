@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Little scenes for the exams of the questions shelf, moves, cutout and meal: the people of the drawing kit in front of tables, on their feet and with a glass in the hand, once as it should be and once with a fault that was
+"""Little scenes for the exams of the questions shelf, moves, cutout, meal and stillthere: the people of the drawing kit in front of tables, on their feet and with a glass in the hand, once as it should be and once with a fault that was
 put in on purpose. Never copy from here for a film. planted() in the gates calls scene(NAME); it runs in a Python of its own, because the kit has a film.py and a timing.py too."""
 import json
 import math
@@ -575,12 +575,64 @@ def moving():
     return good, bad
 
 
+def still():
+    """One table, drawn twice. frame: (middle of the picture, how near). Faulty: something is another one or gone that nobody has touched, though the frame shows its place."""
+    def table(c, frame=(240, 135, 1.), dark=False, left=True, right=True, look=0., arm=False, mouth="rest", case=True, vases=2, bottle=150, mug=300, glass_=True, window=True, door_="wood2"):
+        x, y, z = frame
+        with at(c, 240 - x * z, 135 - y * z, z):
+            wash(c, box(-300, -200, 1100, 700), "wall")
+            form(c, box(196, 34, 78, 240), door_, 4, 2, 0)
+            form(c, ell(264, 132, 4, 7), "brass", 2.4, 2, 2)
+            if window:
+                form(c, box(24, 34, 62, 66), "wood2", 3, 3, 0)
+                wash(c, box(31, 41, 48, 52), "night")
+                form(c, ell(62, 58, 9, 9), "lamp", 2, 2, 0)
+            form(c, box(146, 66, 46, 7), "wood", 3, 2, 0)
+            for i in range(vases):
+                form(c, box(152 + 19 * i, 38, 13, 28, 5), "roof", 2.6, i, 4)
+            if case:                                           # a tall machine with two dials
+                form(c, box(384, 16, 88, 250, 5), "steel", 4, 3, 4)
+                for i in 0, 1:
+                    form(c, ell(408 + 40 * i, 48, 14, 14), "snow", 3, i, 2)
+                    ink(c, [(408 + 40 * i, 48), (414 + 34 * i, 40)], 3, "soil", 3, second=0)
+            P = [Person(who, px, 142, .27, look=(look, 0), mouth=mouth) for who, px, there in (("teo", 124, left), ("mara", 330, right)) if there]
+            for i, p in enumerate(P):
+                if arm and not i:
+                    p.arm("L", "rest", palm=False, swing=(14, -74), aim=92, rests=True).arm("R", "over", touch=(210, 196), aim=20)
+                else:
+                    p.arm("L", "rest", palm=False, swing=(14, -74), aim=92, rests=True).arm("R", "rest", palm=False, swing=(10, -68), aim=-100, rests=True)
+                p.body(c)
+            form(c, box(-300, 206, 1100, 300), "wood", 4, 2, 0)
+            for p in P:
+                p.arms(c)
+            if bottle:
+                form(c, box(bottle + 50, 172, 20, 56, 6), "wool2", 3, 2, 6)
+                form(c, box(bottle + 56, 152, 8, 22, 2), "wool2", 3, 3, 2)
+            if mug:
+                with at(c, mug - 40, 222, .34):
+                    X.mug(c)
+            if glass_:
+                with at(c, 384, 212, .32):
+                    glass(.6)(c)
+            if dark:
+                wash(c, box(-300, -200, 1100, 700), "night", .45)
+    near, left_, right_ = (240, 150, 1.4), (150, 140, 1.6), (330, 140, 1.6)
+    good = {"the same": ({}, {}), "nearer": ({}, dict(frame=near)), "wider": (dict(frame=near), {}), "left half": ({}, dict(frame=left_)), "right half": ({}, dict(frame=right_)), "from the left to all": (dict(frame=left_), {}), "looks": (dict(look=-.8), dict(look=.8, mouth="ah")),
+            "arm": ({}, dict(arm=True, look=.5)), "darker": ({}, dict(dark=True, frame=near)), "one to the other": (dict(frame=(110, 130, 1.9)), dict(frame=(345, 130, 1.9))), "no case at all": (dict(case=False), dict(case=False, frame=right_, mouth="ah")), "speaks, nearer": (dict(mouth="oh"), dict(frame=(200, 140, 1.25), look=.7))}
+    bad = {"case": ({}, dict(case=False), [2]), "case, nearer": ({}, dict(case=False, frame=right_), [2]), "window": (dict(look=.6), dict(window=False), [2]), "neighbour": ({}, dict(right=False, look=.7), [3]), "neighbour, nearer": ({}, dict(left=False, frame=near), [3]),
+           "bottle over there": ({}, dict(bottle=300, mug=130, look=.5), [4]), "mug and glass": (dict(frame=near), dict(mug=0, glass_=False), [4]), "bottle, nearer": ({}, dict(bottle=0, frame=near), [4]), "door": ({}, dict(door_="roof", mouth="ah"), [2, 5]), "no vases": ({}, dict(vases=0, frame=left_), [2])}
+    pair = lambda a, b: lambda c, u: table(c, **(b if u else a))
+    return [(f"ok {n}", {}, pair(a, b)) for n, (a, b) in good.items()] + [(n, {"change": t}, pair(a, b)) for n, (a, b, t) in bad.items()]
+
+
 def exams(name):
     """[(name, right answers, fn, moments, width, more)]"""
     if name == "shelf":
         return [(n, t, fn, [0], 1000, {}) for n, t, fn in shelves()]
     if name == "meal":
         return [(n, t, fn, [i / 7 for i in range(8)], 480, {}) for n, t, fn in meals()]
+    if name == "stillthere":
+        return [(n, t, fn, [0, 1], 960, {}) for n, t, fn in still()]
     good, bad = moving()
     if name == "moves":
         use = "gets up,sits down,walks,walks fast,steps aside,leaps,throws,lifts,reaches,pushes,pot falls,talks,pans".split(",")
