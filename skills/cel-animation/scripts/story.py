@@ -135,7 +135,8 @@ def watch(M):
         return False
     if not small.exists() or small.stat().st_mtime < f.stat().st_mtime:
         new = small.with_name("new.mp4")
-        r = subprocess.run(["ffmpeg", "-nostdin", "-y", "-v", "error", "-i", str(f), "-vf", f"scale={WIDE}:-2", "-c:v", "libx264", "-crf", "27", "-preset", "veryfast", "-g", "12", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", str(new)], capture_output=True, text=True)
+        import filmcheck
+        r = subprocess.run([filmcheck.FF, "-nostdin", "-y", "-v", "error", "-i", str(f), "-vf", f"scale={WIDE}:-2", "-c:v", "libx264", "-crf", "27", "-preset", "veryfast", "-g", "12", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", str(new)], capture_output=True, text=True)
         if r.returncode:
             print(f"   the film cannot be shown on the cards: {r.stderr.strip()[-160:]}")
             return False
