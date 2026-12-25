@@ -17,6 +17,7 @@ A question is assets/forms/NAME.json: {"id", "finds": one line, "class", "about"
 ["the fault", 2, "sentence for the repair"], ...]}]}. Instead of "answers": "choices": true and "wrong": 2, if every card brings its own answers: one is right, the program knows which, the checker does not.
 The program that makes its cards is gates/NAME.py: cards(material, pieces, folder) -> [{"key", "shot", "file", "say": what the checker may know, "seconds", "choices": {question: [answers]},
 "right": {question: number} or "weights": {question: [weight of each answer]}, with "say" in the form or "says": {question: [sentence of each answer]}, "tell": {question: "a better sentence for the repair than: It should be ..."}}], and planted(folder) -> [(card, {question: numbers of the answers that are right, given that the fault is there, or "either": then this answer does not count})] for the exam.
+"reader": {"model", "effort"} in the form: this question was measured with another reader than the usual one.
 "ear": true in the form: the card is a sound or a clip. No small checker can hear, so outside.py sends it, but only if about.json says who may have it: "ears": {"who": "a critic of critics.json that can watch a clip",
 "yes": "who allowed it, and when"}. Without that nothing leaves this computer: the questions wait on out/line/ask/listen.html for a person with ears. A card with "twin" (the same thing in the other order) counts only if both say the same.
 Weights: 0 healthy, 1 look, 2 fault, 3 serious. Ends with 0 = OK, 1 = LOOK, 2 = CANNOT RUN."""
@@ -504,6 +505,8 @@ def run(home, W=()):
             print(f"   {len(left)} pages of questions wait for somebody who can hear: {people(d, left)}")
     if left and not any(read(d / "answers" / f"{f.stem}.json") is None for f in (d / "tasks").glob("*.md")):
         return 1
+    said = {w.partition("=")[0] for w in W}                    # what somebody says in this call counts more than the reader of a form
+    s["readers"] = {n: {k: v for k, v in q["reader"].items() if k not in said} for n, q in forms().items() if q.get("reader")}
     return swarm.run(d, s)
 
 

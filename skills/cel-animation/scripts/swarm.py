@@ -927,15 +927,16 @@ def run(d, s):
 
     def one(n):
         k = "neck_" if re.search(r"-necks(-\d+)?$", n) else "judge_" if n.startswith("claims-") else ""
+        who = {w: s.get("readers", {}).get(n.rsplit("-r", 1)[0], {}).get(w, s[k + w]) for w in ("model", "effort")}      # a question may have a reader of its own (cards.py)
         r = subprocess.run([tool, "-p", f"Read {d / 'tasks' / (n + '.md')} and do exactly what it says.", "--agents", json.dumps(AGENT), "--agent", "drawing-checker", "--tools", "Read,Write",
-                            "--allowedTools", "Read,Write", "--permission-mode", "acceptEdits", "--model", s[k + "model"], "--effort", s[k + "effort"], "--setting-sources", "", "--strict-mcp-config",
+                            "--allowedTools", "Read,Write", "--permission-mode", "acceptEdits", "--model", who["model"], "--effort", who["effort"], "--setting-sources", "", "--strict-mcp-config",
                             "--disable-slash-commands", "--no-session-persistence", "--output-format", "json"], cwd=d, stdin=subprocess.DEVNULL, capture_output=True, text=True)
         try:
             a = json.loads(r.stdout)
         except ValueError:
             a = {"is_error": True, "result": (r.stderr or r.stdout).strip()[-300:]}
         with book:
-            paid(d, n, a.get("usage") or {}, s[k + "model"])
+            paid(d, n, a.get("usage") or {}, who["model"])
         good = not a.get("is_error") and read(d / "answers" / f"{n}.json") is not None
         print(f"   {n}: " + ("answered" if good else f"NO ANSWER. {str(a.get('result'))[:200]}"), flush=True)
         return a if good else None

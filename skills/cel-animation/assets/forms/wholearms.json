@@ -1,0 +1,158 @@
+{
+ "id": "wholearms",
+ "title": "Two arms that belong to a body",
+ "station": "drawing",
+ "per": "person",
+ "class": "b",
+ "from": "normal",
+ "needs": [
+  "takes"
+ ],
+ "many": 12,
+ "finds": "an arm that is missing, far too long or a stub, a sleeve like a bag, a shoulder like a ball, an arm out of the chest, a hand too many or too few: seen on the whole person",
+ "about": "Every picture shows one person out of a drawn film: the one under the red arrow. Others may stand near; only the one under the arrow counts, but somebody else's arm may lie in front. Look at the whole person first, then go down each arm: shoulder, upper arm, elbow, forearm, cuff, hand. On a real body the elbow of a hanging arm is at the height of the waist, the upper arm and the forearm are about equally long, and both upper arms can be seen as sleeves of their own, also when a table hides the rest. Large heads, long noses and thick outlines are the style of the film. Arms are not: here you are strict. Say what is drawn, not what is probably meant.",
+ "ask": [
+  {
+   "id": "side",
+   "ask": "Take the side of the body on which you see LESS of an arm. What is drawn there?",
+   "answers": [
+    [
+     "an arm, or at least an upper arm: a sleeve or bare skin that an edge, a fold or a gap sets apart from the body",
+     0
+    ],
+    [
+     "it is cut off by the edge of the picture, or another person or a thing stands in front of the shoulder itself",
+     0
+    ],
+    [
+     "no upper arm: shoulder and side of the body are one smooth shape. That a table could hide the forearm is no excuse for it",
+     1,
+     "on one side the body has no arm: shoulder and side are one smooth shape. Draw the sleeve, or cover the place"
+    ],
+    [
+     "the person is turned away or so near that one cannot expect an arm there",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "reach",
+   "ask": "Does an arm reach far out to the side, for something or somebody?",
+   "answers": [
+    [
+     "no, or it only points or waves",
+     0
+    ],
+    [
+     "yes, and the chest leans or turns after it",
+     0
+    ],
+    [
+     "yes, like a long tube, while chest, shoulders and head stay upright as if nothing happened",
+     1,
+     "an arm reaches far out like a tube, and the body does not go after it. Let the body lean or step nearer, or bring the thing nearer"
+    ]
+   ]
+  },
+  {
+   "id": "bent",
+   "ask": "Take the arm that is bent most. What is between the elbow and the hand?",
+   "answers": [
+    [
+     "a forearm, about as long as the upper arm, or a little shorter because it comes towards us",
+     0
+    ],
+    [
+     "hardly anything: cuff and hand sit close to the elbow",
+     1,
+     "the forearm is a stub: cuff and hand sit close to the elbow. Draw it as long as the upper arm"
+    ],
+    [
+     "there is no elbow: the sleeve swells out in one round curve like a bag or a sack, and cuff and hand are stuck on its end",
+     2,
+     "the bent arm is a round bag without an elbow. Draw it anew from shoulder, elbow and wrist"
+    ],
+    [
+     "no arm is bent, or something covers the elbow or the cuff",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "start",
+   "ask": "Where do the arms begin?",
+   "answers": [
+    [
+     "at the shoulders, and the shoulders are of the same kind on both sides, as far as one sees them",
+     0
+    ],
+    [
+     "one shoulder is swollen like a ball, much larger or higher than the other one",
+     2,
+     "a shoulder is swollen like a ball. Draw it like the other one"
+    ],
+    [
+     "one arm begins at the chest, the ribs or the lapel instead of the shoulder",
+     2,
+     "an arm grows out of the chest or the ribs. It has to begin at the shoulder"
+    ],
+    [
+     "cannot tell",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "hands",
+   "ask": "Hands and cuffs of this person?",
+   "answers": [
+    [
+     "two hands, or fewer because something hides them, a pocket or the edge of the picture too",
+     0
+    ],
+    [
+     "a hand too many: three hands seem to belong to this person",
+     2,
+     "somebody seems to have three hands. Show whose hand it is, by its sleeve or its place"
+    ],
+    [
+     "a cuff or a sleeve ends in the open and no hand comes out, and no pocket is drawn",
+     2,
+     "a sleeve ends and no hand comes out. Draw the hand, or the pocket it is in"
+    ]
+   ]
+  },
+  {
+   "id": "viewer",
+   "ask": "All in all: would somebody in the audience stumble over one of these arms?",
+   "answers": [
+    [
+     "no",
+     0
+    ],
+    [
+     "perhaps: something about an arm is a little odd",
+     1,
+     "an arm looks a little odd on the whole person"
+    ],
+    [
+     "yes",
+     2,
+     "an arm looks wrong on the whole person"
+    ]
+   ]
+  }
+ ],
+ "reader": {
+  "model": "opus",
+  "effort": "low"
+ },
+ "measured": {
+  "found": "4 of 9 real ones, 1 more a little odd",
+  "wolf": "7 of 58, 7 more a little odd",
+  "model": "opus low",
+  "on": "2026-12-24",
+  "planted": "17 of 17, 0 of 12",
+  "note": "found and wolf: people of finished films in whom viewers without a list had named a wrong arm, and pictures of people whom we had looked at ourselves and found sound; the truth was written down first, and these were asked once, after the words had been found on 8 others and 32 healthy ones (there: 3 named, 4 a little odd; 5 of 32 wrongly named, 2 a little odd). All 7 false alarms came with the first question, the side without an arm, six of them from it alone: since then its answer is only a remark. Counted anew the same answers give 4 of 9 and 1 of 58, 13 a little odd; on 28 more healthy people nobody had asked about it named none and called 6 a little odd. For 2 of the 9 the program had cut no card that shows the fault, so in a film it would have been 3 named, not 4. The same 9 with swarm.py, arms and hands: 1 named, 2 to look at, for 6,000 tokens each. Still missed: an arm that is too long while the body stays upright, an arm behind a table that never begins, a forearm that is short where the elbow is hidden. sonnet medium with the same kind of questions named 2 of the 8 and called none odd. About 1,350 tokens for each card, 1.5 cards for each person and shot"
+ }
+}

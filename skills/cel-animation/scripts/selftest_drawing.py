@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The gates that look at one drawing of one person: do the programs find what was planted, does every question get its cards by itself, does a wrong pose stand among the answers? Half a minute, no checkers, no tokens.
-How well the checkers answer is another test, and costs tokens: cards.py exam doing (or doinggrey, seam, twolegs, feeling)."""
+How well the checkers answer is another test, and costs tokens: cards.py exam doing (or doinggrey, seam, twolegs, wholearms, feeling)."""
 if __name__ == "__main__":
     import right_python; right_python.go()
 import gzip
@@ -14,7 +14,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE / "gates")]
 import cv2
 import numpy as np
-import cards, doing, doinggrey, feeling, line, onedrawing, samelook, seam, tracedlook, twolegs
+import cards, doing, doinggrey, feeling, line, onedrawing, samelook, seam, tracedlook, twolegs, wholearms
 from material import Material
 
 bad = 0
@@ -81,13 +81,34 @@ shutil.copy(HERE.parent / "assets" / "example-film" / "takes" / "ann-stands-up.j
 print("The cards of the example film")
 M = Material(film)
 P, d = M.pieces("person"), work / "cuts"
-for name, g, least in (("doing", doing, 6), ("seam", seam, 6), ("twolegs", twolegs, 2)):
+for name, g, least in (("doing", doing, 6), ("seam", seam, 6), ("twolegs", twolegs, 2), ("wholearms", wholearms, 4)):
     C = g.cards(M, P, d)
     ok(f"{name}: {len(C)} cards, each with its picture and its piece", len(C) >= least and all(Path(c["file"]).stat().st_size > 3000 and c["piece"] in {p.key for p in P} for c in C) and len({c["key"] for c in C}) == len(C))
     if name == "twolegs":
         ok("nobody is asked about legs that are outside the picture", not {c["shot"] for c in C} & {"102", "103"}, [c["key"] for c in C])
     if name == "doing":
         ok("he looks at his watch, says the card, because the storyboard says so", any(c["choices"]["doing"][0] == doing.BY["watch"][1] for c in C if c["shot"] == "102"), [c["choices"]["doing"][0] for c in C if c["shot"] == "102"])
+stand = np.full((540, 960, 3), 200, np.uint8)
+cv2.rectangle(stand, (440, 150), (520, 540), (60, 60, 160), -1)
+cv2.rectangle(stand, (450, 60), (510, 150), (150, 180, 220), -1)
+far, nods = stand.copy(), stand.copy()
+cv2.rectangle(far, (520, 180), (640, 500), (60, 60, 160), -1)
+cv2.circle(nods, (480, 120), 14, (0, 0, 0), -1)
+who_ = {"box": [860, 120, 1060, 1080], "joints": {"chin": [960, 300], "hair_top": [960, 120]}}
+ok("wholearms: the pose that stands longest, and the far end of a reach; a mouth that opens is no gesture", (wholearms.poses({0: stand, 9: stand, 18: far}, dict.fromkeys((0, 9, 18), who_)), wholearms.poses({0: stand, 9: stand, 18: nods}, dict.fromkeys((0, 9, 18), who_))) == ([0, 18], [0]))
+ok("wholearms: the card goes as far as the arm that is stretched out", wholearms.reach(far, stand, who_["box"])[2] > 1200)
+ok("wholearms: a face alone has no arms to judge", wholearms.arms_seen(who_) and not wholearms.arms_seen({**who_, "box": [860, 120, 1060, 340]}))
+(work / "arms").mkdir()
+C = wholearms.planted(work / "arms")
+ok("wholearms: 8 faults or more, 10 healthy cards or more, and no name of a file gives the answer away", sum(bool(t) for _, t in C) >= 8 and sum(not t for _, t in C) >= 10 and len({c["file"] for c, _ in C}) == len(C) and all(Path(c["file"]).stem.rsplit("-", 1)[1].isdigit() for c, _ in C), [c["key"] for c, _ in C])
+true, seen = cards.swarm.run, {}
+cards.swarm.run = lambda d_, s: seen.update(s["readers"]["wholearms"]) or 0
+cards.run(film)
+ok("wholearms: is read by the reader with whom it was measured", seen == {"model": "opus", "effort": "low"}, seen)
+seen.clear()
+cards.run(film, ["model=haiku"])
+ok("and by another one if somebody says so", seen == {"effort": "low"}, seen)
+cards.swarm.run = true
 ok("takes in ink are not asked about at the grey station", doinggrey.cards(M, M.pieces("take"), d) == [])
 change("ben-waits", lambda t: t.update(rough=True))
 M = Material(film)

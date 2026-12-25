@@ -110,6 +110,7 @@ With another assistant: give each page in `FILM/out/swarm/tasks/` to one helper 
 
 ## What it does not see
 
+- An arm that is missing, far too long or grows out of the chest: a cut-out of one arm cannot show it. The question `wholearms` (`cel cards make FILM only=wholearms`) looks at the whole person, and the line asks it by itself.
 - The question where an arm goes was tested with planted faults and answers from a program. One real checker then read two pictures: the planted arm was found, and the healthy arm beside it was not blamed. That is a first try, not a measured rate.
 - The movement between two drawings, and whether the gesture says anything (`movement-reader.md`, page 4).
 - People who come from another program and have no joints, and grey stand-ins: `film` names them.
