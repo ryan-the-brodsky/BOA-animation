@@ -87,7 +87,7 @@ def chosen(M, W):
     names = [s["shot"] for s in M.shots()]
     out = set()
     for w in W:
-        a, _, b = w.partition("-")
+        a, b = next(((w[:i], w[i + 1:]) for i, c in enumerate(w) if c == "-" and w[:i] in names and w[i + 1:] in names), ("", ""))      # a name may have a dash of its own
         if w in names:
             out.add(w)
         elif a in names and b in names and names.index(a) <= names.index(b):
