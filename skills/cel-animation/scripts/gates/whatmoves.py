@@ -31,11 +31,13 @@ def stretches(S):
     return sorted(sorted(out, key=lambda q: -q[1])[:MOST])
 
 
-def sheet(P, two, arm, file):
-    """P: the pictures. two: both shoulders in each of them, in points of the picture; arm: its length there. The frame stands still, so one sees how the body goes; over each picture an arrow: where it has gone since the one before."""
+def sheet(P, two, arm, file, way=None):
+    """P: the pictures. two: both shoulders in each of them, in points of the picture; arm: its length there. The frame stands still, so one sees how the body goes; over each picture an arrow: where it has gone since the one before.
+    way: where the body is in each of them, in hundredths of an arm, if the camera moves too."""
     h, w = P[0].shape[:2]
     two = np.array(two, float)
     n = two.mean(1)
+    way = n / arm * 100 if way is None else way
     x, y = n.mean(0)
     s = max(1.35 * arm, 1.3 * float(np.ptp(n, 0).max()) + arm)
     box = [int(v) for v in (max(0, x - s), max(0, y - 1.25 * s), min(w, x + s), min(h, y + 1.35 * s))]
@@ -48,7 +50,7 @@ def sheet(P, two, arm, file):
             cv2.line(c, (x0, y0), (x1, y1), (255, 255, 255), 3, cv2.LINE_AA)
             cv2.line(c, (x0, y0), (x1, y1), (40, 40, 230), 1, cv2.LINE_AA)
         c = cv2.copyMakeBorder(c, 34, 0, 0, 0, cv2.BORDER_CONSTANT, value=(255, 255, 255))
-        d = (n[i] - n[i - 1]) / arm * 100 if i else np.zeros(2)
+        d = way[i] - way[i - 1] if i else np.zeros(2)
         if (long := float(np.hypot(*d))) >= GOES:
             u, m = d / long * min(14 + 2.5 * long, 46) / 2, np.array([c.shape[1] / 2, 17])
             u[1] = float(np.clip(u[1], -14, 14))
@@ -78,8 +80,9 @@ def cards(M, pieces, folder):
                     continue
                 P, two = M.pictures([(name, f) for f in F], 1920), [[q["left shoulder"], q["right shoulder"]] for q in J]
                 wide = max(float(np.hypot(*np.subtract(*q))) for q in two)
+                way = next([(B["ls"][min(f - b, len(B["ls"]) - 1)] + B["rs"][min(f - b, len(B["ls"]) - 1)]) / 2 / arm * 100 for f in F] for b, B, arm in R[who] if b <= a < b + len(B["ls"]))
                 key = f"{p.key}-{a:03d}"
-                out.append(dict(key=key, piece=p.key, shot=name, seconds=p.seconds, say=f"the words meanwhile: {heard(s, a, a + LONG)}", file=sheet([P[name, f] for f in F], two, 1.55 * wide, Path(folder) / f"whatmoves-{key}.jpg")))
+                out.append(dict(key=key, piece=p.key, shot=name, seconds=p.seconds, say=f"the words meanwhile: {heard(s, a, a + LONG)}", file=sheet([P[name, f] for f in F], two, 1.55 * wide, Path(folder) / f"whatmoves-{key}.jpg", way)))
     return out
 
 
