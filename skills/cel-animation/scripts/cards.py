@@ -7,6 +7,8 @@
   cards.py judge FILM                  what they found. What only one of them named goes to another one, among healthy cards, before anybody has to repair it
   cards.py listened FILM FILE.json     a person has answered on the page out/line/ask/listen.html: takes the file that the page has saved
   cards.py exam  FORM [WORDS]          is the checker any good? Planted faults and healthy cards, mixed. Prints how many it finds and how often it cries wolf
+                                       pairs=FOLDER: with real ones. NAME_old.png is what somebody has named, NAME_new.png the same place after the repair
+                                       pages: only the pages, for helpers of your own; and when they have answered, marks=FOLDER, which it has told
 
 WORDS   only=pose,seam     these questions alone          tokens=300000   at most so many at a time, what is worst and stands longest first
         light normal full  one, two or three checkers for every card, none of whom knows the others        model=sonnet  effort=medium  at_once=5
@@ -637,21 +639,59 @@ def judge(home, quiet=False):
 
 
 # -------------------------------------------------------------------- is the checker any good?
+def real_ones(name, form, here, cuts):
+    """Every fault that was repaired is a question for the exam: the picture that somebody has named, and the same place after the repair. Never both on one card.
+    A gate that shows several places on a card has pairs([(name, picture, was it named)], folder); for all others a picture is a card, and any answer that names a fault is right."""
+    import cv2
+    both = [(f.stem[:-4], cv2.imread(str(f)), f.stem.endswith("_old")) for f in sorted(here.iterdir()) if f.stem.endswith(("_old", "_new")) and f.suffix.lower() in (".png", ".jpg")]
+    if not any(q[2] for q in both) or all(q[2] for q in both):
+        raise Wrong(f"{here} needs pictures NAME_old.png, which somebody has named, and NAME_new.png, the same place after the repair")
+    dice = random.Random(len(both))
+    names = sorted({q[0] for q in both})
+    dice.shuffle(names)
+    first = {n: i % 2 for i, n in enumerate(names)}            # half of them come first as they were, the other half as they are now
+    both.sort(key=lambda q: (q[2] == bool(first[q[0]]), names.index(q[0])))
+    if hasattr(program(name), "pairs"):
+        return program(name).pairs(both, cuts)
+    Path(cuts).mkdir(parents=True, exist_ok=True)
+    out, wrong = [], {q["id"]: [m for m, a in enumerate(q.get("answers", ())) if a[1] >= 2] for q in form["ask"]}
+    for i, (n, im, bad) in enumerate(both):
+        file = Path(cuts) / f"{sha(name, n, bad)[:10]}.jpg"
+        cv2.imwrite(str(file), im)
+        out.append((dict(key=f"{n}{'*' if bad else ''}", shot="exam", file=str(file), seconds=1), {form["ask"][0]["id"]: wrong[form["ask"][0]["id"]]} if bad else {}))
+    return out
+
+
 def exam(name, W=()):
     """Planted faults among healthy cards. Nothing of the film; a folder of its own that is thrown away, except the sheet."""
     form = forms([name])[name]
-    if not hasattr(program(name), "planted"):
+    said = {k: [w[len(k) + 1:] for w in W if w.startswith(f"{k}=")] for k in ("pairs", "marks")}
+    real, W = said["pairs"], [w for w in W if not w.startswith(("pairs=", "marks="))]
+    if said["marks"]:
+        home = Path(said["marks"][0])
+        T = read(home / "truth.json")
+        if not T:
+            raise Wrong(f"{home} is no exam: cards.py exam {name} pages")
+        return marks(name, form, home, T["truth"], T["real"])
+    if not real and not hasattr(program(name), "planted"):
         raise Wrong(f"gates/{name}.py has no planted(folder): nobody can say how much this question finds")
     home = Path(tempfile.mkdtemp(prefix=f"exam-{name}-"))
     ear, W = [w[5:] for w in W if w.startswith("ears=")], [w for w in W if not w.startswith("ears=")]      # ears=NAME: these sounds, made from the example film, may go to this critic
     write(home / "about.json", {"title": "exam", "checkers": {"level": "light", "tokens": 10 ** 7}, **({"ears": {"who": ear[0], "yes": "an exam with sounds of the example film"}} if ear else {})})
     truth, stock = {}, []
-    for c, t in program(name).planted(folder(home) / "cuts"):
+    for c, t in real_ones(name, form, Path(real[0]), folder(home) / "cuts") if real else program(name).planted(folder(home) / "cuts"):
         stock.append(c)
         truth[c["key"]] = t
-    make(home, [f"only={name}", *W], stock={name: stock})
-    if run(home, W) == 2:
-        return 2
+    make(home, [f"only={name}", *(w for w in W if w != "pages")], stock={name: stock})
+    write(home / "truth.json", {"truth": truth, "real": bool(real)})
+    if "pages" in W:
+        print("\n".join(f'   Read {f} and do exactly what it says.' for f in sorted((folder(home) / "tasks").glob("*.md"))) + f"\nWhen all have answered: cards.py exam {name} marks={home}")
+        return 0
+    return 2 if run(home, W) == 2 else marks(name, form, home, truth, bool(real))
+
+
+def marks(name, form, home, truth, real):
+    """What the checkers have said against what is true."""
     judge(home, quiet=True)
     B, hit, wolf, miss = read(folder(home) / "book.json")[name], [], [], []
     if not any(c["seen"] for c in B.values()):
@@ -673,7 +713,7 @@ def exam(name, W=()):
     for t, L in ("MISSED", miss), ("CRIED WOLF", wolf):
         for x in L:
             print(f"  {t}: {x[0]}: {x[1]} ({x[2]})")
-    print(f"{'OK' if len(hit) >= .8 * (len(hit) + len(miss)) and len(wolf) <= .1 * max(1, healthy) else 'LOOK'} {name}: {len(hit)} of {len(hit) + len(miss)} planted faults found, {len(wolf)} false alarms in {healthy} healthy answers"
+    print(f"{'OK' if len(hit) >= .8 * (len(hit) + len(miss)) and len(wolf) <= .1 * max(1, healthy) else 'LOOK'} {name}: {len(hit)} of {len(hit) + len(miss)} {'real' if real else 'planted'} faults found, {len(wolf)} false alarms in {healthy} healthy answers"
           f". Cards and answers: {folder(home)}")
     return 0
 

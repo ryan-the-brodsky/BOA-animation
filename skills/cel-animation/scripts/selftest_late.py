@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The gates that measure the printed film (gates/printed.py) on a small movie with one planted fault in each shot, and those that ask the film machine (gates/asked.py) on a changed copy of the example film.
-Is every fault found in its own shot, and is nothing said about the healthy ones? About two minutes, costs nothing.    selftest_late.py [asked | printed]"""
+Is every fault found in its own shot, and is nothing said about the healthy ones? About two minutes, costs nothing.    selftest_late.py [asked | printed | strips]"""
 if __name__ == "__main__":
     import right_python; right_python.go()
 import json
@@ -128,8 +128,14 @@ def printed(work):
     line.programs(material.Material(home), G, [])
     ok("the second time nothing is measured again", stamp == {f: f.stat().st_mtime_ns for f in (M.out / "measured").rglob("*.json")})
     ok("in one file for one movie, however many gates ask", len([f for f in stamp if f.name == "stats.json"]) == 1)
-    # a film joined from strips by copying: one strip is another one, and only this shot is measured again
+
+
+def strips(work):
+    """A film joined from strips by copying: one strip is another one."""
     import measured
+    print("One new strip in an old film")
+    home = work / "movie-2"
+    movie(home)
     d = work / "strips"
     d.mkdir()
     for k, at in enumerate((0, 72, 274, 370)):
@@ -145,6 +151,36 @@ def printed(work):
     (one, before), (two, after) = join(0, 1, 2), join(0, 3, 2)
     ok("a new strip in the middle: this shot is measured anew, the two others are not", [one[s] == two[s] for s in "abc"] == [True, False, True], (one, two))
     ok("and the small pictures are those of the new film", len(after) == 144 and (before[:48] == after[:48]).all() and not (before[48:96] == after[48:96]).all())
+    # what the new print has lost against the one before it: the same three strips, and the one in the middle goes on, stands still, or jumps
+    import against
+    ground = np.full((H, W, 3), (150, 170, 180), np.uint8)
+    goes = acts(ground, 48)
+    for k, P in {4: goes, 5: goes[:6] + [goes[5]] * 42, 6: goes[:24] + [np.roll(q, 90, 1) for q in goes[24:]], 7: [np.roll(q, 3, 1) for q in goes]}.items():
+        p = subprocess.Popen([filmcheck.FF, "-nostdin", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", "24", "-i", "-", "-c:v", "libx264", "-bf", "0", "-crf", "16", "-preset", "fast", "-pix_fmt", "yuv420p", str(d / f"p{k}.mp4")], stdin=subprocess.PIPE)
+        p.communicate(b"".join(q.tobytes() for q in P))
+
+    def after_print(*parts):
+        join(*parts)
+        M = material.Material(d)
+        return against.lost(M, M.pieces("shot"))
+    after_print(0, 4, 2)
+    still = after_print(0, 5, 2)
+    shown = [Path(r["picture"]).exists() for r in still.values()]      # the picture of the next print takes its place
+    back, jumps, near = after_print(0, 4, 2), after_print(0, 6, 2), after_print(0, 7, 2)
+    ok("against the last print: what moved and stands still now is named, in this shot only, with a picture", list(still) == ["b"] and "nothing much moves" in still["b"]["say"] and shown == [True], still)
+    ok("what moves again is no fault", not back, back)
+    ok("a jump that was not there is named, with its picture", list(jumps) == ["b"] and "jumps at picture 24" in jumps["b"]["say"], jumps)
+    ok("the same movement a little to the side: nothing", not near, near)
+    ok("of a film of which there is only the file it is a question, not a fault", all(r["weight"] == 1 and "Was that wanted?" in r["say"] for r in (still["b"], jumps["b"])), (still, jumps))
+    K = measured.kept(material.Material(d))
+    f = K.d / "shots.json"
+    I = json.loads(f.read_text())
+    f.write_text(json.dumps({**I, "prints": {s: next(p.print for p in K.M.pieces("shot") if p.key == s) for s in "abc"}}))
+    join(0, 5, 2)
+    M = material.Material(d)
+    P = [type(p)(p.key, p.shots, I["files"] and json.loads(f.read_text())["prints"][p.key], p.seconds, p.about) for p in M.pieces("shot")]
+    R = against.lost(M, P)
+    ok("nobody has touched this shot, and it stands still: a fault, and the sentence says where to look", R["b"]["weight"] == 2 and "shared part" in R["b"]["say"], R)
 
 
 # -------------------------------------------------------------------- the example film, changed
@@ -233,7 +269,7 @@ def asked(work):
 
 
 work = Path(tempfile.mkdtemp(prefix="late-"))
-for part in (asked, printed):
+for part in (asked, printed, strips):
     if len(sys.argv) < 2 or part.__name__ in sys.argv[1:]:
         part(work)
 print("ALL GOOD" if not bad else f"{bad} BAD   {work}")

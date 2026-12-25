@@ -231,6 +231,7 @@ class Kept:
                 part = [(s, a, b, start[s], stop[s]) for s, a, b in self.E if (start[s], stop[s]) != (a, b)]
                 I["trimmed"] = {s: [name(s, lo - a, hi - a, False), lo] for s, a, b, lo, hi in part}
                 self.run(F, [[s, lo, hi, lo, hi, False, I["trimmed"][s][0]] for s, a, b, lo, hi in part])
+            I["prints"] = {p.key: p.print for p in self.M.pieces("shot")} if self.M.made else {}      # what each shot was made from: against.py asks whether somebody has touched it since
             write(index, I)
             for old in sorted((q for q in self.root.iterdir() if q.is_dir() and q.name != "shots" and q != self.d), key=lambda q: -q.stat().st_mtime)[1:]:      # this film and the one before: older ones go
                 shutil.rmtree(old, ignore_errors=True)

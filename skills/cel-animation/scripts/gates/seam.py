@@ -1,5 +1,5 @@
-"""Is it one figure, or pieces laid on one another? The places where parts meet, each cut out large: shoulders, cuffs and thumbs, waist, collar, hair. Three places on a card, one letter for each.
-The places come from the joints of the take. Arms as a whole, fingers and necks have their own checkers (swarm.py)."""
+"""Is it one figure, or pieces laid on one another? The places where parts meet, each cut out large: shoulders, waist, collar, hair. Three places on a card, one letter for each.
+The places come from the joints of the take. Arms as a whole, fingers and necks have their own checkers (swarm.py), and the end of the sleeve has cuff.py: this question passed 60 of 62 real closed cuffs."""
 from pathlib import Path
 
 import cv2
@@ -10,7 +10,7 @@ from material import card, sha
 
 MOST = 2                                                        # drawings of one person in one shot
 SIZE = 440                                                      # pixels of one place
-NAMES = {"shoulder": "shoulder", "cuff": "cuff and hand", "waist": "waist", "collar": "neck and neckline", "hair": "hair and forehead"}
+NAMES = {"shoulder": "shoulder", "waist": "waist", "collar": "neck and neckline", "hair": "hair and forehead"}
 
 
 def places(d):
@@ -18,8 +18,8 @@ def places(d):
     J, P, h = {k: np.array(v, float) for k, v in d["joints"].items()}, {k: np.array(v, float) for k, v in d["face"]["points"].items()}, float(d["head"])
     out = []
     for w in ("left", "right"):
-        s, e, r, g = J[f"{w} shoulder"], J[f"{w} elbow"], J[f"{w} wrist"], np.array(d["grip"][w], float)
-        out += [(f"{w} shoulder", s + .28 * (e - s), e - s, .62 * h), (f"{w} cuff", r + .2 * (g - r), g - r, .55 * h)]
+        s, e = J[f"{w} shoulder"], J[f"{w} elbow"]
+        out.append((f"{w} shoulder", s + .28 * (e - s), e - s, .62 * h))
     hips, spine = J["hips middle"], J["spine bottom"]
     neck, chin = J["neck"], P["chin"]
     return out + [("waist", hips * .5 + spine * .5, hips - J["spine top"], .85 * h), ("collar", neck * .6 + (chin + P["nape"]) * .2, neck - J["skull on neck"], .55 * h), ("hair", (P["hairline"] + P["left temple"] + P["right temple"]) / 3, P["crown"] - P["chin"], .6 * h)]
@@ -51,7 +51,7 @@ def piece_of(take, who, i, spot, half, spoil=None, way=None):
 
 def sets(L):
     """Three on a card, and never two of the same kind that could be compared with each other as left and right."""
-    L = sorted(L, key=lambda q: ("shoulder", "cuff", "waist", "collar", "hair").index(q[0].split()[-1]))
+    L = sorted(L, key=lambda q: ("shoulder", "waist", "collar", "hair").index(q[0].split()[-1]))
     n = -(-len(L) // 3)
     return [L[k::n] for k in range(n)]
 

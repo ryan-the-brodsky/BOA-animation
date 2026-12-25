@@ -14,7 +14,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE / "gates")]
 import cv2
 import numpy as np
-import cards, doing, doinggrey, feeling, line, onedrawing, samelook, seam, tracedlook, twolegs, wholearms
+import cards, cuff, doing, doinggrey, feeling, line, onedrawing, samelook, seam, tracedlook, twolegs, wholearms
 from material import Material
 
 bad = 0
@@ -81,7 +81,7 @@ shutil.copy(HERE.parent / "assets" / "example-film" / "takes" / "ann-stands-up.j
 print("The cards of the example film")
 M = Material(film)
 P, d = M.pieces("person"), work / "cuts"
-for name, g, least in (("doing", doing, 6), ("seam", seam, 6), ("twolegs", twolegs, 2), ("wholearms", wholearms, 4)):
+for name, g, least in (("doing", doing, 6), ("seam", seam, 6), ("cuff", cuff, 6), ("twolegs", twolegs, 2), ("wholearms", wholearms, 4)):
     C = g.cards(M, P, d)
     ok(f"{name}: {len(C)} cards, each with its picture and its piece", len(C) >= least and all(Path(c["file"]).stat().st_size > 3000 and c["piece"] in {p.key for p in P} for c in C) and len({c["key"] for c in C}) == len(C))
     if name == "twolegs":
@@ -98,6 +98,18 @@ who_ = {"box": [860, 120, 1060, 1080], "joints": {"chin": [960, 300], "hair_top"
 ok("wholearms: the pose that stands longest, and the far end of a reach; a mouth that opens is no gesture", (wholearms.poses({0: stand, 9: stand, 18: far}, dict.fromkeys((0, 9, 18), who_)), wholearms.poses({0: stand, 9: stand, 18: nods}, dict.fromkeys((0, 9, 18), who_))) == ([0, 18], [0]))
 ok("wholearms: the card goes as far as the arm that is stretched out", wholearms.reach(far, stand, who_["box"])[2] > 1200)
 ok("wholearms: a face alone has no arms to judge", wholearms.arms_seen(who_) and not wholearms.arms_seen({**who_, "box": [860, 120, 1060, 340]}))
+q = {"joints": {"hair_top": [960, 100], "chin": [960, 260], "left": {"elbow": [700, 700], "wrist": [700, 900]}, "right": {"elbow": [1200, 700], "wrist": [2000, 700]}}}
+ok("cuff: the wrist and a little of the sleeve above it; no card of a hand outside the picture", [(s, round(m[0]), 860 < m[1] < 900, round(h)) for s, m, h in cuff.wrists(q)] == [("left", 700, True, 99)], cuff.wrists(q))
+P = cuff.planted(work / "wrists")
+ok("cuff: 6 closed cuffs or more among as many healthy ones", sum(len(t) for _, t in P) >= 6 and sum(len(c["say"]) > 0 for c, _ in P) == len(P) and all(Path(c["file"]).exists() for c, _ in P), [t for _, t in P])
+real = work / "real"
+real.mkdir()
+for i in range(4):
+    for n in ("old", "new"):
+        cv2.imwrite(str(real / f"w{i}_{n}.png"), np.full((90, 90, 3), 40 * i + 20 * (n == "old"), np.uint8))
+for name in "cuff", "doing":
+    C = cards.real_ones(name, cards.forms([name])[name], real, work / f"real-{name}")
+    ok(f"the exam on real pairs, {name}: every fault once, the repaired ones healthy, never both on one card", sum(len(t) for _, t in C) == 4 and all(len({w.rstrip("*") for w in c["key"].split()}) == len(c["key"].split()) for c, _ in C) and all(("*" in c["key"]) == bool(t) for c, t in C), [(c["key"], t) for c, t in C])
 (work / "arms").mkdir()
 C = wholearms.planted(work / "arms")
 ok("wholearms: 8 faults or more, 10 healthy cards or more, and no name of a file gives the answer away", sum(bool(t) for _, t in C) >= 8 and sum(not t for _, t in C) >= 10 and len({c["file"] for c, _ in C}) == len(C) and all(Path(c["file"]).stem.rsplit("-", 1)[1].isdigit() for c, _ in C), [c["key"] for c, _ in C])

@@ -29,8 +29,12 @@ In Claude Code the plugin keeps the order of the work by itself. Nobody has to r
 
 ## Why it is there
 
-Our test scene lay on the client's page while the line said "0 of 7 shots have passed, 5 faults". In a film of 22 minutes 75 shots went into print with cuffs like stickers, although the gate `seam` asks for exactly that: nobody had run it. Twice "all done" was said too early. Good checks were there. Nothing forced anybody to listen.
+Our test scene lay on the client's page while the line said "0 of 7 shots have passed, 5 faults". Good checks were there. Nothing forced anybody to listen.
 
-**Measure the finished thing, not the plan.** Twenty shots had lost their movement on the way into the film; the plan, which was measured, had it.
+Three more lessons of the same day, from a film of 22 minutes:
+
+- **A check is worth what it finds among real faults.** 75 shots had cuffs like stickers, and twice "all done" was said too early. The question that should have seen them had found 13 of 13 planted faults. Of 62 real ones it found 2. It asked whether something is good; the new one (`cuff`) asks which line is drawn there, and finds 52 (`line.md`, "A new gate").
+- **Measure the finished thing, not the plan.** Twenty shots had lost their movement on the way into the film. The plan, which was measured, had it.
+- **Every print is laid beside the last one.** The gate `lost` names what stands still or jumps in a shot that nobody has touched.
 
 `cel guard log FILM` counts how often it has spoken and how many pages were right afterwards. Tried with 40 played cases, and the end of a turn in a real session; handing in only played so far.

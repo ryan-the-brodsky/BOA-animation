@@ -10,7 +10,7 @@
  "own films only": true,
  "many": 16,
  "title": "One figure, or pieces?",
- "finds": "parts that lie on one another like cut paper: a closed line, a gap, a step or a loose corner at shoulder, cuff, waist, neck and hair",
+ "finds": "parts that lie on one another like cut paper: a closed line, a gap, a step or a loose corner at shoulder, waist, neck and hair",
  "about": "Each picture shows three places of one drawn person, cut out large and marked A, B and C. In a good drawing the parts of a body grow out of each other. Parts that were made one by one and laid on top of each other give themselves away where they meet. Look at the middle of each place, and follow the dark outline on both sides of it.",
  "ask": [
   {
@@ -121,6 +121,7 @@
   "wolf": "0 of 38",
   "model": "sonnet medium",
   "on": "2026-12-23",
-  "note": "haiku, effort low, found 6 of 13 with 6 false alarms in 38: not good enough"
+  "note": "Never tried on real faults. Of 62 real closed cuffs it found 2, so cuff.json asks about them now. haiku, effort low, found 6 of 13 with 6 false alarms in 38: not good enough",
+  "planted": "these are planted ones"
  }
 }
