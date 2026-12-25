@@ -64,8 +64,11 @@ def main():
     def ask(method, path, body=None, **head):
         c = http.client.HTTPConnection(host, timeout=30)
         c.request(method, path, body=json.dumps(body) if body is not None else None, headers=head)
-        r = c.getresponse()
-        return r.status, r.read()
+        try:
+            r = c.getresponse()
+            return r.status, r.read()
+        except (OSError, http.client.HTTPException) as x:
+            return 0, str(x).encode()
     a, b = names[1], names[2]
     stamp = lambda n: re.search(rf'data-name="{n}" data-print="([^"]+)"', t)[1]
     ok("an answer is saved at once", ask("POST", f"/{key}/save", {"name": a, "choice": "change", "note": "she must not look away here", "print": stamp(a)})[0] == 200 and read(film / "story" / "decisions.json")[a]["choice"] == "change")
@@ -126,6 +129,21 @@ def main():
     ok("its card says what was wanted and asks again", "You wanted: Change it. “she must not look away here”" in story.page(Material(film)))
     run("story", "say", film, b, "good")
     ok("nobody has a wish left: the gate finds nothing", not story.wishes(Material(film)) and "she must not" not in run("line", "gate", film, "only=client")[1])
+    was, q = f.read_text(encoding="utf-8"), json.loads(f.read_text(encoding="utf-8"))
+    run("story", "say", film, names[0], "out"), run("story", "say", film, names[2], "change", "he must cry here")
+    cut = q["shots"].pop(0)["stop"]
+    for x in q["shots"] + (L := [x for x in q["lines"] if x["first"] >= cut]):
+        x["first"], x["stop"] = x["first"] - cut, x["stop"] - cut
+    for x in q["shots"]:
+        x["alive"] = [[t[0] - cut, *t[1:]] for t in x["alive"]]
+        if x.get("move"):
+            x["move"] = [t - cut for t in x["move"]]
+    f.write_text(json.dumps({**q, "lines": L}), encoding="utf-8")
+    W = story.wishes(Material(film))
+    ok("a shot is left out and the others move up: what was wanted of the third is wanted of the second now", [(w[1], w[3]) for w in W] == [(names[1], "he must cry here")], W)
+    run("story", "say", film, names[2], "good")
+    ok("and it still is when somebody answers about the shot that has its old number", [w[1] for w in story.wishes(Material(film))] == [names[1]], story.wishes(Material(film)))
+    f.write_text(was, encoding="utf-8")
     if not keep:
         shutil.rmtree(work)
     print(f"{'ALL GOOD' if not bad else 'BAD: ' + '; '.join(bad)}")

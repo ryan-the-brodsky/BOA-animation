@@ -48,9 +48,22 @@ def stamp(M, s):
         if f.stem == s["scene"]:
             for q in b.get("shots", ()):
                 if q["first"] == s.get("begins at") and q.get("setup") == s["setup"]:
-                    bare = lambda x: {k: v for k, v in x.items() if k not in ("note", "first", "stop")}
-                    return sha(bare(q), q["stop"] - q["first"], bare(b["setups"].get(s["setup"], {})), [[x["who"], x["text"]] for x in b.get("lines", ()) if q["first"] <= x["first"] < q["stop"]])
+                    bare = lambda x: {k: v for k, v in x.items() if k not in ("note", "first", "stop", "alive", "move")}      # alive and move are counted from the beginning of the scene: here from that of the shot
+                    return sha(bare(q), s["alive"], [x - q["first"] if isinstance(x, (int, float)) else x for x in q.get("move") or ()], q["stop"] - q["first"], bare(b["setups"].get(s["setup"], {})), [[x["who"], x["text"]] for x in b.get("lines", ()) if q["first"] <= x["first"] < q["stop"]])
     return sha(s["shot"], s["n"], s["because"])
+
+
+def answers(M):
+    """{shot, or "scene NAME": the last answer about it}, under the names of today. Shots are counted, so one less moves all that follow: an answer goes with its storyboard and not with the number."""
+    now, out, there = {s["shot"]: stamp(M, s) for s in M.shots()}, {}, {}
+    at = {p: n for n, p in reversed(now.items())}
+    for k, q in table.decisions(M.home / "story").items():
+        n = k.partition(" | ")[0]
+        if q["print"] and q["print"] in at:
+            there[n if now.get(n) == q["print"] else at[q["print"]]] = q
+        elif n == k:
+            out[n] = q
+    return {**out, **there}
 
 
 def events(s):
@@ -168,7 +181,7 @@ def page(M, scenes=(), desk=False):
     if not S:
         raise Wrong(f"there is no shot yet{' in ' + ', '.join(scenes) if scenes else ''}. Scenes: {', '.join(dict.fromkeys(s['scene'] for s in M.shots())) or 'none, first the storyboards (board.py new)'}")
     d = folder(M)
-    P, film, D, wrong, body = pictures(M, S), watch(M), table.decisions(d), found(M), []
+    P, film, D, wrong, body = pictures(M, S), watch(M), answers(M), found(M), []
     for name in dict.fromkeys(s["scene"] for s in S):
         mine = [s for s in S if s["scene"] == name]
         who = list(dict.fromkeys(w for s in mine for w in s["people"]))
@@ -195,7 +208,7 @@ def page(M, scenes=(), desk=False):
 
 def wishes(M):
     """What still waits: [(scene, shot or "" for the scene, choice, note)]. A shot whose storyboard was changed after the decision has got its answer."""
-    D, out = table.decisions(M.home / "story"), []
+    D, out = answers(M), []
     for name in dict.fromkeys(s["scene"] for s in M.shots()):
         mine = [s for s in M.shots() if s["scene"] == name]
         q = D.get(f"scene {name}")
@@ -214,7 +227,7 @@ def told(shot, choice, note):
 
 
 def decided(M):
-    W, D = wishes(M), table.decisions(M.home / "story")
+    W, D = wishes(M), answers(M)
     for scene, shot, choice, note in W:
         print(f"LOOK {scene}, {told(shot, choice, note)}")
     good = sum(q["choice"] == "good" for q in D.values())
