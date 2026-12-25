@@ -37,4 +37,4 @@ Three more lessons of the same day, from a film of 22 minutes:
 - **Measure the finished thing, not the plan.** Twenty shots had lost their movement on the way into the film. The plan, which was measured, had it.
 - **Every print is laid beside the last one.** The gate `lost` names what stands still or jumps in a shot that nobody has touched.
 
-`cel guard log FILM` counts how often it has spoken and how many pages were right afterwards. Tried with 40 played cases, and the end of a turn in a real session; handing in only played so far.
+`cel guard log FILM` counts how often it has spoken and how many pages were right afterwards. Tried with 40 played cases and in real sessions: the end of a turn holds up and lets go as written here. When a helper hands in, the hook runs there too; that it sends a page back has only been played.
