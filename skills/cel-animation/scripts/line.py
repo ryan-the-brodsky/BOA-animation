@@ -112,6 +112,11 @@ def wanted(M, G, w):
             and not g.get("foreign films only" if M.made else "own films only")}
 
 
+def fitting(M):
+    """The gates that can look at such a film at all: some need storyboards and takes, some are for films of which there is only the file."""
+    return {n: g for n, g in table()[1].items() if not g.get("foreign films only" if M.made else "own films only")}
+
+
 def pieces(M, g, shots=()):
     """The pieces of a gate, each with the fingerprint of everything this gate looks at."""
     if g["kind"] == "viewers":                                 # every claim is a piece of its own: one shot may have three, and one of them may be wrong
@@ -747,7 +752,7 @@ def strike(M, n, k, small):
 
 
 def accounts(M):
-    G = {n: g for n, g in table()[1].items() if not g.get("foreign films only" if M.made else "own films only")}      # what never runs on such a film has no worth there
+    G = fitting(M)                                             # what never runs on such a film has no worth there
     A, f, old = worth.account(M, G, lambda n: results(M, n)), M.out / "accounts-of.json", read(M.home / "accounts.json") or {}
     if not (here := read(f)):
         write(f, here := str(time.time_ns()))
@@ -762,7 +767,7 @@ def worth_(films):
     for home in map(Path, films):
         if (home / "out" / "line").exists():
             M = Material(home)
-            refresh(M, table()[1])
+            refresh(M, fitting(M))
             A.append(accounts(M))
         elif old := read(home / "accounts.json"):              # a film that was put away: its sums are enough
             A.append(old["gates"])

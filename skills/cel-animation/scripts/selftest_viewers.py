@@ -178,6 +178,15 @@ A = json.loads((film / "accounts.json").read_text(encoding="utf-8"))["gates"]["v
 ok("the accounts: four claims, two right, 150,000 tokens with the answer that was asked for again", [A[k] for k in ("looked", "named", "yes", "small", "no", "waits", "tokens")] == [len(S), 4, 1, 1, 1, 1, 150000] and worth.price(A) == 75000 and "1 claims wait" in worth.sentence(A), (A, worth.sentence(A)))
 ok("and a row in the table", any(x.startswith("viewers") and "75,000" in x for x in worth.table({"viewers": A})))
 
+# a shot that came in later is called 017b, and the accounts of all gates are asked for, also of those that look at storyboards
+ours, t = (line.TABLES, cards.FORMS), (film / "shots.csv").read_text(encoding="utf-8")
+line.TABLES, cards.FORMS = HERE.parent / "assets" / "stations", HERE.parent / "assets" / "forms"
+(film / "shots.csv").write_text(t.replace("\n018,", "\n017b,"), encoding="utf-8")
+code, said = quiet(line.worth_, [film])
+ok("a shot called 017b stops nobody, and gates that need a storyboard are not asked about a film of which there is only the file", code == 0 and "viewers" in said and "\nparts " not in said, said[-600:])
+(film / "shots.csv").write_text(t, encoding="utf-8")
+line.TABLES, cards.FORMS = ours
+
 Mm = material.Material(film)
 Mm.shots()[0]["shot"], Mm.shots()[1]["shot"], Mm.shots()[2]["shot"] = "1-1", "1-2", "1-3"
 got = []
