@@ -28,7 +28,7 @@ Who comes in walking and then does something else: let the walk stop (`"stop": t
 
 ## Several movements in a row
 
-`chart.py new "set_down+24+reach_take" ann-serves ann FILM` makes one chart of three things: she sets down, waits 24 pictures, reaches and takes. Every `rest` ends one movement, its `hold` is the pause. Each part is judged by its own numbers.
+`chart.py new "set_down+24+reach_take" ann-serves ann FILM` makes one chart of three things: she sets down, waits 24 pictures, reaches and takes. Every `rest` ends one movement, its `hold` is the pause. Each part is judged by its own numbers. Only one in three seconds winds up.
 
 ## Two people
 
@@ -60,8 +60,8 @@ A held pose that stands for more than four seconds dies. Somebody who only talks
 
 ```json
 {"who": "ben", "kind": "bend", "of": "ben-waits", "because": "she has said it", "leaves": "he leans to her", "hands": "go",
- "drawings": [{"at": 0, "is": "start"}, {"at": 5, "is": "windup", "nod": -2, "lean": -0.008},
-              {"at": 15, "is": "over", "nod": 8, "lean": 0.035}, {"at": 21, "is": "rest", "nod": 6, "lean": 0.03, "hold": 30}]}
+ "drawings": [{"at": 0, "is": "start"}, {"at": 5, "is": "windup", "nod": -2, "lean": -0.004},
+              {"at": 15, "is": "over", "nod": 8, "lean": 0.035}, {"at": 21, "is": "rest", "nod": 7, "lean": 0.034, "hold": 30}]}
 ```
 
 | Word | Does | Most |
@@ -80,8 +80,8 @@ Numbers from seven shots of ours, not from measured films. The chart program doe
 
 1. **Begin at the end.** Take the held drawing from the program that draws it. Every curve ends exactly there. If a cut shows the same person again, the first drawing after the cut is the goal.
 2. **What makes the person move says which part leads.** A wish: eyes, head, chest, elbow, wrist, fingers, then what hangs. A blow from outside: hips, back, arm, the thing in the hand, the head last.
-3. **Each part has its own curve** and begins and ends one or two drawings after the part that carries it.
-4. **What hangs** first stays behind, then goes too far, then comes back. Too far: trunk 5 to 8 percent of its way, wrist 2 to 6. Something long and soft: 10 percent at the root, 20 in the middle, 35 at the tip.
+3. **Each part has its own curve** and begins one or two drawings after the part that carries it. The chest ends last: `references/living.md`.
+4. **What hangs** first stays behind, then goes too far, then comes back. Too far: wrist 2 to 6 percent of its way. Something long and soft: 10 percent at the root, 20 in the middle, 35 at the tip.
 5. **An arm that comes up in 24 pictures,** on twos, in percent of the way: 1, 5, 11, 20, 21, 17, 13, 9, 3, then 3 percent back in three small drawings.
 6. **What holds something stays where it is.** The trunk moves, the elbow gives. If the arm gets too short, bring the trunk nearer. Never let the hand slide on the thing.
 7. **A hand from the lap** comes up in front of the person's own body, not across the neighbour. The drawn forearm never gets shorter than two thirds, or the cuff sits at the elbow.

@@ -427,6 +427,8 @@ def new(kind, who, height=1.7):
         rows[0]["pose"], rows[-1]["pose"] = (stands, sits) if kind == "sit_down" else (sits, stands)
     if len(set(follows.values())) > 1:
         c["stops"] = {p: min(max(0, v), t - land) if p not in ("hair", "cloth") else max(0, v) for p, v in follows.items()}
+        if "chest" in follows and kind in _Swing.MEANT:        # it goes on when the hand is there
+            c["stops"]["chest"] = t - land
     if not wind and kind not in NO_WINDUP:
         c["without"] = {"windup": ""}
     c["seen"] = {"looks": 40, "high": 1.4}
@@ -454,16 +456,30 @@ def _row(kinds, who, height):
         names.append(k)
         if c is None:
             c = q
+            full = 0
             continue
         end = c["drawings"][-1]
         end["hold"] = max(12, 2 * round(pause / 2)) if pause is not None else end.get("hold", 12)
         begin, pause = end["at"] + end["hold"], None
+        if begin - full < 72 and k not in STRIKES + HEIGHT:    # wind-up, overshoot and settling are three changes of direction, and people make two in three seconds (living.py, budget)
+            q = _tight(q)
+        else:
+            full = begin
         c["drawings"] += [{**r, "at": r["at"] + begin} for r in q["drawings"][1:]]
         c["without"] = {**c.get("without", {}), **q.get("without", {})}
         if not c["without"]:
             del c["without"]
     c["kind"] = "+".join(x.strip() for x in kinds.split("+"))
     return c
+
+
+def _tight(c):
+    """The same movement without a wind-up, and only a hair too far: for whoever moves already."""
+    rows = c["drawings"]
+    up = next((r["at"] for r in rows if r["is"] == "windup"), 0)
+    rows = [rows[0]] + [{**r, "at": r["at"] - up} for r in rows[1:] if r["at"] > up]
+    rows = [{**r, "share": 1.02, "name": "there"} if r["is"] == "over" and "share" in r else r for r in rows]
+    return {**c, "drawings": rows, "without": {**c.get("without", {}), **({"windup": "the body moves already, one wind-up in three seconds is enough"} if up else {})}}
 
 
 def _walk(who, k, rounds=2, step=12):
@@ -823,6 +839,12 @@ def make(file, quick=False, bones=False, only=False, whole_way=None):
     print(f"{'LOOK' if bad else 'OK'} {name}: {len(union) + len(tail)} drawings" + (f", the last {len(tail)} while arms, hair and cloth come to rest" if tail else "") + (" (ROUGH, run make before the film)" if out["rough"] else "") + far + (f". {folder / name}.json.gz is ready for the film. No strip: chart.py test" if bones else f". Look at {folder / name}.jpg" + (" and .mp4" if len(union) > 1 else "")))
     for b in bad:
         print("  -", b)
+    if quick and len(union) > 1:                               # beside recordings of real people
+        import living
+        for w, q in zip(who, all_):
+            if not living.kinds(q) & {*living.NOT, "curves"}:
+                r = living.judge([(0, *living.of_take(out, w))], str, living.lifts(out, w), True)
+                print("  " + living.line(w, r).splitlines()[0] + (f". {r['do']}" if r["is"] else ""))
     for w, at in out["lands"].items():
         print(f"  (feet of {w} land on {', '.join(map(str, at))}. In the storyboard: {{\"sound\": \"step\", \"at\": \"feet of {w}\"}}, and every step sounds)")
     if any("walk" in q or "curves" in q for q in all_) and union[-1] > 0:
@@ -1021,6 +1043,7 @@ class _Swing(_Still):
              ("handL", "wrist.L", .42, .26, .12, .6, 10.), ("handR", "wrist.R", .40, .26, .12, .6, 10.))
     """name, joint, seconds of one swing, how fast it calms down, length in metres, how much of it we want, at most so many degrees"""
     LONG = 10                                                  # so many pictures after the last drawing of the chart everything is still
+    MEANT = ("gesture", "point", "talk_accent", "reach_take", "set_down", "lean", "take", "nod", "head_turn", "other")      # what somebody does because they mean it. In a fall, a blow, a run weight decides when the trunk arrives
 
     def __init__(self, m, when, c, B, np):
         super().__init__(m, when, np)
@@ -1048,7 +1071,7 @@ class _Swing(_Still):
         kept = lambda i, side: np.interp(t, [k["frame"] for k in m.keys], [self.free(k["s"], side) for k in m.keys]) * np.array([not any(q.get("part") == side + " hand" and q["at"] <= x <= q.get("until", z + self.LONG) for q in c.get("contacts", ())) for x in t])
         free = {"L": kept(0, "left"), "R": kept(0, "right")}
         both = np.minimum(free["L"], free["R"])
-        self.turns, up = {}, {"L": "foreL", "R": "foreR"}
+        self.turns = self.chest(m, c, go, t, z, np)
         for name, joint, T, calm, long_, much, most in self.PARTS:
             x = np.array([p.P[joint] for p in go])
             x = np.stack([np.convolve(np.r_[x[0, i], x[:, i], x[-1, i]], [.25, .5, .25], "valid") for i in range(3)], 1)
@@ -1066,6 +1089,31 @@ class _Swing(_Still):
             hold = both if name == "trunk" else np.ones(len(t)) if name == "head" else free[name[-1]]
             self.turns[name] = (joint, np.array(out) * (hold * np.clip((z + self.LONG - t) / 6., 0, 1))[:, None])
         self.t = t
+
+    LATE = 3., 12.                                             # pictures the chest waits at the end of its way, and those of its spring. In recordings 0 and 9 (6 to 14.5), but their hands stop harder than ours: with these it begins with the hand and is furthest 8 to 12 pictures after the drawing on which the hand arrives
+
+    def chest(self, m, c, go, t, z, np):
+        """The chest begins with the hand and goes on when the hand is there: it follows its poses as if it hung on a spring (living.py). In recordings of people it is furthest 5 to 14 pictures after the hand has stopped. Without this ours stood
+        still sooner than the hand, and everything stopped in one picture. A hand that lies on a thing or on a knee holds it: there it stays with its poses."""
+        import cv2
+        import living
+        from move import group
+        if not {k for k in str(c.get("kind")).split("+") if not k.strip().isdigit()} <= set(self.MEANT):
+            return {}
+        turn, vec = lambda v: cv2.Rodrigues(np.asarray(v, float))[0], lambda R: cv2.Rodrigues(R)[0].ravel()
+        goes = lambda k, x: 1. if (h := k["hands"][x]) is None else float(self.free(k["s"], {"L": "left", "R": "right"}[x]) > 0) if h["bone"] is None else float(group(h["bone"]) != "hips")
+        held = np.array([any("hand" in str(q.get("part")) and q["at"] <= x <= q.get("until", z + self.LONG) for q in c.get("contacts", ())) for x in t])
+        free = np.minimum(*(np.interp(t, [k["frame"] for k in m.keys], [goes(k, x) for k in m.keys]) for x in "LR")) * ~held
+        bent = [p.G["root"].T @ p.G["spine01"] for p in go]
+        v = np.array([vec(bent[0].T @ r) for r in bent])
+        done = lambda x: (lambda w: (w + np.arange(len(w)) * 1e-6) / max(w[-1], 1e-6))(np.r_[0, np.cumsum(np.linalg.norm(np.diff(x, axis=0), axis=1))])
+        hand = max((np.array([p.P["wrist." + x] - p.P["spine01"] for p in go]) for x in "LR"), key=lambda w: np.linalg.norm(np.diff(w, axis=0), axis=1).sum())
+        when = np.maximum.accumulate(t + done(v) * (np.clip(np.interp(done(v), done(hand), t) - t, 0, 8) + self.LATE[0]))      # the poses let the chest go ahead of the hand, and that is right when it starts. It arrives after the hand
+        late = living.spring(np.stack([np.interp(t, when, v[:, i]) for i in range(3)], 1), share=1., reach=self.LATE[1])
+        q = np.array([vec(p.G["root"] @ bent[0] @ turn(v) @ r.T @ p.G["root"].T) for p, r, v in zip(go, bent, late)])
+        size = np.degrees(np.linalg.norm(q, axis=1))
+        q = q * (10 * np.tanh(size / 10) / np.maximum(size, 1e-6))[:, None]
+        return {"chest": ("spine03", q * (free * np.clip((z + self.LONG - t) / 6., 0, 1))[:, None])}
 
     @staticmethod
     def back(R, most):

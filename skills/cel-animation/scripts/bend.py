@@ -5,9 +5,9 @@ Written as a chart, FILM/charts/NAME.json, and called like every chart: chart.py
 
     {"who": "ben", "kind": "bend", "of": "ben-waits", "because": "she has said it", "leaves": "he leans to her", "hands": "go",
      "drawings": [{"at": 0, "is": "start"},
-                  {"at": 5, "is": "windup", "nod": -2, "lean": -0.008},
+                  {"at": 5, "is": "windup", "nod": -2, "lean": -0.004},
                   {"at": 15, "is": "over", "nod": 8, "lean": 0.035},
-                  {"at": 21, "is": "rest", "nod": 6, "lean": 0.03, "hold": 30}]}
+                  {"at": 21, "is": "rest", "nod": 7, "lean": 0.034, "hold": 30}]}
 
 of        the take it starts from; "picture": which of its drawings, otherwise the last. So a held pose begins to live, or a movement goes on after it has come to rest
 The drawings in between come by themselves, on twos, slow at both ends; the head follows the trunk two pictures later, long loose hair stays behind the head, passes and settles. "of" and the end of the take before are the same drawing, so nobody sees where one take hands over to the other.
@@ -27,7 +27,7 @@ LATE = 2                                                       # pictures the he
 
 def form(who):
     return dict(who=who, kind="bend", of="", because="", leaves="", hands="go", drawings=[
-        {"at": 0, "is": "start"}, {"at": 5, "is": "windup", "nod": -2, "lean": -.008}, {"at": 15, "is": "over", "nod": 8, "lean": .035}, {"at": 21, "is": "rest", "nod": 6, "lean": .03, "hold": 30}])
+        {"at": 0, "is": "start"}, {"at": 5, "is": "windup", "nod": -2, "lean": -.004}, {"at": 15, "is": "over", "nod": 8, "lean": .035}, {"at": 21, "is": "rest", "nod": 7, "lean": .034, "hold": 30}])      # people come back by hardly anything: the chest 2 percent of its way, the head 1, a quarter of them more than 19 and 23 (living.py)
 
 
 def check(c):
