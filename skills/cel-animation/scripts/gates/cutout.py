@@ -1,5 +1,6 @@
 """Cards for the question "cutout": printed.py has found something that goes along without bending; an eye says whether it is a person who should bend, or a door that may not. For films of which there is only the file.
 Measured on 151 slides, lifts and stiff walks that readers had written down in an old version of a film: the program suspects three of four of them, nearly always at the right moment, but in every third shot of the film."""
+import re
 from pathlib import Path
 
 import cv2
@@ -19,7 +20,7 @@ def cards(M, pieces, folder):
     out, by = [], {}
     for q in printed.unbent(M, {p.key for p in pieces}):
         s, _, a, b, words, box = q
-        way = float(next((w for w in words.replace("(", " ").split() if w.replace(".", "", 1).isdigit() and "points" in words.partition(w)[2][:8]), 0))
+        way = float((re.search(r"(\d+(?:\.\d+)?) points", words) or [0, 0])[1])
         if way >= WAY and (box[2] - box[0]) * (box[3] - box[1]) > .012 * 1920 * 1080:      # a strip of a sleeve is nobody
             by.setdefault(s, []).append((way * (box[2] - box[0]) * (box[3] - box[1]), a, b, box))
     seconds = {p.key: p.seconds for p in pieces}

@@ -48,8 +48,11 @@ def stamp(M, s):
         if f.stem == s["scene"]:
             for q in b.get("shots", ()):
                 if q["first"] == s.get("begins at") and q.get("setup") == s["setup"]:
-                    bare = lambda x: {k: v for k, v in x.items() if k not in ("note", "first", "stop", "alive", "move")}      # alive and move are counted from the beginning of the scene: here from that of the shot
-                    return sha(bare(q), s["alive"], [x - q["first"] if isinstance(x, (int, float)) else x for x in q.get("move") or ()], q["stop"] - q["first"], bare(b["setups"].get(s["setup"], {})), [[x["who"], x["text"]] for x in b.get("lines", ()) if q["first"] <= x["first"] < q["stop"]])
+                    bare = lambda x: {k: v for k, v in x.items() if k not in ("note", "first", "stop")}
+                    first = q["first"]                         # the storyboard counts its pictures from the beginning of the scene: a longer shot before this one changes nothing here
+                    count = {"alive": s["alive"], **({"move": [v - first for v in q["move"]]} if q.get("move") else {}),
+                             **({"camera": {k: v - first if k in ("first", "stop") else v for k, v in q["camera"].items()}} if isinstance(q.get("camera"), dict) else {})}
+                    return sha({**bare(q), **count}, q["stop"] - q["first"], bare(b["setups"].get(s["setup"], {})), [[x["who"], x["text"]] for x in b.get("lines", ()) if q["first"] <= x["first"] < q["stop"]])
     return sha(s["shot"], s["n"], s["because"])
 
 

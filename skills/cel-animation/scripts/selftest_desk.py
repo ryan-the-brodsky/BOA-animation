@@ -160,6 +160,28 @@ def main():
     ok("the order for the planner carries them", "she must not look away here" in page and "You are the planner" in page)
     f = next((film / "boards").glob("*.json"))
     q = json.loads(f.read_text(encoding="utf-8"))
+    whole = f.read_text(encoding="utf-8")
+    cut = q["shots"][0]["stop"]
+    for s in q["shots"]:
+        s.update({k: s[k] + 12 for k in ("first", "stop") if s[k] >= cut and s is not q["shots"][0]}, alive=[[x[0] + 12 * (x[0] >= cut), *x[1:]] for x in s["alive"]])
+    q["shots"][0]["stop"] += 12
+    for s in q["lines"]:
+        s.update({k: s[k] + 12 for k in ("first", "stop") if s["first"] >= cut})
+    f.write_text(json.dumps(q), encoding="utf-8")
+    W = story.wishes(Material(film))
+    ok("another shot got longer: both still wait", [w[1] for w in W] == [a, b], W)
+    q = json.loads(whole)
+    one = q["shots"][0]
+    mid = (one["first"] + one["stop"]) // 2
+    q["shots"][:1] = [{**one, "stop": mid, "alive": [x for x in one["alive"] if x[0] < mid]}, {**one, "first": mid, "alive": [x for x in one["alive"] if x[0] >= mid]}]
+    f.write_text(json.dumps(q), encoding="utf-8")
+    W = story.wishes(Material(film))
+    ok("a new shot before them: both wait under their new numbers", [w[1:] for w in W] == [(names[2], "change", "she must not look away here"), (names[3], "out", "we have seen that")], W)
+    run("story", "say", film, names[2], "change", "and slower")
+    ok("a new answer under one of them does not wipe the other", [w[3] for w in story.wishes(Material(film))] == ["and slower", "we have seen that"], story.wishes(Material(film)))
+    f.write_text(whole, encoding="utf-8")
+    run("story", "say", film, a, "change", "she must not look away here")
+    q = json.loads(whole)
     q["shots"][1]["because"] = "she looks at him all the time"
     f.write_text(json.dumps(q), encoding="utf-8")
     W = story.wishes(Material(film))
@@ -181,6 +203,9 @@ def main():
     ok("a shot is left out and the others move up: what was wanted of the third is wanted of the second now", [(w[1], w[3]) for w in W] == [(names[1], "he must cry here")], W)
     run("story", "say", film, names[2], "good")
     ok("and it still is when somebody answers about the shot that has its old number", [w[1] for w in story.wishes(Material(film))] == [names[1]], story.wishes(Material(film)))
+    run("story", "say", film, names[1], "good")
+    desk.keep(film / "story", names[2], "out", "no, away with it", story.stamp(Material(film), Material(film).shot(names[1])))
+    ok("a window that was open before the numbers changed: the last word counts, not the number", [w[1:] for w in story.wishes(Material(film))] == [(names[1], "out", "no, away with it")], story.wishes(Material(film)))
     f.write_text(was, encoding="utf-8")
     if not keep:
         shutil.rmtree(work)

@@ -64,7 +64,9 @@ def sheet(P, file):
 
 
 def cards(M, pieces, folder):
-    out, J = [], {} if M.made else {k.rpartition("_")[0]: v for k, v in M.joints().items()}
+    out, J = [], {}
+    for k, v in ({} if M.made else M.joints()).items():        # who.py may have read several pictures of a shot: nobody is there only if nobody is on any of them
+        J.setdefault(k.rpartition("_")[0], {}).update(v)
     for p in pieces if not M.made else ():
         if J.get(p.key) == {}:                                 # somebody has looked who is there: nobody. Fire, rain and clouds need no shoulder
             continue

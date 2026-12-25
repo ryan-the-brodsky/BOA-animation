@@ -19,7 +19,7 @@ cel line done FILM           may it be handed over? And the report of what was c
 5. Whoever hands in: `cel line back`. Their shots are measured, and what comes next for them is written at once. What is out with somebody is not handed out twice. They say that a gate is wrong? Look, they are often right.
 6. When nobody is out any more, the next round. What was drawn anew opens its gates by itself, nothing else is paid for twice.
 
-**A finished film that is repaired:** `cel line orders FILM by=kind`: one page for all faults of one kind instead of one for every shot. On a film of 202 shots 62 faults became eight jobs.
+**A finished film that is repaired:** `cel line orders FILM by=kind`: one page for all faults of one kind instead of one for every shot. The pages for single shots that lie there go away, so ask for it before you hand them out. On a film of 202 shots 62 faults became eight jobs.
 
 Go on until `cel line done` says OK. An empty film works too: its first orders are the storyboards.
 
@@ -79,6 +79,6 @@ Look at each claim large, then `cel line verdict FILM viewers KEY yes|no|small`.
 
 It does not find everything. Blind, on an old version of a film that nobody had opened while the gates were built, it named 7 of the client's 15 complaints by itself, and 22 of 42 on the one it was built with. It missed a face that changes slowly, a collar that does not fuse with the neck, shoulders that sway. In a film drawn with this skill most of that cannot arise, because chart and storyboard refuse it. So look yourself, once, from beginning to end, before you hand over.
 
-**On a film that this skill has not made** it knows less: no charts, no joints, no storyboard. `cel cards list` and `cel line list` print "own films only" beside every question that needs them. What remains asks the pictures (cuts, jumps, places, cups, people behind tables), and two questions, `moves` and `cutout`, are there only for such films. Questions about one person, such as `doing` and `feeling`, wait until `who.py` has found out who is where.
+**On a film that this skill has not made** it knows less: no charts, no joints, no storyboard. `cel cards list` and `cel line list` print "own films only" beside every question that needs them. What remains asks the pictures (cuts, jumps, places, cups, people behind tables), and two questions, `moves` and `cutout`, are there only for such films. Questions about one person, such as `staging` and `feeling`, wait until `who.py` has found out who is where.
 
 It does not know whether the story is worth telling, whether a joke is funny, or whether the client likes it. Show early, and ask only that.
