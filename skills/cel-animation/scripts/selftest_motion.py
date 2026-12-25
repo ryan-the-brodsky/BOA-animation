@@ -262,6 +262,9 @@ for name, J in ("the first", {f"{s}_005": {"p1": {}}, f"{s}_100": {}}), ("the la
     O._joints = J
     ok(f"moves: somebody is there on {name} of the pictures that were read", bool(moves.cards(O, O.pieces("shot", [s]), d)) == (name != "none"))
 del O._joints
+true, printed.unbent = printed.unbent, lambda M, want: [(s, 2, 10, 22, "something (30 % of the picture) goes 30 points to the right without bending", [400, 200, 900, 900])]
+ok("cutout: the way counts, also when the size of the piece is the same number", len(cutout.cards(O, O.pieces("shot", [s]), d)) == 1)
+printed.unbent = true
 print("the exams of the four questions about tables, movement and cups")
 for g in shelf, meal:
     (work / g.__name__).mkdir()
