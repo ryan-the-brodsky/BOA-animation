@@ -113,6 +113,30 @@ ok("marks on every third picture, with a name and some empty cells, say the same
 with contextlib.redirect_stdout(io.StringIO()) as out:
     code = L.main([str(work / "a.csv")])
 ok("the command says LOOK, too much, and what to change", code == 1 and "too much" in out.getvalue() and '"windup"' in out.getvalue(), out.getvalue())
+calm = L.of_take(moved(watch, lambda r, i, k, v: v + [there(2, .1)(r), 0], None), "ben")[0]
+
+
+def two(f, gone=lambda t: False, only=tuple(calm)):
+    """A calm one on the left, beside him one who shimmies, numbered anew in every picture as a joint finder does it. gone: the pictures on which it does not see the left one."""
+    row = lambda v, t, x: ",".join(f"{v[k][t][0] + x:.1f},{v[k][t][1]:.1f}" if k in only else "," for k in calm)
+    L_ = ["frame,person," + ",".join(f"{k}_x,{k}_y" for k in calm)]
+    for t in range(len(calm["ls"])):
+        L_ += [f"{t},{n},{q}" for n, q in enumerate(([] if gone(t) else [row(calm, t, 0)]) + [row(J, t, 1.1 * arm)])]
+    (work / f).write_text("\n".join(L_) + "\n")
+    return sorted(L.of_table(work / f), key=lambda q: q[2]["ls"][0][0])
+
+
+reads = lambda q: {k: v for k, v in L.judge([q[1:]])["numbers"].items() if k in ("turns", "gestures", "seconds")}
+whole, gaps, half = two("two.csv"), two("gaps.csv", lambda t: t % 10 == 9), two("half.csv", lambda t: 14 <= t < 24)
+ok("two people beside each other: each has the own numbers", len(whole) == 2 and [reads(q)["turns"] for q in whole] == [2, 5], [reads(q) for q in whole])
+ok("the left one is not found on every tenth picture: the same numbers, never those of the neighbour", len(gaps) == 2 and [reads(q) for q in gaps] == [reads(q) for q in whole], [reads(q) for q in gaps])
+ok("nor on ten pictures in a row", len(half) == 2 and reads(half[0])["turns"] <= 2 and reads(half[1]) == reads(whole[1]), [reads(q) for q in half])
+blind = two("blind.csv", only=("ls", "rs", "root"))
+said = [L.line(q[0], L.judge([q[1:]])) for q in blind]
+ok("nobody has seen an elbow or a wrist: cannot be measured, and no number", len(said) == 2 and all("cannot be measured" in x and "turns" not in x for x in said), said)
+with contextlib.redirect_stdout(io.StringIO()) as out:
+    code = L.main([str(work / "blind.csv")])
+ok("and the command does not call that OK", code == 1 and out.getvalue().splitlines()[-2].startswith("LOOK 0 too little, 0 too much, 0 like people, 2 cannot be measured"), out.getvalue())
 (work / "c.csv").write_text("frame,x\n1,2\n")
 try:
     L.of_table(work / "c.csv")
@@ -126,7 +150,7 @@ else:
     R, M = L.of_movie(next((FILM / "out").glob("*.mp4")), 168, 311, ()), Material(FILM)
     n = M.people("102", 60)["ben"]["joints"]["neck"]
     ok("a printed film: the joint finder sees the one man of shot 102, and where he is", len(R) == 1 and np.hypot(*((R[0][2]["ls"][60] + R[0][2]["rs"][60] - n["left shoulder"] - np.array(n["right shoulder"])) / 2)) < 150, [(w, J["ls"][60], J["rs"][60]) for w, _, J, _ in R])
-    ok("and he is like people", not L.judge([(a, J, arm) for _, a, J, arm in R])["is"])
+    ok("he is like people, or one never sees his arm", not L.judge([q[1:] for q in R])["is"])
 
 print("the gate and the cards of its question")
 film = work / "film"

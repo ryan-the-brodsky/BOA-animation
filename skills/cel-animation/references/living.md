@@ -2,7 +2,7 @@
 
 Two faults, and too much of the cure for one is the other.
 
-**Too little:** an arm goes, the rest stands, everything stops in one picture. A puppet on joints. **Too much:** the chest goes there and back for every pose, the shoulders jump with every word. Watch the base of the neck in the running clip, not the hand: does it go on when the hand is there? How often does it turn round?
+**Too little:** an arm goes, the rest stands, everything stops in one picture: a puppet. **Too much:** the chest goes there and back for every pose, the shoulders jump with every word. Watch the base of the neck in the running clip, not the hand: does it go on when the hand is there? How often does it turn round?
 
 ## What people do
 
@@ -42,6 +42,6 @@ The trigger is a budget. Wind-up, overshoot and settling are three changes of di
 
 ## Check
 
-`cel living FILM 102` measures a shot, `FILM ann-waits` a take, `TABLE.csv` joints or marks by eye, `CLIP.mp4` any film on a Mac. The gate `living` measures every shot, `chart.py test` prints a line. Whoever turns round twice in two seconds goes to a small checker (`whatmoves`): is there a reason?
+`cel living FILM 102` measures a shot, `FILM ann-waits` a take, `TABLE.csv` joints or marks by eye, `CLIP.mp4` any film on a Mac. No arm seen, no number. The gate `living` measures every shot, `chart.py test` prints a line. Whoever turns round twice in two seconds goes to a small checker (`whatmoves`): is there a reason?
 
-**It does not see** seams, a wrong pose, a dull gesture. **How good is it?** Of 364 pieces of 3 seconds from other recordings 7 percent get an alarm. Four clips that the client called too much: all named. Of 50 gestures of a film they called puppets only 25; of 179 stretches of cartoons of 1941 it calls 46 too much, mostly fights. The checker named 15 of 18 real wobbles and 2 of 28 healthy strips.
+**It does not see** seams, a wrong pose, a dull gesture. **How good is it?** Of 364 pieces of 3 seconds from other recordings 7 percent get an alarm. Four clips that the client called too much: all named. Of 50 gestures of a film they called puppets only 22; of 160 stretches of cartoons of 1941 it calls 47 too much, mostly fights. The checker named 15 of 18 real wobbles and 2 of 28 healthy strips.

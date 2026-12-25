@@ -3,7 +3,7 @@
 
   living.py FILM [SHOT or TAKE ...]     a film of this skill: everybody in these shots, all their takes and holds on the clock of the shot, or one take alone. Without a name every shot
   living.py TABLE.csv [arm=PIXELS]      joints, or marks by eye: one row for each person and picture with frame, person, and x and y of each joint: ls_x, ls_y, rs_x, rs_y (the shoulders, needed), le re (elbows),
-                                        lw rw (wrists), root (hips). Empty cells are allowed, and so is a row for every third picture only. Pictures are 24 a second, else fps=
+                                        lw rw (wrists), root (hips). Empty cells are allowed, and so is a row for every third picture only. Pictures are 24 a second, else fps=. Of whom one never sees an arm: "cannot be measured"
   living.py FILM.mp4 [FIRST-LAST] [shots=SHOTS.csv]      any film, on a Mac: its joint finder reads every picture (joints.swift, compiled once)
 
 One line for each person: "too little" (the arm works alone, everything stops in one picture), "like people" or "too much" (the body turns round again and again), the numbers, and what to change in the chart.
@@ -167,12 +167,6 @@ SHORT = {"ls": "left shoulder", "rs": "right shoulder", "le": "left elbow", "re"
 NOT = ("walk", "run", "fall", "trip", "blow", "hit", "throw", "jump", "startled")      # moved by the ground, a blow or a fright, not by what somebody means: other gates look at these
 
 
-def arm_of(J):
-    """As long as one ever sees it: shoulder, elbow, wrist. Nobody shows an arm? People are 1.55 times as long from shoulder to wrist as their shoulders are wide."""
-    A = [np.percentile(np.hypot(*(J[a + "s"] - J[a + "e"]).T) + np.hypot(*(J[a + "e"] - J[a + "w"]).T), 90) for a in "lr" if J.get(a + "e") is not None and J.get(a + "w") is not None]
-    return float(max(A) if A else 1.55 * np.percentile(np.hypot(*(J["ls"] - J["rs"]).T), 90))
-
-
 def between(J):
     """A drawing lies for two or three pictures, and the eye sees a body on its way: the pictures in between get the places in between. What lies longer than four is held."""
     n = len(J["ls"])
@@ -238,43 +232,45 @@ def read(f):
         return {}
 
 
-def of_table(file, fps=FPS, arm=0., cuts=()):
-    """Everybody in a table of joints: [(name, first picture, joints, arm)]. A joint finder counts the people of each picture anew, so numbers are followed from picture to picture; a name is a name."""
+def follow(file, cuts=()):
+    """[(name, its pictures, {joint: places, NaN where nobody has seen it})] of a table of joints. A joint finder counts the people of each picture anew, so numbers are followed from picture to picture, and a name is a name. Somebody who is lost
+    for a moment is found again at the nearest place: never the neighbour, or a calm man at a table for two shakes."""
     rows = {}
     with open(file, encoding="utf-8", newline="") as h:
         for r in csv.DictReader(h):
-            g = lambda k: [float(r[k + "_x"]), float(r[k + "_y"])] if r.get(k + "_x") and r.get(k + "_y") and float(r.get(k + "_c") or 1) > .25 else [np.nan] * 2
             if not {"frame", "ls_x", "rs_x"} <= set(r):
-                raise Wrong(f"{file} needs the columns frame, ls_x, ls_y, rs_x, rs_y (both shoulders of a person), better also le, re, lw, rw, root")
-            q = {k: np.array(g(k)) for k in SHORT}
+                raise Wrong(f"{file} needs the columns frame, ls_x, ls_y, rs_x, rs_y (both shoulders of a person), and le, re, lw, rw (an arm says how large somebody is), better also root")
+            q = {k: np.array([float(r[k + "_x"]), float(r[k + "_y"])] if r.get(k + "_x") and r.get(k + "_y") and float(r.get(k + "_c") or 1) > .25 else [np.nan] * 2) for k in SHORT}
             if not np.isnan(q["ls"] + q["rs"]).any():
                 rows.setdefault(int(float(r["frame"])), []).append((r.get("person") or "0", q))
     F, live, done = sorted(rows), [], []
-    step = max(HALF, 3 * int(np.median(np.diff(F)))) if len(F) > 1 else HALF      # so long somebody may be lost: a finder misses people for some pictures
+    lost = max(HALF, 3 * int(np.median(np.diff(F)))) if len(F) > 1 else HALF      # pictures: then it is somebody else, or another shot
+    mid, wide = (lambda q: (q["ls"] + q["rs"]) / 2), (lambda t: float(np.median([np.hypot(*(q["ls"] - q["rs"])) for _, _, q in t[-9:]])))
     for f in F:
-        cut = any(t[-1][0] < c <= f for t in live for c in cuts)
-        done += [t for t in live if cut or f - t[-1][0] > step]
-        live = [] if cut else [t for t in live if f - t[-1][0] <= step]
-        for w, q in rows[f]:
-            mid, wide = (q["ls"] + q["rs"]) / 2, max(20., np.hypot(*(q["ls"] - q["rs"])) / 2)
-            near = lambda t: float(np.hypot(*((t[-1][2]["ls"] + t[-1][2]["rs"]) / 2 - mid)))
-            t = min((t for t in live if t[-1][0] < f and (t[-1][1] == w if not w.isdigit() else near(t) < wide)), key=near, default=None)
-            if t is None:
-                live.append(t := [])
-            t.append((f, w, q))
-    out = []
-    for t in sorted(done + live, key=lambda t: t[0][0]):
-        f = np.array([q[0] for q in t], float)
-        if f[-1] - f[0] < .8 * fps:
-            continue
-        at, J = np.arange(f[0], f[-1] + 1e-6, fps / FPS), {}
-        for k in SHORT:
-            x = np.array([q[2][k] for q in t])
-            if (ok := ~np.isnan(x[:, 0])).mean() > .85:
-                J[k] = np.stack([np.interp(at, f[ok], x[ok, i]) for i in (0, 1)], 1)
-        name = t[0][1] if not t[0][1].isdigit() else "somebody at " + ",".join(f"{v:.0f}" for v in (J["ls"][0] + J["rs"][0]) / 2)
-        out.append((name, int(f[0]), J, arm or arm_of(J)))
-    return out
+        over = [t for t in live if f - t[-1][0] > lost or any(t[-1][0] < c <= f for c in cuts)]
+        done, live, new = done + over, [t for t in live if not any(t is x for x in over)], list(rows[f])
+        for d, _, t, one in sorted(((float(np.hypot(*(mid(t[-1][2]) - mid(q)))), i, t, (w, q)) for i, t in enumerate(live) for w, q in new if t[-1][1] == w or w.isdigit()), key=lambda x: x[:2]):      # the nearest two first
+            if t[-1][0] < f and any(one[1] is q for _, q in new) and (not one[0].isdigit() or d < max(20., wide(t) * min(.3 + .04 * (f - t[-1][0]), .8))):
+                t.append((f, *one))
+                new = [x for x in new if x[1] is not one[1]]
+        live += [[(f, *x)] for x in new]
+    return [(t[0][1], np.array([f for f, _, _ in t], float), {k: np.array([q[k] for *_, q in t]) for k in SHORT}) for t in sorted(done + live, key=lambda t: t[0][0])]
+
+
+def steady(name, f, X, fps, arm=0.):
+    """One of them at 24 pictures a second, without the gaps -> (name, first picture, joints, arm). The arm is as long as one ever sees it; 0: nobody ever sees one, and then nobody knows how large this person is."""
+    at, J = np.arange(f[0], f[-1] + 1e-6, fps / FPS), {}
+    for k, x in X.items():
+        if (ok := ~np.isnan(x[:, 0])).mean() > .85:
+            J[k] = np.stack([np.interp(at, f[ok], x[ok, i]) for i in (0, 1)], 1)
+    A = [v[~np.isnan(v)] for a in "lr" for v in [np.hypot(*(X[a + "s"] - X[a + "e"]).T) + np.hypot(*(X[a + "e"] - X[a + "w"]).T)]]
+    name = name if not name.isdigit() else "somebody at " + ",".join(f"{v:.0f}" for v in (J["ls"][0] + J["rs"][0]) / 2)
+    return name, int(f[0]), J, arm or max((float(np.percentile(v, 90)) for v in A if len(v) > 4), default=0.)
+
+
+def of_table(file, fps=FPS, arm=0.):
+    """Everybody in a table of joints, or of marks by eye: [(name, first picture, joints, arm)]"""
+    return [steady(n, f, X, fps, arm) for n, f, X in follow(file) if f[-1] - f[0] >= .8 * fps]
 
 
 def finder():
@@ -312,17 +308,18 @@ def of_movie(film, first=0, last=None, cuts=None):
         if r.returncode or not raw.exists():
             raise Wrong(f"the joint finder cannot read {film}: {r.stderr.strip()[-200:]}")
         k = np.array([S.w / W, S.h / H])
-        for who, f0, J, _ in of_table(raw, fps, 0., cuts):
-            a, b = f0 - first, min(len(P), f0 - first + math.ceil(len(J["ls"]) * fps / FPS) + 1)
-            all_ = np.concatenate([J[q] / k for q in J])
-            wide = .8 * float(np.percentile(np.hypot(*((J["ls"] - J["rs"]) / k).T), 90))
-            box = np.clip([*(all_.min(0) - [wide, 1.6 * wide]), all_.max(0)[0] + wide, H], 0, [W - 1, H - 1, W - 1, H - 1])
-            C = movement.follow_camera(P[a:b], [int(v) for v in box], True)
-            i = np.minimum(np.round(np.arange(len(J["ls"])) * fps / FPS).astype(int), len(C) - 1)
-            back = np.array([np.linalg.inv(m) for m in C])[i]
-            J = {q: (np.einsum("nij,nj->ni", back[:, :2, :2], v / k) + back[:, :2, 2]) * k for q, v in J.items()}
-            if (arm := arm_of(J)) >= SMALL:
-                out.append((who, f0, J, arm))
+        for who, f, X in follow(raw, cuts):
+            i = f.astype(int) - first
+            if f[-1] - f[0] < .8 * fps or i[-1] >= len(P):
+                continue
+            all_ = np.concatenate(list(X.values())) / k
+            wide = .8 * float(np.percentile(np.hypot(*((X["ls"] - X["rs"]) / k).T), 90))
+            box = np.clip([*(np.nanmin(all_, 0) - [wide, 1.6 * wide]), np.nanmax(all_, 0)[0] + wide, H], 0, [W - 1, H - 1, W - 1, H - 1])
+            C = movement.follow_camera(P[i[0]:i[-1] + 1], [int(v) for v in box], True)
+            back = np.array([np.linalg.inv(m) for m in C])[i - i[0]]
+            one = steady(who, f, {q: (np.einsum("nij,nj->ni", back[:, :2, :2], v / k) + back[:, :2, 2]) * k for q, v in X.items()}, fps)
+            if not 0 < one[3] < SMALL:
+                out.append(one)
     return out
 
 
@@ -339,7 +336,8 @@ def judge(stretches, say=str, lift=(), alone=False):
     for a, J, arm in stretches:
         if alone:
             a, J = a - HALF, {k: np.concatenate([np.repeat(v[:1], HALF, 0), v]) for k, v in J.items()}
-        if len(J["ls"]) < HALF:
+        if len(J["ls"]) < HALF or not arm:
+            numbers["no arm"] = numbers.get("no arm", False) or not arm
             continue
         m = measure(J, arm)
         m["seconds"] -= alone * HALF / FPS
@@ -368,7 +366,7 @@ def judge(stretches, say=str, lift=(), alone=False):
 def line(name, r):
     n = r["numbers"]
     if not n["seconds"]:
-        return f"{'-':12}{name}: nothing to measure: too short, or a walk, a fall, a blow"
+        return f"{'-':12}{name}: cannot be measured: " + ("one never sees an elbow and a wrist, so nobody knows how large this person is. Do you know it? arm=PIXELS in a table" if n.get("no arm") else "too short, or a walk, a fall, a blow")
     out = f"{WORDS[r['is']]:12}{name}: turns round {n['turns']} times in {n['seconds']:.1f} s (people {n['seconds'] * TURNS / 3:.0f})"
     out += f"; after {n['gestures']} gesture{'s' if n['gestures'] > 1 else ''} it goes on by {n['after']:.1f} (people {AFTER:.0f}) with {n['left'] * 100:.0f} percent of the speed ({KEEPS * 100:.0f})" if "gestures" in n else "; no gesture of a hand"
     return out + (f"\n{'':12}{r['why'][0].upper()}{r['why'][1:]}\n{'':12}{r['do']}" if r["is"] else "")
@@ -446,9 +444,10 @@ def main(W):
         R = [(f"{w}, from picture {a}", judge([(a, J, arm)])) for w, a, J, arm in of_movie(file, int(a), int(b) if b else None, cuts)]
     for name, r in R:
         print(line(name, r))
-    n = [sum(r["is"] == k for _, r in R) for k in (-1, 0, 1)]
-    print(f"{'LOOK' if n[0] + n[2] else 'OK' if R else 'LOOK: nobody was found'}{f' {n[0]} too little, {n[2]} too much, {n[1]} like people' if R else ''}\nThis cannot tell: why somebody moves, and whether it is drawn well. Seven of 100 pieces of a recording get an alarm too, and half of all stiff gestures pass: look at the clip.")
-    return int(bool(n[0] + n[2]) or not R)
+    n, blind = [sum(r["is"] == k and r["numbers"]["seconds"] > 0 for _, r in R) for k in (-1, 0, 1)], sum(not r["numbers"]["seconds"] for _, r in R)
+    nobody = not sum(n) and not file.is_dir()                  # in a film of this skill whoever walks or stands in one drawing is no riddle
+    print(f"{'LOOK' if n[0] + n[2] or nobody else 'OK'} {n[0]} too little, {n[2]} too much, {n[1]} like people{f', {blind} cannot be measured' if blind else ''}\nThis cannot tell: why somebody moves, and whether it is drawn well. Seven of 100 pieces of a recording get an alarm too, and half of all stiff gestures pass: look at the clip.")
+    return int(bool(n[0] + n[2]) or nobody)
 
 
 if __name__ == "__main__":
