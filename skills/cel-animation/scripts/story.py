@@ -145,11 +145,12 @@ def watch(M):
 
 
 def found(M):
-    """{shot: [what the line says against it]}: only faults, not what somebody should look at."""
-    out = {}
+    """{shot: [what the line says against it]}: only faults, not what somebody should look at, and not what somebody has turned down."""
+    import line
+    out, G = {}, line.table()[1]
     for f in sorted((M.out / "gates").glob("*.json")):
-        if f.stem != "client":
-            for r in (read(f) or {}).values():
+        if f.stem != "client" and f.stem in G:
+            for r in line.heard(M, f.stem, G[f.stem]).values():
                 if r.get("weight", 0) > 1 and r.get("say"):
                     for s in r.get("shots", ())[:3]:
                         out.setdefault(s, []).append(r["say"].partition(" [the judge")[0][:220])

@@ -66,6 +66,16 @@ def main():
     run("story", "page", film)
     ok("a second call draws nothing again", before == {f.name: f.stat().st_mtime_ns for f in (film / "story").glob("*.jpg")})
 
+    import line
+    M, g = Material(film), line.table()[1]["speakers"]
+    p = line.pieces(M, g)[0]
+    (M.out / "gates").mkdir(parents=True, exist_ok=True)
+    (M.out / "gates" / "speakers.json").write_text(json.dumps({p.key: {"weight": 2, "say": "two lines at once", "shots": [names[1]], "print": line.mark(M, g, p), "by": "program", "back": "plan"}}), encoding="utf-8")
+    there = "two lines at once" in story.page(M)
+    run("line", "verdict", film, "speakers", p.key, "no", "she interrupts him")
+    ok("a card names what the checks have found, until somebody turns it down", there and "two lines at once" not in story.page(Material(film)))
+    shutil.rmtree(film / "out")
+
     print("The desk")
     p = subprocess.Popen([sys.executable, "-B", str(HERE / "story.py"), "desk", str(film)], stdout=subprocess.PIPE, text=True)
     line = ""
