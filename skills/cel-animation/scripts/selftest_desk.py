@@ -75,6 +75,26 @@ def main():
     ok("nobody without the key gets anything, and no other file goes out", ask("GET", "/")[0] == 404 and ask("GET", f"/{key}/../film.json")[0] == 404 and ask("GET", f"/{key}/decisions.json")[0] == 404)
     ok("another page in the same browser cannot answer", ask("POST", f"/{key}/save", {"name": a, "choice": "good"}, Origin="http://evil.example")[0] == 404)
     ok("what is no shot and no decision is refused", ask("POST", f"/{key}/save", {"name": "999", "choice": "good"})[0] == 400 and ask("POST", f"/{key}/save", {"name": a, "choice": "burn it"})[0] == 400)
+    row, look = film / "film.json", lambda: [f.read_bytes() for f in sorted((film / "story").glob(f"{a}-*.jpg"))]
+    now, empty = look(), json.loads(row.read_text(encoding="utf-8"))
+    was = row.read_text(encoding="utf-8")
+    empty["shots"][1]["people"] = []
+    row.write_text(json.dumps(empty), encoding="utf-8"), ask("GET", f"/{key}/")
+    gone = look()
+    row.write_text(was, encoding="utf-8"), ask("GET", f"/{key}/")
+    ok("a shot that changes twice while the desk is open is drawn anew both times", gone != now and look() == now)
+    board, table = next((film / "boards").glob("*.json")), film / "film.json"
+    was, q, r = (board.read_text(encoding="utf-8"), table.read_text(encoding="utf-8")), json.loads(board.read_text(encoding="utf-8")), json.loads(table.read_text(encoding="utf-8"))
+    end = q["shots"][-1]["stop"]
+    q["shots"].append({**q["shots"][-1], "first": end, "stop": end + 48, "alive": [[end + 4, "nothing more"]]})
+    board.write_text(json.dumps(q), encoding="utf-8")
+    code, said = ask("GET", f"/{key}/")
+    ok("a page that cannot be made now says why", code == 500 and b"105" in said and b"Your answers are kept" in said, said)
+    r["shots"].append({**r["shots"][-1], "shot": "105", "frames": 48})
+    table.write_text(json.dumps(r), encoding="utf-8")
+    code, said = ask("GET", f"/{key}/")
+    ok("a shot that is new since the desk was opened can be decided as well", code == 200 and b'data-name="105"' in said and ask("POST", f"/{key}/save", {"name": "105", "choice": "good"})[0] == 200, code)
+    board.write_text(was[0], encoding="utf-8"), table.write_text(was[1], encoding="utf-8")
     ask("POST", f"/{key}/done", {})
     said = p.communicate(timeout=60)[0]
     ok("\"I am done\" closes it and prints the answers as orders", p.returncode == 1 and "she must not look away here" in said and "1 to change" in said, said)

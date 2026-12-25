@@ -71,6 +71,7 @@ def moments(s):
 def pictures(M, shots):
     """The pictures of these shots, drawn only when something in them has changed. -> {shot: [(moment, file name)]}"""
     d, out, todo = folder(M), {}, []
+    _films.clear()                                             # the desk stays open while somebody works on the film: what was drawn a moment ago may be another film now
     known = read(d / "pictures.json") or {}
     for s in shots:
         F = moments(s)

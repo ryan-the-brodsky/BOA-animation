@@ -60,8 +60,9 @@ def keep(folder, name, choice, note, stamp):
 
 
 def serve(folder, show, names, choices, patience=60.):
-    """Opens the page and waits until the person is done. show(): the page as it is now. It gives away the pictures and clips of this folder and takes decisions about these names, nothing else."""
+    """Opens the page and waits until the person is done. show(): the page as it is now. It gives away the pictures and clips of this folder and takes decisions about these names and about what stands on the page by now, nothing else."""
     folder, key, last, lock = Path(folder).resolve(), secrets.token_urlsafe(9), [time.time()], threading.Lock()
+    names = set(names)
 
     class Desk(BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -85,7 +86,13 @@ def serve(folder, show, names, choices, patience=60.):
                 return self.say(404)
             last[0], name = time.time(), unquote(self.path.split("?")[0].removeprefix(f"/{key}/"))
             if name in ("", "index.html"):
-                return self.say(200, show().encode(), "text/html; charset=utf-8")
+                try:
+                    with lock:                                 # two windows at once would draw the same pictures into the same files
+                        t = show()
+                except Exception as x:                         # somebody is working on the film at this moment
+                    return self.say(500, f"The page cannot be made now: {x}\nYour answers are kept. Load it again in a while.".encode())
+                names.update(html.unescape(n) for n in re.findall(r'<article[^>]* data-name="([^"]*)"', t))      # a shot that is new since the desk was opened
+                return self.say(200, t.encode(), "text/html; charset=utf-8")
             f = folder / name
             if f.parent != folder or f.suffix not in KINDS or not f.is_file():
                 return self.say(404)
@@ -113,8 +120,7 @@ def serve(folder, show, names, choices, patience=60.):
                 assert q["name"] in names and q.get("choice") in (None, *choices)
             except (ValueError, KeyError, TypeError, AssertionError):
                 return self.say(400)
-            with lock:
-                keep(folder, q["name"], q.get("choice"), q.get("note"), q.get("print"))
+            keep(folder, q["name"], q.get("choice"), q.get("note"), q.get("print"))
             return self.say(200, b"ok")
     with ThreadingHTTPServer(("127.0.0.1", 0), Desk) as server:
         server.daemon_threads = True
