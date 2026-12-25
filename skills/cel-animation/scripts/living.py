@@ -32,7 +32,7 @@ SPARE, BUSY = 1, 5            # changes: one a second and so many more (5 of 100
 STOPS, LEFT = 1.9, .2         # what shoulders and hand still travel in the half second after the hand has stopped; how fast the body still is then, against the time before. 5 of 100 gestures have less of the one, 5 of the other, 10 one of both
 LIFT, ARM_UP = 4., 45         # cm of somebody with an arm of 60 cm: so far a shoulder goes up while its arm is raised by less than so many degrees. 95 of 100 moments: 2.4; the highest one of a recording, 9 of 10: 4
 GESTURE, HALF = .33, 12       # a hand that goes a third of an arm makes a gesture; pictures in half a second
-WALKS = .6                    # arms the hips go to the side: somebody walks, and steps rock a body twice a second
+WALKS = .3                    # arms that the hips go to the side in half a second: somebody walks, and steps rock a body. What happens then, and half a second before and after, is not counted
 SMALL = 60                    # points of the film: a joint finder trembles by one or two, so nobody measures a shorter arm
 TURNS, AFTER, KEEPS = 2., 8., .75      # the middle one of these people: changes in three seconds (10 of 100: 0.6, 90: 3.6), way after the stop (2.4 and 22), speed after the stop (.3 and 1.6)
 # Part of the body: share of the way of the hand, pictures until it is there for the first time, damping (1 = never too far). Middles of 452 strokes in the same recordings; they scatter widely, the chest from .08 to .25
@@ -134,9 +134,11 @@ def measure(J, arm):
     mid, line, n = (S["ls"] + S["rs"]) / 2, S["rs"] - S["ls"], len(S["ls"])
     wide = max(float(np.percentile(np.hypot(*line.T), 90)), 40.)      # as wide as the shoulders are from the front: from the side their line is short and points anywhere
     tip = np.degrees(np.arcsin(np.clip(line[:, 1] / wide, -1, 1)))
-    walks = "root" in S and float(np.ptp(S["root"][:, 0])) > 100 * WALKS
-    T = max(([] if walks else turns(mid[:, 0], SIDE), [] if walks else turns(mid[:, 1], SIDE), turns(tip, TIPS)), key=len)
-    out = {"seconds": n / FPS, "turns": T, "busy": max((sum(a <= t < a + 3 * FPS for t in T) for a in T), default=0), "walks": walks, "gestures": []}
+    x = np.pad(S["root"][:, 0] if "root" in S else np.zeros(n), HALF // 2, "edge")
+    steps = np.abs(x[HALF:] - x[:-HALF]) > 100 * WALKS
+    stays = lambda T: [t for t in T if not steps[max(0, t - HALF):t + HALF + 1].any()]
+    T = max((stays(turns(mid[:, 0], SIDE)), stays(turns(mid[:, 1], SIDE)), turns(tip, TIPS)), key=len)
+    out = {"seconds": n / FPS, "turns": T, "busy": max((sum(a <= t < a + 3 * FPS for t in T) for a in T), default=0), "walks": bool(steps.any()), "gestures": []}
     for a, b in ("lr", "rl"):
         if a + "w" not in S:
             continue
@@ -446,7 +448,7 @@ def main(W):
         print(line(name, r))
     n, blind = [sum(r["is"] == k and r["numbers"]["seconds"] > 0 for _, r in R) for k in (-1, 0, 1)], sum(not r["numbers"]["seconds"] for _, r in R)
     nobody = not sum(n) and not file.is_dir()                  # in a film of this skill whoever walks or stands in one drawing is no riddle
-    print(f"{'LOOK' if n[0] + n[2] or nobody else 'OK'} {n[0]} too little, {n[2]} too much, {n[1]} like people{f', {blind} cannot be measured' if blind else ''}\nThis cannot tell: why somebody moves, and whether it is drawn well. Seven of 100 pieces of a recording get an alarm too, and half of all stiff gestures pass: look at the clip.")
+    print(f"{'LOOK' if n[0] + n[2] or nobody else 'OK'} {n[0]} too little, {n[2]} too much, {n[1]} like people{f', {blind} cannot be measured' if blind else ''}\nThis cannot tell: why somebody moves, and whether it is drawn well. Six of 100 pieces of a recording get an alarm too, and half of all stiff gestures pass: look at the clip.")
     return int(bool(n[0] + n[2]) or nobody)
 
 

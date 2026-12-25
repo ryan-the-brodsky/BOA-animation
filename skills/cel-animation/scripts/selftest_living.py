@@ -96,6 +96,10 @@ for n, is_ in (3, 0), (4, 0), (5, 1):
     r = says(moved(watch, lambda r, i, k, v: v + [there(n)(r), 0], None))["ben"]
     ok(f"{n} changes of direction within three seconds: {L.WORDS[is_]}", r["is"] == is_ and r["numbers"]["turns"] == n, r)
 r = says(moved(watch, lambda r, i, k, v: v + [there(12, .015)(r), 0], None))["ben"]
+r = says(moved(watch, lambda r, i, k, v: v + [.05 * r, there(8, .1)(r)], None))["ben"]
+ok("somebody who goes along rocks with every step: not counted", not r["is"] and r["numbers"]["turns"] == 0, r)
+r = says(moved(watch, lambda r, i, k, v: v + [.8 * min(1, r / 14), there(7, .1)(r) * (r > 14)], None))["ben"]
+ok("one step aside is no licence for the rest", r["numbers"]["turns"] >= 2, r)
 ok("a line that trembles by less than a hundredth of an arm is no change of direction", not r["is"], r)
 P = {str(t): {"joints in the room": {"neck": [0, 0, 1.45], "hips middle": [0, 0, .95], **{f"{s} {k}": [x, 0, z] for s, x in (("left", .18), ("right", -.18)) for k, z in (("shoulder", 1.40 + up), ("elbow", 1.12 + up), ("wrist", .87 + up))}}} for t, up in ((0, 0), (12, .07), (24, .01))}
 lift = L.lifts({"notes": {"poses": {"ben": P}}}, "ben")
