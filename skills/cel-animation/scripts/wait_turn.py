@@ -68,7 +68,8 @@ if __name__ == "__main__":
     nap = nap and bool(mine) and hasattr(os, "killpg")
 
     def begin():                                               # in the new program, before it starts
-        os.nice(4)
+        try: os.nice(4)
+        except OSError: pass                                   # it is the last in the line already, further back the system does not let it go
         if nap: os.setpgid(0, 0)                               # a group of its own: it sleeps with everything it starts. Should this program be killed meanwhile, the system ends the sleeping group
 
     def tell(p, what):

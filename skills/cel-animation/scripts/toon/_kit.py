@@ -22,7 +22,10 @@ def queue():
     finally:
         sys.path.remove(str(SCRIPTS / "stage"))
     if turn.take("a place on the computer. This goes on by itself, do not start it twice") and hasattr(os, "nice"):
-        os.nice(4)                                             # like wait_turn.py: what a person does on this computer goes first
+        try:
+            os.nice(4)                                         # like wait_turn.py: what a person does on this computer goes first
+        except OSError:
+            pass                                               # it is the last in the line already
 
 
 def next_please():

@@ -105,6 +105,9 @@ def clock(d):
     check("the program runs, its exit code comes back, and the clock is said", r.returncode == 3 and "done" in r.stdout and f"[clock of {name}:" in r.stderr, (r.returncode, r.stdout, r.stderr))
     r = subprocess.run([sys.executable, "-B", str(HERE / "wait_turn.py"), sys.executable, "-c", "print('done')"], capture_output=True, text=True)
     check("without a job there is no clock", r.returncode == 0 and "clock" not in r.stdout + r.stderr, r.stderr)
+    if shutil.which("nice"):
+        r = subprocess.run(["nice", "-n", "20", sys.executable, "-B", str(HERE / "wait_turn.py"), sys.executable, "-c", "print('done')"], capture_output=True, text=True)
+        check("somebody who has the lowest priority already gets a turn too", r.returncode == 0 and "done" in r.stdout, r.stderr[-300:])
     for f in (HERE / "stage" / ".clocks", Path(tempfile.gettempdir()) / "cel-clocks"):
         (f / f"clock-{name}").unlink(missing_ok=True)
 
