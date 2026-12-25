@@ -339,7 +339,7 @@ def page(home, desk=False):
         offer = [k for k in CHOICES if k in ("plan", "other") or k in d["plans"]]
         cards.append(f'''<article data-name="{e(d["name"])}" data-print="{e(d["chart"])}"><h2>{e(d["name"].replace("-", " "))}</h2>
 <p class="why">{e(" and ".join(w.replace("-", " ").title() for w in d["who"]))}{f": {e(d['because'])}" if d["because"] else ""}</p>
-<video src="{e(d["name"])}.mp4" poster="{e(d["name"])}.jpg" width="{d["size"][0]}" height="{d["size"][1]}" muted loop playsinline controls preload="none"></video>
+<video src="{table.quote(d["name"])}.mp4" poster="{table.quote(d["name"])}.jpg" width="{d["size"][0]}" height="{d["size"][1]}" muted loop playsinline controls preload="none"></video>
 <p class="v {own["verdict"].replace(" ", "-")}">The plan: {e(own["says"])}. <b>{e(own["verdict"])}</b></p>'''
                      + (f'<p class="seen">{e(seen["by"])} watched it without knowing the plan: {e(seen["movement"])}. {e(seen["why"])}</p>' if seen else "")
                      + ('<p class="old">The chart was changed after this proof was made.</p>' if d["old"] else "")

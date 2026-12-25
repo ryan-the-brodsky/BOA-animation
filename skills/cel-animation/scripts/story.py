@@ -145,16 +145,16 @@ def card(M, s, P, film, proofs, said, old):
     fps, name = M.fps, s["shot"]
     first = P[len(P) // 2]
     rows = sorted([(f, 0, t) for f, t in events(s)] + [(q["at"], 1, q) for q in s["says"]], key=lambda r: r[:2])
-    near = lambda f: min(P, key=lambda p: (p[0] < f, abs(p[0] - f)))[1]
-    L = [f'<li><button type="button" data-src="{near(x[0])}" aria-current="{str(near(x[0]) == first[1]).lower()}">{e(x[2])}</button></li>' if not x[1] else f'<li class="says"><b>{e(x[2]["who"].replace("-", " ").title())}</b> “{e(x[2]["says"])}”</li>' for x in rows]
+    near = lambda f: table.quote(min(P, key=lambda p: (p[0] < f, abs(p[0] - f)))[1])
+    L = [f'<li><button type="button" data-src="{near(x[0])}" aria-current="{str(near(x[0]) == table.quote(first[1])).lower()}">{e(x[2])}</button></li>' if not x[1] else f'<li class="says"><b>{e(x[2]["who"].replace("-", " ").title())}</b> “{e(x[2]["says"])}”</li>' for x in rows]
     who = ", ".join(w.replace("-", " ").title() for w in s["people"][:5])
     why = s["because"] or s["what"]
-    out = f'<article data-name="{e(name)}" data-print="{stamp(M, s)}"><div class="pic"><img src="{first[1]}" alt="{e(why or "shot " + name)}" loading="lazy" width="{WIDE}" height="{WIDE * 9 // 16}">'
+    out = f'<article data-name="{e(name)}" data-print="{stamp(M, s)}"><div class="pic"><img src="{table.quote(first[1])}" alt="{e(why or "shot " + name)}" loading="lazy" width="{WIDE}" height="{WIDE * 9 // 16}">'
     if film:
         out += f'<button type="button" class="watch" data-at="{s["first"] / fps:.3f}" data-stop="{(s["first"] + s["n"]) / fps:.3f}">Watch</button>'
     out += f'</div><h3>{e(name)}<span>{s["n"] / fps:.1f} s{" · " + e(who) if who else ""}</span></h3>' + (f'<p class="why">{e(why[:1].upper() + why[1:])}</p>' if why else "") + (f"<ol>{''.join(L)}</ol>" if L else "")
     if proofs:
-        out += f'<details><summary>{"The movement" if len(proofs) == 1 else f"The {len(proofs)} movements"} in grey</summary>' + "".join(f'<p>{e(t.replace("-", " "))}</p><video src="proof-{e(t)}.mp4" muted loop playsinline controls preload="none"></video>' for t in proofs) + "</details>"
+        out += f'<details><summary>{"The movement" if len(proofs) == 1 else f"The {len(proofs)} movements"} in grey</summary>' + "".join(f'<p>{e(t.replace("-", " "))}</p><video src="proof-{table.quote(t)}.mp4" muted loop playsinline controls preload="none"></video>' for t in proofs) + "</details>"
     if said:
         out += f'<details><summary class="old">The checks name {"one thing" if len(said) == 1 else f"{len(said)} things"}</summary>' + "".join(f"<p>{e(x)}</p>" for x in said[:6]) + "</details>"
     if old:

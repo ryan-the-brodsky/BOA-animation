@@ -126,6 +126,9 @@ def page(home):
             r = c.getresponse()
             return r.status, r.read(), dict(r.getheaders())
         ok("the desk shows the page and gives a part of a film", b"DESK = true" in get(f"/{key}/")[1] and get(f"/{key}/ann-turns.mp4", Range="bytes=0-99")[0] == 206)
+        odd = "an odd #1 \u00fcber.mp4"
+        shutil.copy(home / "proofs" / "ann-turns.mp4", home / "proofs" / odd)
+        ok("a movement with spaces and other letters in its name is shown as well", get(f"/{key}/{proof.table.quote(odd)}")[0] == 200 and get(f"/{key}/..%2Fout.jpg")[0] == 404)
         no = [get("/"), get("/other/"), get(f"/{key}/../about.json"), get(f"/{key}/ann-turns.json"), get(f"/{key}/", Host="else.example"), get(f"/{key}/save", "POST", '{"name": "ann-turns", "choice": "ones"}', Origin="https://else.example"),
               get(f"/{key}/save", "POST", '{"name": "nobody", "choice": "ones"}'), get(f"/{key}/save", "POST", '{"name": "ann-turns", "choice": "delete"}'), get(f"/{key}/save", "POST", "hello")]
         ok("it refuses whoever has no key, other pages, other files, other words", all(r[0] >= 400 for r in no), [r[0] for r in no])

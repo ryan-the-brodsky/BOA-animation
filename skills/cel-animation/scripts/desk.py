@@ -10,6 +10,7 @@ import time
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import quote, unquote
 
 PAGE = Path(__file__).resolve().parent.parent / "assets" / "desk.html"
 KINDS = {".mp4": "video/mp4", ".jpg": "image/jpeg"}
@@ -82,7 +83,7 @@ def serve(folder, show, names, choices, patience=60.):
         def do_GET(self):
             if not self.mine():
                 return self.say(404)
-            last[0], name = time.time(), self.path.split("?")[0].removeprefix(f"/{key}/")
+            last[0], name = time.time(), unquote(self.path.split("?")[0].removeprefix(f"/{key}/"))
             if name in ("", "index.html"):
                 return self.say(200, show().encode(), "text/html; charset=utf-8")
             f = folder / name
