@@ -438,6 +438,10 @@ def make(home, W=(), M=None, book=None, stock=None):
         else:
             held += n
     write(d / "sample.json", samples)
+    used = {n for q in B.values() for c in q.values() for n in (*c.get("pages", ()), (c.get("court") or {}).get("page"))}
+    for f in [f for x in ("tasks", "ears") for f in (d / x).glob("*-r*.md")]:
+        if f.stem not in used and not (d / "answers" / f"{f.stem}.json").exists():      # nobody has answered it, and all its pieces were drawn anew: "run" would pay for it
+            f.unlink()
     number = 1 + max([int(f.stem.rsplit("-r", 1)[1].split("-")[0]) for x in ("tasks", "ears") for f in (d / x).glob("*-r*.md")] or [0])
     names, spent, waits = [], 0, 0
     for name, form in F.items():
@@ -503,7 +507,7 @@ def ears(home):
     """The pages for the ear that nobody has answered: [(name, its cards)]"""
     d = folder(home)
     B = read(d / "book.json") or {}
-    return [(f.stem, [c for q in B.values() for c in q.values() if f.stem in c.get("pages", ())]) for f in sorted((d / "ears").glob("*.md")) if not (d / "answers" / f"{f.stem}.json").exists()
+    return [(f.stem, [c for q in B.values() for c in q.values() if f.stem in c.get("pages", ())]) for f in sorted((d / "ears").glob("*.md")) if read(d / "answers" / f"{f.stem}.json") is None
             and any(f.stem in c.get("pages", ()) for q in B.values() for c in q.values())]
 
 
@@ -551,9 +555,9 @@ def judge(home, quiet=False):
         for c in book.values():
             for n in list(c.get("pages", ())):
                 a = read(d / "answers" / f"{n}.json")
-                a = a.get(c["id"]) if isinstance(a, dict) else None
-                if not (d / "answers" / f"{n}.json").exists():
+                if a is None:                                  # not there, or not to be read: "run" asks this page again, so its cards wait for it and get no second page
                     continue
+                a = a.get(c["id"]) if isinstance(a, dict) else None
                 c["pages"].remove(n)
                 if isinstance(a, list) and len(a) > len(ask) and all(isinstance(x, str) for x in a):
                     c["seen"].append({"by": n, "sees": a[0][:120], "said": [x.strip()[:1].upper() for x in a[1:len(ask) + 1]]})
@@ -589,8 +593,8 @@ def judge(home, quiet=False):
                 q = c.get("court")
                 if not q or q["of"] != sha(c["hash"], say):
                     q = c["court"] = {"of": sha(c["hash"], say), "say": say, "page": "", "said": "", "why": ""}
-                if q["page"] and (d / "answers" / f"{q['page']}.json").exists():
-                    a = (read(d / "answers" / f"{q['page']}.json") or {}).get(c["id"])
+                if q["page"] and (a := read(d / "answers" / f"{q['page']}.json")) is not None:
+                    a = a.get(c["id"]) if isinstance(a, dict) else None
                     if isinstance(a, list) and len(a) > 1 and str(a[1]).strip()[:1].upper() in "ABCDE"[:len(COURT)]:
                         q.update(why=str(a[0])[:160], said=str(a[1]).strip()[:1].upper())
                     else:

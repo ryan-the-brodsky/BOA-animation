@@ -76,4 +76,8 @@ with tempfile.TemporaryDirectory() as box:
     film(box / "bars.mp4", [bars(i) for i in range(72)]); film(box / "halves.mp4", [half(i % 4 < 2) for i in range(72)])
     code, said = run("flashtest.py", box / "bars.mp4"); ok("a camera that glides past window bars is no flash", code == 0, said)
     code, said = run("flashtest.py", box / "halves.mp4"); ok("left and right that flash in turn are too much", code == 1 and "6 flashes" in said, said)
+    from material import Material
+    (box / "about.json").write_text(json.dumps({"title": "four to three", "movie": "square.mp4"})); film(box / "square.mp4", [cv2.resize(x, (640, 480)) for x in one])
+    m = Material(box); ask = [(m.shots()[0]["shot"], f) for f in (0, 9, 30)]; first, again = m.pictures(ask, 428), m.pictures(ask, 428)
+    ok("a shot that is read as a whole gives the same pictures as single ones, in the same size", all(first[k].shape == again[k].shape and (first[k] == again[k]).all() for k in ask), [(first[k].shape, again[k].shape) for k in ask])
 print(f"{len(bad)} wrong" if bad else "all right"); raise SystemExit(bool(bad))

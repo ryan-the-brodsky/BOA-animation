@@ -26,6 +26,7 @@ import csv
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -340,7 +341,7 @@ def enter(M, G, mine, ready):
     """What the checkers have answered so far becomes the results of these gates."""
     found = cards.judge(M.home, quiet=True)
     prints = {n: {p.key: p for p in M.pieces(G[n]["per"])} for n in mine}
-    book = read(cards.folder(M.home) / "book.json") or {}
+    book, rest = read(cards.folder(M.home) / "book.json") or {}, cards.resting(M)
     for n in mine:
         R = defaultdict(lambda: {"weight": 0, "say": "", "picture": "", "numbers": {}, "cards": 0, "open": 0})
         for k, r in found.get(n, {}).items():
@@ -353,6 +354,9 @@ def enter(M, G, mine, ready):
             q["open"] += r["ok"] is None
             if r["weight"] >= max(1, q["weight"]):
                 q.update(weight=r["weight"], picture=r["picture"], say=r["say"] if r["weight"] > q["weight"] else f"{q['say']}; {r['say']}"[:600])
+        for c in book.get(n, {}).values() if n not in rest else ():      # some cards of this piece were answered and others not, they did not fit into the tokens or their answer was missing: it has not passed yet
+            if not c["seen"] and c["piece"] in R and c["print"] == R[c["piece"]].get("print") and not R[c["piece"]]["open"]:
+                R[c["piece"]]["open"] = f"{EARS}: {cards.folder(M.home) / 'listen.html'}" if G[n].get("ear") else "not all of its cards have been looked at yet"
         asked = {c["piece"] for c in book.get(n, {}).values()}
         for p in M.pieces(G[n]["per"], ready) if n in book else ():      # its program found nothing in this piece that one could ask about: that is an answer, not an open question
             if p.key not in asked and there(M, G[n], p):
@@ -428,13 +432,16 @@ def out_now(M):
     return {n: o for n, o in (read(d / "given.json") or {}).items() if not o.get("back") and (d / f"{n}.md").exists() and time.time() - o["since"] < (o["minutes"] + GRACE) * 60}
 
 
-def orders(M, S, G, by=""):
+def orders(M, S, G, by="", instead=False):
     """One page for each piece of work. by="kind": for a film that is finished, one page for all faults of one kind instead of one for every shot: sixty faults are eight jobs, because the second mouth goes four times as fast as the first. A piece goes back to the first station that has to do with its faults: what is drawn again there passes all later gates anew by itself.
-    What somebody is working on stays with them until they hand in (line.py back)."""
+    What somebody is working on stays with them until they hand in (line.py back), and no fault stands on two pages. instead: somebody asks for pages by kind (line.py orders FILM by=kind), so they take the place of those for single shots."""
     _, faults, _ = standing(M, S, G)
     d = M.out / "orders"
     d.mkdir(parents=True, exist_ok=True)
     given, busy = read(d / "given.json") or {}, out_now(M)
+    if instead and (gone := [n for n, o in busy.items() if not o.get("kind")]):
+        print(f"   {len(gone)} orders for single pieces are gone, their faults stand on the pages by kind now. Has a helper got one already? Call them back: {', '.join(gone)}")
+        busy = {n: o for n, o in busy.items() if n not in gone}
     for f in d.glob("*.md"):
         if f.stem not in busy:
             f.unlink()
@@ -459,23 +466,29 @@ def orders(M, S, G, by=""):
             mine = [s for s in r["shots"] if s in mine][:1]
         for u in dict.fromkeys(units(M, unit, s, r, k) for s in (mine if unit != "film" else mine[:1] or [None])):
             work[i, unit, u].append((w, n, k, r))
+    called = lambda i, u: f"{S[i]['id']}-{str(u).replace('/', '-').replace(' ', '-')}"
+    taken = {tuple(k) for o in busy.values() for k in o.get("kind", ())}
+    for k, F in list(work.items()) if taken else ():           # what stands on a page by kind that is out
+        work[k] = [q for q in F if (q[1], q[2]) not in taken]
+        if len(work[k]) < len(F) and not any(q[0] > 1 for q in work[k]):
+            del work[k]
     if by == "kind":
         kinds = defaultdict(dict)
-        for (i, _, _), F in work.items():
-            for q in F:
+        for (i, _, u), F in work.items():
+            for q in F if called(i, u) not in busy else ():    # somebody has this piece already
                 kinds[i, q[1]][q[1], q[2]] = q
         work = {(i, "kind", g + (f"-{k // KIND + 1}" if len(F) > KIND else "")): list(F.values())[k:k + KIND] for (i, g), F in kinds.items() for k in range(0, len(F), KIND)}
     held = {s for o in busy.values() if next(q for q in S if q["id"] == o["station"]).get("unit") == "shot" for s in o["shots"]}
     helpers = mode.of(M.home)[1]["helpers"] if M.made else {}
     made = []
     for (i, unit, u), F in sorted(work.items(), key=lambda q: (q[0][0], str(q[0][2]))):
-        name = f"{S[i]['id']}-{str(u).replace('/', '-').replace(' ', '-')}"
+        name = called(i, u)
         if name in busy or unit == "shot" and u in held:       # a shot that somebody is drawing is not given to a second one
             continue
         text, minutes = order(M, S, G, S[i], unit, u, F, helpers)
         (d / f"{name}.md").write_text(text, encoding="utf-8")
         shots = [s["shot"] for s in M.shots() if any(s["shot"] in r["shots"] for *_, r in F)]
-        given[name] = {"since": time.time(), "minutes": minutes, "who": S[i]["who"], "station": S[i]["id"], "shots": shots, "faults": len(F), "times": given.get(name, {}).get("times", 0) + 1}
+        given[name] = {"since": time.time(), "minutes": minutes, "who": S[i]["who"], "station": S[i]["id"], "shots": shots, "faults": len(F), "times": given.get(name, {}).get("times", 0) + 1, **({"kind": [[g, k] for _, g, k, _ in F]} if unit == "kind" else {})}
         made.append((d / f"{name}.md", S[i]["who"], u, len(F)))
     write(d / "given.json", given, indent=0)
     for n, o in busy.items():
@@ -560,8 +573,10 @@ def order(M, S, G, st, unit, u, F, helpers):
     minutes = st.get("minutes", 45) + 12 * max(0, len({k for _, g, k, _ in F if G[g]["per"] == "take"}) - 3)      # one shot, one drawer; with many takes a little longer
     minutes = min(minutes, max((G[g].get("minutes", 99) for _, g, _, _ in F), default=99))      # a gate whose faults are small repairs says so: "minutes" in its line of the table
     sides = list(dict.fromkeys(s["place"] for s in mine if s["place"])) if unit == "place" and u != "things" else []
-    names, cel = " ".join(s["shot"] for s in mine), f"{M.home / 'cel'}" if (M.home / "cel").exists() else f"python3 {HERE}/PROGRAM.py"
-    fill = lambda t: t.replace("{film}", str(M.home)).replace("{cel}", cel).replace("{unit}", str(u)).replace("{sides}", ", ".join(sides) or "none").replace("{charts}", ", ".join(takes) or "none yet").replace("{shots}", names).replace("{skill}", str(HERE.parent))
+    names, sh = " ".join(s["shot"] for s in mine), lambda f: shlex.quote(str(f))      # a folder with a space in its name: the commands have to run as they stand there
+    at = lambda q: next((f for f in (HERE / x / f"{q[1]}.py" for x in ("", "night", "stage", "places", "soft", "toon")) if f.exists()), HERE / f"{q[1]}.py")      # as the program cel of the film finds them
+    cel = (lambda q: f"{sh(M.home / 'cel')} {q[1]}") if (M.home / "cel").exists() else lambda q: f"python3 {sh(at(q))}"
+    fill = lambda t: re.sub(r"\{cel\} (\w+)", cel, t).replace("{film}", sh(M.home)).replace("{unit}", str(u)).replace("{sides}", ", ".join(sides) or "none").replace("{charts}", ", ".join(takes) or "none yet").replace("{shots}", names).replace("{skill}", sh(HERE.parent))
     T = [f"# {st['title']}: {UNIT.get(unit, unit) + ' ' if u != 'things' else ''}{u}" if unit != "film" else f"# {st['title']}: the whole film", "", f"You are the {st['who']}. Film: {M.home}. {st['does']}", "", "## What has to be put right"]
     for n, (w, g, k, r) in enumerate(sorted(F, key=lambda q: -q[0]), 1):
         T.append(f"{n}. {'' if w > 1 else '(only a remark) '}{r['say'] or G[g]['finds']}  [{g} {k}]" + (f"\n   Look at it: {r['picture']}" if r.get("picture") else ""))
@@ -651,7 +666,7 @@ def done(home):
     G = wanted(M, G, words([])[0])
     rows, faults, open_ = show(M, S, G)
     waive, off = own(M)
-    T = [f"# What was checked: {M.about.get('title', M.home.name)}", "", f"{len(rows)} shots. {'Everything has passed.' if not faults and not open_ else 'NOT finished: ' + str(sum(q[0] > 1 for q in faults)) + ' faults, ' + str(len(open_)) + ' pieces open.'}", "",
+    T = [f"# What was checked: {M.about.get('title', M.home.name)}", "", f"{len(rows)} shots. {'Everything has passed' + (f', {len(faults)} remarks are left.' if faults else '.') if not open_ and all(q[0] < 2 for q in faults) else 'NOT finished: ' + str(sum(q[0] > 1 for q in faults)) + ' faults, ' + str(len(open_)) + ' pieces open.'}", "",
          "| Station | Gate | What it finds | Who looked | Pieces | Faults now |", "|---|---|---|---|---|---|"]
     for n, g in G.items():
         R = heard(M, n, g)
@@ -681,8 +696,11 @@ def verdict(home, W):
     M = Material(home)
     G, rows = table()[1], [dict(zip(("gate", "key", "verdict", "why"), W))]
     if len(W) == 1:
-        with open(W[0], encoding="utf-8-sig", newline="") as h:
-            rows = list(csv.DictReader(h))
+        try:
+            with open(W[0], encoding="utf-8-sig", newline="") as h:
+                rows = list(csv.DictReader(h))
+        except (OSError, UnicodeDecodeError) as e:
+            raise Wrong(f"{W[0]} cannot be read as a table in UTF-8: {e}") from None
         if not rows or not {"gate", "key", "verdict"} <= set(rows[0]):
             raise Wrong(f"{W[0]} needs the columns gate,key,verdict,why and at least one row")
     new = []
@@ -714,8 +732,8 @@ def verdict(home, W):
 
 def strike(M, n, k, small):
     """The orders are written before anybody has looked, so a claim that was turned down comes off the page again. A page without a fault on it is thrown away."""
-    for name in out_now(M):
-        f = M.out / "orders" / f"{name}.md"
+    for f in sorted((M.out / "orders").glob("*.md")):          # every page that lies there, also one that has waited for hours: whoever looks at sixty claims first hands it out afterwards
+        name = f.stem
         head, mid, tail = f.read_text(encoding="utf-8").partition("## What the film wants here")
         less, found = re.subn(rf"^(\d+\. )(?:\(only a remark\) )?(.*  \[{re.escape(f'{n} {k}')}\]\n(?:   Look at it: .*\n)?)", (lambda m: f"{m[1]}(only a remark) {m[2]}") if small else "", head, flags=re.M)
         if not found:
@@ -730,8 +748,12 @@ def strike(M, n, k, small):
 
 def accounts(M):
     G = {n: g for n, g in table()[1].items() if not g.get("foreign films only" if M.made else "own films only")}      # what never runs on such a film has no worth there
-    A = worth.account(M, G, lambda n: results(M, n))
-    write(M.home / "accounts.json", {"title": M.about.get("title", M.home.name), "when": time.strftime("%Y-%m-%d %H:%M"), "gates": A}, indent=1)
+    A, f, old = worth.account(M, G, lambda n: results(M, n)), M.out / "accounts-of.json", read(M.home / "accounts.json") or {}
+    if not (here := read(f)):
+        write(f, here := str(time.time_ns()))
+    before = old.get("before") if old.get("of", here) == here else old["gates"]      # the folder out was put away since: what was counted there is kept, and the new sums are added to it
+    A = worth.add([before, A]) if before else A
+    write(M.home / "accounts.json", {"title": M.about.get("title", M.home.name), "when": time.strftime("%Y-%m-%d %H:%M"), "of": here, "gates": A, **({"before": before} if before else {})}, indent=1)
     return A
 
 
@@ -817,7 +839,7 @@ def main(W):
     S, G = table()
     if W[0] == "orders" and len(W) > 1:
         M = Material(W[1])
-        return int(bool(orders(M, S, wanted(M, G, words([])[0]), words(W[2:])[0]["by"])))
+        return int(bool(orders(M, S, wanted(M, G, words([])[0]), by := words(W[2:])[0]["by"], instead=by == "kind")))
     if len(W) == 1:
         M = Material(W[0])
         _, faults, open_ = show(M, S, wanted(M, G, words([])[0]))

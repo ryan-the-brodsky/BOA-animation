@@ -54,13 +54,13 @@ def shots(self):
 material.Material._own = shots
 material.Material._shot_print = lambda self, s: material.sha(s["shot"], s["n"], s["row"])
 asked, red, judge = [], set(), {}                              # asked: (question, shot, page). red: shots that every checker names. judge: {shot: letter}
-PRICE = {"claims": 800, "zcolour": 1000, "zshape": 500}
+PRICE = {"claims": 800, "zcolour": 1000, "zshape": 500, "zmany": 500}
 
 
 def checker(d, s):
     for f in sorted((d / "tasks").glob("*.md")):
         a, out = d / "answers" / f"{f.stem}.json", {}
-        if a.exists():
+        if cards.read(a) is not None:                          # as swarm.run does
             continue
         for q in re.finditer(r"^- (\S+): \S+/(z\w+)-(\d+)\.png$", f.read_text(encoding="utf-8"), re.M):
             asked.append((q[2], q[3], f.stem))
@@ -166,6 +166,8 @@ names = lambda: {(n, k): w for w, n, k, _ in where(h)[1]}
 ok("four claims, three stand", names() == {("zcolour", a): 2, ("zcolour", b): 2, ("zshape", a): 2}, names())
 O = lambda: {f.stem: f.read_text(encoding="utf-8") for f in (h / "out/line/orders").glob("*.md")}
 ok("and the orders name them", any(f"zcolour {a}]" in t for t in O().values()) and any(f"zshape {a}]" in t for t in O().values()), O().keys())
+given = h / "out/line/orders/given.json"
+given.write_text(json.dumps({n: {**o, "since": o["since"] - 3 * 3600} for n, o in json.loads(given.read_text()).items()}))      # looking at the claims took the whole afternoon
 quiet(line.verdict, h, ["motion/zcolour", a, "no", "it is a lamp"])
 ok("no: the claim is off the list", names() == {("zcolour", b): 2, ("zshape", a): 2}, names())
 ok("and off the order that was written before anybody looked", not any(f"zcolour {a}]" in t for t in O().values()) and any(f"zcolour {b}]" in t for t in O().values()), O())
@@ -176,7 +178,7 @@ quiet(line.verdict, h, [str(work / "v.csv")])
 ok("several at once: small is only a remark, yes stays", names() == {("zcolour", b): 1, ("zshape", a): 2}, names())
 ok("an order without a fault is thrown away", not any(f"zcolour {b}]" in t for t in O().values()) and any(f"zshape {a}]" in t for t in O().values()), O().keys())
 n = len(cards.verdicts(h))
-for q in (["zcolour", few[5], "no"], ["zcolour", b, "perhaps"], ["znothing", b, "no"]):
+for q in (["zcolour", few[5], "no"], ["zcolour", b, "perhaps"], ["znothing", b, "no"], [str(work / "nowhere.csv")]):
     try:
         quiet(line.verdict, h, q); said = "nothing"
     except line.Wrong as e:
@@ -184,6 +186,26 @@ for q in (["zcolour", few[5], "no"], ["zcolour", b, "perhaps"], ["znothing", b, 
     ok(f"refused: {' '.join(q)}", not said and len(cards.verdicts(h)) == n)
 quiet(line.done, h)
 ok("the report says what was turned down, and why", "it is a lamp" in (h / "out/line/report.md").read_text(encoding="utf-8"))
+
+h1, form = film("kinds", "small"), work / "forms" / "zshape.json"
+form.write_text(json.dumps({**json.loads(form.read_text()), "back": "sound"}))      # a station whose pages are for whole scenes
+red.update((n, s) for n in ("zcolour", "zshape") for s in few[:3]), judge.update({s: "A" for s in few[:3]})
+quiet(line.round_, h1, [])
+P = lambda: {f.stem: f.read_text(encoding="utf-8") for f in (h1 / "out/line/orders").glob("*.md")}
+quiet(line.main, ["orders", str(h1), "by=kind"])
+ok("pages by kind take the place of those for single shots: no fault stands on two", sorted(P()) == ["drawing-zcolour"] and all(f"zcolour {s}]" in P()["drawing-zcolour"] for s in few[:3]), sorted(P()))
+quiet(line.verdict, h1, [str(work / "v1.csv")]) if (work / "v1.csv").write_text("gate,key,verdict,why\n" + "".join(f"zcolour,{s},no,\n" for s in few[:3])) else 0
+quiet(line.main, ["orders", str(h1), "by=kind"])
+first_ = sorted(P())
+quiet(line.round_, h1, [])
+ok("and the next round does not hand them out a second time", first_ == sorted(P()) == ["sound-zshape"], (first_, sorted(P())))
+form.write_text(json.dumps({**json.loads(form.read_text()), "back": "drawing"}))
+
+h1 = film("remark", "small")
+red.add(("zcolour", few[0])), judge.update({few[0]: "E"})      # nobody can tell: a remark
+quiet(line.round_, h1, [])
+code, _ = quiet(line.done, h1)
+ok("only a remark is left: the report says finished, as the command does", code == 0 and "NOT finished" not in (h1 / "out/line/report.md").read_text(encoding="utf-8"), code)
 
 print("A picture that was cleaned away")
 h2, keep = film("lost", "small"), dict(judge)
@@ -197,6 +219,31 @@ asked.clear()
 quiet(cards.make, h2, ["only=zcolour"]), quiet(cards.run, h2), quiet(cards.judge, h2)
 ok("its picture is cut again and goes to the judge, and no checker is asked twice", card(few[0])["court"]["said"] == "A" and len(card(few[0])["seen"]) == 2 and {p.split("-")[0] for _, _, p in asked} == {"claims"}, (card(few[0]), asked))
 ok("nobody cuts the pictures that nobody needs any more", not Path(card(few[3])["file"]).exists())
+
+print("Pages that nobody needs")
+h4 = film("broken", "small")
+quiet(cards.make, h4, ["only=zcolour"])
+T = lambda: sorted((h4 / "out/line/ask/tasks").glob("*.md"))
+(h4 / "out/line/ask/answers" / f"{T()[0].stem}.json").write_text('{"half an ans')
+quiet(cards.judge, h4), quiet(cards.make, h4, ["only=zcolour"]), quiet(cards.run, h4)
+ok("an answer that cannot be read: its page is asked again, and not a second page with the same cards beside it", len(asked) == 12 and len(T()) == 1, (len(asked), T()))
+h4 = film("stale", "small")
+quiet(cards.make, h4, ["only=zcolour"]), change(h4, *few)      # nobody has answered, and everything is drawn anew
+quiet(cards.make, h4, ["only=zcolour"]), quiet(cards.run, h4)
+ok("a page whose pieces have all changed since is not paid for", len(asked) == 12 and len(T()) == 1, (len(asked), T()))
+
+print("A piece with several cards")
+(work / "forms" / "zmany.json").write_text(json.dumps({"id": "zmany", "finds": "a square that is not green", **ASK}))
+(work / "gates" / "zmany.py").write_text((work / "gates" / "zshape.py").read_text().replace("zshape-{p.key}", "zmany-{p.key}{i}").replace("    for p in P:\n", "    for p, i in [(p, i) for p in P for i in range(7)]:\n").replace("a[:] = [", "a[0, 0] = i + 1; a[1:] = [")
+                                             .replace("dict(key=p.key,", "dict(key=f'{p.key}{i}', piece=p.key,"))
+h3 = film("several", "small")
+quiet(line.round_, h3, ["only=zmany", "tokens=1000"])          # so few tokens that a page at a time is asked, and four pages are not all
+B = json.loads((h3 / "out/line/ask/book.json").read_text(encoding="utf-8"))["zmany"].values()
+left, half = {c["piece"] for c in B if not c["seen"]}, {c["piece"] for c in B if c["seen"]}
+ok("a piece of which one card is still to be asked has not passed", left & half and {k for n, k, _ in where(h3)[2] if n == "zmany"} == left, (left, half, where(h3)[2]))
+quiet(line.round_, h3, ["only=zmany"])
+ok("and when all are answered it has", not [q for q in where(h3)[2] if q[0] == "zmany"], where(h3)[2])
+(work / "forms" / "zmany.json").unlink(); judge.update({few[0]: "A"})
 
 print("What it is worth")
 A = json.loads((h / "accounts.json").read_text(encoding="utf-8"))["gates"]
@@ -222,6 +269,10 @@ code, said = quiet(line.worth_, [h, two])
 other = json.loads((two / "accounts.json").read_text(encoding="utf-8"))["gates"]
 row = next(x for x in said.splitlines() if x.startswith("zcolour")).split()
 ok("two films are added up, also one that was put away", [int(row[1]), int(row[4])] == [one["zcolour"]["looked"] + other["zcolour"]["looked"], one["zcolour"]["kept"] + other["zcolour"]["kept"]] and f"{one['zcolour']['tokens'] + other['zcolour']['tokens']:,}" in row, row)
+(two / "out").rename(work / "away")
+quiet(line.round_, two, ["free"]), quiet(line.worth_, [two]), quiet(line.worth_, [two])
+again = json.loads((two / "accounts.json").read_text(encoding="utf-8"))["gates"]
+ok("a film that was put away and is opened again keeps its sums, and counts them once", again["zcolour"] == other["zcolour"] and again["zlong"]["looked"] == other["zlong"]["looked"] + MANY, (again["zcolour"], other["zcolour"], again["zlong"]["looked"]))
 base = {**dict.fromkeys(worth.SUMS, 0), "kind": "narrow", "judge": True}
 ok("dear is called dear", worth.sentence({**base, "looked": 120, "kept": 2, "seen": 2, "tokens": 180000}) == "dear: 90,000 tokens for each true one")
 ok("and never right is called that", worth.sentence({**base, "looked": 344, "tokens": 90000}) == "nothing right in 344 pieces")

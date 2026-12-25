@@ -6,6 +6,7 @@ if __name__ == "__main__":
 import gzip
 import json
 import re
+import shlex
 import shutil
 import sys
 import tempfile
@@ -140,6 +141,13 @@ line.round_(film, [])
 r = line.results(material.Material(film), "zcolour")[one]
 ok("two who name it go to a judge, who hears what the film wants there", len(claims) == 1 and claims[0][1].count("The claim: ") == 1 and "the square is red" in claims[0][1] and "What the film wants in shot" in claims[0][1], claims)
 ok("the judge says that it is meant: no fault, and nobody gets an order", r["weight"] == 0 and not r["open"] and not list((film / "out/line/orders").glob("drawing*.md")), r)
+
+roomy = work / "my films" / "one"
+shutil.copytree(film, roomy, ignore=shutil.ignore_patterns("out"))
+R = material.Material(roomy)
+text = line.order(R, *line.table(), next(s for s in line.table()[0] if s["id"] == "drawing"), "shot", "101", [(2, "zcolour", one, {"say": "red", "shots": ["101"]})], {})[0]
+order_ = shlex.split(re.search(r"`([^`]*line\.py gate [^`]*)`", text)[1])
+ok("the command on an order runs as it stands there, also in a folder with a space in its name", Path(order_[1]) == HERE / "line.py" and order_[2:5] == ["gate", str(R.home), "101"] and f"{HERE / 'chart.py'} make" in text, order_)
 
 asked.clear(); touch("ben-waits"); claims.clear(); judge[0] = "A"
 line.round_(film, [])

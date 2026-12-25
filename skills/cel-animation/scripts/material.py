@@ -358,7 +358,8 @@ class Material:
                     for f in P:
                         size = int.from_bytes(r[at + 2:at + 6], "little") if r[at:at + 2] == b"BM" else 0
                         if size:
-                            out[name, f] = cv2.imdecode(np.frombuffer(r[at:at + size], np.uint8), 1)
+                            p = out[name, f] = cv2.imdecode(np.frombuffer(r[at:at + size], np.uint8), 1)
+                            self.__dict__.setdefault("_size", {})[wide] = p.shape[1], p.shape[0]
                         at += size
         for s, f in wanted:                                    # asked beyond the end: the last one
             k = str(s), int(f)
@@ -376,13 +377,7 @@ class Material:
         if k in reel:
             return reel[k]
         w, h = self.__dict__.setdefault("_size", {}).get(wide, (0, 0))
-        if asked[k] < 2 or n > 1200 or not h and wide > 1000:
-            return None
-        if not h:
-            import filmstats
-            W, H = filmstats.probe(str(self.movie))[:2]
-            w, h = self._size[wide] = wide, 2 * round(wide * H / W / 2)
-        if n * w * h * 3 > 250e6:
+        if asked[k] < 2 or n > 1200 or not h or n * w * h * 3 > 250e6:      # the size is that of a picture that was read alone: a film that a telephone has turned on its side is written down as wide as it is high
             return None
         a = self.shot(name)["first"]
         r = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-ss", f"{max(0., (a - .5) / self.fps):.5f}", "-i", str(self.movie), "-vf", f"scale={w}:{h}:flags=area", "-fps_mode", "passthrough", "-frames:v", str(n), "-f", "rawvideo", "-pix_fmt", "bgr24", "-"], capture_output=True).stdout
