@@ -28,6 +28,7 @@ import time
 import unicodedata
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from threading import Lock
 
@@ -36,6 +37,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 import cards
 import swarm
+from desk import alone
 from material import Material, Piece, Wrong, card, read, sha, write
 
 SECONDS, SHOTS = (120, 150, 180), (25, 48)                     # one part: at least, best, at most; with many short shots so many of them
@@ -90,7 +92,7 @@ def chosen(M, W):
         a, b = next(((w[:i], w[i + 1:]) for i, c in enumerate(w) if c == "-" and w[:i] in names and w[i + 1:] in names), ("", ""))      # a name may have a dash of its own
         if w in names:
             out.add(w)
-        elif a in names and b in names and names.index(a) <= names.index(b):
+        elif a and names.index(a) <= names.index(b):
             out.update(names[names.index(a):names.index(b) + 1])
         else:
             raise Wrong(f"there is no shot {w}. There are {names[0]} to {names[-1]}; a stretch is written {names[0]}-{names[-1]}")
@@ -260,7 +262,23 @@ You have 15 minutes. Reply with nothing but the three worst in one line each.
     (d / "tasks" / f"{name}.md").write_text(text, encoding="utf-8")
 
 
+@contextmanager
+def nobody_else(home):
+    """While viewers watch, nobody makes other pages or sends a second viewer to the same page: both would be paid for nothing."""
+    with ExitStack() as x:
+        try:
+            x.enter_context(alone(folder(home) / "run.lock", wait=False))
+        except BlockingIOError:
+            raise Wrong(f"viewers are watching this film at this moment. When they are done: viewers.py list {home}") from None
+        yield
+
+
 def make(home, W=()):
+    with nobody_else(Material(home).home):
+        return _make(home, W)
+
+
+def _make(home, W):
     import line
     M = Material(home)
     film, d, B = movie(M), folder(home), take(M)
@@ -357,6 +375,11 @@ def ask(d, name, prompt, s):
 
 
 def run(home, W=()):
+    with nobody_else(Material(home).home):
+        return _run(home, W)
+
+
+def _run(home, W):
     M = Material(home)
     d, B = folder(home), take(M)
     s, rest = swarm.settings(Path(home).resolve(), list(W))
@@ -582,9 +605,17 @@ def same(home, a, b, no=False):
     a, b = sorted((a, b), key=lambda k: (old(k), B["claims"][k]["round"], list(B["claims"]).index(k)))
     if a == b or not no and B["same"].get(a):
         raise Wrong(f"{a} is the same as {B['same'].get(a) or b} already: name that one")
+    V = verdicts(M, B)
+    if not no and {V[a], V[b]} >= {"yes", "no"}:
+        raise Wrong(f"you have said {V[a]} about {a} and {V[b]} about {b}. First the same verdict for both: line.py verdict")
     B["same"][b] = "" if no else a
+    if not no:
+        B["same"].update({k: a for k, q in B["same"].items() if q == b})
     write(folder(home) / "book.json", B, indent=0)
     enter(M, B)
+    if not no and V[b] and not V[a] and not old(a):            # what you have said about the one that goes holds for the one that stays
+        import line
+        line.verdict(home, ["viewers", a, V[b], f"said about {b}, which is the same"])
     print(f"OK {b} and {a} are {'two faults' if no else f'the same: {a} stands for both'}")
     return 0
 
@@ -605,17 +636,11 @@ def show(home):
     for k in order:
         c = C[k]
         what = V[k] or ("the shot has changed since" if k not in now and not B["same"].get(k) else "")
-    V = verdicts(M, B)
-    if not no and {V[a], V[b]} >= {"yes", "no"}:
-        raise Wrong(f"you have said {V[a]} about {a} and {V[b]} about {b}. First the same verdict for both: line.py verdict")
         print(f"  {c['how_much']} {c['sure']}  {k:9} {'[' + what + '] ' if what else ''}{c['seen'][:260]}" + (f"   (the same as {T[k]}{'' if k in B['same'] else '?'})" if k in T else ""))
     for f in d.glob("proof-*.jpg"):
         f.unlink()
     P = [a for k in waits if (a := cv2.imread(str(d / "proof" / f"{k}.jpg"))) is not None]
     for i in range(0, len(P), 5):
-    if not no and V[b] and not V[a] and not old(a):            # what you have said about the one that goes holds for the one that stays
-        import line
-        line.verdict(home, ["viewers", a, V[b], f"said about {b}, which is the same"])
         r = P[i:i + 5]
         w = max(a.shape[1] for a in r)
         cv2.imwrite(str(d / f"proof-{i // 5 + 1:02d}.jpg"), np.vstack([np.pad(a, ((0, 0), (0, w - a.shape[1]), (0, 0)), constant_values=255) for a in r]), [cv2.IMWRITE_JPEG_QUALITY, 86])
