@@ -70,6 +70,8 @@ def main():
     stamp = lambda n: re.search(rf'data-name="{n}" data-print="([^"]+)"', t)[1]
     ok("an answer is saved at once", ask("POST", f"/{key}/save", {"name": a, "choice": "change", "note": "she must not look away here", "print": stamp(a)})[0] == 200 and read(film / "story" / "decisions.json")[a]["choice"] == "change")
     ok("it is there when the page is opened again", b"she must not look away here" in ask("GET", f"/{key}/")[1])
+    ask("POST", f"/{key}/save", {"name": names[3], "choice": "good", "note": "long " * 2000})
+    ok("a long note is kept to its last word", len(read(film / "story" / "decisions.json")[names[3]]["note"]) == 10000)
     ok("nobody without the key gets anything, and no other file goes out", ask("GET", "/")[0] == 404 and ask("GET", f"/{key}/../film.json")[0] == 404 and ask("GET", f"/{key}/decisions.json")[0] == 404)
     ok("another page in the same browser cannot answer", ask("POST", f"/{key}/save", {"name": a, "choice": "good"}, Origin="http://evil.example")[0] == 404)
     ok("what is no shot and no decision is refused", ask("POST", f"/{key}/save", {"name": "999", "choice": "good"})[0] == 400 and ask("POST", f"/{key}/save", {"name": a, "choice": "burn it"})[0] == 400)

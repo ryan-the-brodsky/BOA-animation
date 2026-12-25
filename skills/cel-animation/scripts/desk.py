@@ -52,7 +52,7 @@ def decisions(folder):
 
 def keep(folder, name, choice, note, stamp):
     """One answer. The file is always whole, also for somebody who reads it at this moment."""
-    row = {"choice": choice, "note": str(note or "")[:4000], "print": str(stamp or "")[:80], "at": time.strftime("%Y-%m-%d %H:%M")}
+    row = {"choice": choice, "note": str(note or ""), "print": str(stamp or "")[:80], "at": time.strftime("%Y-%m-%d %H:%M")}
     with alone(Path(folder) / "decisions.lock"):               # two desks may be open, and somebody answers in the chat meanwhile
         new = Path(folder) / f"decisions.{os.getpid()}.new"
         new.write_text(json.dumps({**decisions(folder), name: row}, indent=1, ensure_ascii=False), encoding="utf-8")
