@@ -308,6 +308,10 @@ class Material:
         elif per == "said":                                    # a shot and its words, without the sound itself: a shot list that gets its words later opens these pieces again
             known = 3 * sum(bool(s["says"]) for s in S) >= len(S)
             out = [Piece(s["shot"], [s["shot"]], sha(self._shot_print(s), s["says"], known), s["n"] / self.fps, {"words known": known}) for s in S]
+        elif per == "corner":                                  # a shot and the earlier ones that a question has laid beside it and written down (stillthere.py): when one of them is drawn anew, it is asked again
+            at = {s["shot"]: self._shot_print(s) for s in S}
+            beside = {s["shot"]: read(self.out / "corner" / f"{s['shot']}.json") for s in S}
+            out = [Piece(s["shot"], [s["shot"]], sha(at[s["shot"]], [at.get(a) for a in beside[s["shot"]]]) if beside[s["shot"]] else at[s["shot"]], s["n"] / self.fps) for s in S]
         elif per == "sound":
             for name in dict.fromkeys(s["scene"] for s in S):
                 mine = [s for s in S if s["scene"] == name]
@@ -321,7 +325,7 @@ class Material:
                 files = [self.home / "cast" / f"{k}.json"] if per == "cast" else [self.home / "places" / f"{k}{e}" for e in (".json", ".py")] + sorted((self.home / "places").glob(f"{k}.*.png"))
                 out.append(Piece(k, [s["shot"] for s in mine], sha([self._content(f) for f in files]), sum(s["n"] for s in mine) / self.fps, {"who" if per == "cast" else "place": k}))
         else:
-            raise Wrong(f"a piece is film, scene, shot, cut, person, take, cast, place, line, heard, said, sound or mix, not {per!r}")
+            raise Wrong(f"a piece is film, scene, shot, cut, person, take, cast, place, line, heard, said, corner, sound or mix, not {per!r}")
         if self.__dict__.pop("_new", False):
             write(self.out / "files.json", self._known)
         return [p for p in out if not want or want & set(p.shots)]

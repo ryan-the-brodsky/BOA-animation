@@ -268,6 +268,20 @@ printed.unbent = true
 names = [q["shot"] for q in O.shots()]
 two = stillthere.pairs(O, set(names))
 ok("stillthere: a shot is laid beside an earlier one of the same street, never beside a later one, at most two times", two and all(names.index(a) < names.index(b) for a, b in two) and max(sum(b == n for _, b in two) for n in names) <= 2, two)
+with contextlib.redirect_stdout(io.StringIO()):
+    cards.make(other, ["only=stillthere"], M=O)
+book, true, was = other / "out/line/ask/book.json", O._shot_print, {p.key: p.print for p in O.pieces("corner")}
+B = json.loads(book.read_text())
+for c in B["stillthere"].values():
+    c["seen"] = [{"by": "test", "said": ["A", "A"]}]
+book.write_text(json.dumps(B))
+a = two[-1][0]
+O._shot_print = lambda s: true(s) + "anew" * (s["shot"] == a)
+ok("stillthere: when an earlier shot is drawn anew, those that lie beside it are asked again, and no others", {p.key for p in O.pieces("corner") if p.print != was[p.key]} == {a, *(b for x, b in two if x == a)}, two)
+with contextlib.redirect_stdout(io.StringIO()):
+    cards.make(other, ["only=stillthere"], M=O)
+ok("stillthere: a card that looks the same as before keeps its answer", all(c["seen"] for c in json.loads(book.read_text())["stillthere"].values()))
+O._shot_print = true
 table, said = (other / "shots.csv").read_text(), io.StringIO()
 with contextlib.redirect_stdout(said):
     none = silentlips.cards(O, O.pieces("said"), d)

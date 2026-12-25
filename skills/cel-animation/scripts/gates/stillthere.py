@@ -8,7 +8,7 @@ import numpy as np
 
 import exam_scenes
 import filmstats
-from material import card, write_numbers
+from material import card, write, write_numbers
 
 NEAR = 60                                                      # seconds between two shots, from which on anything may have happened
 SAME, FAR, ALIKE = .04, .08, .55                               # share of the fields in which both have the same lines, within a scene and across scenes; share of the colours, where no line fits. Tried on 5687 pairs of a film of 343 shots
@@ -67,7 +67,10 @@ def pairs(M, want):
 
 def cards(M, pieces, folder):
     out, by = [], {p.key: p for p in pieces}
-    for a, b in pairs(M, set(by)) if not M.made else ():
+    two_ = pairs(M, set(by)) if not M.made else []
+    for k in by if not M.made else ():
+        write(M.out / "corner" / f"{k}.json", [a for a, b in two_ if b == k])
+    for a, b in two_:
         x, y = M.shot(a), M.shot(b)
         F = [(a, ends(x)[1]), (b, ends(y)[0])]
         P, gone = M.pictures(F, 1280), (y["first"] - x["first"] - x["n"]) / M.fps

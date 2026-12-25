@@ -395,9 +395,10 @@ def make(home, W=(), M=None, book=None, stock=None):
                 if not known or any(c["print"] != p.print for c in known) or any(unsettled(c) and not Path(c["file"]).exists() for c in known):
                     open_.append(p)
             made = cut(M, name, open_, d / "cuts") if open_ else []
-            prints = {p.key: p.print for p in P}
+            corner = form["per"] == "corner"
+            prints = {p.key: p.print for p in (M.pieces("corner", shots) if corner and open_ else P)}      # only now is it known which shots lie beside each other
             gone = {p.key for p in open_}
-            lost = {k: c for k, c in old.items() if c["piece"] in gone and c["print"] == prints[c["piece"]]}      # only its picture was cleaned away: what was said about it still holds
+            lost = {k: c for k, c in old.items() if c["piece"] in gone and (corner or c["print"] == prints[c["piece"]])}      # only its picture was cleaned away, or it is the very same card: what was said about it still holds
             B[name] = {k: c for k, c in old.items() if c["piece"] not in gone}
             for c in made:
                 c.setdefault("piece", c["key"])
