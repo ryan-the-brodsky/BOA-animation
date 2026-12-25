@@ -84,7 +84,7 @@ def main():
     host, key = re.search(r"http://([\d.:]+)/([^/]+)/", line).groups()
 
     def ask(method, path, body=None, **head):
-        c = http.client.HTTPConnection(host, timeout=30)
+        c = http.client.HTTPConnection(host, timeout=300)          # the desk draws shots anew before it answers: on a computer that prints a film beside it this took over 30 seconds
         c.request(method, path, body=json.dumps(body) if body is not None else None, headers=head)
         try:
             r = c.getresponse()
