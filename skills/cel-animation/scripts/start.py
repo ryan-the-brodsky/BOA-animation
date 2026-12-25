@@ -31,7 +31,7 @@ name=${1:-help}
 file="$skill/$name.py"
 for place in night stage places soft toon; do [ -f "$file" ] || file="$skill/$place/$name.py"; done
 if [ ! -f "$file" ]; then
-  echo "cel PROGRAM ...: board, chart, night, swarm, start, mode, highres, movement, filmcheck, natural, faults, places, soundkit, viewers, wait_turn ... (all: $skill/README.md)"
+  echo "cel PROGRAM ...: board, chart, night, swarm, start, mode, highres, movement, living, filmcheck, natural, faults, places, soundkit, viewers, wait_turn ... (all: $skill/README.md)"
   exit 2
 fi
 exec "$python" -B "$file" "$@"

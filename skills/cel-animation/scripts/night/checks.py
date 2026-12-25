@@ -44,6 +44,7 @@ KINDS = dict(
     stops="this drawing cannot do what is ordered (turn its head, speak, blink): the print would stop here",
     approved="nobody has said yes to a drawing",
     unheard="one sees a step, a hand, a chair, a thing that lands, and hears nothing (only night.py hear asks this)",
+    living="only the arm moves, or the body turns round again and again, beside recordings of real people (only living.py and its gate ask this)",
 )
 
 
@@ -53,7 +54,7 @@ MOVED = .25                # metres. A hand that lies this far from where the la
 
 
 # what costs most in the finished film stands first
-WEIGHT = ("stops", "missing", "jumps", "join", "gone", "posture", "hovers", "head", "chin", "room", "ends", "empty", "edge", "covered", "arms", "scale", "grows", "same", "horizon", "still", "body", "hand", "mouth", "quick", "unfinished", "late", "rough", "approved", "unheard")
+WEIGHT = ("stops", "missing", "jumps", "join", "gone", "posture", "hovers", "head", "chin", "room", "ends", "empty", "edge", "covered", "arms", "scale", "grows", "same", "horizon", "still", "body", "hand", "mouth", "quick", "unfinished", "late", "rough", "approved", "unheard", "living")
 
 
 def sorted_out(found, first=5):
