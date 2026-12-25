@@ -353,7 +353,9 @@ def page(home, desk=False):
 
 
 def decisions(home):
-    return table.decisions(home / "proofs")
+    """The answers about the charts as they were proved last. A chart that was changed and proved again asks again, or "use" would be ordered for ever."""
+    now = {d["name"]: d["chart"] for d in proofs(home)}
+    return {n: q for n, q in table.decisions(home / "proofs").items() if n in now and (q.get("print") or q.get("chart") or now[n]) == now[n]}
 
 
 def desk(home, patience=60.):

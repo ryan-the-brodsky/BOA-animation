@@ -146,6 +146,19 @@ def page(home):
     f.write_text(was)
 
 
+def again(home):
+    print("After the answer")
+    f = home / "charts" / "ben-trips-thin.json"
+    d = next(d for d in proof.proofs(home) if d["name"] == f.stem)
+    proof.table.keep(home / "proofs", f.stem, "ones", "like a slide show", d["chart"])
+    ok("the order stands", "proof.py use charts/ben-trips-thin.json ones" in run("decided", home)[1])
+    was, old = f.read_text(), (home / "proofs" / f"{f.stem}.json").read_text()
+    run("use", f, "ones")
+    (home / "proofs" / f"{f.stem}.json").write_text(json.dumps({**json.loads(old), "chart": proof.chart.stamp(f)}))      # proved again
+    ok("the plan was used and proved again: the order is done", "proof.py use" not in run("decided", home)[1] and "slide show" not in proof.page(home, desk=True), run("decided", home)[1])
+    f.write_text(was), (home / "proofs" / f"{f.stem}.json").write_text(old)
+
+
 def viewer(home):
     print("An outside viewer")
     seen = home / "seen.txt"
@@ -171,7 +184,7 @@ print('Here it is: ' + json.dumps(dict(positions=5, movement="very jerky", appro
 with tempfile.TemporaryDirectory() as d:
     home = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(d) / "film"
     shutil.copytree(HERE.parent / "assets" / "example-film", home, ignore=shutil.ignore_patterns("out"))
-    for part in (plans, ground, page, viewer):
+    for part in (plans, ground, page, again, viewer):
         part(home)
 print("\n" + (f"{len(bad)} BAD: " + "; ".join(bad) if bad else "ALL GOOD"))
 sys.exit(bool(bad))
