@@ -2,13 +2,13 @@
 
 Two faults, and too much of the cure for one is the other.
 
-**Too little:** an arm goes, the rest stands, everything stops in one picture: a puppet. **Too much:** the chest goes there and back for every pose, the shoulders jump with every word. Watch the base of the neck in the running clip, not the hand: does it go on when the hand is there? How often does it turn round?
+**Too little:** an arm goes, the rest stands, everything stops in one picture: a puppet. **Too much:** the chest goes there and back for every pose, the shoulders jump with every word. Watch the base of the neck in the clip, not the hand: does it go on when the hand is there? How often does it turn round?
 
 ## What people do
 
-From 36 recordings of people who talk, point, quarrel. An arm is 100.
+From 36 recordings of people who talk, point, quarrel. An arm = 100.
 
-- **Changes of direction in three seconds:** people 2, hardly ever over 4. Ours with 0.5 were "puppets", with 4.3 "too much".
+- **Changes of direction in three seconds:** people 2, hardly ever over 4. Ours: 0.5 "puppets", 4.3 "too much".
 - **In the half second after the hand has stopped** shoulders and hand go on by 8, hardly ever under 2. Our puppets 2.5, cartoons of 1941 14.
 - **The chest is furthest** 11 pictures after the hand, a puppet's with it.
 - **A shoulder** does not lift while its arm hangs: 0 cm, hardly ever 2.4. Ours: 7.
@@ -29,7 +29,7 @@ The trigger is a budget. Wind-up, overshoot and settling are three changes of di
 
 `chart.py` lets the chest of a gesture begin with the hand and arrive 8 to 12 pictures after it; in a row of movements only one in three seconds winds up.
 
-- **Too little?** The hand arrives on a drawing of its own (`"is": "extreme"`, with a pose) in which `spine` has done half of its way; `rest`, with the whole of it, comes 12 pictures later. `lean` and `bend` are seen, `twist` hardly.
+- **Too little?** The hand arrives on a drawing of its own (`"is": "extreme"`, with a pose) in which `spine` has done half of its way; `rest`, with all of it, comes 12 pictures later. `lean` and `bend` are seen, `twist` hardly.
 - **Too much?** Take `windup` and `over` out of the smaller gestures and `shrug` out of all. A word is a `nod` of a `bend`.
 - **Meant so:** rage, slapstick, begging, a statue? `"without": {"living": "why"}`, or in the shot `"meant": {"living": "why"}`.
 
