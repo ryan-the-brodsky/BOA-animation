@@ -27,6 +27,8 @@ In Claude Code the plugin keeps the order of the work by itself. Nobody has to r
 
 `watch`: the files a drawing is made of. `locked`: parts of the commands that print or hand over; they wait until `measure` ends with 0. Its last lines are read out as the faults. `"times": 1` reminds once instead of three times, `"guard": false` switches it off.
 
+**Let the program that prints ask as well.** Hooks run only in Claude Code, and only if the plugin is installed: the skill folder alone has none. In one day we forgot three checks of our own once each. Now our press asks them itself before it draws anything, in ten seconds, and going on without them costs a written reason.
+
 ## Why it is there
 
 Our test scene lay on the client's page while the line said "0 of 7 shots have passed, 5 faults". Good checks were there. Nothing forced anybody to listen.
