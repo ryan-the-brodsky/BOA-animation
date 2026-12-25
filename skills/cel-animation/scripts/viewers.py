@@ -577,7 +577,9 @@ def same(home, a, b, no=False):
     B = take(M)
     if lost := [k for k in (a, b) if k not in B["claims"]]:
         raise Wrong(f"there is no claim {lost[0]}. viewers.py list {home}")
-    a, b = sorted((a, b), key=lambda k: (B["claims"][k]["round"], list(B["claims"]).index(k)))
+    now = prints(M)
+    old = lambda k: any(now.get(s) != p for s, p in B["claims"][k]["prints"].items())      # about a shot that was drawn anew: it cannot stand for one that holds today
+    a, b = sorted((a, b), key=lambda k: (old(k), B["claims"][k]["round"], list(B["claims"]).index(k)))
     if a == b or not no and B["same"].get(a):
         raise Wrong(f"{a} is the same as {B['same'].get(a) or b} already: name that one")
     B["same"][b] = "" if no else a
@@ -603,11 +605,17 @@ def show(home):
     for k in order:
         c = C[k]
         what = V[k] or ("the shot has changed since" if k not in now and not B["same"].get(k) else "")
+    V = verdicts(M, B)
+    if not no and {V[a], V[b]} >= {"yes", "no"}:
+        raise Wrong(f"you have said {V[a]} about {a} and {V[b]} about {b}. First the same verdict for both: line.py verdict")
         print(f"  {c['how_much']} {c['sure']}  {k:9} {'[' + what + '] ' if what else ''}{c['seen'][:260]}" + (f"   (the same as {T[k]}{'' if k in B['same'] else '?'})" if k in T else ""))
     for f in d.glob("proof-*.jpg"):
         f.unlink()
     P = [a for k in waits if (a := cv2.imread(str(d / "proof" / f"{k}.jpg"))) is not None]
     for i in range(0, len(P), 5):
+    if not no and V[b] and not V[a] and not old(a):            # what you have said about the one that goes holds for the one that stays
+        import line
+        line.verdict(home, ["viewers", a, V[b], f"said about {b}, which is the same"])
         r = P[i:i + 5]
         w = max(a.shape[1] for a in r)
         cv2.imwrite(str(d / f"proof-{i // 5 + 1:02d}.jpg"), np.vstack([np.pad(a, ((0, 0), (0, w - a.shape[1]), (0, 0)), constant_values=255) for a in r]), [cv2.IMWRITE_JPEG_QUALITY, 86])

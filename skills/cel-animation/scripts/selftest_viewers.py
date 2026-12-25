@@ -205,6 +205,28 @@ F, *_ = stand()
 ok("then one stands for both", f"{a}-3" not in F and F[k1] == 2, F)
 quiet(viewers.same, film, f"{a}-3", k1, True)
 ok("or they are two", f"{a}-3" in stand()[0] and "none of the 3 from before" in quiet(viewers.show, film)[1])
+k5 = f"{Q[0][9]['shot']}-1"
+quiet(line.verdict, film, ["viewers", k5, "yes"]), quiet(viewers.same, film, k5, k3)
+ok("a yes about the one that goes holds for the one that stays", stand()[0].get(k3) == 2, stand()[0])
+code, said = quiet(viewers.same, film, k3, k2)
+ok("a yes and a no are not the same", code == 2 and "First the same verdict" in said, said)
+
+print("Two at once")
+said = []
+
+
+def watched(d, name, prompt, s):
+    if len(said) < 2:
+        said.append(())
+        said[-1] = quiet(viewers.make, film, ["again"]), quiet(viewers.run, film, [])
+    return viewer(d, name, prompt, s)
+
+
+viewers.ask = watched
+quiet(viewers.make, film, ["again"])
+code, more = quiet(viewers.run, film, [])
+ok("while viewers watch, nobody makes other pages and nobody sends a second viewer", code == 0 and said and all(x[0] == 2 for q in said for x in q) and all(v["answered"] for v in viewers.book(film)["views"].values()), (more, said))
+viewers.ask = viewer
 
 print("A shot is repaired")
 shoot({a})
