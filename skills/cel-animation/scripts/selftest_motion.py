@@ -254,9 +254,15 @@ for name, way in ("shaken to and fro", lambda f: (.09 * (-1) ** (f // 4) * .93 *
     N = film_of(name.split()[0], 44, way)
     r = pushed.look(N, N.pieces("shot"))
     ok(f"one drawing that is {name}", r and r["001"]["weight"] == 1, r)
-print("the exams of the four questions about tables, movement and cups")
+print("the questions for films of which there is only the file")
 import contextlib, io
-import cards, line, meal, shelf
+import cards, cutout, line, meal, moves, printed, shelf
+s = O.shots()[1]["shot"]
+for name, J in ("the first", {f"{s}_005": {"p1": {}}, f"{s}_100": {}}), ("the last", {f"{s}_005": {}, f"{s}_100": {"p1": {}}}), ("none", {f"{s}_005": {}, f"{s}_100": {}}):
+    O._joints = J
+    ok(f"moves: somebody is there on {name} of the pictures that were read", bool(moves.cards(O, O.pieces("shot", [s]), d)) == (name != "none"))
+del O._joints
+print("the exams of the four questions about tables, movement and cups")
 for g in shelf, meal:
     (work / g.__name__).mkdir()
     C = g.planted(work / g.__name__)
