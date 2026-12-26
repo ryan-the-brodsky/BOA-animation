@@ -15,6 +15,6 @@ SKILLS is the folder `scripts/style` of the `cel-animation` skill, KIT is the fo
 4. Before anything is shown: `style.py film KIT MOVIE --json REPORT.json`. It ends with 1 if the film falls out of the style. Then change the film, not the number.
 5. When the client says something that no program had found: write it into `decisions.md`, and build what measures it.
 
-**The time comes first.** The `cel-animation` skill asks for 12 to 20 new drawings a second and a preparation and an aftermath for every gesture. In this style that is wrong: a body moves for about a third of the time, with four drawings to a movement, and rests as long. Take the numbers of `profile.json` wherever the two disagree.
+**The time comes first.** The `cel-animation` skill asks for 12 new drawings a second from whoever moves, for 16 to 20 over the whole picture (8 in calm talk), and for a preparation and an aftermath of every gesture. In this style that is wrong: a body moves for about a third of the time, with four drawings to a movement, and rests as long. Take the numbers of `profile.json` wherever the two disagree.
 
 **What it can draw today:** heads in three views with speaking mouths and hair, and two gentlemen down to the chest. **What it cannot:** bodies, hands and clothes; build them on the posed figure of the main skill. Strangers still tell our pictures from real frames: in the last blind round they lay under the weakest tenth. Read `decisions.md` before you try to improve that, most ideas in it lost.
