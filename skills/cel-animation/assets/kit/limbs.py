@@ -22,6 +22,7 @@ behind    True: the arm is on the far side of the body and is painted before it
 to, t     on the way to another hand: t from 0 to 1
 
 What can go wrong is written to LOG, and gate.py reads it: an elbow outside the picture, a hand that cannot reach, a wrist bent too far, a sleeve that is missing."""
+import contextlib
 import math
 import numpy as np
 import hands
@@ -270,6 +271,11 @@ def ends(c, p, side, hand="relaxed", **how):
             hands.ends(c, q["d"], q["own"], q["palm"], p.skin)
 
 
+def _told(c, q):
+    """The film machine writes down what is drawn, and whose arm it is: so the checks know it without searching. A canvas that only paints does not ask."""
+    return c.arm(q["own"], *(tuple(map(float, q[k])) for k in "SEW")) if hasattr(c, "arm") else contextlib.nullcontext()
+
+
 def arm(c, p, side, hand="relaxed", held=None, between=None, rests=False, behind=False, **how):
     """Paint one whole arm of person p: contact shadow, upper sleeve, thing in the hand, hand, forearm, cuff. Called by Person, once for each arm."""
     if pen.IN_PLATE[0]:
@@ -281,7 +287,7 @@ def arm(c, p, side, hand="relaxed", held=None, between=None, rests=False, behind
     bare = np.array(SKIN) * p.arm_width
     g = _outline(q, full) if sleeve > 0 else None
     b = _outline(q, bare, q["turn"]) if sleeve < 2 else None
-    with p.place(c):
+    with p.place(c), _told(c, q):
         if rests:
             dx, dy = 5, 13                                    # the shadow under a hand and a forearm that lie on something
             a = math.radians(q["angle"])

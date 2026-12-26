@@ -48,7 +48,7 @@ PARTS = dict(
     mouth="the line between the shut lips first, then what belongs to it. Gives way to the open mouth",
     hair="hair, hat, glasses, earrings: turn with the head and do not bend",
     front="arms and hands that lie on a table: laid down after the layer that hides the body",
-    armL="the left arm, of a take or drawn under c.arm: seen once more in front of a counter when the hand is over it",
+    armL="the left arm, of a take or drawn under c.arm (the kit's p.arm does it by itself): seen once more in front of a counter when the hand is over it",
     armR="the right arm",
 )
 HEAD = {"face", "eye", "iris", "lid", "brow", "mouth", "hair"}
@@ -106,7 +106,13 @@ class Canvas:
         if begins is not None and (bends is None or ends is None):
             raise ValueError(f'c.arm("{side}", ...) needs three points: where the arm begins, bends and ends')
         self.places.setdefault("arms", {})[str(side)] = None if begins is None else {k: self._spot(p) for k, p in (("shoulder", begins), ("elbow", bends), ("wrist", ends))}
-        return self.part({"left": "armL", "right": "armR"}.get(side, "body"))
+        return self._limb(str(side))
+
+    @contextmanager
+    def _limb(self, side):
+        with self.part("front" if self._part == "front" else {"left": "armL", "right": "armR"}.get(side, "body")):      # an arm that lies on a table stays in front of it
+            self.places.setdefault("drawn", {})[side] = self._block      # which strokes are this arm
+            yield self
 
     def hand(self, arm, side, fingers, thumb, at=None):
         """arm: 'left' or 'right', of the person. side: do we see the 'back' or the 'palm'? fingers, thumb: directions (x, y), y goes down."""
@@ -641,6 +647,7 @@ class Drawing:
             c.hand(h["arm"], h["side"], h["fingers"], h["thumb"], h.get("at"))
         for side_, arm in (told.get("arms") or {}).items():
             c.arm(side_, *(arm or ()))
+            c.places.setdefault("drawn", {})[side_] = c.ops[0].block      # one picture for everything
         if told.get("feet"):
             c.feet(*told["feet"])
         if told.get("grip"):

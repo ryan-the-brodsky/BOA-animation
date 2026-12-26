@@ -12,6 +12,7 @@ from material import read
 LITTLE = .15                                                   # less than this of something is to be seen: nobody sees it
 SHOWN, HIGH = 24, .03                                          # what an event names has to be seen for a second, and so large (its longer side, against the height of the picture): the ticket that the story hung on stood there for five pictures
 STEP, SHIFT = .45, .15                                         # metres: a person who shifts the weight, a cup that was laid down a little differently. More is somewhere else
+CLOSE = .85                                                    # of the height of the picture: so much of it one person fills in a close picture
 AWAY = 240                                                     # pictures without this person: after ten seconds somebody may have gone somewhere else, and that is only a question. Before that the audience still knows where they stood
 NEAR = 36                                                      # pictures round a change in which its cause is named
 SHOWS = re.compile(r"\b(read|reads|reading|shows?|showing|holds? up|held up|says|sign|title|headline)\b|[:\"“‘]", re.I)      # then one has to be able to read what is written there. A letter that is pulled out of a pocket is only a letter
@@ -118,13 +119,15 @@ def world(M, P):
             if place and not place.get("plan") and (M.home / "places" / f"{s['room']}.plan.json").exists():
                 bad.append((1, name, f"Shot {name}: the painting {place['painting']} does not come from the floor plan of {s['room']}. No number can compare it with the other views: lay them side by side (board.py marks FILM {s['room']}) and look at doors, windows, lamps, furniture."))
             room[s["room"]] = name, place
+            alone = [r for r in R if r["kind"] == "person"]    # a close picture of one person: there directors leave the neighbour out on purpose, so it is only a question
+            alone = len(alone) == 1 and (alone[0].get("seen") or {}).get("large", 0) > CLOSE
             here, told = {(r["kind"], r["id"]) for r in R}, M.machine.place(place["painting"]).told if place.get("plan") and M.made else {}
             for (where, kind, who), (shot, r, end, since) in list(last.items()):      # somebody has stood there, seen from whatever side, and now one sees the spot without them
                 if where != s["room"] or (kind, who) in here or not end or not end.get("at") or r.get("held") or who in s["row"].get("gone", ()) or _meant(s, r, "gone") or moved(b, r, since, s):
                     continue
                 q, (x0, y0, x1, y1) = register.seen_at(told, end["at"], 1.4 if kind == "person" else .1), place.get("frame") or (0, 0, 0, 0)
                 if q and x0 + .06 * (x1 - x0) < q[0] < x1 - .06 * (x1 - x0) and y0 < q[1] < y1 and not _hidden(R, told, q, end["at"]):
-                    bad.append((2 if kind == "thing" or s.get("begins at", 0) - since < AWAY else 1, name, f"{_the(r).capitalize()} stood there in shot {shot}. Shot {name} shows the spot, and it is empty. Put {'them' if kind == 'person' else 'it'} in, or say who went or took it: \"gone\": [\"{who}\"], and in \"states\" why."))
+                    bad.append((1 if alone or kind == "person" and s.get("begins at", 0) - since >= AWAY else 2, name, f"{_the(r).capitalize()} stood there in shot {shot}. Shot {name} shows the spot, and it is empty. " + (f"Let a shoulder stand at the edge, or say why we do not see it: \"meant\": {{\"gone {who}\": \"we see her as he sees her\"}}." if alone else f"Put {'them' if kind == 'person' else 'it'} in, or say who went or took it: \"gone\": [\"{who}\"], and in \"states\" why.")))
                     last.pop((where, kind, who))
             for r in R:
                 if r["kind"] not in ("person", "thing"):
@@ -245,6 +248,8 @@ def limbs(M, P):
                 bad.append((2, name, f"Nobody knows where the arms of {who} are, so no check can look at them. " + (f"In {r['by']}: " if M.made else "The register can say it (\"parts\"); in the drawing kit it is ") + "with c.arm(\"left\", (x, y) of the shoulder, the elbow, the wrist): and then draw the arm, however you like. An arm that one does not see: c.arm(\"left\"). "
                             "More than two get names: c.arm(\"third\", ...)."))
                 break
+            for n in r.get("undrawn", ()):
+                bad.append((2, name, f"{r['by']} says where the {n} arm of {who} is, and draws nothing under it. The lines that draw the arm stand indented under `with c.arm(\"{n}\", ...):`. Else they belong to the trunk, and nobody can tell them apart."))
             for n, a in r["parts"].items():
                 if not a or not n.startswith(("left", "right")):
                     continue

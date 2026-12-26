@@ -255,6 +255,11 @@ def thing_moves_itself(b, h):
     b["shots"][3]["things"] = [{"thing": "cup", "path": [[60, 620, 1960], [90, 1050, 1960]]}]
 
 
+@fault("thing moves", "a path in the wrong form: a slip of the pen, and nobody knows what is meant", by="refused")
+def path_in_wrong_form(b, h):
+    b["shots"][3]["things"] = [{"thing": "cup", "path": [[60, [620, 1960]], [90, [1050, 1960]]], "because": "the wind"}]
+
+
 @allowed("thing cause", "the wind pushes the cup")
 def wind_takes_cup(b, h):
     thing_moves_itself(b, h)
@@ -470,6 +475,13 @@ def own_arm_from_chest(b, h):
 @fault("arm size", "an own drawing with an upper arm like a stump", by="limbs")
 def own_arm_stump(b, h):
     guest(b, h, [("left", (170, 210), (220, 270), (330, 640), True), (*RIGHT, True)])
+
+
+@fault("arm loose", "an own drawing that names an arm and draws nothing under that name", by="limbs")
+def own_arm_undrawn(b, h):
+    guest(b, h, [(*LEFT, False), (*RIGHT, True)])
+    f = h / "people/guest.py"
+    f.write_text(f.read_text(encoding="utf-8") + f"    c.arm({', '.join(map(repr, LEFT))})\n", encoding="utf-8")
 
 
 @fault("arm count", "an own drawing with three arms, and nothing says so", by="limbs")

@@ -11,7 +11,7 @@ A check that has to *find* an arm in a picture misses the one that looks least l
 | What | It says |
 |---|---|
 | a person | who, a take or a drawing, where; in `states` posture, both hands, clothes |
-| an arm | on the stage the bones are known. In a drawing of your own: `with c.arm("left", shoulder, elbow, wrist):` and then draw it |
+| an arm | the stage and the people of the kit say it by themselves. In a drawing of your own: `with c.arm("left", shoulder, elbow, wrist):` and then draw it |
 | eyes | `"look": "ben"`. The machine works out where Ben is, also when he is outside the picture |
 | a thing | one file, however many shots; `on` a ledge, in a `hand`, `held`, or on a `path` |
 | a place | `place` is the real one, `painting` one view of it. All views from one floor plan (page 5) |

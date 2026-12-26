@@ -13,6 +13,7 @@ sees, how large and for how long. The checks take their list from here and do no
     seen      share (of itself, at its best moment), large (its longer side against the height of the picture, at that moment), first, stop (pictures between which one sees a good piece of it), box (in a picture 1920 wide), by (who lies over it, and
               how much), cut (how much of it lies outside the picture)
     touches   of a person: whose edge lies just on the face, by chance: [{"what", "share" of the face, "at" picture, "weight"}]
+    trunk     of a drawing of your own: how far inside the trunk each arm begins, in heads. undrawn: arms that are told and under which nothing is drawn
     writing   of a thing with letters on it: how high they are, against the height of the picture
     patches   of a person: something see-through with a hard edge lies on them: a beam, a veil, a shadow that does not bend over a body. [{"what", "long" (the edge, in heads), "at" picture}]
     parts     what a drawing says about its arms: {"left arm": {"begins", "bends", "ends"} or None if one does not see it, ...} in pixels of a picture 1920 wide, at the best moment. {}: known, but not to be seen here. None: nobody has said it
@@ -150,7 +151,9 @@ def _rows(M, name):
             ends = [point(back(np.mean(v, 0))) for v in feet]
             e["spots"] = [e["spots"][0] if e.get("spots") and a >= e["spans"][0][0] and len(e["spans"]) > 1 else ends[0], ends[1]]
         if not taken:
-            e["trunk"] = _inside(p.first[0])
+            d = p.first[0]
+            e["trunk"], mine = _inside(d), {o.block for o in [*d.ops, *d.front]}
+            e["undrawn"] = [n for n, a in d.places.get("arms", {}).items() if a and d.places.get("drawn", {}).get(n) not in mine]
     for t in s.things:
         spot = None if t.holder else t.base(min(max(int(t.row.get("from", 0)), 0), s.n - 1))
         e = add("thing", t.name, f"things/{t.row['thing']}", there(t.row, "from", "until"), t.row, spot, float((s.place.told.get("high") or {}).get(t.row.get("on"), 0) or 0))

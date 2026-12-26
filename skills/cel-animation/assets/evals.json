@@ -298,6 +298,16 @@
    "how": "through",
    "gate": "",
    "allowed": true
+  },
+  "path-in-wrong-form": {
+   "cell": "thing moves",
+   "how": "refused",
+   "gate": "the form"
+  },
+  "own-arm-undrawn": {
+   "cell": "arm loose",
+   "how": "stopped",
+   "gate": "limbs"
   }
  }
 }

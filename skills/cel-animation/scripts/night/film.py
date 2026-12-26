@@ -47,6 +47,26 @@ def known(where, row, fields, needed=()):
             raise Wrong(f"{where}: {k!r} is missing")
 
 
+_number = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
+_point = lambda v: isinstance(v, (list, tuple)) and len(v) == 2 and all(map(_number, v))
+_rows = lambda good: lambda v: isinstance(v, (list, tuple)) and all(isinstance(q, (list, tuple)) and good(q) for q in v)
+_when = lambda v: _number(v) or isinstance(v, str)             # a picture of the shot, or "hears", "meet"
+SHAPES = {                                                     # how a word is written that has more than one part: {word: (is it right?, what it looks like)}
+    "path": (_rows(lambda q: len(q) in (3, 4) and all(map(_number, q))), "[[picture, x, y], ...]"),
+    "changes": (_rows(lambda q: len(q) == 2 and _when(q[0]) and isinstance(q[1], dict)), "[[picture, {what changes}], ...]"),
+    "held": (_rows(lambda q: len(q) == 2 and _when(q[0]) and isinstance(q[1], (str, dict))), "[[picture, \"ann left\" or {\"on\": \"table\"}], ...]"),
+    "stands": (_point, "[x, y]"), "head": (_point, "[x, y]"), "state": (lambda v: isinstance(v, dict), "{\"word\": value}"), "face": (lambda v: isinstance(v, dict), "{\"brow\": \"worried\", ...}"),
+    **{k: (_number, "a number") for k in ("size", "away", "x", "y")}}
+
+
+def shaped(where, row):
+    """A word in the wrong form is named here, with the right one beside it. Else every program after this one stops at it with words of its own."""
+    for k, v in row.items():
+        good, form = SHAPES.get(k, (None, None))
+        if good and v is not None and not good(v):
+            raise Wrong(f"{where}: \"{k}\" is written {form}, not {str(v)[:80]}")
+
+
 def screens(home):
     """toon/screen.py, which lays a real clip on a drawn screen. The folder of the film comes onto the path first, as for its places: a toon/ of its own wins, and the plugin's is found too."""
     if str(home) not in sys.path:
@@ -1301,8 +1321,10 @@ class Shot:
         self.people_rows, self._thing_rows = [takes.or_stand_in(film.home, q) for q in row.get("people", ())], None
         for i, q in enumerate(self.people_rows):
             known(f"{where}, person {i + 1}", q, PERSON, ("who",))
+            shaped(f"{where}, person {i + 1}", q)
         for i, q in enumerate(row.get("things", ())):
             known(f"{where}, thing {i + 1}", q, THING, ("thing",))
+            shaped(f"{where}, thing {i + 1}", q)
         for q in row.get("effects", ()):
             known(f"{where}, effect", q, EFFECT_FIELDS, ("effect",))
         for q in row.get("says", ()):

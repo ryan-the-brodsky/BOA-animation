@@ -166,6 +166,7 @@ def curve(*p):
 
 def draw(c, state):
     c.head((0, -113), (0, 113))                               # crown of the skull without the hair, lowest point of the chin
+    c.arm("left"), c.arm("right")                             # behind the table, one does not see them. Else: with c.arm("left", shoulder, elbow, wrist):
     c.drawRoundRect([-190, 150, 190, 1100], 90, 90, paint(0x5b7d8c))          # what has no part never moves
     c.drawRect([-34, 80, 34, 180], paint(0xd49b74))
     with c.part("face"):
@@ -191,7 +192,7 @@ def draw(c, state):
 - A tilted head: tilt the canvas (`c.rotate`), then call `c.head`.
 - `with c.part("front"):` for arms that lie on a table in front of the person.
 - `c.grip(x, y)` where a hand holds things. `c.feet((x, y), (x, y))` for somebody who is seen down to the floor.
-- `with c.arm("left", (150, 365), (240, 480), (300, 610)):` and then draw the arm: shoulder, elbow, wrist. Only so do the checks know it. An arm one does not see: `c.arm("right")`. More than two get names: `c.arm("third", ...)`.
+- `with c.arm("left", (150, 365), (240, 480), (300, 610)):` and then draw the arm: shoulder, elbow, wrist. Only so do the checks know it. (The people of the kit say it by themselves, `p.arm`.) An arm one does not see: `c.arm("right")`. More than two get names: `c.arm("third", ...)`.
 - `c.hand("left", "back", fingers, thumb)`: whose hand, which side we see, two directions. Then the gate finds a thumb on the wrong side.
 - `c.zoom` tells how large the drawing will be seen, so lines can stay thin in a close-up.
 - **Only for somebody whom the chart cannot draw:** an animal, a puppet, a very odd figure. A cartoon figure of your own, with two arms and two legs, is not among them: it moves on the body of the stage (`scripts/toon/Toon.md`). People come from `cast/NAME.json` and a chart of the kind `pose` (`systems/3-body.md`). Bodies built from curves by hand look like tubes with handles.

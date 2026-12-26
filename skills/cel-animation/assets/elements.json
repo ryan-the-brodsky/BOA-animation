@@ -7,7 +7,7 @@
  ],
  "what": {
   "person": {"is": "somebody: a human, an animal, a robot, a creature of your own", "says": "who; take (a chart) or drawing; stands. In \"states\": posture, both hands, wears", "drawn by": "cast/NAME.json and a chart (the stage), or people/NAME.py, as free as you like"},
-  "arm": {"is": "an arm or a leg", "of": "person", "joined to": "the trunk, at the shoulder or the hip", "says": "the stage knows its bones. In a drawing of your own: with c.arm(\"left\", shoulder, elbow, wrist): and then draw it. More than two get names: c.arm(\"third\", ...)"},
+  "arm": {"is": "an arm or a leg", "of": "person", "joined to": "the trunk, at the shoulder or the hip", "says": "the stage and the people of the kit say it by themselves. In a drawing of your own: with c.arm(\"left\", shoulder, elbow, wrist): and then draw it. More than two get names: c.arm(\"third\", ...)"},
   "hand": {"is": "a hand", "of": "arm", "joined to": "the wrist", "says": "what it holds: \"hand\" or \"held\" in the row of the thing, and in \"states\". In a drawing of your own c.hand and c.grip"},
   "face": {"is": "head, eyes, mouth", "of": "person", "says": "c.head; \"face\" and \"changes\": mood, lids, mouth. \"look\": \"ben\": the machine works out where Ben is"},
   "clothes": {"is": "clothes, hair, what somebody wears", "of": "person", "says": "cast/NAME.json, and \"wears\" in \"states\""},
