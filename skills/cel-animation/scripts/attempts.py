@@ -392,7 +392,7 @@ def umbrella_beside(b, h):
     b["setups"]["A"]["things"][-1]["x"] = 3000
 
 
-@fault("thing covered", "a letter covers his face while he speaks", by="asked chance")
+@fault("face covered", "a letter covers his face while he speaks", by="asked chance")
 def covers_face(b, h):
     b["shots"][1]["things"] = [{"thing": "letter", "at": [2350, 900], "size": 210}]
 

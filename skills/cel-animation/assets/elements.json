@@ -3,7 +3,7 @@
   "The one list of what can be in a picture, what each has to say about itself, and what can go wrong with it. The register (scripts/register.py) is written with these words, the checks take their work from it, and scripts/evals.py",
   "tries every kind of fault once and says who stops it. A new kind of thing or a new check begins here.",
   "It says WHAT something is and to whom it belongs, never how it has to look. Something that nobody has drawn before needs one line: its name, whose it is, what the audience shall read in it.",
-  "\"real\": how often it happened in one real film of 22 minutes, counted over ten versions (1157 faults that somebody had found and somebody else had confirmed)."
+  "\"real\": how often it happened in one real film of 22 minutes, counted over ten versions (1157 faults that somebody had found and somebody else had confirmed). The faults of a second film, in another style, were laid beside it: all fitted, four cells were new."
  ],
  "what": {
   "person": {"is": "somebody: a human, an animal, a robot, a creature of your own", "says": "who; take (a chart) or drawing; stands. In \"states\": posture, both hands, wears", "drawn by": "cast/NAME.json and a chart (the stage), or people/NAME.py, as free as you like"},
@@ -96,7 +96,11 @@
   "person look": {"real": 1, "measured by": ["tracedlook"], "asked in": ["seam"]},
   "sound cause": {"real": 1, "measured by": ["speakers", "voice", "words"], "asked in": ["speaks", "wants"]},
   "thing moves": {"real": 1, "measured by": ["itself", "slide"], "asked in": ["pops", "moves"]},
-  "shot aim": {"real": 1, "measured by": [], "asked in": ["retell"]}
+  "shot aim": {"real": 1, "measured by": [], "asked in": ["retell"]},
+  "person touch": {"real": 0, "in another film": "somebody floats above their own shadow", "measured by": ["asked", "body", "swing"], "asked in": ["space"]},
+  "hand touch": {"real": 0, "in another film": "the fist closes on nothing, and the thing in it looks glued on", "measured by": ["things_seen"], "asked in": ["joined", "swarm"]},
+  "face covered": {"real": 0, "in another film": "a hand or a sleeve hides for seconds the face that the shot is about", "measured by": ["asked", "chance"], "asked in": []},
+  "clothes moves": {"real": 0, "in another film": "hair and cloth hang like wire on a body that turns", "measured by": [], "asked in": []}
  },
  "other checks": {
   "the work itself": ["scenes", "table", "handbook", "client", "cast", "charts", "places", "voices", "lost", "stray", "ranges"],

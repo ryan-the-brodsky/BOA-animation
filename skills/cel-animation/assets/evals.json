@@ -222,7 +222,7 @@
    "allowed": true
   },
   "covers-face": {
-   "cell": "thing covered",
+   "cell": "face covered",
    "how": "stopped",
    "gate": "asked"
   },
