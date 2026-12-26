@@ -49,6 +49,7 @@ KINDS = dict(
 
 HAIR = .60                 # from the middle of the head to the top of the hair, in heads. Measured on five heads of the example film: .56 to .68
 AIR, TOUCH = .055, .03     # share of the picture height: least air over a whole person; nearer to the edge than this (on either side) the hair seems to stick to it. A rule of the trade, the numbers are ours
+FRONT = .22                # metres before the body: from here on a hand lies on a table or in the air, not at the hip. Measured: hands on a table .36 to .39, hands that hang beside the hip .02 to .11
 MOVED = .25                # metres. A hand that lies this far from where the last shot left it has jumped. A guess: the width of a hand and a half more than the stage's own error
 
 
@@ -509,6 +510,7 @@ class Seen:
                         where[t.name] = x, y - .5 * t.size / c.k
             if t.row.get("from", 0) > 0 and t.name not in self.begin:
                 self.comes.add(t.name)
+        self.taken = {t.name for t in s.things if t.seen(s.n - 1) and (t.holder or getattr(t, "wearer", None))}      # it goes where the hand goes that holds it
         self.sizes = {p.who: p.size for p in s.persons}
         faces = [(p, *head_of(s, p, s.n - 1)) for p in s.persons if p.there(s.n - 1)]
         faces = [q for q in faces if inside(*q[1:], s.film.w, s.film.h) > .5]
@@ -566,7 +568,7 @@ def between(film, before, s, known, places=None):
                 say(0, "jumps", f"{it} is {far:.1f} heads away from where shot {before.name} left {'them' if kind == 'person' else 'it'}", not later or kind != "person")
         elif name not in left:
             hidden = any(abs(x - q[0]) < .95 * q[2] and y > q[1] - .5 * q[2] for q in (head_of(s, p, 0) for p in s.persons))
-            if .03 * w < x < .97 * w and .03 * h < y < .97 * h and not hidden:
+            if .03 * w < x < .97 * w and .03 * h < y < .97 * h and not hidden and name not in before.taken:
                 say(0, "gone", f"{it} was there in the shots before. This picture shows the spot, and it is empty. Put {it} in, or say who left: \"gone\": [\"{name}\"]", not later or kind != "person")
     spots = {n: v for n, v in {**known, **now.spots}.items() if n not in left}
     return now, spots, out
@@ -644,8 +646,8 @@ def touched(d, w, head):
     u = float(np.clip((g - crown) @ (chin - crown) / max(1., float((chin - crown) @ (chin - crown))), 0, 1.35))
     if np.linalg.norm(g - crown - u * (chin - crown)) < .62 * head:
         return ("chin" if u > .72 else "eyes" if u > .3 else "hair"), g
-    if not {"hips middle", f"{w} elbow"} <= set(j):
-        return None
+    if not {"hips middle", f"{w} elbow"} <= set(j) or len(q := d.get("hands", {}).get(w, ())) > 3 and q[3] > FRONT:
+        return None                                            # it lies on the table before them, and only from the front it seems to be at the hip
     hip, elbow = np.array(j["hips middle"], float), np.array(j[f"{w} elbow"], float)
     aside = abs(g[0] - hip[0])
     return ("hip", g) if .1 * head < hip[1] - g[1] < 1.1 * head and .35 * head < aside < 1.3 * head and abs(elbow[0] - hip[0]) > aside + .3 * head else None

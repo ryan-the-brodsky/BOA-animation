@@ -1,7 +1,8 @@
 {
  "note": "One drawing of one person, measured. The narrow questions of this station are assets/forms: doing, doinggrey, seam, twolegs.",
  "gates": [
-  {"id": "samelook", "station": "drawing", "per": "take", "class": "b", "finds": "a take that was drawn before the person got another look: hair, build, clothes", "needs": ["takes"], "own films only": true},
+  {"id": "cloth", "station": "drawing", "per": "take", "class": "a", "finds": "a shirt, a sleeve or hair without colour on one drawing: one looks through the person", "needs": ["takes"], "own films only": true},
+    {"id": "samelook", "station": "drawing", "per": "take", "class": "b", "finds": "a take that was drawn before the person got another look: hair, build, clothes", "needs": ["takes"], "own films only": true},
   {"id": "tracedlook", "station": "drawing", "per": "take", "class": "c", "finds": "a figure that looks like the 3D model under it: hardly any shade, tight sleeves, arms like tubes", "needs": ["takes"], "own films only": true}
  ]
 }

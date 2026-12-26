@@ -787,6 +787,7 @@ def finished_drawings(home):
     far = 1150 + (top + .03 * whole.film.h) / whole.camera.k; q = checks.cut_heads(show([one], 60, camera=[1500, far, 3000])); ok("found: the edge takes only the hair, shot, picture and side", q and "upper edge" in q[0][3] and "finished" in q[0][3], (q, top, far))
     joint = {"hips middle": [0, 300], "left elbow": [150, 200], "right elbow": [-150, 200]}; draw = lambda left: dict(face=dict(points=dict(crown=[0, 0], chin=[0, 100])), joints=joint, grip=dict(left=left, right=[-90, 420]))
     ok("a hand at the glasses, the chin and the hip is known; a hanging one is neither", [(checks.touched(draw(q), "left", 100) or [0])[0] for q in ([40, 45], [20, 105], [80, 240], [90, 420], [60, 330])] == ["eyes", "chin", "hip", 0, 0], [checks.touched(draw(q), "left", 100) for q in ([40, 45], [20, 105], [80, 240], [90, 420], [60, 330])])
+    before = {**draw([80, 240]), "hands": dict(left=[1., "", 0., .38, True, 1., 0.], right=[1., "", 0., .05, True, 1., 0.])}; ok("a hand that lies on the table before them is not at the hip, though it looks so from the front", checks.touched(before, "left", 100) is None)
     class Holder(film.Taken):
         def __init__(self, hand): self.who, self.start, self.size, self.told = "ann", 0, 200, dict(rows=[0, 30, 90], head=100, drawings=[draw(q) for q in ([90, 420], hand, [90, 420])])
     from types import SimpleNamespace as Some

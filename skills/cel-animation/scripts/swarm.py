@@ -21,7 +21,7 @@ WORDS   light     one round, one checker for each person and one for all necks: 
         normal    a second round by checkers who do not know the first: before a scene is printed
         full      a third round: before a film goes to the client, if tokens do not matter
         off       nobody. Then look at every arm yourself, enlarged, and say in the report that nobody else did
-        tokens=300000   at most so many tokens at a time. What is most doubtful and stands longest comes first, the rest waits for the next call of film or make
+        tokens=300000   at most so many tokens at a time (line.py round: for arms, questions and judges together). What is most doubtful and stands longest comes first, the rest waits for the next call of film or make
         only=neck       one kind alone: arm, hand, neck or follow (the pictures between two poses). People share a page then
         again           asks once more what was asked before; what any checker names counts
         effort=medium   model=sonnet   at_once=5

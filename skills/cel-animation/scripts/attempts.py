@@ -10,6 +10,7 @@ The film: she sits on a bench, he stands beside her, at a bus stop with one floo
 import copy
 import gzip
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -428,6 +429,35 @@ def covers_face(b, h):
 @fault("person covered", "the two stand in one spot, their bodies run together", by="asked")
 def bodies_in_one_spot(b, h):
     of(b, 4, "ben")["stands"] = [1330, 1905]
+
+
+@allowed("light look", "a solid crate stands before his legs: nothing is seen through it, only its drawn edge is soft")
+def crate_before(b, h):
+    thing(h, "crate", 2.4, "9a6b3f", "-260, -300, 260, 0", -150)
+    b["setups"]["A"]["things"].append({"thing": "crate", "on": "ground", "x": 2633, "y": 1990, "in_front_of": "ben"})
+
+
+@allowed("thing changed", "he holds a letter and puts it into his pocket; when the first view comes back his hand is empty")
+def letter_put_away(b, h):
+    for shot in 1, 2:
+        b["shots"][shot - 1]["things"] = [{"thing": "letter", "hand": "ben", "which": "left"}]
+    b["shots"][1]["things"][0]["until"] = 100
+    happens(b, 262, "he puts the letter into his pocket", 2)
+
+
+@fault("clothes changed", "on one drawing of her way up the blouse has no colour: one looks through her at the wall", by="cloth")
+def shirt_gone(b, h):
+    f = h / "takes/ann-stands-up.json.gz"
+    t = json.loads(gzip.open(f).read())
+    p = t["people"]["ann"]
+    d = p["drawings"][len(p["drawings"]) // 2]
+    for o in d["ops"]:                                         # what the cutting library once handed back: a shred at the collar
+        if o[0] == "body" and o[1] == "fill" and o[2] is None and o[4] == p["look"]["top"]["colour"]:
+            x, y = map(float, re.findall(r"-?[\d.]+", d["paths"][o[3]])[:2])
+            d["paths"].append(f"EM{x} {y}L{x + 9} {y}L{x} {y + 9}Z")
+            o[3] = len(d["paths"]) - 1
+    with gzip.open(f, "wt") as g:
+        g.write(json.dumps(t))
 
 
 @fault("light look", "a beam of light lies on him like a piece of foil, with a hard edge across face and shirt", by="patches")

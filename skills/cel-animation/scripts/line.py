@@ -16,7 +16,7 @@
   line.py worth FILM [FILM2 ...]       which gate was right how often, and what did it cost? Best first, several films added up. Kept in FILM/accounts.json (worth.py)
   line.py list                         every station and every gate, what it finds and who looks
 
-WORDS   those of cards.py (tokens=300000, light, normal, full, all, model=, effort=, at_once=), only=GATE,GATE   station=NAME   until=NAME: up to this station   free: only the programs, no checkers
+WORDS   those of cards.py (tokens=300000: for the whole round, arms, questions and judges together, light, normal, full, all, model=, effort=, at_once=), only=GATE,GATE   station=NAME   until=NAME: up to this station   free: only the programs, no checkers
 Letters  + passed   x fault   ? somebody has to look   o open: new or changed since it was looked at   . not made yet   - left out, with a reason
 A gate that is wrong about one piece: FILM/line.json {"waive": {"GATE KEY": "why, in at least four words"}, "off": {"GATE": "why"}}. Every one of them is printed in the report.
 A film with a machine of its own says there also how a repair goes: "how": {"drawing": ["first ...", "then ..."], "all": [...]}. These steps stand in the orders instead of ours; {film} {shots} {unit} {skill} are filled in.
@@ -50,6 +50,7 @@ import worth
 from material import Material, Piece, Wrong, read, sha, write
 
 TABLES, MODES = HERE.parent / "assets" / "stations", ("sketch", "normal", "high-res")
+ARMS, JUDGE, LEAST = .35, .4, 20000                            # so much of a round's tokens the first look at arms, hands and necks may take; so much more their judge costs (measured: .39); with less than this no further step begins
 EARS = "waits for ears"                                        # how a gate begins its "open" when only somebody who can hear, or a program that writes down speech, can close it
 UNIT = {"film": "the whole film", "person": "person", "scene": "scene", "shot": "shot", "take": "take", "place": "place", "kind": "all faults of one kind,"}
 
@@ -299,7 +300,26 @@ def stops(M):
     return {s for n, g in G.items() for r in heard(M, n, g).values() if r["weight"] > 2 and r["say"] and (r.get("back") or g["back"]) in early for s in r.get("shots", ())}
 
 
-def checkers(M, G, shots, W):
+class Purse:
+    """What one round may spend, everybody together: arms, narrow questions, second lookers and judges. Every folder with pages keeps in spent.json what it has really cost.
+    Counted step by step, a round with 250,000 allowed used 331,000 for the arms alone, and the narrow questions were never asked."""
+
+    def __init__(s, M, W):
+        s.M, s.most = M, int(swarm.settings(M.home, W)[0]["tokens"])
+        s.began = s.paid()
+
+    def paid(s):
+        import who
+        return sum(q.get("tokens", 0) for d in (s.M.home / "out" / "swarm", cards.folder(s.M.home), who.folder(s.M)) for q in (read(d / "spent.json") or {}).values())
+
+    def used(s):
+        return s.paid() - s.began
+
+    def left(s):
+        return max(0, s.most - s.used())
+
+
+def checkers(M, G, shots, W, purse):
     """The swarm: arms, hands and necks of everybody whose drawings nobody has looked at yet. Its faults.csv becomes the results of the gate "swarm"."""
     if "swarm" not in G or not M.made:
         return
@@ -316,7 +336,7 @@ def checkers(M, G, shots, W):
         names = sorted({x for p in todo for x in p.shots if R.get(p.key, {}).get("print") != p.print})
     if names or not (d / "people.csv").exists():
         swarm.film(d, M.home, names)
-    swarm.make(d, s)
+    swarm.make(d, {**s, "tokens": int(purse.left() * (ARMS if any(g["kind"] == "narrow" for g in G.values()) else 1 / (1 + JUDGE)))})
     if any(read(d / "answers" / f"{f.stem}.json") is None for f in (d / "tasks").glob("*.md")):
         swarm.run(d, s)
     if (d / "asked.json").exists() and read(d / "asked.json"):
@@ -329,7 +349,7 @@ def checkers(M, G, shots, W):
     write(M.out / "gates" / "swarm.json", {k: r for k, r in R.items() if k in keep}, indent=0)
 
 
-def questions(M, G, shots, W):
+def questions(M, G, shots, W, purse):
     """The narrow questions: make, run, judge, and once more for what only one checker named."""
     mine = [n for n, g in G.items() if g["kind"] == "narrow"]
     if not mine:
@@ -341,12 +361,15 @@ def questions(M, G, shots, W):
     if not M.made and any(G[n]["per"] == "person" or n in ("space", "doing") for n in mine):      # who is where? Only a film of this skill knows it by itself
         import who
         s, _, at = who.words(M.home, W)
-        if swarm.ROUNDS[s["level"]] and who.make(M, ready, at, int(s["tokens"])) == 0 and swarm.run(who.folder(M), s) < 2:
+        if swarm.ROUNDS[s["level"]] and who.make(M, ready, at, purse.left()) == 0 and swarm.run(who.folder(M), s) < 2:
             who.take(M)
             M = Material(M.home)
     before = None
     for turn in range(4):                                      # one checker, a second one for what he names, the judge for what both name
-        cards.make(M.home, [f"only={','.join(mine)}", *W, *ready], M)
+        if purse.left() < LEAST:
+            print(f"   {purse.used():,} of the {purse.most:,} tokens of this round are used. What nobody has looked at yet comes with the next round")
+            break
+        cards.make(M.home, [f"only={','.join(mine)}", *W, f"tokens={purse.left()}", *ready], M)
         ears = [x for x, _ in cards.ears(M.home)]
         if not any(read(cards.folder(M.home) / "answers" / f"{f.stem}.json") is None for f in (cards.folder(M.home) / "tasks").glob("*.md")) and ears in ([], before):
             break
@@ -714,8 +737,11 @@ def round_(home, W):
         M.shot(s)
     broken = programs(M, G, shots)
     if not w["free"] and M.shots():
-        checkers(M, G, shots, rest)
-        questions(M, G, shots, rest)
+        purse = Purse(M, rest)
+        checkers(M, G, shots, rest, purse)
+        questions(M, G, shots, rest, purse)
+        if purse.used():
+            print(f"   this round has used {purse.used():,} tokens of {purse.most:,}")
     rows, faults, open_ = show(M, S, G)
     made = orders(M, S, G, w["by"])
     f, new = M.out / "rounds.csv", not (M.out / "rounds.csv").exists()

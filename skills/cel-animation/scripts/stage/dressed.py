@@ -249,6 +249,7 @@ def engine():
         h = hashlib.sha1(f"{sk.__version__} {np.__version__}".encode())
         for n in ("ink", "wear", "drawn", "wardrobe", "freehand", "necks", "dressed", "doll", "body", "bodies", "plain"):
             h.update((Path(__file__).resolve().parent / f"{n}.py").read_bytes())
+        h.update((Path(__file__).resolve().parents[1] / "cutsafe.py").read_bytes())
         _engine.append(h.hexdigest())
     return _engine[0]
 

@@ -65,7 +65,7 @@
   "effect changed": {"real": 7, "measured by": ["board"], "asked in": ["view"]},
   "face look": {"real": 7, "measured by": [], "asked in": ["swarm", "feeling"]},
   "arm count": {"real": 6, "measured by": ["limbs"], "asked in": ["wholearms", "twolegs", "swarm"]},
-  "clothes changed": {"real": 6, "impossible": "one cast file for the whole film", "measured by": ["samelook", "drawn"], "asked in": ["cut"]},
+  "clothes changed": {"real": 6, "impossible": "one cast file for the whole film, and every cut of a shape is measured", "measured by": ["samelook", "drawn", "cloth"], "asked in": ["cut"]},
   "hand moves": {"real": 6, "measured by": ["asked"], "asked in": ["doing"]},
   "person covered": {"real": 6, "measured by": ["asked"], "asked in": ["space"]},
   "writing read": {"real": 6, "measured by": ["visible"], "asked in": ["whatisthis"]},

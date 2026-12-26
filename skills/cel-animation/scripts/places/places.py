@@ -287,7 +287,7 @@ class Place:
 
     def facing(s, p):
         f = p.get('faces', 'south'); f = {'south': 0, 'east': 90, 'north': 180, 'west': 270}.get(f, f)
-        if isinstance(f, str): d = s.spot(f) - np.array(p['at'][:2], float); return float(np.degrees(np.arctan2(d[0], -d[1])))
+        if isinstance(f, (str, list, tuple)): d = s.spot(f) - np.array(p['at'][:2], float); return float(np.degrees(np.arctan2(d[0], -d[1])))      # a name, or a point of the plan
         return float(f)
 
 

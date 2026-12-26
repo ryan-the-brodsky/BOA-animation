@@ -27,6 +27,7 @@ import fcntl
 import sys
 from pathlib import Path
 
+import cv2
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
@@ -210,12 +211,14 @@ def _rows(M, name):
             if k[0] not in ("place", "effect", "thing") or k[1] in THIN or known.get(k, {}).get("held"):
                 continue
             a = alpha(i, f)
-            if not ((a > 10) & (a < 230)).any():
+            area = cv2.dilate(cv2.erode(((a > 10) & (a < 230)).astype(np.uint8), np.ones((5, 5), np.uint8)), np.ones((11, 11), np.uint8)) > 0
+            if not area.any():                                 # solid: only its edge is soft, as every painted edge is
                 continue
             a = a.astype(np.int16)
             step = np.zeros((H, W), bool)
             step[:, 1:-1] |= (np.abs(a[:, 2:] - a[:, :-2]) > 14) & (np.maximum(a[:, 2:], a[:, :-2]) < 230)
             step[1:-1] |= (np.abs(a[2:] - a[:-2]) > 14) & (np.maximum(a[2:], a[:-2]) < 230)
+            step &= area
             for p in s.persons:
                 if s.items[i].order > p.order and ("person", p.who) in whole and k != ("person", p.who):
                     long = float((step & (owner == keys.index(("person", p.who)))).sum() / 2 / (p.size * OUT))

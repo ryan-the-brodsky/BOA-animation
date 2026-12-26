@@ -26,6 +26,7 @@ x goes right and y away, from the near left corner. z goes up.
 ```
 
 - **Walls** are north (far), south (near), east, west. A thing hangs on a wall or stands at it (`"at"`: metres along it), or stands free at `[x, y]` with a `"turn"`. Fronts look to the south.
+- **People** are marks: `at`, and `faces`: a name, `south`, `north`, `east`, `west`, degrees, or a point `[x, y]`. `"posture": "sits"`. Every painting of the place knows them, so the storyboard can take their `stands` from it.
 - **A camera** stands at `from`, looks to `to`, and sees `wide` metres at that distance. `high` is the eye, usually 1.35. Behind a wall it takes the wall away, with everything on it. `"goes": 7` paints seven metres more to the right (-7: left), for a camera that walks along.
 - **`kind`** is `room`, `street` (`north` and `south` are rows of houses, `along` is its length) or `open` (`box`, and `beyond` for what closes the view; `"down": 14` makes it a roof above a town). `outside`, behind the windows: street, town, garden, trees, hills.
 - **A quiet street:** `{"gap": 12, "with": "lawn"}` is open land, `"ends": {"east": "fields"}` lets the road run out of the town, `"blind": [0]` leaves out a house's first window, for a head before plain wall. Example: `assets/example-film/places/stop.plan.json`.

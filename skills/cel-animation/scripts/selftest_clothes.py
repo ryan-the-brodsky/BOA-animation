@@ -119,7 +119,13 @@ cutsafe._op = fails
 half = skia.Op(circle, box, skia.PathOp.kDifference_PathOp)
 ok("is tried again, a hundredth of a point beside", len(tries) == 3 and abs(half.computeTightBounds().right() - 50) < .1, (len(tries), half.computeTightBounds().right()))
 cutsafe._op = lambda a, b, how: fails(a, b, how, 99)
-ok("and if nothing helps, the drawing goes on", skia.Op(circle, box, skia.PathOp.kDifference_PathOp).computeTightBounds().right() > 79)
+half = skia.Op(circle, box, skia.PathOp.kDifference_PathOp).computeTightBounds()
+ok("and if nothing helps, it is cut as a surface of fine points", abs(half.right() - 50) < .2 and abs(half.left() - 20) < .2, (half.left(), half.right()))
+shred = skia.Path().addCircle(30, 50, 4)                       # what Skia made of a shirt: no error, only 2 percent of it
+ok("a shred is seen", cutsafe.wrong(circle, box, skia.PathOp.kDifference_PathOp, shred) and not cutsafe.wrong(circle, box, skia.PathOp.kDifference_PathOp, plain(circle, box, skia.PathOp.kDifference_PathOp)))
+cutsafe._op = lambda a, b, how: shred
+ok("and never gets into a drawing", all(abs(getattr(skia.Op(circle, box, how).computeTightBounds(), side)() - x) < .2 for how, side, x in (
+    (skia.PathOp.kDifference_PathOp, "right", 50), (skia.PathOp.kIntersect_PathOp, "left", 50), (skia.PathOp.kUnion_PathOp, "right", 100))))
 cutsafe._op = plain
 
 print("A wide skirt")
