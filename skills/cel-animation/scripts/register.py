@@ -14,6 +14,7 @@ sees, how large and for how long. The checks take their list from here and do no
               how much), cut (how much of it lies outside the picture)
     touches   of a person: whose edge lies just on the face, by chance: [{"what", "share" of the face, "at" picture, "weight"}]
     trunk     of a drawing of your own: how far inside the trunk each arm begins, in heads. undrawn: arms that are told and under which nothing is drawn
+    held      by whom a thing is held or worn; worn: "rose hair"
     writing   of a thing with letters on it: how high they are, against the height of the picture
     patches   of a person: something see-through with a hard edge lies on them: a beam, a veil, a shadow that does not bend over a body. [{"what", "long" (the edge, in heads), "at" picture}]
     parts     what a drawing says about its arms: {"left arm": {"begins", "bends", "ends"} or None if one does not see it, ...} in pixels of a picture 1920 wide, at the best moment. {}: known, but not to be seen here. None: nobody has said it
@@ -155,12 +156,15 @@ def _rows(M, name):
             e["trunk"], mine = _inside(d), {o.block for o in [*d.ops, *d.front]}
             e["undrawn"] = [n for n, a in d.places.get("arms", {}).items() if a and d.places.get("drawn", {}).get(n) not in mine]
     for t in s.things:
-        spot = None if t.holder else t.base(min(max(int(t.row.get("from", 0)), 0), s.n - 1))
+        who_ = t.holder or getattr(t, "wearer", None)          # in a hand, or on a head
+        spot = None if who_ else t.base(min(max(int(t.row.get("from", 0)), 0), s.n - 1))
         e = add("thing", t.name, f"things/{t.row['thing']}", there(t.row, "from", "until"), t.row, spot, float((s.place.told.get("high") or {}).get(t.row.get("on"), 0) or 0))
-        e["held"] = sorted({*e.get("held", ()), *([t.holder.who] if t.holder else ())})
+        e["held"] = sorted({*e.get("held", ()), *([who_.who] if who_ else ())})
+        if t.row.get("worn"):
+            e["worn"] = t.row["worn"]
         if letters := [abs(o.matrix.getScaleY()) * o.what[1].getSize() * t.unit * s.camera.matrix(t.away, 0).getScaleY() / M.machine.h for o in t.first.ops if o.kind == "text"]:
             e["writing"] = round(min(letters), 4)
-        if not t.holder:
+        if not who_:
             up, (a, z) = float((s.place.told.get("high") or {}).get(t.row.get("on"), 0) or 0), e["spans"][-1]
             e["spots"] = [e["spots"][0] if e.get("spots") else point(t.base(a), up), point(t.base(max(a, z - 1)), up)]
     for i, q in enumerate(s.row.get("effects", ())):

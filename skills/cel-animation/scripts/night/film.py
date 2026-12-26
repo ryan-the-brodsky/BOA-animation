@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 import skia as sk
 
-from . import acting, airs, alive, by, life, press, rubber, sound, takes
+from . import acting, airs, alive, by, life, press, rubber, sound, takes, worn
 from .drawing import KIT, Canvas, Plate, Wrong, cut_to, extent, files_of, find, open_code, open_picture, over_the_hand, plate, play, recorded, sheet_for, skin_of, surface, together, visible
 from .effects import FIELDS as EFFECT_FIELDS
 from .effects import USUAL, Effect, paint, painted
@@ -27,7 +27,7 @@ FILM = {"made_of", "title", "frame", "fps", "voices", "marks", "beds", "rooms", 
 SHOT = {"shot", "place", "frames", "camera", "to", "ease", "follow", "depth", "state", "people", "things", "effects", "light", "blur", "says", "sounds", "music", "note", "gone", "meant", "wind", "still", "clip", "heat"}
 CLIP = {"clip", "look", "start", "clip_from", "until", "after", "each", "fit", "focus", "grain", "bare", "mask", "screen", "layer"}      # a real film on a drawn screen: the words of toon/screen.py
 PERSON = {"who", "take", "posture", "wanted", "only_things", "stands", "arms_over", "from", "drawing", "at", "head", "size", "away", "mirror", "in_front_of", "face", "changes", "state", "blinks", "light", "enters", "leaves", "lives"}
-THING = {"thing", "which", "turns", "name", "on", "x", "y", "at", "hand", "path", "ends", "begins", "size", "away", "mirror", "in_front_of", "covers", "behind", "state", "changes", "from", "until", "shadow", "held", "over", "because"}
+THING = {"thing", "which", "turns", "name", "on", "x", "y", "at", "hand", "path", "ends", "begins", "size", "away", "mirror", "in_front_of", "covers", "behind", "state", "changes", "from", "until", "shadow", "held", "over", "because", "worn"}
 LINE = {"who", "says", "at", "file", "loud", "pan", "near"}
 SOUND = {"sound", "how", "at", "for", "loud", "pan", "hit"}
 MUSIC = {"music", "how", "at", "for", "hits", "leave", "loud", "pan"}
@@ -779,6 +779,16 @@ def grip_at(film, place, row, which, f):
     return row["stands"][0] + side * x, row["stands"][1] + y
 
 
+def crown_at(film, place, row, f):
+    """Where the top of somebody's head is on frame f of the shot, in points of the painting: there a hand takes off a hat."""
+    t = takes.take(film.home, row["take"])
+    q = t["people"].get(row["who"]) or next(iter(t["people"].values()))
+    k, side = place.head / float(row.get("away", 1.)) / q["head"], -1 if row.get("mirror") else 1
+    p = q["drawings"][takes.number(q["rows"], f - int(row.get("from", 0)))]["face"]["points"]
+    x, y = (np.mean([p["crown"], p["hairline"]], 0) - t["origin"]) * k
+    return row["stands"][0] + side * x, row["stands"][1] + y
+
+
 def on_stage(rows, who, f):
     """The row of a person on picture f: whoever has several takes in one shot has several rows, and the last one that has begun counts."""
     mine = [p for p in rows if p["who"] == who]
@@ -806,16 +816,17 @@ def phases(shot, row):
         return [row]
     film, where = shot.film, f"shot {shot.name}, {row.get('name', row['thing'])}"
     place, out = film.place(shot.row["place"]), []
-    rest = {k: v for k, v in row.items() if k not in ("held", "from", "until", "on", "x", "y", "at", "hand", "which", "path")}
+    rest = {k: v for k, v in row.items() if k not in ("held", "from", "until", "on", "x", "y", "at", "hand", "which", "path", "worn")}
 
     def spot(r, f):
-        if "hand" in r:
-            who = on_stage(shot.people_rows, r["hand"], f)
+        name = r.get("hand") or r.get("worn", "").rpartition(" ")[0]
+        if name:
+            who = on_stage(shot.people_rows, name, f)
             if who is None:
-                raise Wrong(f"{where}: {r['hand']} is not in this shot")
+                raise Wrong(f"{where}: {name} is not in this shot")
             if "take" not in who or "stands" not in who:
-                raise Wrong(f"{where}: {r['hand']} must come from a take and have \"stands\", else nobody knows where the hand is")
-            return grip_at(film, place, who, r["which"], f)
+                raise Wrong(f"{where}: {name} must come from a take and have \"stands\", else nobody knows where the {'hand' if 'hand' in r else 'head'} is")
+            return grip_at(film, place, who, r["which"], f) if "hand" in r else crown_at(film, place, who, f)
         if "at" in r:
             return r["at"]
         if "x" in r:
@@ -827,9 +838,9 @@ def phases(shot, row):
     for f, to in row["held"]:
         if isinstance(to, str):
             who, _, which = to.rpartition(" ")
-            if which not in ("left", "right", "both") or not who:
-                raise Wrong(f"{where}: \"held\" says {to!r}. Say who and which hand: \"rosa left\", \"rosa right\", \"rosa both\", or {{\"on\": a ledge, \"x\": 1500}}")
-            r = {**rest, "hand": who, "which": which}
+            if which not in ("left", "right", "both", *worn.PLACES) or not who:
+                raise Wrong(f"{where}: \"held\" says {to!r}. Say who and which hand: \"rosa left\", \"rosa right\", \"rosa both\", or where it is worn: {', '.join(f'"rosa {k}"' for k in worn.PLACES)}, or {{\"on\": a ledge, \"x\": 1500}}")
+            r = {**rest, "worn": to} if which in worn.PLACES else {**rest, "hand": who, "which": which}
         elif isinstance(to, dict):
             r = {**rest, **to}
         else:
@@ -1145,6 +1156,99 @@ class Thing(Item):
         c.drawRoundRect(sk.Rect.MakeLTRB(cx - w * .98, cy - t, cx + w * 1.0 + 1.6 * t, cy + t * .85), min(w, 2.2 * t), t * .92, k)
 
 
+class Worn(Thing):
+    """Something on a head (worn.py). It is a thing like the others, only the head lays it down: it goes with every nod, turns with the head, and lies under the hand that reaches for it."""
+
+    def __init__(self, shot, row, order, number):
+        who, _, self.on = str(row["worn"]).rpartition(" ")
+        where = f"shot {shot.name}, {row.get('name', row['thing'])}"
+        if self.on not in worn.PLACES:
+            raise Wrong(f"{where}: \"worn\" says {row['worn']!r}. Say who and where: {', '.join(f'"{who or 'rosa'} {k}"' for k in worn.PLACES)}")
+        self.wearers = [p for p in shot.persons if p.who == who and not p.row.get("only_things")]      # with "then" somebody has several takes in a shot, one after the other
+        if not self.wearers:
+            raise Wrong(f"{where}: {who} is not in this shot")
+        if any(not isinstance(p, Taken) or by.is_by(p.told) for p in self.wearers):
+            raise Wrong(f"{where}: only somebody from a take of the stage has a head that is known. In a drawing of your own draw it with the head, under c.part(\"hair\")")
+        file = find(shot.film.home, "things", row["thing"])
+        self.lies, self.solid = {}, bool(file and file.suffix == ".py" and getattr(open_code(file, shot.film.home), "SOLID", 0))
+        super().__init__(shot, {**{k: v for k, v in row.items() if k != "on"}, "at": [0., 0.], "away": self.wearer.away}, order, number)
+        self.true = self.first.heads * self.wearer.size
+        self.size = float(row.get("size", self.true))
+        self.unit, self.drawn = self.size / max(self.first.places.get("high") or self.first.box.height(), 1e-6), {}
+        self.first = self.drawing(0)
+        self.at = self.place(int(row.get("from", 0)))[:2]
+
+    wearer = property(lambda self: self.wearers[0])
+
+    def on_whom(self, f):
+        return next((p for p in self.wearers if p.there(f)), self.wearers[0])
+
+    def head(self, f):
+        f = min(max(f, 0), self.shot.n - 1)
+        p = self.on_whom(f)
+        return p, p.told["drawings"][p.number(f)]["face"]["points"], f
+
+    def drawing(self, f):
+        if not self.solid:
+            return super().drawing(f)
+        _, points, f = self.head(f)
+        keep, seen_ = self.states, worn.axes(points, self.on)
+        self.states = [(w, {**s, "_axes": seen_}) for w, s in keep]
+        try:
+            return super().drawing(f)
+        finally:
+            self.states = keep
+
+    def laid_on(self, f):
+        """-> (the matrix that lays the drawing on this head on this frame, does one see it?)"""
+        p, points, f = self.head(f)
+        face = p.now(f)[0] if hasattr(p, "faces") else {"turn": 0, "nod": 0}      # while the shot is laid out nobody acts yet
+        turn, nod = round(float(face["turn"]), 1), round(float(face["nod"]), 1)
+        a, b = (p.at_frame("skull on neck", f, held=q) for q in (False, True))      # a body that lives takes its head along
+        dx, dy = (round(a[0][0] - b[0][0], 1), round(a[0][1] - b[0][1], 1)) if a and b else (0., 0.)
+        k = self.wearers.index(p), p.number(f), turn, nod, dx, dy
+        if k not in self.lies:
+            m, front = worn.lay(points, self.on, self.first, turn, nod, self.solid)
+            if p.row.get("mirror"):
+                m.postScale(-1, 1)
+            m.postConcat(p.matrix(None))
+            m.postTranslate(dx, dy)
+            self.lies[k] = m, front, k
+        return self.lies[k]
+
+    def place(self, f):
+        d = self.drawing(f)
+        q, cam = self.laid_on(f)[0].mapXY(float(d.box.centerX()), float(d.box.centerY())), self.shot.camera
+        return (q.x() - cam.w / 2) / cam.k + cam.x, (q.y() - cam.h / 2) / cam.k + cam.y, 0.
+
+    def base(self, f):
+        return self.place(f)[:2]
+
+    def seen(self, f):
+        return super().seen(f) and any(p.there(f) for p in self.wearers)
+
+    def key(self, f):
+        if not self.seen(f):
+            return False
+        self.drawing(f)
+        return self.laid_on(f)[2], self.laid_on(f)[1], "", self.now
+
+    def box(self, f=0):
+        return self.laid_on(f)[0].mapRect(self.drawing(f).box)
+
+    def paint(self, c, f):
+        k = self.key(f)
+        if not k or not k[1]:
+            return
+        if k not in self.plates:
+            while len(self.plates) > 14:
+                self.plates.pop(next(iter(self.plates)))
+            d, m, (room, big) = self.drawing(f), self.laid_on(f)[0], self.shot.camera.room(self.away)
+            self.plates[k] = lit(plate(d.ops, m, room, self.shot.out * min(big, 2.5)), m.mapRect(d.box), self.shot.light)
+        if self.plates[k]:
+            self.plates[k].lay(c)
+
+
 class Behind(Item):
     """A held thing while its hand is behind the counter: the same thing, painted before the counter."""
 
@@ -1429,7 +1533,7 @@ class Shot:
         self._counters()
         self.things = []
         for i, q in enumerate(self.thing_rows):
-            self.things.append(Thing(self, q, 0., i))
+            self.things.append((Worn if "worn" in q else Thing)(self, q, 0., i))
         self.big = max([p.size for p in self.persons], default=0.) / film.h
         self._act()
         return self
@@ -1556,7 +1660,9 @@ class Shot:
                 items.append(Feet(p, p.order - .006))
         for i, t in enumerate(self.things):
             where = t.row.get("in_front_of") or (t.ledge[0] if t.ledge else None)
-            if t.holder:
+            if isinstance(t, Worn):
+                t.order = max(p.order for p in t.wearers) + .003 + i * .00001      # over the hair, under the arms
+            elif t.holder:
                 t.order = (t.holder.front + (.001 if t.row.get("over") else -.001) if isinstance(t.holder, Taken) else t.holder.order + .002) + i * .00001      # "over": it lies on an open palm
                 if getattr(t.holder, "counter", None):
                     items.append(Behind(t, t.holder.order + .002))

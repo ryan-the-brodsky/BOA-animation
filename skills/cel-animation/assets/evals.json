@@ -308,6 +308,22 @@
    "cell": "arm loose",
    "how": "stopped",
    "gate": "limbs"
+  },
+  "glasses-worn": {
+   "cell": "thing touch",
+   "how": "through",
+   "gate": "",
+   "allowed": true
+  },
+  "glasses-jump": {
+   "cell": "thing touch",
+   "how": "stopped",
+   "gate": "asked"
+  },
+  "hat-on-nobody": {
+   "cell": "thing touch",
+   "how": "stopped",
+   "gate": "board"
   }
  }
 }

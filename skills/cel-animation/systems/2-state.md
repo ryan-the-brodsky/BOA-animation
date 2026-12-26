@@ -4,7 +4,7 @@
 
 **At every cut ask: how did they get there?** Somebody is elsewhere, a wall is open, a thing is new: has the viewer SEEN how? If not: one more shot, a line, a sound.
 
-These faults lie between two shots. Each picture is right, so nobody who looks at one shot sees them: a child stands and in the next picture she falls; a ball is thrown, and after the cut the thrower still holds it.
+These faults lie between two shots. Each picture is right, so nobody who looks at one sees them: a child stands and in the next picture she falls; a ball is thrown, and after the cut the thrower still holds it.
 
 ## The ledger
 
@@ -33,7 +33,7 @@ It holds in every later shot of this place, on a person everywhere, also in the 
 
 ![Both sides of a cut, and what has changed since](pictures/2-both-sides-of-a-cut.jpg)
 
-**A thing that changes hands** is one row in `things`, in the storyboard: `{"thing": "bag", "held": [[0, {"on": "counter", "x": 1810}], ["meet", "rosa left"], [96, "tobias right"], [140, {"on": "counter"}]]}`. It follows the hands of the drawings, in front of the counter and behind the fingers, and stands where it was let go. `"meet"`: the picture on which hand and thing are nearest. A tray: `"rosa both"`. Fields: `scripts/night/Night.md`.
+**A thing that changes hands** is one row in `things`, in the storyboard: `{"thing": "bag", "held": [[0, {"on": "counter", "x": 1810}], ["meet", "rosa left"], [96, "tobias right"], [140, {"on": "counter"}]]}`. It follows the hands of the drawings, in front of the counter and behind the fingers, and stands where it was let go. `"meet"`: the picture on which hand and thing are nearest. A tray: `"rosa both"`. Glasses, a hat: `"rosa hair"`, `"rosa eyes"`, `"rosa head"`. Fields: `scripts/night/Night.md`.
 
 ## What the programs compare
 
@@ -43,13 +43,13 @@ It holds in every later shot of this place, on a person everywhere, also in the 
 | Everybody in a picture has a state; `from` is what the ledger says at that moment | `board.py check` |
 | What broke is still broken, what is gone does not come back | `board.py check`, `marks` |
 | One thing is not in two people's hands | `board.py check` |
-| Somebody is suddenly there; something changed while nobody saw it; a word in `state` (hat, badge) jumps at a cut | `board.py check` |
+| Somebody is suddenly there; something changed unseen; a word in `state` (hat, badge) jumps at a cut | `board.py check` |
 | The next scene begins as the last one ended, or `meanwhile` says why | `board.py film` |
 | Posture in the ledger = height of the hips in the drawing | `board.py film` |
 | Somebody or something is gone or stands elsewhere, seen from whatever side, in metres; one thing with two drawings; another hour | `world` (page 0) |
 | A thing, a light, dust that comes, moves or changes, and nothing says why | `itself` (page 0) |
 | What somebody holds is in the picture with its holder; nobody holds a bag that the shot does not show | `board.py check` |
-| Two hands on one thing, a thing that jumps from hand to hand | `night.py check`: `jumps` |
+| Two hands on one thing, a thing that jumps | `night.py check`: `jumps` |
 | Somebody sat before the cut and stands after it; a movement is cut off | `night.py check`: `posture`, `unfinished` |
 
 `board.py plan FILE` prints the state at the end of every shot. Give that line to whoever draws or reads the shot.

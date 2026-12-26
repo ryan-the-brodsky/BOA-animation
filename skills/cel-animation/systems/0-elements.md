@@ -13,7 +13,7 @@ A check that has to *find* an arm in a picture misses the one that looks least l
 | a person | who, a take or a drawing, where; in `states` posture, both hands, clothes |
 | an arm | the stage and the people of the kit say it by themselves. In a drawing of your own: `with c.arm("left", shoulder, elbow, wrist):` and then draw it |
 | eyes | `"look": "ben"`. The machine works out where Ben is, also when he is outside the picture |
-| a thing | one file, however many shots; `on` a ledge, in a `hand`, `held`, or on a `path` |
+| a thing | one file, however many shots; `on` a ledge, in a `hand`, `held`, `worn` on a head, or on a `path` |
 | a place | `place` is the real one, `painting` one view of it. All views from one floor plan (page 5) |
 | an effect, a light | what it is, where, from when, and `"because"` |
 | something to read | `drawString` in the file of the thing: then it is known that there are letters |

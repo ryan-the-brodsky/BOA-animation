@@ -72,7 +72,7 @@ class Canvas:
     """Writes down what is drawn on it."""
 
     def __init__(self, base=None, zoom=1.):
-        self.zoom, self.ops, self.places = zoom, [], {}
+        self.zoom, self.ops, self.places, self.axes = zoom, [], {}, ((1., 0., 0.), (0., 1., 0.), (0., 0., 1.))
         self._matrix, self._clips, self._saved = _copy(base or sk.Matrix()), (), []
         self._part, self._block, self._blocks = "body", 0, 0
 
@@ -99,6 +99,15 @@ class Canvas:
             mouth["pen"] = self._matrix.mapRadius(float(mouth["pen"]))
         o, d = self._spot((0, 0)), self._spot((0, 1))
         self.places["head"] = dict(crown=self._spot(crown), chin=self._spot(chin), down=(d - o) / (np.hypot(*(d - o)) or 1.), **mouth)
+
+    def see(self, right, down, deep=0.):
+        """A point of a solid thing that somebody wears (worn.py), as one sees it from here. deep: towards the back of the head."""
+        x, y, _ = np.array((right, down, deep), float) @ np.array(self.axes, float)
+        return float(x), float(y)
+
+    def away(self, right, down, deep=0.):
+        """How much farther from us than the middle is this point? More than nothing: on the far side, there the head may hide it."""
+        return float(np.array((right, down, deep), float) @ np.array(self.axes, float)[:, 2])
 
     def arm(self, side, begins=None, bends=None, ends=None):
         """side: "left" or "right" of the person; whoever has more of them gives them names ("third", "tentacle 2"). Then the points of shoulder, elbow and wrist. Without them this arm is not to be seen.
@@ -609,7 +618,10 @@ class Drawing:
             self.heads = float(getattr(m, "HEADS", 1.))
             if kind == "things" and not hasattr(m, "HEADS"):
                 raise Wrong(f"{self.file.name} does not say how big the thing is. Write HEADS = ... (its height, 1 = the head of a grown-up, 23 cm).")
-            m.draw(c, dict(state or {}))
+            c.axes = (state or {}).get("_axes", c.axes)        # a solid thing on a head that is turned
+            if getattr(m, "SOLID", 0):
+                c.places["high"] = float(m.SOLID)
+            m.draw(c, {k: v for k, v in (state or {}).items() if k != "_axes"})
             if c._saved:
                 raise Wrong(f"{self.file.name} saves the canvas {len(c._saved)} times more than it restores it.")
         else:

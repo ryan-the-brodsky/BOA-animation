@@ -393,7 +393,7 @@ def one_shot(film, s):
             face = ellipse(size, x, y, .34 * k, .46 * k)
             if face.sum() < 12:
                 continue
-            over = [q for q in s.items if q.order > p.order + 1e-9 and getattr(q, "who", None) != p.who and not (isinstance(q, Person) and not q.there(f)) and not (isinstance(q, Front) and q.person is p) and q.key(f) is not False and not (isinstance(q, Fx) and q.effect.name in AREA)]
+            over = [q for q in s.items if q.order > p.order + 1e-9 and getattr(q, "who", None) != p.who and not (isinstance(q, Person) and not q.there(f)) and not (isinstance(q, Front) and q.person is p) and p not in getattr(q, "wearers", ()) and q.key(f) is not False and not (isinstance(q, Fx) and q.effect.name in AREA)]
             if over and (alpha(s, f, over)[face] > .3).mean() > .012:
                 worst = max(over, key=lambda q: (alpha(s, f, [q])[face] > .3).mean())
                 once((p.who, "covered"), f, "covered", f"{_name(worst)} covers {100 * (alpha(s, f, over)[face] > .3).mean():.0f} % of the face of {p.who}")
@@ -429,7 +429,7 @@ def one_shot(film, s):
                 say(f, "jumps", f"both hands hold the {t.name} at the same place, one lies over the other. The one who takes it grips lower or at the side: \"to\": \"thing:{t.row['thing']}\" in the chart finds a free place")
             if math.dist(gives, spot(t.before, f + 2)) > near:
                 say(f, "jumps", f"{t.before.holder.who} is gone the moment {t.holder.who} has the {t.name}. For two to six pictures both hold it, then the first hand opens and goes")
-        if t.holder:
+        if t.holder or getattr(t, "wearer", None):
             continue
         x, y, _ = t.place(s.n - 1)
         if not t.ledge and t.path and t.path[-1][0] >= s.n:      # still on its way when the picture changes
@@ -562,7 +562,7 @@ def between(film, before, s, known, places=None):
             there = now.begin.get(name, now.spots[name][1])
             t = next((t for t in s.things if t.name == name), None)
             far = float(np.hypot(there[0] - at[0], there[1] - at[1])) / head
-            if far > .8 and not (t and (t.path or t.holder)) and name not in left and name not in now.comes:
+            if far > .8 and not (t and (t.path or t.holder or getattr(t, "wearer", None))) and name not in left and name not in now.comes:
                 say(0, "jumps", f"{it} is {far:.1f} heads away from where shot {before.name} left {'them' if kind == 'person' else 'it'}", not later or kind != "person")
         elif name not in left:
             hidden = any(abs(x - q[0]) < .95 * q[2] and y > q[1] - .5 * q[2] for q in (head_of(s, p, 0) for p in s.persons))

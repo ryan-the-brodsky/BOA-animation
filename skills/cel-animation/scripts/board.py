@@ -204,6 +204,10 @@ def unknown_aims(home, b):
     for i, s in enumerate(b['shots']):
         u = b['setups'][s['setup']]; rows = rows_of(u, s, 'people', 'who'); f = Path(home) / 'places' / f'{painting(u)}.json'; told = load(f) if f.is_file() else {}
         names = {q['who'] for q in rows} | {q.get('name', q['thing']) for q in rows_of(u, s, 'things', 'thing')} | set(told.get('marks') or {}) | set(told.get('singles') or {}) | {'us', 'camera'}
+        for t in rows_of(u, s, 'things', 'thing'):             # held or worn by whom?
+            whose = {str(t.get('hand') or '')} | {str(x).rpartition(' ')[0] for x in [t.get('worn') or '', *(h[1] for h in t.get('held') or () if len(h) > 1 and isinstance(h[1], str))]}
+            for w in sorted(whose - {q['who'] for q in rows} - {''}):
+                out.append((i, f"the {t.get('name', t['thing'])} is held or worn by \"{w}\", who is not in this shot. There are: {', '.join(sorted({q['who'] for q in rows})) or 'nobody'}"))
         for q in rows:
             for face in [q.get('face'), *(c[1] for c in q.get('changes') or () if len(c) > 1)]:
                 if isinstance(face, dict) and isinstance(face.get('look'), str) and face['look'] not in names:

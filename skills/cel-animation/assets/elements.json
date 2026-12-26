@@ -11,7 +11,7 @@
   "hand": {"is": "a hand", "of": "arm", "joined to": "the wrist", "says": "what it holds: \"hand\" or \"held\" in the row of the thing, and in \"states\". In a drawing of your own c.hand and c.grip"},
   "face": {"is": "head, eyes, mouth", "of": "person", "says": "c.head; \"face\" and \"changes\": mood, lids, mouth. \"look\": \"ben\": the machine works out where Ben is"},
   "clothes": {"is": "clothes, hair, what somebody wears", "of": "person", "says": "cast/NAME.json, and \"wears\" in \"states\""},
-  "thing": {"is": "everything that can be moved: cup, letter, car", "says": "thing; where: \"on\" a ledge, in a \"hand\", \"held\", a \"path\"; \"state\"; \"because\", if it moves or changes by itself", "drawn by": "things/NAME.py or .png, one file for one thing"},
+  "thing": {"is": "everything that can be moved: cup, letter, car", "says": "thing; where: \"on\" a ledge, in a \"hand\", \"held\", \"worn\" on a head, a \"path\"; \"state\"; \"because\", if it moves or changes by itself", "drawn by": "things/NAME.py or .png, one file for one thing"},
   "room": {"is": "a place with its walls and its furniture", "says": "place (the one real place) and painting (one view of it); ledges, singles", "drawn by": "one floor plan for all views (scripts/places), or a painting of your own"},
   "effect": {"is": "dust, fire, rain, a splash, and what it leaves behind", "says": "effect; at; from; \"because\"; what stays behind is a mark in \"states\"", "drawn by": "the film machine, or ACTS of a place"},
   "light": {"is": "the hour and the lamps", "says": "hour of the plan; \"light\" of the place or the shot; a lamp that goes on is a change in \"states\""},

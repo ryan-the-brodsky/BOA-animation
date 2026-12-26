@@ -11,7 +11,9 @@ import copy
 import gzip
 import json
 import shutil
+from pathlib import Path
 
+HERE = Path(__file__).resolve().parent
 ALL = {}
 
 
@@ -247,6 +249,27 @@ def room_by_hand(b, h):
 @fault("effect changed", "she gets dirty, and in the next shot she is clean", by="board")
 def stain_gone(b, h):
     b["states"]["marks"] = [{"what": "ann", "is": "dirty", "how": "mud on the pullover", "from": 3, "because": "a car splashes her"}]
+
+
+def glasses(b, h, *held):
+    shutil.copy(HERE.parent / "assets" / "kit" / "worn-glasses.py", h / "things" / "glasses.py")
+    b["shots"][3]["things"] = [{"thing": "glasses", "held": [list(q) for q in held]}]
+    happens(b, 460, "her glasses are pushed up into her hair")
+
+
+@allowed("thing touch", "her glasses are pushed up into her hair")
+def glasses_worn(b, h):
+    glasses(b, h, (0, "ann hair"))
+
+
+@fault("thing touch", "her glasses jump from her hair to his nose, and no hand has moved them", by="asked")
+def glasses_jump(b, h):
+    glasses(b, h, (0, "ann hair"), (90, "ben eyes"))
+
+
+@fault("thing touch", "a hat on the head of somebody who is not there", by="board")
+def hat_on_nobody(b, h):
+    glasses(b, h, (0, "carl hair"))
 
 
 # -------------------------------------------------------------------- without a cause

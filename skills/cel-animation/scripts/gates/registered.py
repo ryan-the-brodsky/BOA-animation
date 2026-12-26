@@ -193,7 +193,7 @@ def itself(M, P):
                 if r.get("held"):
                     first = seen.get(r["id"])
                     if first is None and seen.get("_people", set()) & set(r["held"]) and r["id"] not in held and not _told(M, s, b, name_, r["there"][0]):
-                        bad.append((2, name, f"Shot {name}: {_the(r)} is in the hand of {r['held'][0]}, whom we have seen before without it. Where does it come from? An event in \"alive\" (\"she takes a {r['id']} out of her pocket\"), or the hand in \"states\"."))
+                        bad.append((2, name, f"Shot {name}: {_the(r)} is {'on the head' if r.get('worn') else 'in the hand'} of {r['held'][0]}, whom we have seen before without it. Where does it come from? An event in \"alive\" (\"she takes a {r['id']} out of her pocket\"), or the hand in \"states\"."))
                 else:
                     for f in sorted({int(q[0]) for q in [*row.get("path", ())[:1], *row.get("changes", ())]} | ({int(row["from"])} if row.get("from", 0) > 0 and not row.get("_on") else set())):
                         if not _told(M, s, b, name_, f):
