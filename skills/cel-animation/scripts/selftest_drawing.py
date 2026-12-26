@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The gates that look at one drawing of one person: do the programs find what was planted, does every question get its cards by itself, does a wrong pose stand among the answers? Half a minute, no checkers, no tokens.
-How well the checkers answer is another test, and costs tokens: cards.py exam doing (or doinggrey, seam, twolegs, wholearms, feeling)."""
+How well the checkers answer is another test, and costs tokens: cards.py exam doing (or doinggrey, seam, twolegs, wholearms, armsseen, feeling)."""
 if __name__ == "__main__":
     import right_python; right_python.go()
 import gzip
@@ -8,13 +8,14 @@ import json
 import shutil
 import sys
 import tempfile
+from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE / "gates")]
 import cv2
 import numpy as np
-import cards, cuff, doing, doinggrey, feeling, line, onedrawing, samelook, seam, tracedlook, twolegs, wholearms
+import armsseen, cards, cuff, doing, doinggrey, feeling, line, onedrawing, samelook, seam, tracedlook, twolegs, wholearms
 from material import Material
 
 bad = 0
@@ -110,6 +111,13 @@ for i in range(4):
 for name in "cuff", "doing":
     C = cards.real_ones(name, cards.forms([name])[name], real, work / f"real-{name}")
     ok(f"the exam on real pairs, {name}: every fault once, the repaired ones healthy, never both on one card", sum(len(t) for _, t in C) == 4 and all(len({w.rstrip("*") for w in c["key"].split()}) == len(c["key"].split()) for c, _ in C) and all(("*" in c["key"]) == bool(t) for c, t in C), [(c["key"], t) for c, t in C])
+C = armsseen.cards(M, M.pieces("shot"), d)
+ok("armsseen: whole pictures of every shot with somebody in it, up to three of each, and nobody has to find the people first", {c["shot"] for c in C} == {s["shot"] for s in M.shots() if s["people"]} and max(Counter(c["shot"] for c in C).values()) <= 3 and all(cv2.imread(c["file"]).shape[1] == armsseen.WIDE for c in C), [c["key"] for c in C])
+still, moved = [np.full(576, 90)] * 9, [np.full(576, 90)] * 5 + [np.r_[np.full(500, 90), np.full(76, 220)]] * 4
+ok("armsseen: a pose that is held is shown once, a gesture with both its ends", (len(armsseen.choose(still)), armsseen.choose(moved)) == (1, [4, 5]), (armsseen.choose(still), armsseen.choose(moved)))
+(work / "seen").mkdir()
+C = armsseen.planted(work / "seen")
+ok("armsseen: 6 faults or more, 10 sound pictures or more", sum(bool(t) for _, t in C) >= 6 and sum(not t for _, t in C) >= 10, [c["key"] for c, _ in C])
 (work / "arms").mkdir()
 C = wholearms.planted(work / "arms")
 ok("wholearms: 8 faults or more, 10 healthy cards or more, and no name of a file gives the answer away", sum(bool(t) for _, t in C) >= 8 and sum(not t for _, t in C) >= 10 and len({c["file"] for c, _ in C}) == len(C) and all(Path(c["file"]).stem.rsplit("-", 1)[1].isdigit() for c, _ in C), [c["key"] for c, _ in C])

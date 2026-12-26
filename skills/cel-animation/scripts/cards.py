@@ -20,6 +20,7 @@ A question is assets/forms/NAME.json: {"id", "finds": one line, "class", "about"
 The program that makes its cards is gates/NAME.py: cards(material, pieces, folder) -> [{"key", "shot", "file", "say": what the checker may know, "seconds", "choices": {question: [answers]},
 "right": {question: number} or "weights": {question: [weight of each answer]}, with "say" in the form or "says": {question: [sentence of each answer]}, "tell": {question: "a better sentence for the repair than: It should be ..."}}], and planted(folder) -> [(card, {question: numbers of the answers that are right, given that the fault is there, or "either": then this answer does not count})] for the exam.
 "reader": {"model", "effort"} in the form: this question was measured with another reader than the usual one.
+"sees": "..." in the form: what the checker writes in the first place of an answer, instead of what he sees there.
 "ear": true in the form: the card is a sound or a clip. No small checker can hear, so outside.py sends it, but only if about.json says who may have it: "ears": {"who": "a critic of critics.json that can watch a clip",
 "yes": "who allowed it, and when"}. Without that nothing leaves this computer: the questions wait on out/line/ask/listen.html for a person with ears. A card with "twin" (the same thing in the other order) counts only if both say the same.
 Weights: 0 healthy, 1 look, 2 fault, 3 serious. Ends with 0 = OK, 1 = LOOK, 2 = CANNOT RUN."""
@@ -126,7 +127,7 @@ def page(d, name, form, mine):
         T += [f"{n}. {q['ask']}"] + ([] if q.get("choices") else [f"   {chr(65 + m)} {a[0]}" for m, a in enumerate(answers_of(form, None, q))])
         if q.get("choices"):
             T += [f"   The answers stand beside each {thing}."]
-    T += ["", f'For every {thing}: ["what you {"hear" if ear else "see"} there, at most 10 words", ' + ", ".join(f'"{n}"' for n in range(1, len(form["ask"]) + 1)) + "], with the letter of your answer in the place of each number.",
+    T += ["", f'For every {thing}: ["{form.get("sees") or f"what you {'hear' if ear else 'see'} there, at most 10 words"}", ' + ", ".join(f'"{n}"' for n in range(1, len(form["ask"]) + 1)) + "], with the letter of your answer in the place of each number.",
           "", "## What to write", '{"NAME": ["...", "A", ...], ...}, one line for each picture, with the names as in the list.',
           "Your whole answer is this one JSON object and nothing else." if ear else f"Write this one JSON object with the Write tool into {d / 'answers' / (name + '.json')}. Then reply with one line: how many pictures.", "", "## Files" if ear else "## Pictures"]
     for c in mine:

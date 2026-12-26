@@ -62,6 +62,10 @@ who.to_swarm(m)
 ok("the swarm of arms, hands and necks gets everybody", len(swarm.rows(alien / "out" / "swarm")) == 6)
 ok("nobody is read twice", who.make(m) == 0 and len(list((alien / "out/line/who/tasks").glob("*.md"))) == 1)
 
+J, L_ = m.joints(), [{**q, "people": ["ann"]} for q in m.shots()]
+blind = type("M", (), {"shots": lambda self: L_})()
+ok("a shot in which nobody was found although the list names somebody is called out, and only that one", (who.unseen(blind, J), who.unseen(blind, {**J, next(k for k in J if k.startswith("003")): {}})) == ([], ["003"]), who.unseen(blind, J))
+
 who.names(m)                                                   # who is who? In a film whose list has no names yet, and then in one that has them
 page = next((alien / "out/line/who/tasks").glob("names-*.md"))
 L = re.findall(r"^- (\d+): (\S+: (.*))$", page.read_text(), re.M)

@@ -1,0 +1,121 @@
+{
+ "id": "armsseen",
+ "title": "Arms, in the whole picture",
+ "station": "drawing",
+ "per": "shot",
+ "class": "b",
+ "from": "normal",
+ "needs": [
+  "table"
+ ],
+ "many": 6,
+ "finds": "an arm over which the audience stumbles: it grows out of the chest or the lapel, its upper arm is a stump, it bends like a hose. Seen in the whole picture, without a finder that could miss somebody",
+ "reader": {
+  "model": "opus",
+  "effort": "low"
+ },
+ "about": "Every picture is one whole picture out of a drawn film. They are not in order and do not belong together. Look at every person in the foreground, one after the other, and go down each arm: shoulder, upper arm, elbow, forearm, cuff, hand. On a body an arm begins at a shoulder, at the outer edge of the chest. The upper arm is about as long as the forearm; a part that comes towards us or goes away looks shorter, and then one sees why. It bends at an elbow, not like a hose. Large heads, long noses and thick outlines are the style of such films. Arms are not: here you are strict. Say what is drawn, not what is probably meant. No fault: an arm that the edge of the picture, a table, a thing or another person hides; small simple guests in the background; creatures with tentacles and animals.",
+ "sees": "whose arm it is and what is drawn there, at most 14 words; if nothing is wrong: fine",
+ "ask": [
+  {
+   "id": "start",
+   "ask": "Does one of the arms begin somewhere else than at a shoulder?",
+   "answers": [
+    [
+     "no",
+     0
+    ],
+    [
+     "yes: at the chest, the collar or the lapel, or there is no shoulder where it begins",
+     2,
+     "an arm does not come out of a shoulder. Draw the shoulder of that side, the upper arm going down from it, then elbow and forearm"
+    ],
+    [
+     "there are no arms in this picture",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "length",
+   "ask": "Is a part of an arm plainly too short or too long, and the picture gives no reason for it?",
+   "answers": [
+    [
+     "no",
+     0
+    ],
+    [
+     "yes, the upper arm is too short or missing",
+     2,
+     "the upper arm is a stump. It is about as long as the forearm; if there is no room, let the elbow lie below the edge of the picture"
+    ],
+    [
+     "yes, the forearm is a stub",
+     2,
+     "the forearm is a stub. Move the elbow away from the wrist, or the cuff towards the hand"
+    ],
+    [
+     "yes, an arm is far too long",
+     2,
+     "an arm is far too long. Let the body lean after it, or bring the thing nearer"
+    ],
+    [
+     "there are no arms in this picture",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "elbow",
+   "ask": "Does an arm bend like a hose or a bag instead of at an elbow?",
+   "answers": [
+    [
+     "no",
+     0
+    ],
+    [
+     "yes",
+     2,
+     "an arm bends like a hose. Draw it anew from shoulder, elbow and wrist"
+    ],
+    [
+     "no arm is bent, or there are none",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "viewer",
+   "ask": "The worst arm of this picture: would somebody in the audience notice it while the film runs?",
+   "answers": [
+    [
+     "no: the arms are fine, or there are none",
+     0
+    ],
+    [
+     "only somebody who looks for faults",
+     2,
+     "an arm is a little off"
+    ],
+    [
+     "yes, one would stumble over it",
+     2,
+     "the audience stumbles over an arm"
+    ],
+    [
+     "yes, at once: this arm is broken",
+     3,
+     "an arm is broken, and everybody sees it at once"
+    ]
+   ]
+  }
+ ],
+ "measured": {
+  "found": "10 to 11 of 13 real ones at one look",
+  "wolf": "0 of 39 looks at the repaired ones",
+  "model": "opus low",
+  "on": "2026-12-26",
+  "planted": "8 of 8, 1 of 12",
+  "note": "Thirteen shots of a finished film before and after the repair, three looks. One of the arms had stopped the director, the others had been named by two blind looks before, so a film may hold more that nobody has seen. Every complaint counts, also \"only somebody who looks for faults\": no sound arm got one. So a hint is a fault here and is asked again. The older question wholearms had written \"short upper arm\" about the very arm that stopped the director, as one of 116 weak remarks, and nobody had followed it. Missed nearly every time: an arm that comes out from under a lapel while the body is turned, 2 of 13. With the usual words for the first place of an answer (what you see there) 7 to 10 of 13; with one sheet for all pictures of a shot 7 and 8, and dearer. About 2,150 tokens a picture, two to three pictures a shot"
+ }
+}

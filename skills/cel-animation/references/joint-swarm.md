@@ -111,7 +111,9 @@ With another assistant: give each page in `FILM/out/swarm/tasks/` to one helper 
 
 ## What it does not see
 
-- An arm that is missing, far too long or grows out of the chest: a cut-out of one arm cannot show it. The question `wholearms` (`cel cards make FILM only=wholearms`) looks at the whole person, and the line asks it by itself.
+- An arm that grows out of the chest or whose upper arm is a stump: a cut-out of one arm cannot show it. The question `armsseen` (`cel cards make FILM only=armsseen`) shows whole pictures of every shot, large, without anybody having to be found first: 10 to 11 of 13 real ones at one look, and no sound arm named. `wholearms` looks at one person and also knows missing arms and a hand too many. The line asks both by itself.
+- **A shot in which nobody was found is not checked.** In a finished film the finder had known nobody in 123 of 347 shots; they counted as done, and the director stumbled over an arm in one of them. `who.py read` names such shots. Look at them yourself, large.
+- **A hint is followed to its end.** The day before, a checker had written "short upper arm" about that very arm, as one of 116 weak remarks, and nobody had looked.
 - The question where an arm goes was tested with planted faults and answers from a program. One real checker then read two pictures: the planted arm was found, and the healthy arm beside it was not blamed. That is a first try, not a measured rate.
 - The movement between two drawings, and whether the gesture says anything (`movement-reader.md`, page 4).
 - People who come from another program and have no joints, and grey stand-ins: `film` names them.

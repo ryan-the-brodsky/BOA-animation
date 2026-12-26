@@ -149,8 +149,19 @@ def take(m):
     write(m.home / "joints.json", J, indent=0)
     write(d / "book.json", book)
     called(m, d)
-    print(f"{'OK' if not left else 'LOOK'} {n} pictures read, {sum(len(v) for v in J.values())} people in {len(J)} pictures" + (f". {left} pictures have no answer yet" if left else ""))
+    lost = unseen(m, J)
+    print(f"{'OK' if not left and not lost else 'LOOK'} {n} pictures read, {sum(len(v) for v in J.values())} people in {len(J)} pictures" + (f". {left} pictures have no answer yet" if left else "")
+          + (f". Nobody was found in {len(lost)} shots although the shot list names somebody: {' '.join(lost[:30])}{' ...' if len(lost) > 30 else ''}. Questions about people pass over them, so they are NOT checked: look at them yourself, large. "
+             "Only armsseen asks about whole pictures" if lost else ""))
     return int(bool(left))
+
+
+def unseen(m, J):
+    """Shots in which the shot list names somebody and nobody was found. In a finished film 123 of 347 shots had counted as checked that way, and the director stumbled over an arm in one of them"""
+    read_ = {}
+    for k, v in J.items():
+        read_.setdefault(k.rpartition("_")[0], []).append(v)
+    return [s["shot"] for s in m.shots() if [w for w in s.get("people") or () if str(w).strip() not in ("", "-")] and s["shot"] in read_ and not any(read_[s["shot"]])]
 
 
 # -------------------------------------------------------------------- who is who
