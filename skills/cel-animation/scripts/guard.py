@@ -180,7 +180,7 @@ def before(F, j):
     lock = next((x for x in F.rules.get("locked", ()) if x in said), None)
     if lock:
         q = F.stands()
-        if q and q["step"] in ("measure", "repair", "look"):
+        if q and q["step"] in ("measure", "repair", "look", "answer"):
             return no("deny", f"\"{lock}\" is locked in this film until everything has passed. Now: {q['why']}.\n{list_of(q['faults'])}\nNext: {q['do']}")
 
 
@@ -227,18 +227,18 @@ def end(F, j):
         F.ask("gate", F.home, *q["shots"])
         q = F.stands(t["what"])
         if q and q["step"] == "measure":                       # a gate that cannot run must not hold up anybody
-            q["step"] = "repair" if q["faults"] else "look" if q["look"] else "print"
-    if not q or q["step"] not in ("repair", "look"):
+            q["step"] = "repair" if q["faults"] else "look" if q["look"] else "answer" if q.get("hints") else "print"
+    if not q or q["step"] not in ("repair", "look", "answer"):
         F.now["turns"].pop(j.get("session_id", ""), None)
         F.note("end", "let go", q["step"] if q else "nothing measures this film")
         return F.keep()
-    mine = f"{len(q['faults'])} faults stand" if q["step"] == "repair" else f"{len(q['look'])} pieces have not been looked at by anybody who did not draw them"
+    mine = {"repair": f"{len(q['faults'])} faults stand", "answer": f"{len(q.get('hints', ()))} hints stand to which nobody has said yes, no or small"}.get(q["step"], f"{len(q['look'])} pieces have not been looked at by anybody who did not draw them")
     names = f" ({', '.join(q['shots'][:10])}{' ...' if len(q['shots']) > 10 else ''})" if q["shots"] else ""
     if held["times"] < int(F.rules.get("times", TIMES)) and not held.get("still"):      # still: it was told, did nothing and stops again. It has its reason, and has said it
         held["times"], held["still"] = held["times"] + 1, True
         F.keep()
         F.note("end", "goes on", f"{q['step']}: {mine}{names}")
-        return answer("Stop", decision="block", reason=f"What you changed in {F.home.name} in this turn is not finished: {mine}{names}.\n{list_of(q['faults'])}\nThe one next step: {q['do']}\n"
+        return answer("Stop", decision="block", reason=f"What you changed in {F.home.name} in this turn is not finished: {mine}{names}.\n{list_of(q['faults'] or q.get('hints', ()))}\nThe one next step: {q['do']}\n"
                       "Do this step now. If the person has to decide something first, or asked you only for a part, then stop, but say in plain words what is drawn and what nobody has looked at yet. Do not call it finished.")
     F.now["turns"].pop(j.get("session_id", ""), None)
     F.keep()

@@ -230,6 +230,9 @@ def allowed(a, old=()):
         never = not (d / "rounds.csv").exists() and not (d / "gates").exists()
         a.unseen = f"the studio line was never run on this film: line.py round {a.film}" if never else f"{q['first']} pieces have changed since somebody looked at them ({', '.join(q['shots'][:8])}{' ...' if len(q['shots']) > 8 else ''}): {q['do']}"
         print(f"   {a.unseen}")
+    elif q.get("hints") and (d / "rounds.csv").exists():
+        a.unseen = f"{len(q['hints'])} hints wait for a yes, no or small: line.py hints {a.film}"
+        print(f"   {a.unseen}")
     if (d / "rounds.csv").exists() or (d / "gates").exists():
         stands = [f"{x['gate']} {x['key']}" for x in q["faults"]]
         if stands:

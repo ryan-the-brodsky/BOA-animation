@@ -9,7 +9,10 @@
   line.py next FILM [FILE ...] [json]  the one thing that comes next: measure, repair, let others look, print, hand over. FILE: only for what this chart, this cast file, this storyboard has to do with. The hooks ask this (guard.py)
   line.py done FILM                    may it be handed over? Refuses while a gate is open or a fault stands, and writes what was checked and by whom: FILM/out/line/report.md
   line.py missed FILM SHOT "WORDS"     the client found something that no gate had named: what did each gate say about this shot? Keeps the words, so that a gate can be made of them (references/line.md)
-  line.py verdict FILM GATE KEY yes|no|small ["WHY"]    you have looked at this claim large: is it right? "no" takes it off the list as long as the piece does not change, "small" makes a remark of it. Many at once: verdict FILM FILE.csv with the columns gate,key,verdict,why
+  line.py hints FILM                   what is only a hint and nobody has answered: a table to fill in, FILM/out/line/hints.csv. A film is not finished before each has an answer: of thirteen bad arms that a client had to find, eight had
+                                       been named as hints, and nobody had looked
+  line.py verdict FILM GATE KEY yes|no|small ["WHY"]    you have looked at this claim large: is it right? "yes" has it repaired, "no" takes it off the list as long as the piece does not change, "small" lets it stay, seen.
+                                       KEY "*": all hints of this gate. Many at once: verdict FILM FILE.csv with the columns gate,key,verdict,why
   line.py worth FILM [FILM2 ...]       which gate was right how often, and what did it cost? Best first, several films added up. Kept in FILM/accounts.json (worth.py)
   line.py list                         every station and every gate, what it finds and who looks
 
@@ -188,7 +191,7 @@ def mark(M, g, p):
     if g["kind"] == "program" and (p_ := HERE / "gates" / Path(g.get("run", g["id"]).partition(":")[0].removesuffix(".py")).with_suffix(".py").name).exists():
         more.append(M.__dict__.setdefault("_gates", {}).setdefault(p_.name, sha(p_.read_bytes())))      # a gate that was improved looks again
     if g["kind"] == "program" and M.made and set(g.get("needs", ())) & {"takes", "table", "places", "print"}:      # what the film machine makes of the table: a machine that was repaired is measured anew, and so is a room that got another sound
-        more.append(M.__dict__.setdefault("_engine", sha([f.read_bytes() for f in sorted((HERE / "night").glob("*.py")) if "test" not in f.name], [M.about.get(k) for k in ("rooms", "beds", "music")])))
+        more.append(M.__dict__.setdefault("_engine", sha([f.read_bytes() for f in [HERE / "register.py", *sorted((HERE / "night").glob("*.py"))] if "test" not in f.name], [M.about.get(k) for k in ("rooms", "beds", "music")])))
     if g["kind"] == "program" and g.get("with") == "film":
         more.append(M.__dict__.setdefault("_whole", [q.print for q in M.pieces("shot")]))
     return sha(p.print, more) if more else p.print
@@ -218,10 +221,15 @@ def heard(M, n, g):
     now = {p.key: p.print for p in pieces(M, g)} if V else {}
     for k, v in V.items():
         if v["verdict"] != "yes" and (r := R.get(k)) and now.get(k) == v["print"] and (g["kind"] == "program" or r["say"] == v["claim"]):
-            R = {**R, k: {**r, "weight": 0 if v["verdict"] == "no" else min(1, r["weight"])}}
-        elif v["verdict"] == "yes" and g["kind"] == "viewers" and (r := R.get(k)) and now.get(k) == v["print"] and r["say"] == v["claim"]:
-            R = {**R, k: {**r, "weight": 2}}
+            R = {**R, k: {**r, "weight": 0 if v["verdict"] == "no" else min(1, r["weight"]), "answered": v["why"] or v["verdict"]}}
+        elif v["verdict"] == "yes" and (r := R.get(k)) and r["weight"] == 1 and now.get(k) == v["print"] and (g["kind"] == "program" or r["say"] == v["claim"]):      # a hint that is right is a fault
+            R = {**R, k: {**r, "weight": 2, "answered": v["why"] or "yes"}}
     return R
+
+
+def unanswered(faults):
+    """Hints about which nobody has said yes, no or small."""
+    return [q for q in faults if q[0] == 1 and not q[3].get("answered")]
 
 
 def named_before(old, new):
@@ -428,7 +436,7 @@ def show(M, S, G, most=14):
 
 
 # -------------------------------------------------------------------- the order of the work
-STEPS = {"measure": "the programs have not measured it since it changed", "repair": "faults stand", "look": "nobody who did not draw it has looked at it since it changed", "print": "everything has passed, it can be printed",
+STEPS = {"measure": "the programs have not measured it since it changed", "repair": "faults stand", "look": "nobody who did not draw it has looked at it since it changed", "answer": "hints stand to which nobody has said yes, no or small", "print": "everything has passed, it can be printed",
          "judge the print": "the print has not been looked at", "hand over": "everything has passed"}
 
 
@@ -462,21 +470,22 @@ def glance(home, files=()):
     kind = lambda n: "measure" if G[n]["kind"] == "program" else "look"
     never = lambda n, why: why.startswith((EARS, "waits for what is not made yet")) or kind(n) == "measure" and why != "new or changed"      # measured, and it waits for another repair
     q = {"of": len(rows), "passed": sum(all(c in " +-" for c in r.values()) for r in rows.values()), "faults": [{"gate": n, "key": k, "say": r["say"], "shots": r["shots"], "picture": r.get("picture", ""), "station": r.get("back") or G[n]["back"]}
-         for w, n, k, r in faults if w > 1], "measure": [], "look": [], "after the print": [], "waits": [f"{n} {k}: {why}" for n, k, why in open_ if never(n, why) and not later(why)]}
+         for w, n, k, r in faults if w > 1], "measure": [], "look": [], "after the print": [], "waits": [f"{n} {k}: {why}" for n, k, why in open_ if never(n, why) and not later(why)],
+         "hints": [{"gate": n, "key": k, "say": r["say"], "shots": r["shots"], "picture": r.get("picture", "")} for w, n, k, r in unanswered(faults)]}
     for n, k, why in open_:
         if later(why) or not never(n, why):
             q["after the print" if later(why) else kind(n)].append([n, k, where.get((n, k), [])])
     printed_ = [n for n, g in G.items() if "print" in g.get("needs", ())]
     of = lambda L: [s for s in rows if any(s in x[2] for x in L)]
     first = [x for x in q["measure"] + q["look"] if x[0] not in printed_]
-    step = ("measure" if any(x in q["measure"] for x in first) else "repair" if q["faults"] else "look" if first else "print" if q["after the print"] else "judge the print" if q["measure"] or q["look"] else "hand over") if rows else "repair"
+    step = ("measure" if any(x in q["measure"] for x in first) else "repair" if q["faults"] else "look" if first else "answer" if q["hints"] else "print" if q["after the print"] else "judge the print" if q["measure"] or q["look"] else "hand over") if rows else "repair"
     L = {"measure": [x for x in first if x in q["measure"]], "look": first, "print": q["after the print"], "judge the print": q["measure"] + q["look"]}.get(step, [])
     f = shlex.quote(str(M.home))
     cel = f"{shlex.quote(str(M.home / 'cel'))} " if (M.home / "cel").exists() else f"python3 {shlex.quote(str(HERE))}/"
     prog = lambda name: cel + name if cel.endswith(" ") else f"{cel}{name}.py"
-    shots = of(L) if step != "repair" else [s for s in rows if any(s in x["shots"] for x in q["faults"])]
+    shots = of(L) if step not in ("repair", "answer") else [s for s in rows if any(s in x["shots"] for x in q["faults" if step == "repair" else "hints"])]
     some = " ".join(shots) if len(shots) < len(rows) else ""
-    q.update(step=step, first=len(first), why=STEPS[step] if rows else "there is no shot yet", shots=shots, do={"measure": f"{prog('line')} gate {f} {some}", "repair": f"{prog('line')} orders {f}", "look": f"{prog('line')} round {f} {some}",
+    q.update(step=step, first=len(first), why=STEPS[step] if rows else "there is no shot yet", shots=shots, do={"measure": f"{prog('line')} gate {f} {some}", "repair": f"{prog('line')} orders {f}", "look": f"{prog('line')} round {f} {some}", "answer": f"{prog('line')} hints {f}",
              "print": f"{prog('night')} print {f}" if M.made else "print the film anew", "judge the print": f"{prog('line')} round {f} {some}", "hand over": f"{prog('line')} done {f}"}[step].strip())
     return q
 
@@ -486,7 +495,7 @@ def next_(home, as_json=False, files=()):
     if as_json:
         print(json.dumps(q, ensure_ascii=False))
         return 0
-    print(f"{q['passed']} of {q['of']} shots have passed everything. {len(q['faults'])} faults, {len(q['measure'])} pieces to measure, {len(q['look'])} that nobody has looked at")
+    print(f"{q['passed']} of {q['of']} shots have passed everything. {len(q['faults'])} faults, {len(q['measure'])} pieces to measure, {len(q['look'])} that nobody has looked at, {len(q['hints'])} hints without an answer")
     for x in q["faults"][:8]:
         print(f"  FAULT {x['gate']} {x['key']}: {x['say'][:200]}")
     print(f"next: {q['step']}, because {q['why']}" + (f" ({', '.join(q['shots'][:12])}{' ...' if len(q['shots']) > 12 else ''})" if q["shots"] and len(q["shots"]) < q["of"] else "") + f"\n  {q['do']}")
@@ -738,7 +747,7 @@ def done(home):
     G = wanted(M, G, words([])[0])
     rows, faults, open_ = show(M, S, G)
     waive, off = own(M)
-    T = [f"# What was checked: {M.about.get('title', M.home.name)}", "", f"{len(rows)} shots. {'Everything has passed' + (f', {len(faults)} remarks are left.' if faults else '.') if not open_ and all(q[0] < 2 for q in faults) else 'NOT finished: ' + str(sum(q[0] > 1 for q in faults)) + ' faults, ' + str(len(open_)) + ' pieces open.'}", "",
+    T = [f"# What was checked: {M.about.get('title', M.home.name)}", "", f"{len(rows)} shots. {'Everything has passed' + (f', {len(faults)} remarks are left, each seen and answered.' if faults else '.') if not open_ and not unanswered(faults) and all(q[0] < 2 for q in faults) else 'NOT finished: ' + str(sum(q[0] > 1 for q in faults)) + ' faults, ' + str(len(open_)) + ' pieces open.'}", "",
          "| Station | Gate | What it finds | Who looked | Pieces | Faults now |", "|---|---|---|---|---|---|"]
     for n, g in G.items():
         R = heard(M, n, g)
@@ -747,7 +756,7 @@ def done(home):
     T += ["", "## Let through by hand"] + ([f"- {k}: {v}" for k, v in {**waive, **off}.items()] or ["- nothing"])
     T += ["", "## Turned down by whoever looked at them large"] + ([f"- {v['gate']} {v['key']}: {v['claim'][:200]}" + (f". {v['why']}" if v["why"] else "") for v in {(v["gate"], v["key"]): v for v in cards.verdicts(M.home)}.values() if v["verdict"] == "no"] or ["- nothing"])
     T += ["", "## Questions that rest"] + ([f"- {say}" for n, (say, _) in cards.resting(M).items() if n in G] or ["- none"])
-    T += ["", "## Still standing"] + ([f"- {n} {k}: {r['say']}" for w, n, k, r in faults] or ["- nothing"])
+    T += ["", "## Still standing"] + ([f"- {n} {k}: {r['say']}" + (f" (seen: {r['answered']})" if r.get("answered") else "") for w, n, k, r in faults] or ["- nothing"])
     if (M.home / "missed.csv").exists():
         with open(M.home / "missed.csv", encoding="utf-8", newline="") as h:
             T += ["", "## What the client had to find"] + [f"- {r['shot']}: \"{r['said']}\". " + (f"Now found by: {r['which gate finds it now']}" if r["which gate finds it now"].strip() else "NO GATE FINDS IT YET") for r in csv.DictReader(h)]
@@ -757,12 +766,31 @@ def done(home):
         T += ["", "## The rounds", "", *(f"    {x}" for x in (M.out / "rounds.csv").read_text(encoding="utf-8").splitlines())]
     (M.out / "report.md").write_text("\n".join(T) + "\n", encoding="utf-8")
     accounts(M)
-    stop = bool(open_) or any(q[0] > 1 for q in faults)
-    print(f"{'LOOK: not finished' if stop else 'OK: every gate has passed'}. {M.out / 'report.md'}" + ("" if stop or viewers.been(M) else f". Nobody has watched it without a list of questions yet: viewers.py make {M.home.name}"))
+    left = unanswered(faults)
+    stop = bool(open_) or bool(left) or any(q[0] > 1 for q in faults)
+    print(f"{'LOOK: not finished' if stop else 'OK: every gate has passed'}{f', {len(left)} hints wait for a yes, no or small: line.py hints {M.home.name}' if left else ''}. {M.out / 'report.md'}" + ("" if stop or viewers.been(M) else f". Nobody has watched it without a list of questions yet: viewers.py make {M.home.name}"))
     return int(stop)
 
 
 # -------------------------------------------------------------------- was the check right, and what is it worth?
+def hints(home):
+    """Everything that is only a hint and still waits for an answer, as a table. The sentence of the author is enough: "small", "she is thinking"."""
+    M = Material(home)
+    S, G = table()
+    G = wanted(M, G, words([])[0])
+    refresh(M, G)
+    left, f = unanswered(standing(M, S, G)[1]), M.out / "hints.csv"
+    if not left:
+        return print("OK no hint waits for an answer") or 0
+    f.parent.mkdir(parents=True, exist_ok=True)
+    with open(f, "w", encoding="utf-8", newline="") as h:
+        c = csv.writer(h)
+        c.writerows([["gate", "key", "verdict", "why", "claim", "picture"], *([n, k, "", "", r["say"], r.get("picture", "")] for _, n, k, r in left)])
+    print(f"LOOK {len(left)} hints wait for an answer: " + ", ".join(f"{n} {x}" for n, x in Counter(n for _, n, _, _ in left).most_common()) + f"\n  {f}\n  Look at each one large. In the column \"verdict\": yes (it is right, repair it), small (seen, it may stay), no (it is "
+          f"not so), and one sentence in \"why\". Then: line.py verdict {M.home.name} {f}\n  All of one gate at once: line.py verdict {M.home.name} GATE \"*\" small \"WHY\"")
+    return 1
+
+
 def verdict(home, W):
     """Somebody has looked at a claim large. All rows of a file are read before the first one counts, so that a slip of the pen leaves nothing half done."""
     M = Material(home)
@@ -775,6 +803,14 @@ def verdict(home, W):
             raise Wrong(f"{W[0]} cannot be read as a table in UTF-8: {e}") from None
         if not rows or not {"gate", "key", "verdict"} <= set(rows[0]):
             raise Wrong(f"{W[0]} needs the columns gate,key,verdict,why and at least one row")
+        rows = [q for q in rows if str(q["verdict"] or "").strip()]      # a row of hints.csv that nobody has filled in yet
+    if any(q["key"] == "*" for q in rows):
+        S = table()[0]
+        refresh(M, G)
+        left = unanswered(standing(M, S, wanted(M, G, words([])[0]))[1])
+        rows = [x for q in rows for x in ([{**q, "key": k} for _, n, k, _ in left if n == q["gate"].rpartition("/")[2]] if q["key"] == "*" else [q])]
+    if not rows:
+        raise Wrong("no hint waits there for an answer" if len(W) > 1 else f"nobody has filled in the column verdict of {W[0]} yet")
     new = []
     for q in rows:
         n, k, said = (str(q[x] or "").strip() for x in ("gate", "key", "verdict"))
@@ -902,6 +938,8 @@ def main(W):
         return next_(W[1], "json" in W[2:], [w for w in W[2:] if w != "json"])
     if W[0] == "done" and len(W) == 2:
         return done(W[1])
+    if W[0] == "hints" and len(W) == 2:
+        return hints(W[1])
     if W[0] == "back" and len(W) in (3, 4):
         return back(*W[1:])
     if W[0] == "verdict" and len(W) in (3, 5, 6):

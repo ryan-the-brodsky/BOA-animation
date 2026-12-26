@@ -1,0 +1,303 @@
+{
+ "on": "2026-12-26",
+ "attempts": {
+  "person-gone": {
+   "cell": "person changed",
+   "how": "stopped",
+   "gate": "world"
+  },
+  "person-elsewhere": {
+   "cell": "person changed",
+   "how": "stopped",
+   "gate": "world"
+  },
+  "person-goes": {
+   "cell": "person changed",
+   "how": "hint",
+   "gate": "board",
+   "allowed": true
+  },
+  "person-new": {
+   "cell": "person changed",
+   "how": "hint",
+   "gate": "board"
+  },
+  "posture-jumps": {
+   "cell": "person changed",
+   "how": "stopped",
+   "gate": "posture_cut"
+  },
+  "sides-swapped": {
+   "cell": "person changed",
+   "how": "stopped",
+   "gate": "world"
+  },
+  "thing-gone": {
+   "cell": "thing changed",
+   "how": "stopped",
+   "gate": "goeson"
+  },
+  "thing-elsewhere": {
+   "cell": "thing changed",
+   "how": "stopped",
+   "gate": "world"
+  },
+  "thing-carried": {
+   "cell": "thing changed",
+   "how": "hint",
+   "gate": "board",
+   "allowed": true
+  },
+  "thing-other-look": {
+   "cell": "thing changed",
+   "how": "stopped",
+   "gate": "world"
+  },
+  "held-thing-gone": {
+   "cell": "hand changed",
+   "how": "stopped",
+   "gate": "goeson"
+  },
+  "held-thing-from-nowhere": {
+   "cell": "hand changed",
+   "how": "stopped",
+   "gate": "itself"
+  },
+  "held-thing-comes-out": {
+   "cell": "hand changed",
+   "how": "through",
+   "gate": "",
+   "allowed": true
+  },
+  "clothes-change": {
+   "cell": "clothes changed",
+   "how": "stopped",
+   "gate": "drawn"
+  },
+  "hour-jumps": {
+   "cell": "light changed",
+   "how": "stopped",
+   "gate": "world"
+  },
+  "hour-told": {
+   "cell": "light changed",
+   "how": "through",
+   "gate": "",
+   "allowed": true
+  },
+  "room-by-hand": {
+   "cell": "room changed",
+   "how": "stopped",
+   "gate": "world"
+  },
+  "stain-gone": {
+   "cell": "effect changed",
+   "how": "hint",
+   "gate": "board"
+  },
+  "thing-moves-itself": {
+   "cell": "thing cause",
+   "how": "stopped",
+   "gate": "itself"
+  },
+  "wind-takes-cup": {
+   "cell": "thing cause",
+   "how": "through",
+   "gate": "",
+   "allowed": true
+  },
+  "window-goes-dark": {
+   "cell": "room changed",
+   "how": "stopped",
+   "gate": "itself"
+  },
+  "window-told": {
+   "cell": "room changed",
+   "how": "through",
+   "gate": "",
+   "allowed": true
+  },
+  "dust-from-nothing": {
+   "cell": "effect cause",
+   "how": "stopped",
+   "gate": "itself"
+  },
+  "dust-told": {
+   "cell": "effect cause",
+   "how": "through",
+   "gate": "",
+   "allowed": true
+  },
+  "eyes-away": {
+   "cell": "face aim",
+   "how": "hint",
+   "gate": "sides"
+  },
+  "eyes-at-nobody": {
+   "cell": "face aim",
+   "how": "stopped",
+   "gate": "board"
+  },
+  "eyes-aim": {
+   "cell": "face aim",
+   "how": "through",
+   "gate": "",
+   "allowed": true
+  },
+  "turned-away": {
+   "cell": "face aim",
+   "how": "stopped",
+   "gate": "sides"
+  },
+  "voice-of-nobody": {
+   "cell": "sound cause",
+   "how": "stopped",
+   "gate": "speakers"
+  },
+  "point-too-short": {
+   "cell": "shot pace",
+   "how": "stopped",
+   "gate": "visible"
+  },
+  "point-long-enough": {
+   "cell": "shot pace",
+   "how": "through",
+   "gate": "",
+   "allowed": true
+  },
+  "point-too-small": {
+   "cell": "thing read",
+   "how": "stopped",
+   "gate": "visible"
+  },
+  "point-covered": {
+   "cell": "thing read",
+   "how": "stopped",
+   "gate": "visible"
+  },
+  "point-outside": {
+   "cell": "thing read",
+   "how": "stopped",
+   "gate": "visible"
+  },
+  "letters-too-small": {
+   "cell": "writing read",
+   "how": "stopped",
+   "gate": "visible"
+  },
+  "reads-the-back": {
+   "cell": "thing size",
+   "how": "hint",
+   "gate": "visible"
+  },
+  "too-much-at-once": {
+   "cell": "shot pace",
+   "how": "hint",
+   "gate": "board"
+  },
+  "nothing-happens": {
+   "cell": "person still",
+   "how": "stopped",
+   "gate": "board"
+  },
+  "face-cut": {
+   "cell": "shot cut off",
+   "how": "stopped",
+   "gate": "asked"
+  },
+  "same-picture-again": {
+   "cell": "shot again",
+   "how": "stopped",
+   "gate": "board"
+  },
+  "touches-face": {
+   "cell": "thing covered",
+   "how": "stopped",
+   "gate": "chance"
+  },
+  "umbrella-beside": {
+   "cell": "thing covered",
+   "how": "through",
+   "gate": "",
+   "allowed": true
+  },
+  "covers-face": {
+   "cell": "thing covered",
+   "how": "stopped",
+   "gate": "asked"
+  },
+  "bodies-in-one-spot": {
+   "cell": "person covered",
+   "how": "stopped",
+   "gate": "asked"
+  },
+  "foil-of-light": {
+   "cell": "light look",
+   "how": "stopped",
+   "gate": "patches"
+  },
+  "beam-behind": {
+   "cell": "light look",
+   "how": "through",
+   "gate": "",
+   "allowed": true
+  },
+  "person-too-small": {
+   "cell": "person size",
+   "how": "stopped",
+   "gate": "asked"
+  },
+  "thing-too-large": {
+   "cell": "thing size",
+   "how": "stopped",
+   "gate": "goeson"
+  },
+  "person-twice": {
+   "cell": "person count",
+   "how": "stopped",
+   "gate": "visible"
+  },
+  "thing-in-air": {
+   "cell": "thing touch",
+   "how": "stopped",
+   "gate": "asked"
+  },
+  "person-pushed": {
+   "cell": "person moves",
+   "how": "refused",
+   "gate": "the form"
+  },
+  "own-arm-untold": {
+   "cell": "arm loose",
+   "how": "stopped",
+   "gate": "limbs"
+  },
+  "own-arm-from-chest": {
+   "cell": "arm loose",
+   "how": "stopped",
+   "gate": "limbs"
+  },
+  "own-arm-stump": {
+   "cell": "arm size",
+   "how": "hint",
+   "gate": "limbs"
+  },
+  "own-three-arms": {
+   "cell": "arm count",
+   "how": "stopped",
+   "gate": "limbs"
+  },
+  "own-drawing": {
+   "cell": "arm loose",
+   "how": "through",
+   "gate": "",
+   "allowed": true
+  },
+  "own-creature": {
+   "cell": "arm count",
+   "how": "through",
+   "gate": "",
+   "allowed": true
+  }
+ }
+}

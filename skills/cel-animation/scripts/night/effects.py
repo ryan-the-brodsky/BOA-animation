@@ -37,7 +37,7 @@ OWN = dict(size=1., frames=None, colour="ffffff", dark=None, line=None)      # w
 AREA = ("rain", "snow", "leaves", "birds", "gust")
 _looks = {}
 METRE = 1 / .23                                                # heads. Snow sinks 1.1 m in a second, a leaf 1.3, small bits fall and are braked by the air at 3 m
-FIELDS = {"effect", "at", "off", "area", "size", "from", "frames", "colour", "dark", "line", "amount", "slant", "layer", "seed", "alpha", "floor", "brush", *airs.FIELDS}
+FIELDS = {"effect", "at", "off", "area", "size", "from", "frames", "colour", "dark", "line", "amount", "slant", "layer", "seed", "alpha", "floor", "brush", "because", *airs.FIELDS}
 
 
 def painted():

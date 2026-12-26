@@ -13,6 +13,7 @@ What the canvas knows beyond skia:
     c.head(crown, chin)            two points: the top of the skull without the hair, and the lowest point of the chin. Every size is measured
                                    from them. Draw the head upright and tilt the canvas: then the tool knows the tilt too
     with c.part("face"): ...       what this belongs to. PARTS below says what each part does
+    with c.arm("left", (150, 365), (240, 480), (300, 610)): ...      an arm, and where it begins, bends and ends. Draw it however you like: only so do the checks know it is there. c.arm("right") alone: one does not see it
     c.hand(arm, side, fingers, thumb)      for the gate: whose hand is it, does the thumb sit on the right side?
     c.feet((x, y), ...)            where the feet stand. A person without feet must be cut by the frame or hidden by a table
     c.grip(x, y)                   where a hand holds this thing, or where this person's hand holds something
@@ -47,8 +48,8 @@ PARTS = dict(
     mouth="the line between the shut lips first, then what belongs to it. Gives way to the open mouth",
     hair="hair, hat, glasses, earrings: turn with the head and do not bend",
     front="arms and hands that lie on a table: laid down after the layer that hides the body",
-    armL="the left arm of a take: seen once more in front of a counter when the hand is over it",
-    armR="the right arm of a take",
+    armL="the left arm, of a take or drawn under c.arm: seen once more in front of a counter when the hand is over it",
+    armR="the right arm",
 )
 HEAD = {"face", "eye", "iris", "lid", "brow", "mouth", "hair"}
 
@@ -98,6 +99,14 @@ class Canvas:
             mouth["pen"] = self._matrix.mapRadius(float(mouth["pen"]))
         o, d = self._spot((0, 0)), self._spot((0, 1))
         self.places["head"] = dict(crown=self._spot(crown), chin=self._spot(chin), down=(d - o) / (np.hypot(*(d - o)) or 1.), **mouth)
+
+    def arm(self, side, begins=None, bends=None, ends=None):
+        """side: "left" or "right" of the person; whoever has more of them gives them names ("third", "tentacle 2"). Then the points of shoulder, elbow and wrist. Without them this arm is not to be seen.
+        What is drawn under `with` belongs to the arm, the rest is trunk: so it can be measured whether the arm begins at the edge of the trunk or in the middle of the chest."""
+        if begins is not None and (bends is None or ends is None):
+            raise ValueError(f'c.arm("{side}", ...) needs three points: where the arm begins, bends and ends')
+        self.places.setdefault("arms", {})[str(side)] = None if begins is None else {k: self._spot(p) for k, p in (("shoulder", begins), ("elbow", bends), ("wrist", ends))}
+        return self.part({"left": "armL", "right": "armR"}.get(side, "body"))
 
     def hand(self, arm, side, fingers, thumb, at=None):
         """arm: 'left' or 'right', of the person. side: do we see the 'back' or the 'palm'? fingers, thumb: directions (x, y), y goes down."""
@@ -630,6 +639,8 @@ class Drawing:
             c.places["head"]["down"] = np.array((-math.sin(a) * (-1 if self.mirror else 1), math.cos(a)))
         for h in told.get("hands", ()):
             c.hand(h["arm"], h["side"], h["fingers"], h["thumb"], h.get("at"))
+        for side_, arm in (told.get("arms") or {}).items():
+            c.arm(side_, *(arm or ()))
         if told.get("feet"):
             c.feet(*told["feet"])
         if told.get("grip"):

@@ -1,10 +1,13 @@
 """Gates that ask the film machine about a film of this skill before it is printed: what `night.py check` and `board.py film` have always said and nobody had to answer. One result for each shot and each cut,
 with the pictures. A question that was answered in the storyboard ("meant": {"still": "the silence is the joke"}) is not asked again."""
+import re
+
 import numpy as np
 
 import board
 from material import card
 from night import checks
+from registered import AWAY, moved
 
 FAULT = {"stops", "missing", "jumps", "join", "gone", "posture", "hovers", "head", "chin", "ends", "empty", "edge", "covered", "horizon", "same", "still", "rough", "approved"}      # the others are questions
 BACK = {**dict.fromkeys("join hand mouth unfinished late still".split(), "motion"), **dict.fromkeys("stops missing rough approved ends".split(), "drawing"), **dict.fromkeys("edge grows horizon".split(), "place")}      # everything else is the camera or the staging: plan
@@ -97,11 +100,14 @@ def _promised(M, F, s, boards):
 
 def cuts(M, P):
     found, _, beside = _cuts(M)
-    out = {}
+    out, boards = {}, {f.stem: b for f, b in M.boards()}
     for p in P:
         a, b = p.about["from"], p.about["to"]
-        s = M.machine.shot(b)
-        Q = [(2 if q.kind in FAULT and q.sure else 1, q.kind, q.frame, q.text) for q in found[b] if q.kind not in _meant(s)]
+        s, me, was = M.machine.shot(b), M.shot(b), M.shot(beside.get(b) or a)
+        left = was.get("begins at", 0) + was["n"]              # the picture of the scene on which this place was last seen
+        known = lambda text, me=me, left=left: any(re.search(rf"\b{re.escape(str(c.get('who')))}\b", text) and moved(boards.get(me["scene"], {}), {"id": c.get("who")}, left, me) for c in (boards.get(me["scene"], {}).get("states") or {}).get("changes", ()))
+        soon = me.get("begins at", 0) - left < AWAY            # before ten seconds are over the audience still knows who stood there
+        Q = [(2 if q.kind in FAULT and (q.sure or q.kind == "gone" and soon) else 1, q.kind, q.frame, q.text) for q in found[b] if q.kind not in _meant(s) and not (q.kind in ("jumps", "gone") and known(q.text))]
         if Q:
             other = beside[b] or a
             out[p.key] = _result(M, "goeson", p.key, Q, lambda _: [(im, f"{n} / {f}") for (n, f), im in M.pictures([(other, M.shot(other)["n"] - 1), (b, 0)], 640).items()])

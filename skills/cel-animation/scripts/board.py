@@ -198,6 +198,19 @@ def same_piece(p, q):
     return (r, d) if r < SAME_SIZE and d < SAME_SPOT else None
 
 
+def unknown_aims(home, b):
+    """"look": "ben": is there a Ben, or a thing of that name, in the picture or on a mark of its place? [(shot from 0 on, what is wrong)]"""
+    out = []
+    for i, s in enumerate(b['shots']):
+        u = b['setups'][s['setup']]; rows = rows_of(u, s, 'people', 'who'); f = Path(home) / 'places' / f'{painting(u)}.json'; told = load(f) if f.is_file() else {}
+        names = {q['who'] for q in rows} | {q.get('name', q['thing']) for q in rows_of(u, s, 'things', 'thing')} | set(told.get('marks') or {}) | set(told.get('singles') or {}) | {'us', 'camera'}
+        for q in rows:
+            for face in [q.get('face'), *(c[1] for c in q.get('changes') or () if len(c) > 1)]:
+                if isinstance(face, dict) and isinstance(face.get('look'), str) and face['look'] not in names:
+                    out.append((i, f"{q['who']} looks at \"{face['look']}\", and nobody and nothing is called that here. There are: {', '.join(sorted(names - {q['who']}))}"))
+    return out
+
+
 def painting(setup):
     """The file in places/. A place has several painted sides: "place": "stop", "painting": "stop_ben"."""
     return setup.get('painting') or setup['place']
@@ -410,6 +423,7 @@ def found(path):
                 if why != 'TURN' and not any(abs(x['first'] - c['first']) <= fps * 8 for x in b['beats']): look(n, 'push without a turn')
 
     for x in ledger(b)[0]: fault('states', x)
+    for i, x in unknown_aims(Path(path).resolve().parent.parent, b): fault(f"{i + 1} {shots[i]['setup']}", x)
     for i, x in unknown_words(Path(path).resolve().parent.parent, b): fault(f"{i + 1} {shots[i]['setup']}", x)
     for i, x in over_the_cuts(path, b): look(f"{i + 1} {shots[i]['setup']}", x)
     for level, i, text in marked(path, b):

@@ -1,0 +1,11 @@
+{
+ "note": "Programs that read the register (scripts/register.py): the list of what is in a shot comes from the storyboard, and nothing has to be found in a picture. \"covers\": the cells of assets/elements.json.",
+ "gates": [
+  {"id": "limbs", "station": "drawing", "per": "cast", "run": "gates/registered.py:limbs", "finds": "somebody drawn by code of the film who does not say where the arms are, or whose arm begins in the middle of the chest", "needs": ["table"], "own films only": true},
+  {"id": "visible", "station": "shot", "per": "shot", "run": "gates/registered.py:visible", "back": "plan", "finds": "something the storyboard names that nobody can see: outside the picture, covered, too small, or gone after some pictures; somebody who is there twice", "needs": ["table"], "own films only": true},
+  {"id": "world", "station": "shot", "per": "scene", "run": "gates/registered.py:world", "back": "plan", "with": "film", "finds": "somebody or something that stands elsewhere in the same place, also seen from another side, measured in metres; one thing with two drawings; another hour in one view", "needs": ["table"], "own films only": true},
+  {"id": "itself", "station": "shot", "per": "scene", "run": "gates/registered.py:itself", "back": "plan", "with": "film", "finds": "a thing, a light or an effect that comes, moves or changes, and nothing says who or what does it", "needs": ["table"], "own films only": true},
+  {"id": "chance", "station": "shot", "per": "shot", "run": "gates/registered.py:chance", "back": "plan", "finds": "an edge that touches a face by chance", "needs": ["table"], "own films only": true},
+  {"id": "patches", "station": "shot", "per": "shot", "run": "gates/registered.py:patches", "back": "place", "finds": "light, shade or a veil that lies on somebody like a piece of foil: see-through, with an edge like a ruler", "needs": ["table"], "own films only": true}
+ ]
+}

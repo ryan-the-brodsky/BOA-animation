@@ -417,7 +417,24 @@ class Material:
         for p in s.persons:
             if isinstance(p, film.Taken) and p.there(f) and (q := swarm._joints_of(p, s, f, self.machine, place)) is not None:
                 out[p.who] = {"joints": q[0], "box": q[1], "wears": swarm._wears(self.home, p.who)}
+            elif not isinstance(p, film.Taken) and p.there(f) and "arms" in p.first[0].places:      # a drawing of your own that says where its arms are (c.arm)
+                out[p.who] = self._told(p, s.camera.matrix(p.away, s.camera.u(f)), place)
         return out
+
+    @staticmethod
+    def _told(p, m, place):
+        d = p.first[0]
+        on, tall = p.matrix(d), d.head
+        at = lambda v: place(m, (lambda q: (q.x(), q.y()))(on.mapXY(float(v[0]), float(v[1]))))
+        def arm(q):
+            if not q:
+                return None
+            way = q["wrist"] - q["elbow"]
+            return {**{k: at(v) for k, v in q.items()}, "tips": at(q["wrist"] + way / (sum(way ** 2) ** .5 or 1) * .75 * tall)}
+        A, b = d.places["arms"], d.box
+        J = {"hair_top": at(d.places["head"]["crown"]), "chin": at(d.places["head"]["chin"]), **{k: arm(A.get(k)) for k in ("left", "right")}, "neck": {f"{k} shoulder": at(q["shoulder"]) for k, q in A.items() if q and k in ("left", "right")}}
+        C = [at(v) for v in ((b.left(), b.top()), (b.right(), b.bottom()))]
+        return {"joints": J, "box": [round(min(C[0][0], C[1][0])), round(C[0][1]), round(max(C[0][0], C[1][0])), round(C[1][1])], "wears": p.who, "others": {k: arm(v) for k, v in A.items() if k not in ("left", "right")}}
 
 
 def card(file, pictures, across=0, tall=0, letters=None, gap=14, ground=(250, 250, 250)):

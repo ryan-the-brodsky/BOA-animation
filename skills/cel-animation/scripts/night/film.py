@@ -27,7 +27,7 @@ FILM = {"made_of", "title", "frame", "fps", "voices", "marks", "beds", "rooms", 
 SHOT = {"shot", "place", "frames", "camera", "to", "ease", "follow", "depth", "state", "people", "things", "effects", "light", "blur", "says", "sounds", "music", "note", "gone", "meant", "wind", "still", "clip", "heat"}
 CLIP = {"clip", "look", "start", "clip_from", "until", "after", "each", "fit", "focus", "grain", "bare", "mask", "screen", "layer"}      # a real film on a drawn screen: the words of toon/screen.py
 PERSON = {"who", "take", "posture", "wanted", "only_things", "stands", "arms_over", "from", "drawing", "at", "head", "size", "away", "mirror", "in_front_of", "face", "changes", "state", "blinks", "light", "enters", "leaves", "lives"}
-THING = {"thing", "which", "turns", "name", "on", "x", "y", "at", "hand", "path", "ends", "begins", "size", "away", "mirror", "in_front_of", "covers", "behind", "state", "changes", "from", "until", "shadow", "held", "over"}
+THING = {"thing", "which", "turns", "name", "on", "x", "y", "at", "hand", "path", "ends", "begins", "size", "away", "mirror", "in_front_of", "covers", "behind", "state", "changes", "from", "until", "shadow", "held", "over", "because"}
 LINE = {"who", "says", "at", "file", "loud", "pan", "near"}
 SOUND = {"sound", "how", "at", "for", "loud", "pan", "hit"}
 MUSIC = {"music", "how", "at", "for", "hits", "leave", "loud", "pan"}
@@ -1458,8 +1458,41 @@ class Shot:
         told = self.row.get("blur", self.place.blur)
         return float(told) * 5.5 * min(1., max(0., (self.big - .20) / .35)) * min(1.2, abs(1 / away - 1) / .5)
 
+    def towards(self, p, name, f):
+        """"look": "ben": to where do these eyes turn? He may be in the picture, or outside of it on his mark: the floor plan knows him there too."""
+        if name in ("us", "camera"):
+            return [0., 0.]
+        here = p.head_now(f) if isinstance(p, Taken) else (p.x, p.y)
+        q, t = next((q for q in self.persons if q.who == name and q.there(f)), None), next((t for t in self.things if t.name == name), None)
+        mark, single = (self.place.told.get("marks") or {}).get(name), self.place.singles.get(name)
+        if q is not None:
+            there = q.head_now(f) if isinstance(q, Taken) else (q.x, q.y)
+        elif t is not None:
+            x, y = t.base(f)
+            there = self.camera.spot(x, y - .5 * t.size / self.camera.k)
+        elif mark:
+            there = self.camera.spot(*mark["head"])
+        elif single:
+            there = self.camera.spot((single[1] + single[3]) / 2, (single[2] + single[4]) / 2)
+        else:
+            raise Wrong(f"shot {self.name}, {p.who}: \"look\": \"{name}\": nobody and nothing is called that here. There are: " + ", ".join(sorted({x.who for x in self.persons} | {x.name for x in self.things} | set(self.place.told.get("marks") or {}) | set(self.place.singles) | {"us"} - {p.who})))
+        dx, dy = (there[0] - here[0]) / p.size, (there[1] - here[1]) / p.size
+        far = max(abs(dx), abs(dy), 1e-6)
+        return [round(v / far * min(1., far / 1.5) * .9, 2) for v in (dx, dy)]
+
+    def _aimed(self, p):
+        """The row of a person with numbers where the storyboard names somebody to look at."""
+        at = lambda face, f: {**face, "look": self.towards(p, face["look"], min(max(int(f), 0), self.n - 1))} if isinstance(face, dict) and isinstance(face.get("look"), str) else face
+        row = dict(p.row)
+        if "face" in row:
+            row["face"] = at(row["face"], 0)
+        if "changes" in row:
+            row["changes"] = [[c[0], at(c[1], c[0] if isinstance(c[0], (int, float)) else 0), *c[2:]] for c in row["changes"]]
+        return row
+
     def _act(self):
         for p in self.persons:
+            p.row = self._aimed(p)
             talk, hears = {}, None
             for line, start in self.film.lines_in(self):
                 if line["who"] == p.who:

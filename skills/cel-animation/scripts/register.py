@@ -1,0 +1,288 @@
+#!/usr/bin/env python3
+"""register: what is in the film, by name. Everything that a storyboard declares gets one row for each shot: what it is, whose it is, who draws it, where it stands in the ONE place, and how much of it one really
+sees, how large and for how long. The checks take their list from here and do not look for things in pictures: what is declared has to be seen or explained, so nothing passes because a program did not find it.
+
+    register.py FILM [SHOT ...]      the register, in words
+
+    rows(M, "104")                   -> [{"id": "ben", "kind": "person", "by": "stage", "where": {...}, "there": [first, stop], "seen": {...}, "parts": {...}, "row": {...}}, ...]
+    kind      person, thing, effect, furniture, place. What each has to say about itself, and what can go wrong with it: assets/elements.json
+    by        who draws it: "stage" (a cast file and a chart: the arms are known), "people/guest.py" (code of your own), "things/cup.py", "a stand-in"
+    where     place (the real one: a bus stop is one place, in however many paintings), painting, hour, plan (does the painting come from a floor plan?), frame (what the camera sees of it at the beginning), spot (a point of the painting), at (metres on the floor plan, the
+              same in every painting of it, or None)
+    spots     the same two for its first and its last picture, of somebody who walks or a thing that is moved: [{"spot", "at"}, {"spot", "at"}]. For people the middle between the feet
+    seen      share (of itself, at its best moment), large (its longer side against the height of the picture, at that moment), first, stop (pictures between which one sees a good piece of it), box (in a picture 1920 wide), by (who lies over it, and
+              how much), cut (how much of it lies outside the picture)
+    touches   of a person: whose edge lies just on the face, by chance: [{"what", "share" of the face, "at" picture, "weight"}]
+    writing   of a thing with letters on it: how high they are, against the height of the picture
+    patches   of a person: something see-through with a hard edge lies on them: a beam, a veil, a shadow that does not bend over a body. [{"what", "long" (the edge, in heads), "at" picture}]
+    parts     what a drawing says about its arms: {"left arm": {"begins", "bends", "ends"} or None if one does not see it, ...} in pixels of a picture 1920 wide, at the best moment. None: nobody has said it
+
+A film with a machine of its own writes these rows itself: FILM/register/SHOT.json, the same fields. What it does not know it leaves out, and then an eye is asked."""
+if __name__ == "__main__":                                     # the Python that has the packages
+    import right_python; right_python.go()
+import fcntl
+import sys
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+from material import Material, Wrong, read, sha, write
+
+OUT = .5                                                       # the pictures are painted in half size: a cup in a wide picture is still thirty points high
+GOOD = .25                                                     # a good piece of something: so much of it is not covered
+TOUCH = .002, .10                                              # so much of a face under the edge of something else is neither beside it nor before it
+THIN = {"smoke", "steam", "flame", "fire", "dust", "rain", "snow", "splash", "sparks", "bits", "leaves", "gust", "iris"}      # one sees through these by nature, and they have edges
+PATCH = .5                                                     # heads: so long an edge across somebody is seen
+TIMES = 9                                                      # moments of a shot, besides those at which something comes, goes or changes
+
+
+def metres(told, x, y, up=0.):
+    """A point of a painting that lies on the ground (or `up` metres above it) -> [x, y] on the floor plan. None if this painting was not made from a plan, or the point lies on the horizon."""
+    c = (told.get("made") or {}).get("camera")
+    if not c or told.get("eye") is None or abs(c["at"][2] - c["to"][2]) > .01:
+        return None
+    way, f, below = np.subtract(c["to"][:2], c["at"][:2]), c["distance"] * c["points_for_a_metre"], y - told["eye"]
+    if below < 8 or not np.hypot(*way):
+        return None
+    way, deep = way / np.hypot(*way), (c["at"][2] - up) * f / below
+    side = (x - told["size"][0] * c.get("middle", .5)) * deep / f
+    return [round(float(v), 2) for v in np.add(c["at"][:2], way * deep + np.array([way[1], -way[0]]) * side)]
+
+
+def seen_at(told, at, up=0.):
+    """The way back: where does a point of the floor plan (or one `up` metres above it) lie in this painting? [x, y], or None if it lies behind the camera."""
+    c = (told.get("made") or {}).get("camera")
+    if not c or told.get("eye") is None or at is None:
+        return None
+    way, f = np.subtract(c["to"][:2], c["at"][:2]), c["distance"] * c["points_for_a_metre"]
+    way, rel = way / np.hypot(*way), np.subtract(at, c["at"][:2])
+    deep = float(rel @ way)
+    return [told["size"][0] * c.get("middle", .5) + float(rel @ [way[1], -way[0]]) * f / deep, told["eye"] + (c["at"][2] - up) * f / deep] if deep > .4 else None
+
+
+def _name(q):
+    """Of which element is this item of the picture a part? (kind, id)"""
+    from night import film
+    if isinstance(q, film.Person):
+        return "person", q.who
+    if isinstance(q, (film.Front, film.Feet, film.Furniture)):
+        return ("furniture", f"what {q.person.who} sits or lies on") if isinstance(q, film.Furniture) else ("person", q.person.who) if isinstance(q, film.Front) else (None, None)      # the shadow of a foot is nobody
+    if isinstance(q, (film.Thing, film.Behind)):
+        return "thing", (q.thing if isinstance(q, film.Behind) else q).name
+    if isinstance(q, film.Fx):
+        return "effect", q.effect.name
+    return "place", getattr(q, "name", "place")
+
+
+def _inside(d):
+    """Of a drawing of your own with c.arm: how far inside its trunk does each arm begin, in heads? {"left arm": .1}"""
+    import cv2
+    import skia as sk
+    trunk = [o.path for o in d.ops if o.part == "body" and o.kind == "fill" and o.path is not None]
+    if not trunk or not d.places.get("arms"):
+        return {}
+    k, b = 60 / d.head, d.box
+    im = sk.Surface(int(b.width() * k) + 9, int(b.height() * k) + 9)
+    c = im.getCanvas()
+    c.translate(4 - b.left() * k, 4 - b.top() * k)
+    c.scale(k, k)
+    for q in trunk:
+        c.drawPath(q, sk.Paint(Color=0xffffffff))
+    deep = cv2.distanceTransform((im.toarray()[..., 3] > 127).astype(np.uint8), cv2.DIST_L2, 5) / 60
+    H, W = deep.shape
+    at = lambda v: deep[int(np.clip((v[1] - b.top()) * k + 4, 0, H - 1)), int(np.clip((v[0] - b.left()) * k + 4, 0, W - 1))]
+    return {f"{n} arm": round(float(at(a["shoulder"])), 2) for n, a in d.places["arms"].items() if a}
+
+
+def _rows(M, name):
+    from night import checks, film
+    s = M.machine.shot(name)
+    s.arrange(OUT)
+    H, W = round(M.machine.h * OUT), round(M.machine.w * OUT)
+    who, made = [_name(q) for q in s.items], (s.place.told.get("made") or {})
+    known, masks = {}, {}
+
+    def alpha(i, f):
+        q = s.items[i]
+        k = i, q.key(f), round(s.camera.u(f), 4) if s.camera.moves else 0
+        if k not in masks:
+            masks[k] = s.picture(f, OUT, [q]).toarray()[..., 3]
+        return masks[k]
+
+    def mask(i, f):
+        return alpha(i, f) > 127
+
+    def there(row, *names):
+        a = max([int(row[n]) for n in names[:1] if isinstance(row.get(n), (int, float))], default=0)
+        z = min([int(row[n]) for n in names[1:] if isinstance(row.get(n), (int, float))], default=s.n)
+        return [max(0, a), min(s.n, z)]
+
+    def point(spot, up=0.):
+        return {"spot": [round(float(v), 1) for v in spot] if spot is not None else None, "at": metres(s.place.told, *spot, up) if spot is not None else None}
+
+    def back(q):                                               # a point of the first picture -> a point of the painting
+        return (q[0] - s.camera.w / 2) / s.camera.k + s.camera.x, (q[1] - s.camera.h / 2) / s.camera.k + s.camera.y
+
+    def add(kind, id_, by_, spans, row, spot, up=0.):
+        e = known.setdefault((kind, id_), {"id": id_, "kind": kind, "by": by_, "there": [s.n, 0], "row": row, "rows": 0, "spans": [],
+                                           "where": {"place": M.shot(name)["room"], "painting": s.place.name, "hour": made.get("hour"), "plan": bool(made.get("camera")), "frame": [round(float(v)) for q in ((0, 0), (s.film.w, s.film.h)) for v in back(q)], **point(spot, up)}})
+        e["rows"] += 1
+        e["spans"].append(spans)
+        e["there"] = [min(e["there"][0], spans[0]), max(e["there"][1], spans[1])]
+        return e
+    for p in s.persons:
+        if p.row.get("only_things"):
+            continue
+        taken = isinstance(p, film.Taken)
+        code = not taken or film.by.is_by(p.told)
+        spot = p.row.get("stands")
+        if spot is None and not taken and (feet := p.first[0].places.get("feet")) is not None:      # a held drawing is laid by its head: where are its feet in the painting?
+            q = p.matrix(p.first[0]).mapXY(*map(float, np.mean(feet, 0)))
+            spot = back((q.x(), q.y()))
+        e = add("person", p.who, "a stand-in" if p.row.get("wanted") else f"people/{p.whole.get('by') or p.name if taken and code else p.name}.py" if code else "stage", there(p.row, "enters", "leaves"), p.row, spot)
+        e["take"], (a, z) = p.row.get("take"), e["spans"][-1]
+        e["twice"] = e.get("twice", False) or any(a < z_ and a_ < z for a_, z_ in e["spans"][:-1])
+        if taken and z > a and (feet := [p.at_frame("feet", f) for f in (a, z - 1)]) and all(feet):
+            ends = [point(back(np.mean(v, 0))) for v in feet]
+            e["spots"] = [e["spots"][0] if e.get("spots") and a >= e["spans"][0][0] and len(e["spans"]) > 1 else ends[0], ends[1]]
+        if not taken:
+            e["trunk"] = _inside(p.first[0])
+    for t in s.things:
+        spot = None if t.holder else t.base(min(max(int(t.row.get("from", 0)), 0), s.n - 1))
+        e = add("thing", t.name, f"things/{t.row['thing']}", there(t.row, "from", "until"), t.row, spot, float((s.place.told.get("high") or {}).get(t.row.get("on"), 0) or 0))
+        e["held"] = sorted({*e.get("held", ()), *([t.holder.who] if t.holder else ())})
+        if letters := [abs(o.matrix.getScaleY()) * o.what[1].getSize() * t.unit * s.camera.matrix(t.away, 0).getScaleY() / M.machine.h for o in t.first.ops if o.kind == "text"]:
+            e["writing"] = round(min(letters), 4)
+        if not t.holder:
+            up, (a, z) = float((s.place.told.get("high") or {}).get(t.row.get("on"), 0) or 0), e["spans"][-1]
+            e["spots"] = [e["spots"][0] if e.get("spots") else point(t.base(a), up), point(t.base(max(a, z - 1)), up)]
+    for i, q in enumerate(s.row.get("effects", ())):
+        a = int(q.get("from", 0))
+        add("effect", q["effect"], "the film machine", [a, min(s.n, a + int(q["frames"])) if q.get("frames") else s.n], q, None)
+    for kind, id_ in who:
+        if kind and (kind, id_) not in known:                  # furniture of a take, the layers of a place, the rain that falls in it
+            add(kind, id_, "stage" if kind == "furniture" else f"places/{s.place.name}", [0, s.n], {}, None)
+    F = sorted({f for f in [*np.linspace(0, s.n - 1, TIMES).round(), *(v for e in known.values() for a, z in e["spans"] for v in (a, a + 2, (a + z) // 2, z - 1))] if 0 <= f < s.n})
+    best, visible, touch, patch = {}, {k: [] for k in known}, {}, {}
+    heads = lambda f: {p.who: (*checks.head_of(s, p, f), checks.reach(p, f)[1]) for p in s.persons if p.there(f) and not p.row.get("only_things")}
+    for f in map(int, F):
+        top, owner, whole, clear = np.full((H, W), -1, np.int16), np.full((H, W), -1, np.int16), {}, {}
+        keys = list(known)
+        for i, k in enumerate(who):
+            if k[0] is None or not (m := alpha(i, f) > 24).any():      # a beam of light is there too, although one sees through it
+                continue
+            whole[k] = whole[k] | m if k in whole else m
+            top[mask(i, f)], owner[mask(i, f)] = i, keys.index(k)
+        for i, k in enumerate(who):
+            if k in whole:
+                m = (alpha(i, f) > 24) & (top <= i)
+                clear[k] = clear[k] | m if k in clear else m
+        for t in s.things:                                     # what its own hand or the counter hides counts as hidden, not as not there
+            if t.seen(f):
+                keep, t.hidden = t.hidden, lambda f_: None
+                try:
+                    whole["thing", t.name] = whole.get(("thing", t.name), False) | (s.picture(f, OUT, [t]).toarray()[..., 3] > 127)
+                finally:
+                    t.hidden = keep
+        for w, (x, y, big, down) in heads(f).items():          # whose edge lies just on a face? The face without the hair: from the brow to the chin
+            if ("person", w) not in whole or big * OUT < 24:
+                continue
+            face = checks.ellipse((H, W), x * OUT, (y + .12 * big) * OUT, .27 * big * OUT, max(.2, down - .1) * big * OUT)
+            for j in np.unique(owner[face]):
+                k = keys[j] if j >= 0 else None
+                if k is None or k == ("person", w) or k[0] in ("place", "effect", "furniture") or w in known[k].get("held", ()):
+                    continue
+                part = float((owner[face] == j).mean())
+                if TOUCH[0] < part < TOUCH[1] and part < touch.get((w, k[1]), {"share": 9})["share"]:
+                    touch[w, k[1]] = {"what": k[1], "share": round(part, 4), "at": f, "weight": 2 if k[0] == "thing" else 1}
+        for i, k in enumerate(who):                            # something see-through before somebody, with an edge like a ruler
+            if k[0] not in ("place", "effect", "thing") or k[1] in THIN or known.get(k, {}).get("held"):
+                continue
+            a = alpha(i, f)
+            if not ((a > 10) & (a < 230)).any():
+                continue
+            a = a.astype(np.int16)
+            step = np.zeros((H, W), bool)
+            step[:, 1:-1] |= (np.abs(a[:, 2:] - a[:, :-2]) > 14) & (np.maximum(a[:, 2:], a[:, :-2]) < 230)
+            step[1:-1] |= (np.abs(a[2:] - a[:-2]) > 14) & (np.maximum(a[2:], a[:-2]) < 230)
+            for p in s.persons:
+                if s.items[i].order > p.order and ("person", p.who) in whole and k != ("person", p.who):
+                    long = float((step & (owner == keys.index(("person", p.who)))).sum() / 2 / (p.size * OUT))
+                    if long > PATCH and long > patch.get((p.who, k[1]), {"long": 0})["long"]:
+                        patch[p.who, k[1]] = {"what": k[1], "long": round(long, 1), "at": f}
+        for k, e in known.items():
+            if k[0] == "place":
+                continue
+            m = whole.get(k)
+            if m is None or not m.any():
+                visible[k].append((f, 0.))
+                continue
+            seen = m & clear.get(k, False)
+            share, inside = seen.sum() / m.sum(), 1.
+            boxes = [t.box(f) for t in s.things if t.name == k[1] and t.seen(f)] if k[0] == "thing" else []
+            for b in boxes:                                    # how much of it lies outside the picture
+                part = max(0, min(b.right(), s.film.w) - max(b.left(), 0)) * max(0, min(b.bottom(), s.film.h) - max(b.top(), 0))
+                inside = min(inside, part / max(1e-6, b.width() * b.height()))
+            visible[k].append((f, float(share * inside)))
+            if share * inside >= best.get(k, (-1,))[0]:
+                ys, xs = np.nonzero(seen if seen.any() else m)
+                over = {keys[j][1]: round(float((owner[m] == j).sum() / m.sum()), 2) for j in np.unique(owner[m]) if j >= 0 and keys[j] != k}
+                best[k] = float(share * inside), f, [int(v / OUT) for v in (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)], {a: v for a, v in over.items() if v > .04}, round(1 - inside, 2)
+    J, out = {}, []
+    for k, e in known.items():
+        share, f, box, over, cut = best.get(k, (0., e["there"][0], None, {}, 0.))
+        if k[0] == "thing" and not box:                        # it lies outside the picture altogether
+            cut = 1.
+        good = [g for g, v in visible[k] if v >= GOOD]
+        e["seen"] = {} if k[0] == "place" else {"share": round(share, 2), "at": f, "large": round(max(box[3] - box[1], box[2] - box[0]) / M.machine.h, 3) if box else 0., "first": min(good, default=None), "stop": max(good, default=-1) + 1, "box": box and [round(v * 1920 / M.machine.w) for v in box], "by": over, "cut": cut}
+        e["parts"] = None
+        if k[0] == "person":
+            J[f] = J.get(f) or M.people(name, f)
+            q = J[f].get(k[1])
+            e["parts"] = {f"{n} arm": a and dict(begins=a["shoulder"], bends=a["elbow"], ends=a["wrist"]) for n, a in {**{n: q["joints"].get(n) for n in ("left", "right")}, **q.get("others", {})}.items()} if q else None
+            e["wears"] = (q or {}).get("wears")
+            e["touches"], e["patches"] = [q for (w, _), q in touch.items() if w == k[1]], [q for (w, _), q in patch.items() if w == k[1]]
+        e.pop("spans")
+        out.append(e)
+    s.forget()
+    return out
+
+
+def rows(M, name):
+    """The rows of one shot, kept as long as nothing in the shot changes."""
+    f = M.out / "register" / f"{name}.json"
+    if not M.made:                                             # the film has a machine of its own, or somebody has read it out of the pictures
+        own = read(M.home / "register" / f"{name}.json")
+        return own if own is not None else []
+    if str(name) not in {str(q.get("shot")) for q in (read(M.home / "film.json") or {}).get("shots", ())}:
+        return []                                              # the storyboard is newer than the table (gate "table"): nothing is laid out yet
+    stamp = sha(M._shot_print(M.shot(name)), Path(__file__).read_text(encoding="utf-8"))
+    if (kept := read(f) or {}).get("print") != stamp:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        with open(f.with_suffix(".lock"), "w") as key:         # several checks want the same shot at once: one works it out, the others wait and read
+            fcntl.flock(key, fcntl.LOCK_EX)
+            if (kept := read(f) or {}).get("print") != stamp:
+                kept = {"print": stamp, "rows": _rows(M, str(name))}
+                write(f, kept)
+    return kept["rows"]
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2 or sys.argv[1].startswith("-"):
+        sys.exit(print(__doc__) or 2)
+    try:
+        m = Material(sys.argv[1])
+        for shot in sys.argv[2:] or [s["shot"] for s in m.shots()]:
+            print(f"\n{shot}  {m.shot(shot)['place']}")
+            for r in rows(m, shot):
+                if r["kind"] == "place":
+                    continue
+                q, w = r["seen"], r["where"]
+                print(f"  {r['kind']:9} {r['id']:16} {r['by']:20} {'at ' + ', '.join(f'{v:g} m' for v in w['at']) if w['at'] else 'at ' + ', '.join(f'{v:g}' for v in w['spot']) + ' of ' + w['painting'] if w['spot'] else '':28}"
+                      f" pictures {r['there'][0]} to {r['there'][1]}, seen {100 * q['share']:.0f} %, {100 * q['large']:.0f} % large" + (f", under {', '.join(f'{a} {100 * v:.0f} %' for a, v in q['by'].items())}" if q["by"] else "")
+                      + (f", {100 * q['cut']:.0f} % outside" if q["cut"] else "") + ("" if r["kind"] != "person" else ", arms known" if r["parts"] else ", NOBODY KNOWS WHERE ITS ARMS ARE"))
+    except Wrong as e:
+        sys.exit(print(f"CANNOT RUN: {e}") or 2)
