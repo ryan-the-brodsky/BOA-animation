@@ -78,6 +78,12 @@ for n in ("ann-takes-it-in", "ann-turns", "ann-stands-up", "ben-looks-up", "ben-
     ok(f"{n} passes", not any(q["is"] for q in r.values()), r)
 watch = take("ben-reads-watch")
 g = L.measure(*L.of_take(watch, "ben"))["gestures"]
+f = np.arange(240)
+ok("without_reason: a slow drift through ten seconds is found", L.without_reason(.02 * np.sin(f / 30), []) != [] and sum(z - a for a, z in L.without_reason(.02 * np.sin(f / 30), [])) > 120, L.without_reason(.02 * np.sin(f / 30), []))
+soft = lambda a, z: (lambda u: u * u * (3 - 2 * u))(np.clip((f - a) / (z - a), 0, 1))
+lean = .03 * soft(60, 84) * (1 - soft(130, 160))
+ok("without_reason: he leans in with a sentence and back after it: that has a reason", L.without_reason(lean, [(60, 90), (130, 150)]) == [], L.without_reason(lean, [(60, 90), (130, 150)]))
+ok("without_reason: the same lean, and nothing is said the second time", len(L.without_reason(lean, [(60, 90)])) == 1 and 125 <= L.without_reason(lean, [(60, 90)])[0][0] <= 140, L.without_reason(lean, [(60, 90)]))
 ok("the hand that goes to the watch is a gesture", len(g) == 1 and g[0]["hand"] == "left", g)
 stop = g[0]["stop"]
 rows = np.array(watch["people"]["ben"]["rows"])

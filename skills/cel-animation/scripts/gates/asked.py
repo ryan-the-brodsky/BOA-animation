@@ -6,8 +6,8 @@ import board
 from material import card
 from night import checks
 
-FAULT = {"stops", "missing", "jumps", "join", "gone", "posture", "hovers", "head", "chin", "ends", "empty", "edge", "covered", "horizon", "same", "body", "still", "rough", "approved"}      # the others are questions
-BACK = {**dict.fromkeys("join body hand mouth unfinished late still".split(), "motion"), **dict.fromkeys("stops missing rough approved ends".split(), "drawing"), **dict.fromkeys("edge grows horizon".split(), "place")}      # everything else is the camera or the staging: plan
+FAULT = {"stops", "missing", "jumps", "join", "gone", "posture", "hovers", "head", "chin", "ends", "empty", "edge", "covered", "horizon", "same", "still", "rough", "approved"}      # the others are questions
+BACK = {**dict.fromkeys("join hand mouth unfinished late still".split(), "motion"), **dict.fromkeys("stops missing rough approved ends".split(), "drawing"), **dict.fromkeys("edge grows horizon".split(), "place")}      # everything else is the camera or the staging: plan
 ORDER = "plan pose drawing motion place shot sound".split()
 SIZE = .85, 1.18               # a head may differ so much from the form, as in board.py
 BUSY = .6, 2.5                 # GUESS: a listener whose body moves for more than this share of a line of at least so many seconds

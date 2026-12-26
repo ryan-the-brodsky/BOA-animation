@@ -100,8 +100,9 @@ def words(home, W):
 
 def answers_of(form, card, q):
     """[(text, weight, sentence)] of one question as this card shows it: with its own answers in an order that says nothing."""
-    if not q.get("choices"):
-        return [(a[0], a[1], a[2] if len(a) > 2 else a[0]) for a in q["answers"]]
+    if not q.get("choices"):                                   # the answers are the same for every card; what they mean may differ: which of two pictures is the one that was changed?
+        w, said = ((card or {}).get(k, {}).get(q["id"]) for k in ("weights", "says"))
+        return [(a[0], w[i] if w else a[1], said[i] if said else a[2] if len(a) > 2 else a[0]) for i, a in enumerate(q["answers"])]
     C, right = card["choices"][q["id"]], card.get("right", {}).get(q["id"])
     order = list(range(len(C)))
     random.Random(sha(card["key"], q["id"])).shuffle(order)

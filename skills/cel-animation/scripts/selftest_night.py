@@ -785,7 +785,6 @@ def finished_drawings(home):
     q = checks.joins(s); ok("found: she sits a little further to the right, with the numbers that cure it", q and '"stands": [150' in q[0][1] and "95" in q[0][1], q)
     whole = show([one], 60, camera=[1500, 1150, 3000]); p = whole.persons[0]; x, y, k = checks.head_of(whole, p, 0); top = y - checks.reach(p, 0)[0] * k; ok("a whole head: no question", not checks.cut_heads(whole), checks.cut_heads(whole))
     far = 1150 + (top + .03 * whole.film.h) / whole.camera.k; q = checks.cut_heads(show([one], 60, camera=[1500, far, 3000])); ok("found: the edge takes only the hair, shot, picture and side", q and "upper edge" in q[0][3] and "finished" in q[0][3], (q, top, far))
-    q = checks.only_faces(show([one], n + 150)); ok("found: for six seconds only a face moves [body]", q and q[1] - q[0] > 130, q)
     joint = {"hips middle": [0, 300], "left elbow": [150, 200], "right elbow": [-150, 200]}; draw = lambda left: dict(face=dict(points=dict(crown=[0, 0], chin=[0, 100])), joints=joint, grip=dict(left=left, right=[-90, 420]))
     ok("a hand at the glasses, the chin and the hip is known; a hanging one is neither", [(checks.touched(draw(q), "left", 100) or [0])[0] for q in ([40, 45], [20, 105], [80, 240], [90, 420], [60, 330])] == ["eyes", "chin", "hip", 0, 0], [checks.touched(draw(q), "left", 100) for q in ([40, 45], [20, 105], [80, 240], [90, 420], [60, 330])])
     class Holder(film.Taken):
@@ -793,7 +792,6 @@ def finished_drawings(home):
     from types import SimpleNamespace as Some
     rests = lambda hand, heat=None, **thing: checks.resting_hands(Some(row=dict(heat=heat) if heat else {}, persons=[Holder(hand)], camera=Some(k=1.), film=Some(h=1080, fps=24), n=120, thing_rows=[thing] if thing else []))
     ok("found: a hand at the chin for two and a half seconds [hand]; not in a quiet scene, not with a telephone in it", len(rests([20, 105])) == 1 and rests([20, 105])[0][0] == 30 and "chin" in rests([20, 105])[0][1] and not rests([20, 105], "quiet") and not rests([20, 105], held=[[0, "ann left"]]) and not rests([90, 415]), rests([20, 105]))
-    ok("a picture of less than four seconds needs no change of a body", checks.only_faces(show([one], 90)) is None, checks.only_faces(show([one], 90)))
     # a bench belongs to its take: there before she comes, gone when her next take brings its own
     s = show([{**one, "leaves": 20}, {**one, "take": "ann-stands-up", "from": 20, "enters": 20}], 60).arrange(.25); seats = [[bool(i.key(f)) for i in s.items if isinstance(i, film.Furniture)] for f in (5, 40)]
     ok("one bench at a time for two takes of one person", len(seats[0]) == 4 and seats[0] == [not x for x in seats[1]] and sum(seats[0]) == 2, seats)

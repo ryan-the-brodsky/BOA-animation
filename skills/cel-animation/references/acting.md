@@ -58,13 +58,19 @@ Eight readers went through every drawing of our finished film. All of them said 
 
 ## Held people that live
 
-`"lives": true` in the row of a person, or `{"mood": "tired", "beats": [[96, "swallow"]], "drift": 0.5}`: a held drawing breathes, thinks before a sentence, nods with the stress and answers what it hears. Every line is drawn anew, nothing slides. It works for the people of this skill and for people that a file of the film draws (`"by"`). A picture from another program stays as it is. Example: `assets/example-film/talk.json`.
+`"lives": true` in the row of a person, or `{"mood": "tired", "beats": [[96, "swallow"]]}`: a held drawing breathes in before a sentence, thinks, nods with the stress and answers what it hears; in between it rests. Every line is drawn anew, nothing slides. It works for the people of this skill and for people that a file of the film draws (`"by"`). A picture from another program stays as it is. Example: `assets/example-film/talk.json`.
 
-- **What it brings.** People who only listen had 0 to 7 new drawings a second, with it 10 to 18 (54 people of one film). The feet stay, and so do hands that hold something, touch somebody or lie on a table.
-- **What it costs** at 1920, in computing time. With one person 1.63 instead of 1.19 seconds for a new picture. With three people 1.53 instead of 0.52, and 22 instead of 12 new pictures a second: 34 instead of 6 seconds for one second of film (two shots measured).
-- **When not.** `night.py alive` names whoever has fewer than 8 new drawings a second. With 10 or more and no rest longer than half a second, leave it away: one sees no difference and pays for it. Count on the finished take: we chose on stand-ins with five or six key poses, and seven of 33 rows were needless once the real takes came.
-- **`"drift": 0.5`** where a pause is wanted, or where somebody else in the picture is to be looked at. Breath and answers stay, the small movements in between get half as large.
-- **Moods:** calm, tired, afraid, proud, hurt, angry, eager, cold. They decide how deep somebody breathes, how large the small movements are and how a strong word is taken: with a nod, a sinking, a start, a swallow. All words: the beginning of `scripts/night/alive.py`.
+- **Nobody has to move.** Whoever listens may stand quite still, and a speaker too: often only the mouth moves. `"drift"` (small movements in every pause, breathing by the clock) is off and stays off: "everyone constantly swaying for no reason", said a director. See `living.md`.
+- **What it costs.** With one person 1.63 instead of 1.19 seconds for a new picture, with three 1.53 instead of 0.52. Hands that hold, touch or lie on something stay.
+- **Moods:** calm, tired, afraid, proud, hurt, angry, eager, cold. They decide how a strong word is taken: with a nod, a sinking, a start, a swallow. All words: the beginning of `scripts/night/alive.py`.
+
+**Your own program moves finished drawings?** They come apart wherever a part does not know whose it is:
+
+- Everything drawn within one figure goes along, whatever it is called. A list of names always misses some.
+- One mark has one owner. Twins share the names of their parts: a sleeve leaned with the other brother and tore the shoulder open.
+- Only head and neck turn with the head. An arm round somebody else goes with him at the shoulder and with her at the hand.
+- What fills the picture before anybody is drawn is the room. A sky tilted with a man on a rocket.
+- Then draw everybody where he leans furthest, as drawn and as he leans, both shoulders LARGE, and let blind checkers compare. `cel line` asks it by itself: `torn` for people with `"lives"`, `joined` for everybody.
 
 ## Faces
 

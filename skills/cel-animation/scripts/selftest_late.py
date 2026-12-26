@@ -242,11 +242,6 @@ def asked(work):
             p.pop("changes", None)
             if p["who"] in lives:
                 p["lives"] = True
-    for lives, found in ((), True), (("ben",), True), (("ann", "ben"), False):
-        g = F(lambda S: long(S, lives))
-        s = g.shot("101").layout(checks.SMALL)
-        q = checks.only_faces(s)
-        ok(f"{'both live' if len(lives) > 1 else 'one of two lives' if lives else 'nobody lives'}: the still body {'is found' if found else 'is no question'}", bool(q) == found, q)
     e = checks.events(F(lambda S: long(S, ())).shot("101"))
     ok("eight bells are nothing new in the picture", max(b - a for a, b in zip(e, e[1:])) > 200, e)
 

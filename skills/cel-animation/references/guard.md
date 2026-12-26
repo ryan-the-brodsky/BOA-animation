@@ -38,5 +38,8 @@ Three more lessons of the same day, from a film of 22 minutes:
 - **A check is worth what it finds among real faults.** 75 shots had cuffs like stickers, and twice "all done" was said too early. The question that should have seen them had found 13 of 13 planted faults. Of 62 real ones it found 2. It asked whether something is good; the new one (`cuff`) asks which line is drawn there, and finds 52 (`line.md`, "A new gate").
 - **Measure the finished thing, not the plan.** Twenty shots had lost their movement on the way into the film. The plan, which was measured, had it.
 - **Every print is laid beside the last one.** The gate `lost` names what stands still or jumps in a shot that nobody has touched.
+- **Show the place large, beside the overview.** An arm torn out of its shoulder went to the client on the review page. With one small picture of the person every checker had passed it; with both shoulders large beside it every one named it (`torn`, `joined`).
+- **Two who see it make a fault.** One checker looks at everybody, a second one only at whoever was named, among healthy ones. On 94 sound pictures never two agreed on a false claim.
+- **Print only what is clear, from a copy of the code.** The program that prints compares its copy with what was looked at, piece by piece. The rest waits for the repair; nobody waits for the whole film.
 
 `cel guard log FILM` counts how often it has spoken and how many pages were right afterwards. Tried with 40 played cases and in real sessions: the end of a turn holds up and lets go as written here. When a helper hands in, the hook runs there too; that it sends a page back has only been played.

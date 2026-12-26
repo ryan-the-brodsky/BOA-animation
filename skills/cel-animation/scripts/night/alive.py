@@ -7,19 +7,18 @@ Every line of the drawing is drawn anew on a body that has moved a little, with 
 steps back while a take moves by itself), and on people drawn in code (people/NAME.py). A picture from another program (people/NAME.png) stays as it is.
 
 What comes by itself, never in a rhythm
-    breath      chest, collar bones, shoulders, neck; the cloth 2 to 4 pictures later. Before a sentence somebody breathes in, and the breath goes with the words
+    breath      before a sentence somebody breathes in, and the breath goes with the words: chest, collar bones, shoulders, neck; the cloth 2 to 4 pictures later. Between sentences nobody breathes by the clock
     eyes first  the head follows a look of "changes" 3 pictures later, the chest after it. Eyes that rest wander a few points
     a thought   8 pictures before every sentence the head comes up. After it, if there is time, a look aside
     stress      a small nod on the loud vowels, one of the sentence carries a turn of the shoulders
     listening   an answer 5 to 9 pictures after the strongest word of a sentence, by the mood: a nod, a swallow, a sinking, a start
-    drift       in every rest longer than a second one small thing at a time: head, weight, chest
 
 Words of {"lives": {...}}, none is needed
     mood        calm tired afraid proud hurt angry eager cold
     beats       [[picture of the shot, "what"], ...]. One to three in three seconds, where a word or a thought is: nod no up sink left right tilt forward back shrug swallow start jaw breathe
                 A number behind the word makes it larger or smaller: "nod 1.5"
     much        1; how large everything is. A face that fills the picture gets less by itself, somebody small in the picture more
-    drift       1; 1.5 for a close head that only listens and looks too still, 0 for none
+    drift       0. Until December 2026 it was 1: everybody breathed by the clock, and in every rest longer than a second one small thing moved, head, weight or chest. On a whole film that read as "everyone constantly swaying for no reason". Movement needs a reason, rest needs none
     hands       "go" with the body or "stay" where they are. Without it a hand stays that holds something, touches something, or lies on a table or a knee. A hand that hangs goes along
 
 A drawing bears about 9 degrees of turn and 8 of nod: more is held back, and wants another drawing (chart.py). Your own drawing program may use the numbers alone: score() gives every channel for every picture."""
@@ -86,7 +85,7 @@ class Score:
         return {c: float(v[i]) for c, v in self.v.items()}
 
 
-def score(n, said=(), heard=(), looks=(), mood="calm", beats=(), much=1., drift=1., seed="", calm=()):
+def score(n, said=(), heard=(), looks=(), mood="calm", beats=(), much=1., drift=0., seed="", calm=()):
     """said, heard: sentences as (first, stop, [stressed pictures]). looks: [(picture, right, down)] where the eyes go, by how much, each -2 to 2. calm: pictures on which the body is moved by somebody else, a take."""
     if mood not in MOODS:
         raise ValueError(f"no mood is called {mood!r}. There are: {', '.join(MOODS)}")
@@ -152,7 +151,7 @@ def score(n, said=(), heard=(), looks=(), mood="calm", beats=(), much=1., drift=
         if c == "side":                                        # the weight goes over, the head stays upright
             s.add("roll", f + 2, -(to - at.get(c, 0.)) * 50, long + 2)
         at[c], before, f = to, c, f + long + some(-6, 1)
-    _breath(s, said, beats, m, r, k)
+    _breath(s, said, beats, m, r, k, drift)
     for a, z in calm:                                          # a take moves the body now: only the breath goes on
         w = 1 - .75 * ease((s.f - a + 8) / 8) * (1 - ease((s.f - z) / 10))
         for c in CHANNELS:
@@ -164,9 +163,9 @@ def score(n, said=(), heard=(), looks=(), mood="calm", beats=(), much=1., drift=
     return s
 
 
-def _breath(s, said, beats, m, r, k):
-    """In over 38 parts of a hundred, out over 47, a rest; no two alike. Who speaks breathes in before the sentence and lets it go with the words."""
-    keys, f = [], -float(r.uniform(.1, .7)) * m["breath"] - EARLY
+def _breath(s, said, beats, m, r, k, drift):
+    """Who speaks breathes in before the sentence and lets it go with the words. By the clock (in over 38 parts of a hundred, out over 47, a rest) only with "drift": it reads as swaying."""
+    keys, f = [(-EARLY - 60, .05), (s.n + 90, .05)], -float(r.uniform(.1, .7)) * m["breath"] - EARLY
     own = sorted([(max(a - 12, 0), "said", z) for a, z, _ in said] + [(a, "deep", a + 40) for a, w in beats if str(w).startswith("breathe")])
     while f < s.n + 40:
         q = next((o for o in own if o[0] >= f - 6), None)
@@ -178,7 +177,7 @@ def _breath(s, said, beats, m, r, k):
             keys += [(f, .12), (f + 11, 1.15 * m["deep"] * (1.3 if q[1] == "deep" else 1)), (max(q[2], f + 26), .08)]
             f = max(q[2], f + 26) + 4
         else:
-            keys += [(f, .05), (f + .38 * long, high), (f + .44 * long, .97 * high), (f + .88 * long, .05)]
+            keys += [] if drift <= 0 else [(f, .05), (f + .38 * long, high), (f + .44 * long, .97 * high), (f + .88 * long, .05)]
             f += long
     x, y = np.array(sorted(keys)).T
     i = np.clip(np.searchsorted(x, s.f, side="right") - 1, 0, len(x) - 2)
@@ -458,7 +457,7 @@ class Life:
         if by.is_by(getattr(person, "told", {})):
             size *= by.big(person.told)                        # their heads are larger than the measure they stand on
         told["much"] = float(told.get("much", 1)) * float(np.clip((430 / max(size, 1)) ** .55, .33, 1.7))
-        told["drift"] = float(told.get("drift", 1)) * float(np.clip((430 / max(size, 1)) ** .4, 1., 1.6))
+        told["drift"] = float(told.get("drift", 0)) * float(np.clip((430 / max(size, 1)) ** .4, 1., 1.6))
         try:
             self.score = score(shot.n, sorted(said), sorted(heard), sorted(looks), seed=f"{shot.name} {person.who}", calm=calm, **told)
         except ValueError as e:

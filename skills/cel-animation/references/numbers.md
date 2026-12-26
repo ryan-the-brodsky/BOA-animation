@@ -10,9 +10,9 @@
 | Cuts that stay in the same painting | 0 to 5 % | 20 % | `board.py check` |
 | Shots with a moving camera | 22 to 63 %, mostly pans over a journey | 1 in 8, for talk lower on purpose; one push in a scene | `board.py check` |
 | **Life** | | | |
-| Time in which only something small moves: mouth, eyes, a finger | 2 to 25 % of a film, in talk 3 to 20 % | a body changes at least every 4 seconds | `board.py film`, `night.py check` |
+| Time in which only something small moves: mouth, eyes, a finger | 2 to 25 % of a film, in talk 3 to 20 % | free | `living.md` |
 | Time in which nothing moves | 4 to 14 % of a film, in talk 9 to 55 % | by the heat of the scene, below | `board.py check`, `night.py alive`, `filmstats.py --heat` |
-| The same, who talks or listens | | 8; "quiet" free | `night.py alive` |
+| The same, who talks or listens | 47 % | free | `living.md` |
 | New drawings a second in the whole picture | 16 to 20 | by heat; ours with 12 was "not fluid" | `night.py alive`, `filmstats.py` |
 | Time in rests of 8 pictures or more | 4 to 21 % | 20 %; ours had 26 | `filmstats.py` |
 | **Sound:** room tone, dB under the voices | | 12 to 16; outdoors 6 to 10 higher | `night.py hear` |
@@ -32,8 +32,8 @@
 
 | | quiet | talk | tense | wild |
 |---|---|---|---|---|
-| Nothing moves, plan / film, % | 45 / 25 | 30 / 15 | 20 / 12 | 10 / 8 |
-| New drawings a second | 10 | 14 | 16 | 18 |
+| Nothing moves, plan / film, % | 70 / 70 | 55 / 55 | 20 / 12 | 10 / 8 |
+| New drawings a second | 5 | 8 | 16 | 18 |
 | Nothing new, seconds | 6 | 4 | 3 | 2 |
 | Hand at chin, glasses, hip, seconds | free | 2 | 2 | 2 |
 

@@ -28,7 +28,6 @@ KINDS = dict(
     jumps="somebody or something is at another spot than in the shot before",
     still="nothing new happens in a picture for more than four seconds (less or more by the heat of the scene)",
     hand="a hand lies at one place of the own body for longer than two seconds in a scene that is not quiet",
-    body="only faces move for more than four seconds, every body stands still",
     mouth="somebody speaks for long and only the mouth moves",
     quick="a shot of less than two seconds, or a scene that is cut too fast",
     same="a cut to nearly the same picture: it looks like a mistake",
@@ -54,7 +53,7 @@ MOVED = .25                # metres. A hand that lies this far from where the la
 
 
 # what costs most in the finished film stands first
-WEIGHT = ("stops", "missing", "jumps", "join", "gone", "posture", "hovers", "head", "chin", "room", "ends", "empty", "edge", "covered", "arms", "scale", "grows", "same", "horizon", "still", "body", "hand", "mouth", "quick", "unfinished", "late", "rough", "approved", "unheard", "living")
+WEIGHT = ("stops", "missing", "jumps", "join", "gone", "posture", "hovers", "head", "chin", "room", "ends", "empty", "edge", "covered", "arms", "scale", "grows", "same", "horizon", "still", "hand", "mouth", "quick", "unfinished", "late", "rough", "approved", "unheard", "living")
 
 
 def sorted_out(found, first=5):
@@ -338,10 +337,6 @@ def one_shot(film, s):
     look, told = moments(s), set()
     for f, text in joins(s):
         say(f, "join", text)
-    if quiet := only_faces(s):
-        a, b = quiet
-        who = max((p for p in s.persons if isinstance(p, Taken) and p.there(a) and not p.life), key=lambda p: p.size, default=None)
-        say(a, "body", f"from picture {a} to {b} ({(b - a) / film.fps:.1f} seconds) {'only faces move' if not any(p.life for p in s.persons) else f'the body of {who.who if who else chr(63)} does not move, only the others live'}. In a long picture a body changes every two to four seconds: one leans in, nods, breathes out, shifts the weight. The cheapest is a bend, one second of work: chart.py new bend {who.who if who else 'WHO'}-nods {who.who if who else 'WHO'} FILM, \"of\": \"{who.row['take'] if who else 'TAKE'}\", and in the storyboard \"then\": [[{a + int(2.5 * film.fps)}, \"{who.who if who else 'WHO'}-nods\"]]")
     for a, text in resting_hands(s):
         say(a, "hand", text)
     cut = cut_heads(s)
@@ -599,7 +594,7 @@ def moves_of(s, who):
     return f
 
 
-BODY = 5., .035            # seconds without a change of a body, before the program asks for one; heads a joint travels to count as one (since the last change, so a slow nod counts too)
+BODY = .035                # heads a joint travels to count as a change of the body (since the last change, so a slow nod counts too)
 
 
 def body_steps(s, p):
@@ -610,28 +605,10 @@ def body_steps(s, p):
         g = p.start + rows[i]
         if 0 < g < s.n and p.there(g):
             u, v = (at(p.told["drawings"][j]) for j in (old, i))
-            if max((float(np.hypot(*np.subtract(u[k], v[k]))) for k in u if k in v), default=0.) > BODY[1] * p.told["head"]:
+            if max((float(np.hypot(*np.subtract(u[k], v[k]))) for k in u if k in v), default=0.) > BODY * p.told["head"]:
                 out.append(int(g))
                 old = i
     return out
-
-
-def only_faces(s):
-    """The longest time in which nobody's body moves although somebody is seen: (first, last) or None. Eyes, brows and mouths do not count, nor what the camera does.
-    Whoever "lives" moves by himself and is not asked; the others in the same picture are."""
-    seen, f = False, {0, s.n}
-    for p in s.persons:
-        if not isinstance(p, Taken) or p.size * s.camera.k < .08 * s.film.h and p.size < .08 * s.film.h:
-            continue
-        if p.life:                                             # a body that lives by itself says nothing about the one beside it
-            continue
-        seen = True
-        f |= set(body_steps(s, p))
-    for t in s.things:
-        f |= {int(k[0]) for k in t.path if 0 <= k[0] < s.n}
-    f = sorted(f)
-    a, b = max(zip(f, f[1:]), key=lambda q: q[1] - q[0])
-    return (a, b) if seen and b - a > BODY[0] * s.film.fps else None
 
 
 def resting_hands(s):

@@ -46,7 +46,7 @@ with tempfile.TemporaryDirectory() as box:
     one += [wide[:, 3 * i:3 * i + 640] for i in range(36)]     # 1.5 seconds: the camera goes along
     film(box / "one.mp4", one); code, said = run("filmstats.py", box / "one.mp4", "--name", "one", "--out", box); got = json.loads((box / "one.json").read_text()) if (box / "one.json").exists() else {}
     warm = {h: run("filmstats.py", box / "one.mp4", "--name", "one-" + h, "--out", box, "--heat", h)[1] for h in ("quiet", "wild")}
-    ok("the heat of the scene judges how long nothing moves", "LOOK for a scene that is wild" in warm["wild"] and "nothing moves for" in warm["quiet"] and "at most 25" in warm["quiet"], warm["quiet"][-300:])
+    ok("the heat of the scene judges how long nothing moves", "LOOK for a scene that is wild" in warm["wild"] and "OK for a scene that is quiet" in warm["quiet"] and "at most 70" in warm["quiet"], warm["quiet"][-300:])
     import movement; late = dict(pushes=[], peak=5, rest=5)
     ok("after a movement a quiet scene may wait longer than a wild one", not movement.verdict(late, "quiet")[1] and movement.verdict(late, "wild")[1] and movement.verdict(late)[1] and run("movement.py", box / "one.mp4", 0, 40, "heat=hot")[0] == 2)
     rows = (box / "one.shots.csv").read_text().splitlines() if (box / "one.shots.csv").exists() else []; head = rows[0].split(",") if rows else []

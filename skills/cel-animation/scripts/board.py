@@ -735,7 +735,7 @@ def outdated(home):
     return out
 
 
-LIVES = 1.                      # seconds in the picture from which on a body lives by itself (night/alive.py)
+LIVES = 1.                      # seconds in the picture from which on somebody thinks, breathes in and nods with the own words (night/alive.py)
 
 
 def film(home):
@@ -764,7 +764,7 @@ def film(home):
             if n < 2 * b.get('fps', 24) and s['reason'] in ('LOOK', 'ACTION', 'BLOW'): row['meant'] = {'quick': s['reason'], **row.get('meant', {})}
             for k, id_ in ('people', 'who'), ('things', 'thing'):
                 v = rows_of(u, s, k, id_)
-                if k == 'people': v = [{'lives': True, **q} if 'take' in q and n >= LIVES * table.get('fps', 24) and not row.get('still') else q for q in v]      # whoever is seen breathes, unless the storyboard says "lives": false (somebody dead, a picture that stands still)
+                if k == 'people': v = [{'lives': True, **q} if 'take' in q and n >= LIVES * table.get('fps', 24) and not row.get('still') else q for q in v]      # whoever is seen may answer and breathe in before the words, unless the storyboard says "lives": false (somebody dead, a picture that stands still)
                 if k == 'people': v = [{**q, 'posture': how} if (how := ledger(b)[1](at + 2).get(q['who'], {}).get('posture')) and ('take' in q or 'stands' in q) else q for q in v]
                 if v: row[k] = v
             c = s.get('camera')
@@ -854,8 +854,6 @@ def measure(home, planned):
         try: s.layout(.25)
         except machine.Wrong as e: print(f'  LOOK   {letter} of {f}: cannot be measured yet: {e}'); bad += 1; continue
         if abs(getattr(s, 'drift', 0)) * s.camera.k > .06 * m.w: print(f"  LOOK   shot {s.name}: the camera goes {abs(s.drift):.0f} points {'farther' if s.drift * s.camera.go[0] > 0 else 'less far'} than {s.row['follow']}, who drifts through the picture. Leave \"to\" out, then both go equally far")
-        quiet = checks.only_faces(s)
-        if quiet and 'body' not in s.row.get('meant', {}): print(f"  LOOK   shot {s.name}: from picture {quiet[0]} to {quiet[1]} ({(quiet[1] - quiet[0]) / m.fps:.1f} s) only faces move. A body changes every two to four seconds: somebody leans in, nods, breathes out, shifts the weight. The cheapest is a bend: chart.py new bend NAME WHO FILM, and \"then\": [[{quiet[0] + 60}, \"NAME\"]] in the row of the person")
         for g, text in checks.joins(s):
             if 'join' not in s.row.get('meant', {}): bad += 1; print(f'  FAULT  shot {s.name}, picture {g}: {text}')
         for _, _, kind, text in checks.cut_heads(s):           # the form asks how large a head is; whether it is whole, only the picture knows

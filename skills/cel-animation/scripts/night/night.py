@@ -221,7 +221,11 @@ def allowed(a, old=()):
     except board.Wrong as e:
         why.append(f"a storyboard cannot be read: {e}")
     import line
-    d, q = home / "out" / "line", line.glance(home)
+    d, there = home / "out" / "line", (home / "about.json").exists()
+    q = line.glance(home) if there else dict(first=0, faults=[], shots=[])
+    if not there:                                              # a table without a film around it: it may be printed, and no gate has seen it
+        a.unseen = f'this film has no about.json, so no gate has ever looked at it: start.py film {a.film} "Title"'
+        print(f"   {a.unseen}")
     if q["first"]:                                             # it may be watched, but it is not the film yet
         never = not (d / "rounds.csv").exists() and not (d / "gates").exists()
         a.unseen = f"the studio line was never run on this film: line.py round {a.film}" if never else f"{q['first']} pieces have changed since somebody looked at them ({', '.join(q['shots'][:8])}{' ...' if len(q['shots']) > 8 else ''}): {q['do']}"
@@ -270,45 +274,8 @@ def check(a):
     return 1 if found else 0
 
 
-OWN = 8                                                        # new drawings a second of one person, at least. Our figures that were called cut-outs had 1 to 6, the same people alive 11 to 20
-
-
-def standing(s, small, seconds=2.):
-    """Who is seen for longer than two seconds and hardly has a drawing of their own: [(name, seconds, new drawings a second)]. Only the person is painted, so rain or a neighbour does not count."""
-    import numpy as np
-    out = []
-    for who in dict.fromkeys(p.who for p in s.persons):
-        mine = [p for p in s.persons if p.who == who]
-        if any("wanted" in p.row for p in mine):               # not drawn yet: a grey figure stands there
-            continue
-        items = [q for q in s.items if q in mine or isinstance(q, film.Front) and q.person in mine]
-        seen, new, old, last = 0, 0, None, None
-        for f in range(s.n):
-            here = [p for p in mine if p.there(f)]
-            if not here or not items:
-                continue
-            x, y, k = checks.head_of(s, here[0], f)
-            if checks.inside(x, y, k, s.film.w, s.film.h) < .5 or k < .08 * s.film.h:      # far away or outside: nobody asks
-                continue
-            seen += 1
-            key = tuple(q.key(f) for q in items)
-            if key == old:
-                continue
-            old = key
-            u, s.camera.u = s.camera.u, lambda _: 0.           # the camera is no life
-            try:
-                im = np.asarray(s.picture(f, small, items).toarray()).astype(np.int16)
-            finally:
-                s.camera.u = u
-            if last is None or int((np.abs(im - last).max(-1) > 40).sum()) >= 40 * min(1., (k / s.film.h / .25) ** 2):
-                new, last = new + (last is not None), im
-        if seen > seconds * s.film.fps and new / seen * s.film.fps < OWN:
-            out.append((who, seen / s.film.fps, new / seen * s.film.fps))
-    return out
-
-
 def life(F, s, small=None):
-    """One shot: which pictures bring something new, where nothing moves, who is a cut-out. Small pictures, and what one cannot see does not count. The same words as in filmstats.py: nothing moves = nothing new in the last
+    """One shot: which pictures bring something new, where nothing moves. Nobody is named because they rest. Small pictures, and what one cannot see does not count. The same words as in filmstats.py: nothing moves = nothing new in the last
     four pictures. The camera is no life."""
     import numpy as np
     small = small or 480 / F.w
@@ -332,21 +299,20 @@ def life(F, s, small=None):
         run = run + 1 if q else 0
         if run > longest:
             longest, at = run, f - run + 1
-    dead = standing(s, small) if s.row.get("heat") != "quiet" else []
     acts = [_acts(s, f) for f in range(s.n)]
     s.forget()
-    return dict(shot=s, new=new, still=still, longest=longest + 3 if longest else 0, at=max(0, at - 3), dead=dead, acts=acts)
+    return dict(shot=s, new=new, still=still, longest=longest + 3 if longest else 0, at=max(0, at - 3), acts=acts)
 
 
 def dull(F, r):
-    """What is wrong with the life of one shot, in words. Limits: scripts/heat.py and OWN."""
+    """What is wrong with the life of one shot, in words. Limits: scripts/heat.py."""
     s, warm = r["shot"], heat.of(r["shot"].row.get("heat"))
     out = []
     if r["longest"] > warm["stop"] * F.fps:
         out.append(f"nothing moves for {r['longest'] / F.fps:.1f} s from picture {r['at']}, at most {warm['stop']:g} s in a scene of this heat")
     if sum(r["still"]) > (warm["film"] + .25) * s.n:
         out.append(f"nothing moves for {100 * sum(r['still']) / s.n:.0f} % of the shot, at most {100 * (warm['film'] + .25):.0f} %")
-    return out + [f"{who} is seen for {seconds:.1f} s and has {own:.1f} new drawings a second, less than {OWN}: a cut-out. \"lives\": true in the row of the person helps" for who, seconds, own in r["dead"]]
+    return out
 
 
 def _acts(s, f):
@@ -398,19 +364,19 @@ def alive(F, a):
     said = 0
     for r in rows:
         s, longest = r["shot"], r["longest"]
-        bad = len(dull(F, r)) > len(r["dead"])
-        said += bad + len(r["dead"])
+        bad = bool(dull(F, r))
+        said += bad
         print(f"{s.name:6} {s.n / F.fps:7.1f} {sum(r['new']) / s.n * F.fps:14.1f} {100 * sum(r['still']) / s.n:13.0f} %" + (f" {longest / F.fps:10.1f} s, from picture {r['at']}" if longest else " " * 13) + ("   LOOK" if bad else ""))
     for r in rows:
-        for text in dull(F, r)[-len(r["dead"]):] if r["dead"] else ():
-            print(f"LOOK shot {r['shot'].name}: {text} (night/alive.py), or \"heat\": \"quiet\" if the scene is meant so")
+        for text in dull(F, r):
+            print(f"LOOK shot {r['shot'].name}: {text}, or \"heat\": \"quiet\" if the scene is meant so")
     n = sum(r["shot"].n for r in rows)
     low, high = (sum(heat.of(r["shot"].row.get("heat"))[k] * r["shot"].n for r in rows) / n * m for k, m in (("drawings", 1), ("film", 100)))      # every shot counts by its length and its heat
     a_, b_ = sum(sum(r["new"]) for r in rows) / n * F.fps, 100 * sum(sum(r["still"]) for r in rows) / n
     low_life = not a.shot and (a_ < low or b_ > high)
     print(f"{'LOOK' if said or low_life else 'OK'} all together {a_:.1f} new drawings a second and nothing moves for {b_:.0f} % of the time. Professional films: 16 to 20, and 4 to 14 %. By the heat of the scenes aim at {low:.0f} or more, and {high:.0f} % or less.")
     if said or low_life:
-        print("     What helps, in this order: \"lives\": true for everybody who talks or listens, a small movement with a cause (somebody shifts the weight, looks up, breathes out: chart.py new bend), something of the place that lives (wind, rain, light, somebody far away), a listener who answers with the body. Not faster cuts, and no fidgeting.")
+        print("     Is something missing, or is it calm on purpose? Nobody has to move because time passes. What helps, if something is missing: a small movement with a cause (somebody shifts the weight, looks up, breathes out: chart.py new bend), something of the place that lives (wind, rain, light, somebody far away), a listener who answers with the body. Not faster cuts, and no fidgeting.")
     return 1 if said or low_life else 0
 
 

@@ -81,7 +81,7 @@ After every change of a storyboard `board.py film FILM`. Never edit `film.json` 
 
 1. **Look at pictures, not at code.** Open every sheet and strip. Then hands and faces, large. A tool that says OK has not looked.
 2. **Cause and trace.** Every action has a cause that one sees, and leaves its end behind.
-3. **Quiet, but alive.** One thing asks to be looked at, and it is drawn from beginning to end. Then it rests, while something small goes on elsewhere. Leave out what the story does not need, never the drawings in between.
+3. **Quiet, but alive.** One thing asks to be looked at, and it is drawn from beginning to end. Then it rests: movement needs a reason, stillness needs none. Leave out what the story does not need, never the drawings in between.
 4. **Another picture or no cut.** Never cut because a shot is long or a movement is hard.
 5. **A row of poses, never one drawing on its way.** Trunk, preparation, breakdown, tail.
 6. **One place for one truth.** Colours in the cast file, times in the chart, states in the storyboard. Nothing is typed twice.

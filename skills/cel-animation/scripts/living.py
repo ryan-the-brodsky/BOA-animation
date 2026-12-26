@@ -103,6 +103,19 @@ def budget(gestures, seconds=3.):
 
 
 # ---------------------------------------------------------------- the ruler
+def without_reason(values, reasons, least=.002, before=6, after=20):
+    """For your own drawing code: [(first, last)] where a body moves though nothing has happened. values: where the base of the neck is, picture by picture, in heads (one number or two). reasons: [(first, stop)], a word, a hand,
+    a reaction, a breath; the body may begin `before` pictures earlier and settle for `after` more. least: smaller steps than this in 6 pictures nobody sees."""
+    v = np.asarray(values, float).reshape(len(values), -1); n = len(v); far = np.zeros(n); far[6:] = np.linalg.norm(v[6:] - v[:-6], axis=1)
+    free = np.zeros(n, bool)
+    for a, z in reasons: free[max(0, int(a) - before):int(z) + after] = True
+    out, bad = [], (far > least) & ~free
+    for k in np.flatnonzero(bad):
+        if out and k - out[-1][1] <= 6: out[-1][1] = int(k)
+        else: out.append([int(k), int(k)])
+    return [(a, z) for a, z in out if z - a >= 6]
+
+
 def smooth(x):
     """The middle one of five, then a soft mean: a joint finder trembles by a point or two."""
     p = np.pad(np.asarray(x, float), ((2, 2), (0, 0)), "edge")
