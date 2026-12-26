@@ -50,7 +50,7 @@ import worth
 from material import Material, Piece, Wrong, read, sha, write
 
 TABLES, MODES = HERE.parent / "assets" / "stations", ("sketch", "normal", "high-res")
-ARMS, JUDGE, LEAST = .35, .4, 20000                            # so much of a round's tokens the first look at arms, hands and necks may take; so much more their judge costs (measured: .39); with less than this no further step begins
+ARMS, JUDGE, LEAST = .35, .4, .08                              # so much of a round's tokens the first look at arms, hands and necks may take; so much more their judge costs (measured: .39); with less than this left no further step begins
 EARS = "waits for ears"                                        # how a gate begins its "open" when only somebody who can hear, or a program that writes down speech, can close it
 UNIT = {"film": "the whole film", "person": "person", "scene": "scene", "shot": "shot", "take": "take", "place": "place", "kind": "all faults of one kind,"}
 
@@ -319,8 +319,9 @@ class Purse:
         return max(0, s.most - s.used())
 
 
-def checkers(M, G, shots, W, purse):
+def checkers(M, G, shots, W, purse=None):
     """The swarm: arms, hands and necks of everybody whose drawings nobody has looked at yet. Its faults.csv becomes the results of the gate "swarm"."""
+    purse = purse or Purse(M, W)
     if "swarm" not in G or not M.made:
         return
     s, rest = swarm.settings(M.home, W)
@@ -349,8 +350,9 @@ def checkers(M, G, shots, W, purse):
     write(M.out / "gates" / "swarm.json", {k: r for k, r in R.items() if k in keep}, indent=0)
 
 
-def questions(M, G, shots, W, purse):
+def questions(M, G, shots, W, purse=None):
     """The narrow questions: make, run, judge, and once more for what only one checker named."""
+    purse = purse or Purse(M, W)
     mine = [n for n, g in G.items() if g["kind"] == "narrow"]
     if not mine:
         return
@@ -366,7 +368,7 @@ def questions(M, G, shots, W, purse):
             M = Material(M.home)
     before = None
     for turn in range(4):                                      # one checker, a second one for what he names, the judge for what both name
-        if purse.left() < LEAST:
+        if purse.left() < LEAST * purse.most:
             print(f"   {purse.used():,} of the {purse.most:,} tokens of this round are used. What nobody has looked at yet comes with the next round")
             break
         cards.make(M.home, [f"only={','.join(mine)}", *W, f"tokens={purse.left()}", *ready], M)

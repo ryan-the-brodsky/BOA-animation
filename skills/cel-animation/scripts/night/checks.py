@@ -49,6 +49,7 @@ KINDS = dict(
 
 HAIR = .60                 # from the middle of the head to the top of the hair, in heads. Measured on five heads of the example film: .56 to .68
 AIR, TOUCH = .055, .03     # share of the picture height: least air over a whole person; nearer to the edge than this (on either side) the hair seems to stick to it. A rule of the trade, the numbers are ours
+STEP, SOME = 6, .10        # pictures from one look at a face to the next; so much of it has to be covered between the first, the middle and the last picture before it counts. A guess: a finger at the chin is .04, a sheet before the mouth .25
 FRONT = .22                # metres before the body: from here on a hand lies on a table or in the air, not at the hip. Measured: hands on a table .36 to .39, hands that hang beside the hip .02 to .11
 MOVED = .25                # metres. A hand that lies this far from where the last shot left it has jumped. A guess: the width of a hand and a half more than the stage's own error
 
@@ -386,18 +387,35 @@ def one_shot(film, s):
                 say(0, "scale", f"{f'the {name}' if t else name} is {r / usual:.1f} times as large as it should be beside the others. {more}")
     # ---- what lies over a face, and what grows out of a head
     size = (round(h * SMALL), round(w * SMALL))
+    def before_face(p, f, only=None):
+        """How much of the face of p something else covers in this picture, and what."""
+        x, y, k = (v * SMALL for v in head_of(s, p, f))
+        face = ellipse(size, x, y, .34 * k, .46 * k)
+        if face.sum() < 12:
+            return 0., None
+        over = [q for q in (s.items if only is None else only) if q.order > p.order + 1e-9 and getattr(q, "who", None) != p.who and not (isinstance(q, Person) and not q.there(f)) and not (isinstance(q, Front) and q.person is p) and p not in getattr(q, "wearers", ()) and q.key(f) is not False and not (isinstance(q, Fx) and q.effect.name in AREA)]
+        part = lambda items: float((alpha(s, f, items)[face] > .3).mean())
+        much = part(over) if over else 0.
+        return (much, max(over, key=lambda q: part([q]))) if much > .012 else (0., None)
     for p in s.persons:
-        for f in look:
-            if not p.there(f):
+        for f in [f for f in look if p.there(f)]:
+            much, what = before_face(p, f)
+            if what is not None:
+                once((p.who, "covered"), f, "covered", f"{_name(what)} covers {100 * much:.0f} % of the face of {p.who}")
+        run, goes = [], [t for t in s.things if t.holder or t.path]      # and between those pictures: a sheet that swings before a mouth for half a second is seen by everybody
+        for f in range(0, s.n + STEP, STEP) if goes and (p.who, "covered") not in told else ():
+            much, what = 0., None
+            if f < s.n and p.there(f):
+                x, y, k = head_of(s, p, f)
+                near = [t for t in goes if t.seen(f) and (b := t.box(f)).right() > x - .34 * k and b.left() < x + .34 * k and b.bottom() > y - .46 * k and b.top() < y + .46 * k]
+                much, what = before_face(p, f, near) if near else (0., None)
+            if much > SOME:
+                run.append((much, f, what))
                 continue
-            x, y, k = (v * SMALL for v in head_of(s, p, f))
-            face = ellipse(size, x, y, .34 * k, .46 * k)
-            if face.sum() < 12:
-                continue
-            over = [q for q in s.items if q.order > p.order + 1e-9 and getattr(q, "who", None) != p.who and not (isinstance(q, Person) and not q.there(f)) and not (isinstance(q, Front) and q.person is p) and p not in getattr(q, "wearers", ()) and q.key(f) is not False and not (isinstance(q, Fx) and q.effect.name in AREA)]
-            if over and (alpha(s, f, over)[face] > .3).mean() > .012:
-                worst = max(over, key=lambda q: (alpha(s, f, [q])[face] > .3).mean())
-                once((p.who, "covered"), f, "covered", f"{_name(worst)} covers {100 * (alpha(s, f, over)[face] > .3).mean():.0f} % of the face of {p.who}")
+            if len(run) * STEP >= s.film.fps / 2:
+                much, at, what = max(run, key=lambda q: q[0])
+                once((p.who, "covered"), at, "covered", f"{_name(what)} covers up to {100 * much:.0f} % of the face of {p.who}, from picture {run[0][1]} to {run[-1][1]}")
+            run = []
         behind = [(n, a[0], sk.Rect.MakeLTRB(*map(float, a[1:]))) for n, a in s.place.singles.items() if a[0] in s.place.away and s.place.layers.index((a[0], s.place.away[a[0]])) * 10 < p.order]
         boxes = [(n, s.camera.paint().mapRect(b), s.place.away[layer]) for n, layer, b in behind] + [(t.name, t.box(), t.away) for t in s.things if t.order < p.order]
         for f in look:

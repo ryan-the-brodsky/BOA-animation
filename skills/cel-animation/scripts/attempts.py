@@ -460,6 +460,11 @@ def shirt_gone(b, h):
         g.write(json.dumps(t))
 
 
+@fault("face covered", "a sheet drifts past and is before his face for a second, between the first, the middle and the last picture", by="asked")
+def sheet_before_face(b, h):
+    new(b, 2)["things"] = [{"thing": "letter", "path": [[0, 1150, 900], [96, 3550, 900]], "until": 96, "because": "the wind has it"}]
+
+
 @fault("light look", "a beam of light lies on him like a piece of foil, with a hard edge across face and shirt", by="patches")
 def foil_of_light(b, h):
     thing(h, "beam", text=BEAM)

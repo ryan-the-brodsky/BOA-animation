@@ -26,10 +26,10 @@ x goes right and y away, from the near left corner. z goes up.
 ```
 
 - **Walls** are north (far), south (near), east, west. A thing hangs on a wall or stands at it (`"at"`: metres along it), or stands free at `[x, y]` with a `"turn"`. Fronts look to the south.
-- **People** are marks: `at`, and `faces`: a name, `south`, `north`, `east`, `west`, degrees, or a point `[x, y]`. `"posture": "sits"`. Every painting of the place knows them, so the storyboard can take their `stands` from it.
+- **People** are marks. `faces`: a name, `south` and so on, degrees, or a point `[x, y]`. `"posture": "sits"`.
 - **A camera** stands at `from`, looks to `to`, and sees `wide` metres at that distance. `high` is the eye, usually 1.35. Behind a wall it takes the wall away, with everything on it. `"goes": 7` paints seven metres more to the right (-7: left), for a camera that walks along.
 - **`kind`** is `room`, `street` (`north` and `south` are rows of houses, `along` is its length) or `open` (`box`, and `beyond` for what closes the view; `"down": 14` makes it a roof above a town). `outside`, behind the windows: street, town, garden, trees, hills.
-- **A quiet street:** `{"gap": 12, "with": "lawn"}` is open land, `"ends": {"east": "fields"}` lets the road run out of the town, `"blind": [0]` leaves out a house's first window, for a head before plain wall. Example: `assets/example-film/places/stop.plan.json`.
+- **A quiet street:** `{"gap": 12, "with": "lawn"}` is open land, `"ends": {"east": "fields"}` lets the road run out of the town, `"blind": [0]` leaves out a house's first window. Example: `assets/example-film/places/stop.plan.json`.
 - **A take that draws its own bench:** put the bench into the plan and into `"hide"` of the view. Only its shadow is painted.
 - **Names decide chance.** Another name gives other books and leaves.
 - **Hours:** morning, noon, afternoon, sunset, evening, night, grey, rain, snow. The sun comes through the first window, or from `"light": {"from": "west", "high": 30}`.
@@ -45,7 +45,7 @@ x goes right and y away, from the near left corner. z goes up.
 
 ## What lives in it
 
-You write nothing. Trees, grass, cloth and water are painted in phases, each a new drawing. Smoke, steam, fire, clocks, birds and far cars move too, leaves run if the plan has `"leaves": 0.5`. One wind, calm with a gust every few seconds, blows for all. Behind a face that speaks it keeps still.
+Trees, grass, cloth and water are painted in phases. Smoke, steam, fire, clocks, birds and far cars move too, leaves run if the plan has `"leaves": 0.5`. One wind with gusts blows for all. Behind a face that speaks it keeps still.
 
 - **Calmer or stronger:** `"wind"`, 0 to 1, in the plan or a shot (usual 0.5, in a room 0.3; a plan also takes `{"from": "west", "force": 0.5}`). `"still": true` stops it. In a storyboard: `"state": {"wind": 0.2}`.
 - **Your own thing** lives inside `with m.lives('bush', fork=0, top=1.2, r=0.6):`, see `places_life.py`.

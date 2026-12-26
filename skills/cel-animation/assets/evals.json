@@ -55,8 +55,8 @@
   },
   "held-thing-gone": {
    "cell": "hand changed",
-   "how": "stopped",
-   "gate": "goeson"
+   "how": "hint",
+   "gate": "board"
   },
   "held-thing-from-nowhere": {
    "cell": "hand changed",
@@ -95,10 +95,31 @@
    "how": "hint",
    "gate": "board"
   },
+  "glasses-worn": {
+   "cell": "thing touch",
+   "how": "through",
+   "gate": "",
+   "allowed": true
+  },
+  "glasses-jump": {
+   "cell": "thing touch",
+   "how": "stopped",
+   "gate": "asked"
+  },
+  "hat-on-nobody": {
+   "cell": "thing touch",
+   "how": "stopped",
+   "gate": "board"
+  },
   "thing-moves-itself": {
    "cell": "thing cause",
    "how": "stopped",
    "gate": "itself"
+  },
+  "path-in-wrong-form": {
+   "cell": "thing moves",
+   "how": "refused",
+   "gate": "the form"
   },
   "wind-takes-cup": {
    "cell": "thing cause",
@@ -231,6 +252,28 @@
    "how": "stopped",
    "gate": "asked"
   },
+  "crate-before": {
+   "cell": "light look",
+   "how": "through",
+   "gate": "",
+   "allowed": true
+  },
+  "letter-put-away": {
+   "cell": "thing changed",
+   "how": "through",
+   "gate": "",
+   "allowed": true
+  },
+  "shirt-gone": {
+   "cell": "clothes changed",
+   "how": "stopped",
+   "gate": "cloth"
+  },
+  "sheet-before-face": {
+   "cell": "face covered",
+   "how": "stopped",
+   "gate": "asked"
+  },
   "foil-of-light": {
    "cell": "light look",
    "how": "stopped",
@@ -282,6 +325,11 @@
    "how": "hint",
    "gate": "limbs"
   },
+  "own-arm-undrawn": {
+   "cell": "arm loose",
+   "how": "stopped",
+   "gate": "limbs"
+  },
   "own-three-arms": {
    "cell": "arm count",
    "how": "stopped",
@@ -298,32 +346,6 @@
    "how": "through",
    "gate": "",
    "allowed": true
-  },
-  "path-in-wrong-form": {
-   "cell": "thing moves",
-   "how": "refused",
-   "gate": "the form"
-  },
-  "own-arm-undrawn": {
-   "cell": "arm loose",
-   "how": "stopped",
-   "gate": "limbs"
-  },
-  "glasses-worn": {
-   "cell": "thing touch",
-   "how": "through",
-   "gate": "",
-   "allowed": true
-  },
-  "glasses-jump": {
-   "cell": "thing touch",
-   "how": "stopped",
-   "gate": "asked"
-  },
-  "hat-on-nobody": {
-   "cell": "thing touch",
-   "how": "stopped",
-   "gate": "board"
   }
  }
 }

@@ -188,10 +188,10 @@ line.back(film, name, "now it is long enough")
 ok("and when the fault is gone, no order speaks of it any more", not any("too short" in f.read_text() for f in (film / "out/line/orders").glob("*.md")), O())
 M = material.Material(film)
 purse = line.Purse(M, ["tokens=100000"])
-for d, much in ((film / "out/swarm", 60000), (line.cards.folder(film), 25000)):
+for d, much in ((film / "out/swarm", 60000), (line.cards.folder(film), 35000)):
     d.mkdir(parents=True, exist_ok=True)
     line.write(d / "spent.json", {**(line.read(d / "spent.json") or {}), "a-new-page": {"tokens": much, "model": "sonnet"}})
-ok("a round has one purse: what the arms have cost is missing for the questions", (purse.used(), purse.left()) == (85000, 15000), (purse.used(), purse.left()))
+ok("a round has one purse: what the arms have cost is missing for the questions", (purse.used(), purse.left()) == (95000, 5000), (purse.used(), purse.left()))
 touch("ben-waits"); asked.clear()
 G = line.wanted(M, line.table()[1], line.words([])[0])
 line.questions(material.Material(film), G, [], [], purse)
