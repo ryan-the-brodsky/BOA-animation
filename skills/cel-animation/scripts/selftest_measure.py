@@ -56,6 +56,10 @@ with tempfile.TemporaryDirectory() as box:
     q = got.get("shots", [{}] * 3); ok("twelve drawings on twos in the first shot, then a rest", q[0].get("new_drawn") in (12, 13, 14) and got["holds"]["2"] >= 20 and max(q[0]["rests"] or [0]) >= 18, q[0])
     ok("nothing moves in the second", q[1].get("still") == 60 and not q[1]["moves"], q[1]); ok("the camera of the third is a pan, and not a movement", [m["kind"] for m in q[2].get("moves", [])] == ["pan"], q[2])
 
+    edge = []; band = np.repeat(np.random.default_rng(4).integers(30, 240, (1, 110, 3)), 14, 1).astype(np.uint8)
+    for i in range(30): x = np.full((360, 640, 3), 205, np.uint8); cv2.rectangle(x, (200, 150), (330, 300), (120, 90, 60), -1); x[:3] = band[:, 9 * (i // 2):9 * (i // 2) + 640]; edge.append(x)
+    film(box / "edge.mp4", edge); code, said = run("filmstats.py", box / "edge.mp4", "--name", "edge", "--out", box); ok("something flat that moves along the edge of the picture does not end the program", code == 0 and (box / "edge.json").exists(), (code, said[-200:]))
+
     y, X = np.mgrid[0:270, 0:480]; lines = room(5, 480, 270, 190); grain = lambda s: cv2.GaussianBlur(np.random.default_rng(s).normal(0, 1, (270, 480)).astype(np.float32), (0, 0), 6)
     lay = lambda x, d: np.clip(x.astype(np.float32) + (d[..., None] if d.ndim == 2 else d), 0, 255).astype(np.uint8)
     lamp = ((X > 280) & (y < 150)).astype(np.float32)

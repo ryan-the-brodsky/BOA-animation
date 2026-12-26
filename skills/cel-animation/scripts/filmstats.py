@@ -242,7 +242,7 @@ class Shot:
                 step, told = None, None
                 if n >= 30 and area <= 55 and st_[4] * 16 > .007 * W * H:
                     A, B = a[y0:y1, x0:x1].copy(), g[y0:y1, x0:x1].copy()
-                    if min(A.shape) >= 24:
+                    if min(A.shape) >= 32:                      # OpenCV's flow ends the whole program at a region under 32 rows and over 80 columns: something flat at the edge of the picture
                         big = min(A.shape) > 120
                         if big: fl = 2 * cv2.resize(s.dis.calc(cv2.resize(B, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA), cv2.resize(A, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA), None), (A.shape[1], A.shape[0]))
                         else: fl = s.dis.calc(B, A, None)
