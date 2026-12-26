@@ -51,7 +51,7 @@
   "face read": {"real": 25, "measured by": ["faces"], "asked in": ["feeling", "oneface"]},
   "person cause": {"real": 25, "measured by": ["idle", "parts"], "asked in": ["staging", "why", "whyseen"]},
   "shot pace": {"real": 24, "measured by": ["visible", "board", "glimpse", "timing"], "asked in": ["retell"]},
-  "light look": {"real": 22, "measured by": ["lights"], "asked in": []},
+  "light look": {"real": 22, "measured by": ["patches"], "asked in": []},
   "thing size": {"real": 18, "measured by": ["asked", "goeson"], "asked in": []},
   "thing covered": {"real": 17, "measured by": ["chance", "asked"], "asked in": []},
   "shot read": {"real": 17, "measured by": [], "asked in": ["retell"]},

@@ -2,7 +2,7 @@
 
 **Guarantees:** nothing appears, vanishes or moves without a cause, and every action leaves its end behind. **Form:** the ledger `states` in the storyboard. **Program:** `board.py check` and `film`, then `night.py check`.
 
-**At every cut ask: how did they get there?** Somebody is elsewhere, a wall is open, a thing is there that was not: has the viewer SEEN how? If not: one more shot, a line, or a sound.
+**At every cut ask: how did they get there?** Somebody is elsewhere, a wall is open, a thing is new: has the viewer SEEN how? If not: one more shot, a line, a sound.
 
 These faults lie between two shots. Each picture is right, so nobody who looks at one shot sees them: a child stands and in the next picture she falls; a ball is thrown, and after the cut the thrower still holds it.
 
@@ -40,16 +40,16 @@ It holds in every later shot of this place, on a person everywhere, also in the 
 | Test | Who |
 |---|---|
 | Somebody stands higher or lower than the others, as if on another floor. Who really does gets it into `posture`: "stands on the stairs" | `board.py check` |
-| `from` is what the ledger says at that moment | `board.py check` |
+| Everybody in a picture has a state; `from` is what the ledger says at that moment | `board.py check` |
 | What broke is still broken, what is gone does not come back | `board.py check`, `marks` |
 | One thing is not in two people's hands | `board.py check` |
-| Everybody in a picture has a state | `board.py check` |
-| Somebody is there who was not in the last picture of the whole place; something changed while nobody saw it; a word in somebody's `state` (hat, badge) jumps at a cut | `board.py check` |
+| Somebody is suddenly there; something changed while nobody saw it; a word in `state` (hat, badge) jumps at a cut | `board.py check` |
 | The next scene begins as the last one ended, or `meanwhile` says why | `board.py film` |
 | Posture in the ledger = height of the hips in the drawing | `board.py film` |
-| A person or thing is gone, or stands somewhere else, after a cut | `night.py check`: `gone`, `jumps` |
+| Somebody or something is gone or stands elsewhere, seen from whatever side, in metres; one thing with two drawings; another hour | `world` (page 0) |
+| A thing, a light, dust that comes, moves or changes, and nothing says why | `itself` (page 0) |
 | What somebody holds is in the picture with its holder; nobody holds a bag that the shot does not show | `board.py check` |
-| Two hands on one thing, a giver who is gone too early, a thing that jumps from hand to hand | `night.py check`: `jumps` |
+| Two hands on one thing, a thing that jumps from hand to hand | `night.py check`: `jumps` |
 | Somebody sat before the cut and stands after it; a movement is cut off | `night.py check`: `posture`, `unfinished` |
 
 `board.py plan FILE` prints the state at the end of every shot. Give that line to whoever draws or reads the shot.

@@ -7,6 +7,7 @@ A film gets good when every piece of it is looked at by somebody who did not mak
 ```
 cel line round FILM          measures what is new or changed, asks the checkers, writes the orders
 cel line verdict FILM GATE KEY yes|no|small   you have looked at a claim large: is it right?
+cel line hints FILM          what is only a hint, as a table: each wants a yes, no or small
 cel line back FILM NAME "…"  a helper has handed in: what comes next
 cel line FILM                where everything stands
 cel line done FILM           may it be handed over? And the report of what was checked, by whom
@@ -14,7 +15,7 @@ cel line done FILM           may it be handed over? And the report of what was c
 
 1. `cel line round FILM`. The programs look first; they cost nothing. What they let through is cut into cards, and small checkers answer one narrow question each. What one names goes to a second one, among healthy cards, and what both name to a **judge**, a stronger reader: small checkers stumble over mirrors, wipes, twins and changes of place. Something odd is meant ("the sisters look exactly alike")? Into `about.json`, `"special"`, for the judge.
 2. It writes **orders**: one page for one helper, for the first station at which a piece is stopped, with everything they need.
-3. **Look at the claims large, in the running film, say `verdict` to each, then hand out:** of sixty that a judge had kept, about half were wrong. A "no" is off the list and the order until the piece changes, a "small" is only a remark.
+3. **Look at the claims large, in the running film, say `verdict` to each, then hand out:** of sixty that a judge had kept, about half were wrong. A "no" is off the list and the order until the piece changes, a "small" may stay. **Hints too:** `line done` refuses while one has no answer (page 0).
 4. Give every order to a helper of its own with nothing but *"Read PAGE and do exactly what it says."* In Claude Code: the agents `drawer`, `planner`, `sound-maker` of this plugin, several at once. Elsewhere: any model with a shell; which one, says `cel mode FILM`. Alone: do the pages yourself.
 5. Whoever hands in: `cel line back`. Their shots are measured, and what comes next for them is written at once. What is out with somebody is not handed out twice. They say that a gate is wrong? Look, they are often right.
 6. When nobody is out any more, the next round. What was drawn anew opens its gates by itself, nothing else is paid for twice.
@@ -51,14 +52,14 @@ It happens. `FILM/line.json`: `{"waive": {"seam 102-ann": "the white line is the
 That is the dearest check there is, so it must not be needed twice. `cel line missed FILM SHOT "what the client said"` shows what every gate had said about that shot, and keeps the remark. Then:
 
 1. Repair the shot. **Which station should have stopped it?** There is a gate for this? Then it was too weak: look at the card it saw. Too small, wrong moment, a question that lets one say yes?
-2. No gate: can a number find it? A program. Otherwise one question with letters.
+2. No gate: write an attempt for it in `scripts/attempts.py` and see it get through (`cel evals try`, `systems/0-elements.md`). Can a tool make it impossible? Can a number find it? A program. Otherwise one question with letters.
 3. Let the new gate run over the whole film: the same habit made others.
 
 Never answer a remark with a longer list for the drawer to remember.
 
 ## A new gate
 
-**A program:** a file `NAME.py` in `scripts/gates` with `look(material, pieces)`, and one line in `assets/stations`. The limit comes from a measurement of good films, and a comment says from which.
+It has a cell in `assets/elements.json`: what it looks at, and what can be wrong with that. **A program:** a file `NAME.py` in `scripts/gates` with `look(material, pieces)`, and one line in `assets/stations`. What is in a shot it asks `register.rows(material, shot)` and does not search the picture. The limit comes from a measurement of good films, and a comment says from which.
 
 **A question:** `NAME.json` in `assets/forms` and `NAME.py` in `scripts/gates` with `cards(material, pieces, folder)`. One thing on a card, large. The best question is a choice between several answers of which only the program knows the right one: "Which of these six is he doing?" instead of "Is the pose clear?" Then plant faults, `planted(folder)`, and ask `cel cards exam NAME`: a question that finds fewer than eight of ten or cries wolf more than once in ten is not taken in, and one that was never examined can only make a remark. **Then examine it on real faults:** planted ones are easier. Keep what a client or reader has named as `NAME_old.png` and the same place after the repair as `NAME_new.png`, and ask `cel cards exam NAME pairs=FOLDER`. One question found 13 of 13 planted seams and 2 of 62 real cuffs. It asked whether something is good. The next one asked what is drawn there, and found 52. Both numbers belong into the form.
 

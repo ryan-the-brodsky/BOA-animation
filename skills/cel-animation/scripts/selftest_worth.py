@@ -4,6 +4,7 @@ does a verdict take a claim away and bring it back when the piece changes, are t
 if __name__ == "__main__":
     import right_python; right_python.go()
 import contextlib
+import csv
 import io
 import json
 import re
@@ -204,8 +205,19 @@ form.write_text(json.dumps({**json.loads(form.read_text()), "back": "drawing"}))
 h1 = film("remark", "small")
 red.add(("zcolour", few[0])), judge.update({few[0]: "E"})      # nobody can tell: a remark
 quiet(line.round_, h1, [])
+told = lambda: (h1 / "out/line/report.md").read_text(encoding="utf-8")
 code, _ = quiet(line.done, h1)
-ok("only a remark is left: the report says finished, as the command does", code == 0 and "NOT finished" not in (h1 / "out/line/report.md").read_text(encoding="utf-8"), code)
+ok("a hint without an answer holds up the end, and the report says so too", code == 1 and "NOT finished" in told(), code)
+code, said = quiet(line.hints, h1)
+table = list(csv.DictReader(open(h1 / "out/line/hints.csv", encoding="utf-8")))
+ok("it stands in the table of hints", code == 1 and [(r["gate"], r["key"], r["verdict"]) for r in table] == [("zcolour", few[0], "")], table)
+try:
+    ok("a table that nobody has filled in changes nothing", False, line.verdict(h1, [str(h1 / "out/line/hints.csv")]))
+except line.Wrong as e:
+    ok("a table that nobody has filled in changes nothing", "nobody has filled in" in str(e), e)
+quiet(line.verdict, h1, ["zcolour", "*", "small", "it is meant so"])
+code, _ = quiet(line.done, h1)
+ok("seen and answered: the report says finished, with the answer in it", code == 0 and "NOT finished" not in told() and "(seen: it is meant so)" in told(), code)
 
 print("A picture that was cleaned away")
 h2, keep = film("lost", "small"), dict(judge)

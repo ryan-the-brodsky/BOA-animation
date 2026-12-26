@@ -21,17 +21,18 @@ FILM/cel line done FILM      refuses while anything is open, then writes the rep
 ```
 
 1. Call `line round`. On an empty film its first orders are the storyboards, then the grey movements, the drawings, the places, the sound.
-2. Give each page in `FILM/out/line/orders` to its own helper with nothing but *"Read PAGE and do exactly what it says."* In Claude Code: `drawer`, `planner`, `sound-maker` of this plugin, several at once. Without helpers do the pages yourself.
+2. Give each page in `FILM/out/line/orders` to its own helper with nothing but *"Read PAGE and do exactly what it says."* In Claude Code: `drawer`, `planner`, `sound-maker` of this plugin, several at once. No helpers? Do the pages yourself.
 3. Again, until `line done` says OK. What changed is looked at again, nothing is paid for twice. `line next FILM` names the one next step, and hooks keep the order: `references/guard.md`.
 
-Before the first round, and whenever a gate or the client puzzles you: `references/line.md`. It also says how a remark of the client becomes a gate.
+Before the first round, and whenever a gate puzzles you: `references/line.md`. It also says how a remark becomes a gate.
 
-## The seven systems
+## The systems
 
-One page each. The orders name the one that is needed.
+One page each; the orders name the one that is needed. **Page 0 first: everything has a name.**
 
 | Page | Decides |
 |---|---|
+| `systems/0-elements.md` | what is in a picture, by name; what follows from it; how to draw what nobody has drawn before |
 | `systems/1-cut.md` | why the picture changes, set-ups, camera |
 | `systems/2-state.md` | who holds, wears, stands; what is left behind |
 | `systems/3-body.md` | people: build, clothes, poses, hands |
@@ -40,7 +41,7 @@ One page each. The orders name the one that is needed.
 | `systems/6-acting-and-voice.md` | what one wants, faces, voices, sound |
 | `systems/7-print.md` | checks, readers, handing over |
 
-**The measured limits, studios beside ours:** `references/numbers.md`. **If two pages contradict each other, these seven win,** then the programs, then `references/`.
+**The measured limits, studios beside ours:** `references/numbers.md`. **If two pages contradict each other, these win,** then the programs, then `references/`.
 
 ## A new film, from an empty folder
 
@@ -61,7 +62,7 @@ After every change of a storyboard `board.py film FILM`. Never edit `film.json` 
 
 **A film of five minutes:** 6 to 10 scenes, 45 to 70 shots, 20 to 30 set-ups, 40 to 80 movements with a chart, half of them small. If time gets short, make a shorter film; never hurry a movement.
 
-**Time, honestly.** A stranger with this skill made 30 seconds (six shots, 183 drawings) alone in 81 minutes. A drawing in ink takes 3 to 4 seconds on a free computer. Five minutes are 1,500 to 2,500 drawings: two to four hours of computing and, with four or five helpers, about a day (calculated, not tried).
+**Time.** A stranger with this skill made 30 seconds (six shots, 183 drawings) alone in 81 minutes. Five minutes are 1,500 to 2,500 drawings: two to four hours of computing and, with four or five helpers, about a day.
 
 ## What to do about each thing that moves
 
@@ -128,7 +129,7 @@ One page, one helper, one piece. All work on the same FILM folder, each on their
 - `CANNOT RUN` and `LOOK` say what is missing. Read all of it first. Known gaps: `references/open-points.md`.
 - The programs do not know a case of yours? Put the reason in `meant` (storyboard) or `without` (chart), as a sentence of the story.
 - Three tries and the movement is still wrong: stage it differently. Another angle, the moment before or after, the face of the one who sees it.
-- New kind of fault? It is a hole in the line: `cel line missed`, `references/line.md`.
+- New kind of fault? `cel line missed`, then an attempt: page 0.
 - On a new computer run `scripts/selftest_boards.py draw` and `scripts/selftest_night.py` once.
 
 ## Handing over

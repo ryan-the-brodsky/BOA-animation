@@ -73,7 +73,9 @@ def visible(M, P):
         for r in R:
             if r["kind"] in ("place", "furniture") or str(r["by"]).startswith("places/") or _meant(s, r, "unseen"):
                 continue
-            q, held = r["seen"], bool(r.get("held"))
+            q, held = {"by": {}, "cut": 0, "first": r["there"][0], "stop": r["there"][1], "large": 1, **r["seen"]}, bool(r.get("held"))
+            if "share" not in q:                               # a film with a machine of its own that does not measure it
+                continue
             if q["share"] < LITTLE and not held:               # what a hand holds is measured by things_seen
                 over = max(q["by"], key=q["by"].get, default=None)
                 why = "it lies outside the picture" if q["cut"] > .6 else f"it lies under {over}" if over else "there is nothing of it in the picture"
@@ -116,7 +118,7 @@ def world(M, P):
             if place and not place.get("plan") and (M.home / "places" / f"{s['room']}.plan.json").exists():
                 bad.append((1, name, f"Shot {name}: the painting {place['painting']} does not come from the floor plan of {s['room']}. No number can compare it with the other views: lay them side by side (board.py marks FILM {s['room']}) and look at doors, windows, lamps, furniture."))
             room[s["room"]] = name, place
-            here, told = {(r["kind"], r["id"]) for r in R}, M.machine.place(place["painting"]).told if place.get("plan") else {}
+            here, told = {(r["kind"], r["id"]) for r in R}, M.machine.place(place["painting"]).told if place.get("plan") and M.made else {}
             for (where, kind, who), (shot, r, end, since) in list(last.items()):      # somebody has stood there, seen from whatever side, and now one sees the spot without them
                 if where != s["room"] or (kind, who) in here or not end or not end.get("at") or r.get("held") or who in s["row"].get("gone", ()) or _meant(s, r, "gone") or moved(b, r, since, s):
                     continue
@@ -237,10 +239,10 @@ def limbs(M, P):
         who, bad = p.about["who"], []
         for name in p.shots:
             r = next((r for r in register.rows(M, name) if r["kind"] == "person" and r["id"] == who), None)
-            if r is None or not str(r["by"]).startswith("people/") or r.get("take") or _meant(M.shot(name), r, "arms"):
+            if r is None or M.made and not str(r["by"]).startswith("people/") or r.get("take") or _meant(M.shot(name), r, "arms"):
                 continue
             if r["parts"] is None:
-                bad.append((2, name, f"Nobody knows where the arms of {who} are, so no check can look at them. In {r['by']}: with c.arm(\"left\", (x, y) of the shoulder, the elbow, the wrist): and then draw the arm, however you like. An arm that one does not see: c.arm(\"left\"). "
+                bad.append((2, name, f"Nobody knows where the arms of {who} are, so no check can look at them. " + (f"In {r['by']}: " if M.made else "The register can say it (\"parts\"); in the drawing kit it is ") + "with c.arm(\"left\", (x, y) of the shoulder, the elbow, the wrist): and then draw the arm, however you like. An arm that one does not see: c.arm(\"left\"). "
                             "More than two get names: c.arm(\"third\", ...)."))
                 break
             for n, a in r["parts"].items():

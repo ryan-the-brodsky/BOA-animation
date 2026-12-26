@@ -113,12 +113,16 @@ def wanted(M, G, w):
             raise Wrong(f"there is no station {w[k]}. There are: {', '.join(order)}")
     near = lambda g: not w["until"] or w["until"] in (g["station"], g["back"]) or not g.get("beside") and order.index(g["station"]) < order.index(w["until"])
     return {n: g for n, g in G.items() if near(g) and (g["kind"] != "viewers" or viewers.been(M, n)) and MODES.index(g.get("from", "sketch")) <= level and n not in off and (not w["only"] or n in w["only"]) and (not w["station"] or g["station"] == w["station"])
-            and not g.get("foreign films only" if M.made else "own films only")}
+            and fits(M, g)}
+
+
+def fits(M, g):
+    """Can this gate look at such a film at all? Some need storyboards and takes, some are for films of which there is only the file, and some need only the register, which a film with a machine of its own can write itself."""
+    return not g.get("foreign films only") if M.made else not g.get("own films only") or bool(g.get("register")) and (M.home / "register").is_dir()
 
 
 def fitting(M):
-    """The gates that can look at such a film at all: some need storyboards and takes, some are for films of which there is only the file."""
-    return {n: g for n, g in table()[1].items() if not g.get("foreign films only" if M.made else "own films only")}
+    return {n: g for n, g in table()[1].items() if fits(M, g)}
 
 
 def pieces(M, g, shots=()):
@@ -192,6 +196,8 @@ def mark(M, g, p):
         more.append(M.__dict__.setdefault("_gates", {}).setdefault(p_.name, sha(p_.read_bytes())))      # a gate that was improved looks again
     if g["kind"] == "program" and M.made and set(g.get("needs", ())) & {"takes", "table", "places", "print"}:      # what the film machine makes of the table: a machine that was repaired is measured anew, and so is a room that got another sound
         more.append(M.__dict__.setdefault("_engine", sha([f.read_bytes() for f in [HERE / "register.py", *sorted((HERE / "night").glob("*.py"))] if "test" not in f.name], [M.about.get(k) for k in ("rooms", "beds", "music")])))
+    if g.get("register") and not M.made:
+        more.append([M._content(M.home / "register" / f"{s}.json") for s in p.shots])
     if g["kind"] == "program" and g.get("with") == "film":
         more.append(M.__dict__.setdefault("_whole", [q.print for q in M.pieces("shot")]))
     return sha(p.print, more) if more else p.print

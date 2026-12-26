@@ -167,7 +167,7 @@ def orders():
 k1, k2, k3, k4 = B["claims"]
 F, open_, *_ = stand()
 ok("a claim is only a remark, and nothing is open", F == dict.fromkeys((k1, k2, k3, k4), 1) and not open_, (F, open_))
-ok("nobody gets an order for a remark, and it does not hold up the end", not orders() and quiet(line.done, film)[0] == 0)
+ok("nobody gets an order for a remark, but each wants an answer before the end", not orders() and quiet(line.done, film)[0] == 1 and quiet(line.hints, film)[0] == 1)
 quiet(line.verdict, film, ["viewers", k1, "yes"]), quiet(line.verdict, film, ["viewers", k2, "no", "that is its shadow"]), quiet(line.verdict, film, ["viewers", k4, "small"])
 F, *_ = stand()
 ok("yes makes a fault of it, no takes it away, small leaves a remark, and each claim of one shot has its own verdict", F == {k1: 2, k3: 1, k4: 1}, F)

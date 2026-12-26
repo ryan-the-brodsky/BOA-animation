@@ -15,9 +15,10 @@ sees, how large and for how long. The checks take their list from here and do no
     touches   of a person: whose edge lies just on the face, by chance: [{"what", "share" of the face, "at" picture, "weight"}]
     writing   of a thing with letters on it: how high they are, against the height of the picture
     patches   of a person: something see-through with a hard edge lies on them: a beam, a veil, a shadow that does not bend over a body. [{"what", "long" (the edge, in heads), "at" picture}]
-    parts     what a drawing says about its arms: {"left arm": {"begins", "bends", "ends"} or None if one does not see it, ...} in pixels of a picture 1920 wide, at the best moment. None: nobody has said it
+    parts     what a drawing says about its arms: {"left arm": {"begins", "bends", "ends"} or None if one does not see it, ...} in pixels of a picture 1920 wide, at the best moment. {}: known, but not to be seen here. None: nobody has said it
 
-A film with a machine of its own writes these rows itself: FILM/register/SHOT.json, the same fields. What it does not know it leaves out, and then an eye is asked."""
+A film with a machine of its own writes these rows itself: FILM/register/SHOT.json, a list with the same fields. As soon as there is a folder FILM/register, the gates visible, world, itself, chance, patches and limbs run on it.
+"id" and "kind" are needed; what else it leaves out is not checked: without "where": {"place", "at"} nobody knows whether somebody jumps, without "parts" nobody knows an arm (and that is said)."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()
 import fcntl
@@ -242,7 +243,7 @@ def _rows(M, name):
         if k[0] == "person":
             J[f] = J.get(f) or M.people(name, f)
             q = J[f].get(k[1])
-            e["parts"] = {f"{n} arm": a and dict(begins=a["shoulder"], bends=a["elbow"], ends=a["wrist"]) for n, a in {**{n: q["joints"].get(n) for n in ("left", "right")}, **q.get("others", {})}.items()} if q else None
+            e["parts"] = {f"{n} arm": a and dict(begins=a["shoulder"], bends=a["elbow"], ends=a["wrist"]) for n, a in {**{n: q["joints"].get(n) for n in ("left", "right")}, **q.get("others", {})}.items()} if q else {} if e.get("take") else None      # of a take they are known, only too small here or outside
             e["wears"] = (q or {}).get("wears")
             e["touches"], e["patches"] = [q for (w, _), q in touch.items() if w == k[1]], [q for (w, _), q in patch.items() if w == k[1]]
         e.pop("spans")
@@ -255,8 +256,8 @@ def rows(M, name):
     """The rows of one shot, kept as long as nothing in the shot changes."""
     f = M.out / "register" / f"{name}.json"
     if not M.made:                                             # the film has a machine of its own, or somebody has read it out of the pictures
-        own = read(M.home / "register" / f"{name}.json")
-        return own if own is not None else []
+        n = M.shot(name)["n"]
+        return [{"by": "", "there": [0, n], "row": {}, "rows": 1, "held": [], "parts": None, "seen": {}, **r, "where": {"place": M.shot(name)["room"] or "", "painting": "", "at": None, **(r.get("where") or {})}} for r in read(M.home / "register" / f"{name}.json") or ()]
     if str(name) not in {str(q.get("shot")) for q in (read(M.home / "film.json") or {}).get("shots", ())}:
         return []                                              # the storyboard is newer than the table (gate "table"): nothing is laid out yet
     stamp = sha(M._shot_print(M.shot(name)), Path(__file__).read_text(encoding="utf-8"))
@@ -283,6 +284,6 @@ if __name__ == "__main__":
                 q, w = r["seen"], r["where"]
                 print(f"  {r['kind']:9} {r['id']:16} {r['by']:20} {'at ' + ', '.join(f'{v:g} m' for v in w['at']) if w['at'] else 'at ' + ', '.join(f'{v:g}' for v in w['spot']) + ' of ' + w['painting'] if w['spot'] else '':28}"
                       f" pictures {r['there'][0]} to {r['there'][1]}, seen {100 * q['share']:.0f} %, {100 * q['large']:.0f} % large" + (f", under {', '.join(f'{a} {100 * v:.0f} %' for a, v in q['by'].items())}" if q["by"] else "")
-                      + (f", {100 * q['cut']:.0f} % outside" if q["cut"] else "") + ("" if r["kind"] != "person" else ", arms known" if r["parts"] else ", NOBODY KNOWS WHERE ITS ARMS ARE"))
+                      + (f", {100 * q['cut']:.0f} % outside" if q["cut"] else "") + ("" if r["kind"] != "person" else ", NOBODY KNOWS WHERE ITS ARMS ARE" if r["parts"] is None else ", arms known"))
     except Wrong as e:
         sys.exit(print(f"CANNOT RUN: {e}") or 2)
