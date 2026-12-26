@@ -1,0 +1,10 @@
+{
+ "how": "Names, addresses and numbers only. The pictures and clips themselves stay in bench/, on your computer.",
+ "works": [
+  {"title": "<Title of a work, year, studio>", "shelf": "general", "where": "<Where one can watch it lawfully>", "measured": "<Stills, heads, seconds of ordinary talk>"},
+  {"title": "<Title of a work, year, studio>", "shelf": "project", "where": "<Where one can watch it lawfully>", "measured": "<Stills, heads, seconds of ordinary talk>"}
+ ],
+ "lessons": [
+  {"title": "<Title of a drawing lesson>", "where": "<Address>", "taught": "<What we took from it>"}
+ ]
+}

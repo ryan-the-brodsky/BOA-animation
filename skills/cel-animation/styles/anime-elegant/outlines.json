@@ -1,0 +1,54 @@
+{
+ "necks": {
+  "34": {
+   "near": {"low": 0.576, "mid": 0.694, "high": 1.003, "n": 7},
+   "far": {"low": -0.232, "mid": 0.042, "high": 0.178, "n": 8},
+   "width": {"low": 0.521, "mid": 0.755, "high": 0.927, "n": 8},
+   "corner": {"low": 0.273, "mid": 0.404, "high": 0.539, "n": 4},
+   "bulge": {"low": 0.0, "mid": 0.0, "high": 0.015, "n": 8},
+   "slope": {"low": 11.054, "mid": 26.609, "high": 34.626, "n": 3}
+  },
+  "front": {
+   "near": {"low": 0.277, "mid": 0.387, "high": 0.547, "n": 6},
+   "far": {"low": -0.477, "mid": -0.322, "high": -0.242, "n": 6},
+   "width": {"low": 0.541, "mid": 0.726, "high": 0.937, "n": 6},
+   "corner": {"low": 0.181, "mid": 0.33, "high": 0.513, "n": 5},
+   "bulge": {"low": 0.0, "mid": 0.0, "high": 0.016, "n": 6},
+   "slope": {"low": 20.068, "mid": 26.302, "high": 51.964, "n": 5}
+  }
+ },
+ "arms": {
+  "bare": {
+   "upper": {"low": 0.555, "mid": 0.667, "high": 0.805, "n": 4},
+   "elbow": {"low": 0.493, "mid": 0.566, "high": 0.678, "n": 3},
+   "fore": {"low": 0.411, "mid": 0.506, "high": 0.61, "n": 3},
+   "wrist": {"low": 0.26, "mid": 0.324, "high": 0.387, "n": 2},
+   "step": {"low": 0.0, "mid": 0.082, "high": 0.246, "n": 9},
+   "swell": {"low": 0.0, "mid": 0.025, "high": 0.164, "n": 9},
+   "wave": {"low": 0.0, "mid": 13.241, "high": 41.087, "n": 9},
+   "point": {"low": 0.559, "mid": 0.817, "high": null, "n": 3}
+  },
+  "man": {
+   "step": {"low": 0.0, "mid": 0.082, "high": 0.246, "n": 9},
+   "swell": {"low": 0.0, "mid": 0.025, "high": 0.164, "n": 9},
+   "wave": {"low": 0.0, "mid": 13.241, "high": 41.087, "n": 9},
+   "point": {"low": 0.559, "mid": 0.817, "high": null, "n": 3},
+   "upper": {"low": 0.732, "mid": 0.782, "high": 0.832, "n": 1},
+   "fore": {"low": 0.652, "mid": 0.702, "high": 0.752, "n": 1},
+   "wrist": {"low": 0.502, "mid": 0.552, "high": 0.602, "n": 1}
+  },
+  "sleeve": {
+   "step": {"low": 0.0, "mid": 0.082, "high": 0.246, "n": 9},
+   "swell": {"low": 0.0, "mid": 0.025, "high": 0.164, "n": 9},
+   "wave": {"low": 0.0, "mid": 13.241, "high": 41.087, "n": 9},
+   "point": {"low": 0.559, "mid": 0.817, "high": null, "n": 3},
+   "upper": {"low": 0.77, "mid": 0.844, "high": 0.925, "n": 4},
+   "elbow": {"low": 0.609, "mid": 0.773, "high": 0.842, "n": 3},
+   "fore": {"low": 0.609, "mid": 0.79, "high": 0.903, "n": 3},
+   "wrist": {"low": 0.55, "mid": 0.814, "high": 0.97, "n": 3}
+  }
+ },
+ "_": {
+  "unit": "E = middle of the eyes to the tip of the chin; widened by the reading error"
+ }
+}

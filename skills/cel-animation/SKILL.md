@@ -13,7 +13,7 @@ Most faults are decided before anything is drawn. There they cost a minute.
 
 ## The studio line: how every job runs
 
-You are the **conductor**. You need not remember what can go wrong, the line does:
+You are the **conductor**. The line remembers what can go wrong:
 
 ```
 FILM/cel line round FILM     measures what is new or changed, asks small checkers one narrow question each, writes the orders
@@ -57,11 +57,11 @@ FILM is your folder. All programs lie in `scripts/` of this skill; step 0 puts a
 
 After every change of a storyboard `board.py film FILM`. Never edit `film.json` by hand. `mode.py FILM sketch` keeps a film grey and cheap until the story is right.
 
-**How much is drawn.** Every movement from beginning to end: 12 new drawings a second for whoever moves, 24 where it is fast (the program adds them), and for 16 pictures after that at least 12. Over the whole picture 16 to 20 a second: something always lives. Nothing moves for at most 15 % of the film. So plan, for 6 seconds of talk, one movement that counts and one to three small ones, and in every wide picture something with its own cause: wind, water, light.
+**How much is drawn.** Every movement from beginning to end: 12 new drawings a second for whoever moves, 24 where it is fast (the program adds them), and for 16 pictures after that at least 12. Over the whole picture 16 to 20 a second, in calm talk 8. Nothing moves for at most 15 % of a film, in talk 55 %. So plan, for 6 seconds of talk, one movement that counts and one to three small ones, and in every wide picture something with its own cause: wind, water, light. Anime has other numbers: `styles/README.md`.
 
 **A film of five minutes:** 6 to 10 scenes, 45 to 70 shots, 20 to 30 set-ups, 40 to 80 movements with a chart, half of them small. If time gets short, make a shorter film; never hurry a movement.
 
-**Time, honestly.** A stranger with this skill made 30 seconds (six shots, 183 drawings) alone in 81 minutes. A drawing in ink takes 3 to 4 seconds on a free computer. Five minutes are 1,500 to 2,500 drawings: two to four hours of computing and, with four or five helpers, about a day (calculated, not tried).
+**Time, honestly.** A stranger with this skill made 30 seconds (six shots, 183 drawings) alone in 81 minutes. A drawing in ink takes 3 to 4 seconds on a free computer. Five minutes: 1,500 to 2,500 drawings, two to four hours of computing, with helpers about a day (calculated, not tried).
 
 ## What to do about each thing that moves
 
@@ -84,7 +84,7 @@ After every change of a storyboard `board.py film FILM`. Never edit `film.json` 
 3. **Quiet, but alive.** One thing asks to be looked at, and it is drawn from beginning to end. Then it rests: movement needs a reason, stillness needs none. Leave out what the story does not need, never the drawings in between.
 4. **Another picture or no cut.** Never cut because a shot is long or a movement is hard.
 5. **A row of poses, never one drawing on its way.** Trunk, preparation, breakdown, tail.
-6. **One place for one truth.** Colours in the cast file, times in the chart, states in the storyboard. Nothing is typed twice.
+6. **One place for one truth.** Colours in the cast file, times in the chart, states in the storyboard.
 7. **A stranger decides.** The maker no longer sees it. Whoever drew it never checks it, and no gate is passed by words.
 
 ## Ask the client only this
@@ -101,6 +101,7 @@ Length, deadline, whose voices, whether paid services are allowed, how much of t
 | Fresh eyes on a finished film | `cel viewers`, `references/line.md` |
 | A finished film to improve, extend, match | `references/remake.md` |
 | "Like that series" | `references/look-study.md`, `references/look.md` |
+| A new style, like anime | `styles/README.md` |
 | People move like puppets, or shimmy | `cel living FILM`, `references/living.md` |
 | Something looks wrong, and why? | `scripts/faults.py find "what you see"` |
 | Before a difficult action | `scripts/faults.py before "she takes the glass"`, `scripts/natural.py show GESTURE` |
@@ -114,7 +115,7 @@ Length, deadline, whose voices, whether paid services are allowed, how much of t
 | Many shots with a team of helpers | `references/team.md`, `references/one-night.md`, `references/whole-film.md` |
 | Readers and critics of several makers | `references/critics.md`, `references/judging.md` |
 | More about acting, sound, printing | `references/acting.md`, `references/sound.md`, `references/printing.md` |
-| A case study, documentary or explainer with real clips and words on the picture | the chain as usual. A line whose `who` is nobody in the scene is a narrator, and may run over cuts. Clips on a drawn screen, titles, signs: `scripts/toon/Toon.md` |
+| A case study or explainer with real clips and words | the chain as usual. A line whose `who` is nobody in the scene is a narrator, and may run over cuts. Clips on a drawn screen, titles, signs: `scripts/toon/Toon.md` |
 | A project of weeks: who is who | `scripts/bible.py`, `references/project-folder.md` |
 
 All commands: `scripts/README.md`. Texts to hand out to helpers: `assets/templates/README.md`.

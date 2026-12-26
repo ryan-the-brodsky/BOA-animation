@@ -17,6 +17,45 @@ def say(page, text):
     bad.append(f"{page}: {text}")
 
 
+def styles(there, anchor, names):
+    """The pages of the style kits, which lie deeper and have the same names in every kit: links, files, paths of one computer, long dashes, and nothing of others."""
+    n = 0
+    for p in sorted((SKILL / "styles").rglob("*")):
+        page = str(p.relative_to(SKILL))
+        if not p.is_file() or "__pycache__" in page:
+            continue
+        if p.suffix.lower() not in (".md", ".json", ".py", ".svg"):
+            say(page, "neither text nor code. Pictures, clips and sounds of others never go into a kit")
+            continue
+        t = p.read_text(encoding="utf-8")
+        for w in [rf"(?i)\b{re.escape(w)}\b" for w in names] + [r"/Users/\w|/home/\w|[A-Z]:\\\w", r"[\w.]+@[\w-]+\.\w+"]:
+            if re.search(w, t):
+                say(page, f"holds '{re.search(w, t).group(0)}': a private name, address or path")
+        if p.suffix != ".md":
+            continue
+        n += 1
+        if re.search("[\u2013\u2014]", t):
+            say(page, "a long dash")
+        own = [anchor(h) for h in re.findall(r"^#+ (.+)$", t, re.M)]
+        links = re.findall(r"\]\(([^)\s]+)\)", t)
+        for f in links:
+            f, _, a = f.partition("#")
+            if f.startswith("http"):
+                continue
+            if f and not (p.parent / f).exists():
+                say(page, f"the link {f} leads nowhere")
+            elif a and a not in (own if not f else [anchor(h) for h in re.findall(r"^#+ (.+)$", (p.parent / f).read_text(encoding="utf-8"), re.M)]):
+                say(page, f"the link #{a} leads nowhere")
+        if "\nContents:" in t:
+            for h in re.findall(r"^## (.+)$", t, re.M):
+                if "#" + anchor(h) not in links:
+                    say(page, f"'{h}' is missing in the line of contents")
+        for f in re.findall(r"`((?:references|scripts|assets|systems|styles)/[\w/.-]+\.\w+)", t):
+            if f not in there:
+                say(page, f"names the file '{f}', which does not exist")
+    return n
+
+
 def main(names):
     pages = [SKILL / "SKILL.md", *sorted((SKILL / "systems").glob("*.md")), *sorted((SKILL / "references").glob("*.md"))]
     old = sorted((SKILL / "references" / "archive").glob("*.md"))      # history: only no names and no paths
@@ -35,7 +74,7 @@ def main(names):
             for h in re.findall(r"^## (.+)$", t, re.M):
                 if anchor(h) not in links:
                     say(n, f"'{h}' is missing in the line of contents")
-        for f in re.findall(r"`((?:references|scripts|assets|systems)/[\w/.-]+\.\w+)", t):
+        for f in re.findall(r"`((?:references|scripts|assets|systems|styles)/[\w/.-]+\.\w+)", t):
             if f not in there and "ID" not in f:
                 say(n, f"names the file '{f}', which does not exist")
         for f in re.findall(r"`([\w-]+\.md)`", t):
@@ -69,7 +108,8 @@ def main(names):
         for w in names:
             if re.search(rf"(?i)\b{re.escape(w)}\b", t):
                 say(p.name, f"the name '{w}'")
-    print("\n".join(bad) or f"ALL GOOD: {len(pages)} pages, " + ", ".join(f"{n} {len(texts[n].split())} words" for n in LONGEST))
+    kits = styles(there, anchor, names)
+    print("\n".join(bad) or f"ALL GOOD: {len(pages)} pages and {kits} of the styles, " + ", ".join(f"{n} {len(texts[n].split())} words" for n in LONGEST))
     return 1 if bad else 0
 
 

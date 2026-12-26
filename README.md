@@ -80,6 +80,18 @@ We measured seven professional films and our own beside them, movement by moveme
 - **A movement ends slowly.** For 16 pictures after the fastest moment there is a new drawing at least every second picture, and trunk, arm, hand, hair and cloth arrive one after another.
 - **Something is always alive.** The professional films have 16 to 20 new drawings a second over the whole picture, and nothing moves for only 4 to 14 percent of the time. `filmstats.py` puts your film beside theirs.
 
+## A style of your own
+
+The numbers above belong to full animation as American cartoons made it. For television anime they are wrong: there a body moves for 31 percent of the time in ordinary talk, not for 84, and one movement has four drawings, not twenty-two. We found that out late, while this plugin was learning to draw anime.
+
+So a style is kept here as a data picture: how the time is spent, how mouths speak, how heads are built, how wide a line is. Every number is read off real work with the same rulers, and any of them can refuse a film that falls out of the style.
+
+![Television anime and American cartoons of 1941 and 1942, measured with the same rulers](skills/cel-animation/styles/anime-and-western.svg)
+
+[Acquiring a new animation style](skills/cel-animation/styles/README.md) walks the whole way in 14 steps, with everything that went wrong for us: collect, let the client pick, take apart how people draw it, measure, teach the drawing kit, let strangers judge it blind, close the gate, and pack it as a skill in a plugin of your own.
+
+**It is a scaffold.** It brings rulers, empty forms and gates. You still have to teach the plugin to draw in the style you want. The anime kit beside it is our worked example: the numbers, what won and what lost, and code that draws heads. It holds no picture or clip of others, and strangers still tell its drawings from real ones.
+
 ## What was built for it
 
 These programs exist nowhere else, which is why they are in here. Anything you can install with one command is not.
@@ -122,9 +134,9 @@ Three modes set this and more with one word: `sketch` for a grey draft with voic
 
 ## Contents
 
-Everything is in `skills/cel-animation`: `SKILL.md` is the front page for the agent, `systems/` the seven pages it works by, `references/` what it reads when needed, `scripts/` the programs, `assets/` examples and forms. [scripts/README.md](skills/cel-animation/scripts/README.md) explains every command. `evals/` holds five tests of the whole skill.
+Everything is in `skills/cel-animation`: `SKILL.md` is the front page for the agent, `systems/` the seven pages it works by, `references/` what it reads when needed, `scripts/` the programs, `assets/` examples and forms, `styles/` whole styles and how to acquire one. [scripts/README.md](skills/cel-animation/scripts/README.md) explains every command. `evals/` holds five tests of the whole skill.
 
-After a change, run `selftest.py`, `selftest_boards.py`, `selftest_night.py`, `selftest_press.py` and `selftest_modes.py` in `scripts/`. Every push reaches people with their next update. A new kind of fault should become a test in one of the seven systems, not another entry in a list.
+After a change, run `selftest.py`, `selftest_boards.py`, `selftest_night.py`, `selftest_press.py`, `selftest_modes.py` and `selftest_style.py` in `scripts/`. Every push reaches people with their next update. A new kind of fault should become a test in one of the seven systems, not another entry in a list.
 
 ## Whose work is in it
 

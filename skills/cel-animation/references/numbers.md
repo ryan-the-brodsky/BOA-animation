@@ -1,6 +1,6 @@
 # The measured numbers in one place
 
-"Studios": measured in professional films; aim at these. "Limit": where our program speaks up.
+"Studios": measured in professional films that move fully; aim at these. Held styles such as anime: `styles/README.md`. "Limit": where our program speaks up.
 
 | What | Studios | Limit | Who checks |
 |---|---|---|---|
@@ -28,7 +28,7 @@
 | Changes of direction of a body in three seconds | people 2, anime 0 to 1.5 | 4 | `living.py` |
 | What goes on half a second after a hand stops, arm = 100 | people 8 | 1.9 | `living.py` |
 
-**Heat,** in the storyboard `"heat": "talk"` (`scripts/heat.py`). Only talk rests on measurements.
+**Heat,** in the storyboard `"heat": "talk"` (`scripts/heat.py`). Only talk is measured.
 
 | | quiet | talk | tense | wild |
 |---|---|---|---|---|
@@ -37,8 +37,8 @@
 | Nothing new, seconds | 6 | 4 | 3 | 2 |
 | Hand at chin, glasses, hip, seconds | free | 2 | 2 | 2 |
 
-**How sure is this?** Cuts and life: seven films with little talk. Movement: 23 to 33 movements, nearly all from one series of 1941. The fall: a single one. Drawings by kind: teachers, recordings. People: 36 recordings. Sound: one film.
+**How sure is this?** Cuts and life: seven films with little talk. Movement: 23 to 33, nearly all from one series of 1941. The fall: one. Drawings by kind: teachers, recordings. People: 36 recordings. Sound: one film.
 
-**Measure any film the same way,** `python scripts/filmstats.py FILM --name X --out FOLDER --sheet`.
+**Measure any film:** `python scripts/filmstats.py FILM --name X --out FOLDER --sheet`.
 
-**To change a limit,** change the program that is named, or `scripts/chart-limits.csv`. `scripts/selftest_boards.py` compares.
+**To change a limit:** the program that is named, or `scripts/chart-limits.csv`. `scripts/selftest_boards.py` compares.

@@ -1,6 +1,6 @@
 # Studying a look: from "like that series" to numbers
 
-Read when the client names a series, a comic or a film as the direction, before the first figure is drawn. Half an hour. The tool is `scripts/lookcheck.py` (Python with numpy and opencv).
+Read when the client names a series, a comic or a film as the direction, before the first figure is drawn. Half an hour. The tool is `scripts/lookcheck.py`. To keep a style for many films: `styles/README.md`.
 
 Contents: [what you may take](#what-you-may-take) · [collect](#collect) · [look](#look) · [measure](#measure) · [write it for artists](#write-it-for-artists) · [compare](#compare) · [where the numbers mislead](#where-the-numbers-mislead)
 
