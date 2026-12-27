@@ -27,8 +27,8 @@ def hands(M, P):
 
 
 def poses(M, P):
-    return _ask(M, P, owed.poses, "Bodies act, and nobody has said how they stand:",
-                f"In the shot: {owed.form('poses')}. \"turned\": hips, then shoulders, in degrees: 0 looks at us, -90 to the left edge, 90 to the right one, 180 away. \"weight\": on which foot. \"seat\" only for somebody who sits: what it does to thighs and clothes. Two or three strong poses, never one on its way")
+    return _ask(M, P, owed.poses, "Nobody has said what these bodies do:",
+                f"In the shot: {owed.form('poses')}. \"turned\": hips, then shoulders, in degrees: 0 looks at us, -90 to the left edge, 90 to the right one, 180 away. \"weight\": on which foot. \"seat\" only for somebody who sits: what it does to thighs and clothes; and \"lap\", in this order of choice: " + "; ".join(f"{k} ({v})" for k, v in owed.LAPS.items()) + ". Take the easier pose: whoever is seen to the waist wins only with a right hand and right joints, so a difficult hand lies on something or is hidden. Two or three strong poses, never one on its way")
 
 
 def necks(M, P):

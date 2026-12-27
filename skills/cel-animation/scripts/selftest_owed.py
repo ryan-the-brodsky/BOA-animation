@@ -137,7 +137,12 @@ try:
     planted("keyposes", "no weight", lambda b: shot(b, 2)["poses"]["ben"][1].pop("weight"), "ben, pose 2: weight too short or missing")
     planted("keyposes", "one number for hips and shoulders", lambda b: shot(b, 2)["poses"]["ben"][0].update(turned=-35), "hips and shoulders")
     planted("keyposes", "she sits, and nobody says what the seat does", lambda b: [p.pop("seat") for p in shot(b, 1)["poses"]["ann"]], '"seat"')
-    planted("keyposes", "whoever only stands there needs none", lambda b: shot(b, 1)["poses"].update(ben=[]), "")
+    planted("keyposes", "he only stands there, and one sees him from head to foot", lambda b: b["setups"]["A"].pop("poses"), ["shot 101: one sees ben to the waist or farther", "easier pose"])
+    planted("keyposes", "  of a head and shoulders nobody asks that", lambda b: (b["setups"]["A"].pop("poses"), b["setups"]["A"]["heads"].update(ben=.4)), "")
+    lap = lambda t: lambda b: shot(b, 1)["poses"]["ann"][0].update(lap=t) if t else shot(b, 1)["poses"]["ann"][0].pop("lap")
+    planted("keyposes", "she sits, and nobody says what covers her lap", lap(""), ["ann sits, and what covers the lap?", "covered (something lies over it"])
+    planted("keyposes", "  from the front, without a reason", lap("open: both thighs"), "what covers the lap?")
+    planted("keyposes", "  from the front, because she sits like a statue", lap("open: she sits like a statue and does not dare to lean, that is the joke"), "")
 
     print("Necks and faces")
     planted("necklines", "nothing about a neck", lambda b: start(b, "ann").pop("neck"), ["ann: nobody has said what lies at the neck", "none (no collar"])
@@ -170,6 +175,19 @@ try:
     planted("floorplan", "  or he has gone by the ledger", lambda b: (third(b), start(b, "carl").update(place="at the wall"), b["states"]["changes"].insert(0, {"at": 160, "who": "carl", "what": "place", "from": "at the wall", "to": "round the corner", "because": "he goes home"})), "")
     (plain / "places" / "stop.plan.json").write_text(json.dumps(P), encoding="utf-8")
 
+    side_by_side = lambda *x: {**P, "people": {**P["people"], **{w: {"at": [v, 4.6], "faces": "south"} for w, v in zip(("ann", "ben", "carl"), x)}}}
+    spread = lambda *x: (plain / "places" / "stop.plan.json").write_text(json.dumps(side_by_side(*x)), encoding="utf-8")
+    alone = lambda b: (third(b), [shot(b, n).update(meant={"gone carl": "the other one looks", "gone ann": "he looks", "gone ben": "she looks"}) for n in (2, 3)])
+    spread(-1.1, 0., 1.15)
+    planted("floorplan", "three people like fence posts", alone, "ann, ben, carl stand in a row at equal distances")
+    planted("floorplan", "  the shot says why", lambda b: (alone(b), shot(b, 1).update(meant={"row": "they wait in a queue that nobody admits"}), shot(b, 4).update(meant={"row": "the same queue"})), "")
+    spread(-1.1, -.75, 1.15)
+    planted("floorplan", "  two of them close together, one apart", alone, "")
+    (plain / "places" / "stop.plan.json").write_text(json.dumps(P), encoding="utf-8")
+    again = lambda **heads: lambda b: b["setups"].update({k: {**copy.deepcopy(b["setups"]["A"]), "master": False, "heads": {"ann": .2, "ben": .2, **(heads if k == "E" else {})}} for k in "DE"})
+    planted("floorplan", "three set-ups with two people, and all of them in one plane", again(), ["set-ups A, D, E", "the back of a head at the edge"])
+    planted("floorplan", "  in one of them the shoulder of the listener is near", again(ben=.32), "")
+
     print("A crowd")
     GROUP = {"the market": {"the baker": {"look": "round, flour on the left sleeve", "habit": "weighs everything in his hand"}, "the twins": {"look": "small, one coat for both", "habit": "whisper behind a hand"}}}
     CROWD = {"front": ["the baker", "the twins"], "behind": "14 more in two dense groups, darker", "free": "the way from the kerb to the sign", "does": {"the baker": "turns his head first"}}
@@ -180,6 +198,9 @@ try:
     planted("crowd", "a crowd, and nobody says who they are", lambda b: shot(b, 1).update(because="where we are: evening, a crowd waits for the bus"), ['shot 101 speaks of "crowd"', '"habit"'])
     planted("crowd", "people with names, the others behind them, the free floor", crowd, "")
     planted("crowd", "somebody whom the group does not know", lambda b: crowd(b, front=["the baker", "the smith"]), "the smith: not in the group")
+    SMITH = {"the market": {**GROUP["the market"], "the smith": {"look": "tall, a burnt apron", "habit": "counts under his breath"}}}
+    planted("crowd", "three in front, and nobody says who stands with whom", lambda b: crowd(b, SMITH, front=["the baker", "the twins", "the smith"]), ["who stands with whom?", "somebody alone"])
+    planted("crowd", "  two over one another, one alone", lambda b: crowd(b, SMITH, front=["the baker", "the twins", "the smith"], knots=[["the baker", "the twins"], ["the smith"]]), "")
     planted("crowd", "ten whole people", lambda b: crowd(b, front=["the baker"] * 10), "10 people stand in front")
     planted("crowd", "nobody says how many stand behind them", lambda b: crowd(b, behind=""), '"behind"')
     planted("crowd", "seven seconds, and nobody does anything", lambda b: crowd(b, does={}), "longer than four seconds")

@@ -3,6 +3,7 @@
  "beats": [{"first": 0, "name": "waiting"}, {"first": 168, "name": "bad news"}, {"first": 456, "name": "she decides"}],
  "setups": {
   "A": {"place": "stop", "painting": "stop_wide", "what": "both and the whole stop, with air over them", "master": true, "angle": 90, "heads": {"ann": 0.10, "ben": 0.10}, "camera": [1920, 1078, 3780],
+        "poses": {"ben": [{"pose": "leans back a little, the hips forward, the chin up", "weight": "on the right foot, the left knee loose", "turned": [-38, -30], "elbows": "both a little bent, away from the ribs"}]},
         "people": [{"who": "ann", "take": "ann-turns", "stands": [1207, 1905], "from": 9999}, {"who": "ben", "take": "ben-waits", "stands": [2633, 1905]}]},
   "B": {"place": "stop", "painting": "stop_ann", "what": "Ann on the bench, to the elbows", "angle": 88, "heads": {"ann": 0.34}, "camera": [1650, 1112, 2400],
         "hands": {"ann": "none: the lower edge cuts both arms at the elbows"},
@@ -21,7 +22,7 @@
  "shots": [
   {"first": 0, "stop": 168, "setup": "A", "reason": "NEW", "because": "where we are: evening, two people, no bus", "alive": [[34, "a bell far away"], [52, "Ann turns to Ben"], [96, "she asks"]],
    "people": [{"who": "ann", "from": 52, "changes": [[50, {"look": [1, 0]}], [66, {"look": [0, 0], "brow": "worried"}]]}],
-   "poses": {"ann": [{"pose": "bent forward, chin low, she looks at the ground", "weight": "on the seat and on her right hand", "turned": [42, 42], "elbows": "the right one straight, its hand on the seat, the left one on the thigh", "seat": "the thighs lie level, the trousers fold in the bend of the knee"},
+   "poses": {"ann": [{"pose": "bent forward, chin low, she looks at the ground", "weight": "on the seat and on her right hand", "turned": [42, 42], "elbows": "the right one straight, its hand on the seat, the left one on the thigh", "seat": "the thighs lie level, the trousers fold in the bend of the knee", "lap": "side: she sits turned to the road, the near thigh covers the far one"},
                      {"pose": "head and shoulders turned to him, the trunk stays", "weight": "stays where it was", "turned": [42, 50], "elbows": "as before, the hand stays on the seat", "seat": "as before"}]}},
   {"first": 168, "stop": 312, "setup": "C", "reason": "TURN", "because": "he looks at his watch, and his face says it before he does", "alive": [[176, "the watch"], [216, "he speaks"], [296, "he looks up"]],
    "people": [{"who": "ben", "take": "ben-reads-watch", "from": 8, "changes": [[128, {"look": [-1, -0.4], "brow": "worried"}]]}],

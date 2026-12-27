@@ -5,7 +5,7 @@ Asked is only what nobody has drawn yet: a finished drawing is looked at by othe
 
     owed.py FILM [SCENE ...]      what is still missing, and for every hand of the plan which side of it one sees
 
-Where it stands in the storyboard: "hands", "poses", "crowd" and "fluid" in a shot ("hands" and "crowd" in a set-up hold for all its shots), "neck" and "model" of everybody in the start of "states", "places" and "crowds" at the top.
+Where it stands in the storyboard: "hands", "poses", "crowd" and "fluid" in a shot ("hands", "poses" and "crowd" in a set-up hold for all its shots), "neck" and "model" of everybody in the start of "states", "places" and "crowds" at the top.
 What each of them looks like: FORMS, below. The refusal shows it too. What was said once for a person, a place or a crowd holds for all later scenes. Ends with 0 = nothing is missing, 1 = something is, 2 = CANNOT RUN."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()
@@ -23,6 +23,10 @@ import board
 from material import Material, Wrong, read
 
 SIX = ("up", "down", "in", "out", "front", "back")             # as the person has it. in: towards the middle of the own body; front: away from the chest
+WAIST, FILLS = .30, .70                                        # a head smaller than this part of the picture: one sees the body to the waist or farther; a head larger than that fills the picture
+ROW, FLAT, SHOULDER = .12, 1.3, .5                             # gaps between people that differ by less are equal; heads that differ by less stand in one plane; metres from shoulder to shoulder
+LAPS = {"covered": "something lies over it or stands before it: a table, a desk, the back of a chair, an armrest, somebody in front. The hands lie on that or hold something on it", "below": "it lies under the edge of the picture, which ends at the waist, and the hands come up into it",
+        "above": "the camera stands higher than the heads and looks down on it", "side": "one sees them from the side, or turned so far that the near thigh covers the other one, and the body leans", "open": "from the front with both thighs: the hardest view there is, only where the stiffness is the point, and the plan says why"}
 HAND, LARGE, SMALL = .8, 1 / 12, .06                           # a hand against its head; a hand higher than this part of the picture gets a line of its own; smaller heads belong to the place (gates/idle.py)
 STANDS, FRONT, LONG = 5, 9, 4.                                 # things in a place that are named; whole people in a crowd; seconds after which somebody in a crowd does something
 SHOTS = 2                                                      # a place with more shots than this needs a floor plan
@@ -30,13 +34,13 @@ NECKS = {"shut": "stands and is closed, tight round the neck", "lies": "a collar
 FORMS = {
     "hands": {"hands": {"ben": {"turned": -40, "left": {"does": "turns the watch to his face, as every evening: it says what he will not say", "touch": "touches nothing; the thumb lies on the first finger, the others hang", "palm": "back", "points": "in",
                                                         "arm": "from the lower right, the elbow at the ribs", "fingers": "loose and bent, the little finger a little off"}, "right": "none: it hangs below the edge of the picture"}}},
-    "poses": {"poses": {"ann": [{"pose": "sunk together on the bench, chin low", "weight": "on the seat, the feet carry nothing", "turned": [40, 55], "elbows": "left on the thigh, right against the ribs", "seat": "the thighs lie level and flat, the skirt pulls over both knees"},
+    "poses": {"poses": {"ann": [{"pose": "sunk together on the bench, chin low", "weight": "on the seat, the feet carry nothing", "turned": [40, 55], "elbows": "left on the thigh, right against the ribs", "seat": "the thighs lie level and flat, the skirt pulls over both knees", "lap": "covered: her bag stands on it, both hands on the clasp"},
                                 {"pose": "half up, nose over the toes", "weight": "on both feet, the heels just off", "turned": [40, 30], "elbows": "behind the back, pushing off"}]}},
     "neck": {"states": {"start": {"ben": {"neck": "open: a shirt without a tie, two corners as far as the collarbone"}}}},
     "model": {"states": {"start": {"judge": {"model": "models/judge-1.jpg: the whiskers run from the ear to the corner of the mouth, short and flat"}}}},
     "places": {"places": {"stop": {"light": "from the one lamp at the left edge, warm, low", "dark": "the wall behind the bench and the road out of the town", "stands": ["the bench", "the sign", "the lamp"], "free": "the kerb between the bench and the sign"}}},
     "crowds": {"crowds": {"the market": {"the baker": {"look": "round, flour on the left sleeve", "habit": "weighs everything in his hand"}}}},
-    "crowd": {"crowd": {"of": "the market", "front": ["the baker", "the twins"], "behind": "14 more in two dense groups, darker, the same people in other clothes", "free": "the way from the gate to the fountain", "does": {"the baker": "turns his head first"}}}}
+    "crowd": {"crowd": {"of": "the market", "front": ["the baker", "the twins", "the smith"], "knots": [["the baker", "the twins"], ["the smith"]], "behind": "14 more in two dense groups, darker, the same people in other clothes", "free": "the way from the gate to the fountain", "does": {"the baker": "turns his head first"}}}}
 MANY = re.compile(r"\b(crowds?|crowded|guests|audience|spectators|onlookers|bystanders|passengers|soldiers|troops|regiment|army|choir|procession|parade|mob|congregation|(?:hundreds|thousands|dozens) of|(?:a row|rows) of (?:people|heads|men|women|children|faces))\b", re.I)
 OLD = re.compile(r"\b(whiskers|side-?burns|mutton ?chops|m(?:o)?ustaches?|wigs?|powdered|bonnets?|turbans?|helmets?|crowns?|tiaras?|veils?|wimples?|tricornes?|shakos?|top-?knots?|headdress(?:es)?|ruffs?|top hats?)\b", re.I)
 
@@ -283,14 +287,17 @@ def sits(c, i, who):
 
 
 def poses(M, c):
-    """[(shots, what is wrong)]: whoever acts has key poses in words"""
+    """[(shots, what is wrong)]: whoever acts, and everybody who is seen to the waist or farther, has key poses in words. A body that does something is what a real frame shows; a row of people who stand is what nobody has thought about"""
     out = []
     for i in range(len(c.shots)):
         for who in sorted(c.seen(i)):
-            if (c.setup(i).get("heads") or {}).get(who, 1) < SMALL or not acts(c, i, who) or not waits(M, c, i, who):
+            head, act = (c.setup(i).get("heads") or {}).get(who, 1), acts(c, i, who)
+            if head < SMALL or not act and head > WAIST or not waits(M, c, i, who):
                 continue
-            P, n, least = poses_of(c.shots[i], who), c.name(i), min(2, len(postures(c, i, who)))
-            if len(P) < least:
+            P, n, least = poses_of(c.shots[i], who) or poses_of(c.setup(i), who), c.name(i), min(2, len(postures(c, i, who)))
+            if not P and not act:
+                out.append(([c.names[i]], f"{n}: one sees {who} to the waist or farther, and nobody has said what the body does (one pose, in the shot or in its set-up)"))
+            elif len(P) < least:
                 out.append(([c.names[i]], f"{n}: {who} acts and has no key pose" if not P else f"{n}: the posture of {who} changes, so there are two key poses at least, before and after"))
             for k, p in enumerate(P, 1):
                 t = p.get("turned")
@@ -300,6 +307,8 @@ def poses(M, c):
                     out.append(([c.names[i]], f"{n}, {who}, pose {k}: {', '.join(bad)} too short or missing"))
             if P and sits(c, i, who) and not any(many(p.get("seat")) > 3 for p in P):
                 out.append(([c.names[i]], f"{n}: {who} sits, and no pose says what the seat does to thighs and clothes (\"seat\")"))
+            if P and head <= WAIST and all(re.match(r"\s*sit", q, re.I) for q in postures(c, i, who)) and [w := next((str(p["lap"]) for p in P if p.get("lap")), "")] and (first(w) not in LAPS or many(w) < (8 if first(w) == "open" else 4)):
+                out.append(([c.names[i]], f"{n}: {who} sits, and what covers the lap? (\"lap\"" + (f", not {w[:50]!r})" if w else ")")))
     return out
 
 
@@ -445,7 +454,33 @@ def plans(M, c):
         nobody = sorted({w for q, j in R[room] for w in q.seen(j) if spot(P, w) is None})
         if nobody:
             out.append((i, f"{room}: the plan does not say where {', '.join(nobody)} {'stand' if len(nobody) > 1 else 'stands'} (\"people\")"))
-    return out + missing(M, c)
+    return out + missing(M, c) + rows(M, c) + planes(M, c)
+
+
+def rows(M, c):
+    """People do not stand like fence posts: three and more in one picture who are equally far apart and touch nobody, measured on the floor plan"""
+    out, told_ = [], set()
+    for i in range(len(c.shots)):
+        P, view = floor(M, c, i)
+        L = sorted((q[0], q[1], w) for w in c.seen(i) if P is not None and (q := seen_at(P, view, spot(P, w))) and q[1] > .6) if not ready(M, c, i) else []
+        if len(L) < 3 or "row" in (c.shots[i].get("meant") or {}) or (names := tuple(w for *_, w in L)) in told_:
+            continue
+        far, wide = camera(P, view)[2:]
+        broad = [SHOULDER * far / (deep * wide) for _, deep, _ in L]
+        G = [b[0] - a[0] for a, b in zip(L, L[1:])]
+        if min(g - (a + b) / 2 for g, a, b in zip(G, broad, broad[1:])) > 0 and max(G) - min(G) < 2 * ROW * (sum(G) / len(G)):
+            told_.add(names)
+            out.append(([c.names[i]], f"{c.name(i)}: by the plan {', '.join(names)} stand in a row at equal distances. Knots of two and three who overlap, and somebody alone; meant so: \"meant\": {{\"row\": \"...\"}}"))
+    return out
+
+
+def planes(M, c):
+    """Depth instead of a row, the largest gain of all in blind rounds: over the shoulder of one, near, dark and cut by the edge, to the other. Named when every set-up of a scene with two people and more has them all in one plane"""
+    U = {k: list(h.values()) for k, u in c.b["setups"].items() if len(h := {w: v for w, v in (u.get("heads") or {}).items() if isinstance(v, (int, float)) and v > 0}) > 1}
+    if len(U) < 3 or any(max(h) >= FLAT * min(h) for h in U.values()) or any(c.b["setups"][k].get("favours") for k in U) or "one plane" in (c.b.get("meant") or {}):
+        return []
+    S = [i for i, s in enumerate(c.shots) if s.get("setup") in U and not ready(M, c, i)]
+    return [([c.names[i] for i in S], f"set-ups {', '.join(U)}: two people and more, and everywhere all of them in one plane. In one of them a shoulder or the back of a head at the edge, near, dark, out of focus (\"heads\": the near one 1.3 times as large and more); meant so: \"meant\": {{\"one plane\": \"...\"}} at the top")] if S else []
 
 
 def missing(M, c):
@@ -515,6 +550,9 @@ def crowds(M, c):
             bad.append(f"{len(F)} people stand in front, it are 1 to {FRONT}, each of them a whole drawing")
         if G and (odd := [w for w in F if w not in G]):
             bad.append(f"{', '.join(odd)}: not in the group \"{g}\"")
+        K = v.get("knots")
+        if len(F) > 2 and not (isinstance(K, list) and all(isinstance(q, list) for q in K) and any(len(q) > 1 for q in K) and {w for q in K for w in q} == set(F)):
+            bad.append("who stands with whom? \"knots\": everybody in front, in groups of two and three who overlap, and somebody alone")
         bad += [f"\"{x}\": {why}" for x, why in (("behind", "how many stand behind them, and how? \"nobody: why\" is an answer too"), ("free", "where is the floor free?")) if many(v.get(x)) < 3]
         if (s["stop"] - s["first"]) / c.fps > LONG and not any(w in F and many(t) > 1 for w, t in does.items()):
             bad.append("the shot is longer than four seconds, and none of them does anything (\"does\")")
@@ -545,7 +583,7 @@ def pose_line(M, c, i, who, k, p, of):
     t = p.get("turned") if isinstance(p.get("turned"), list) and len(p["turned"]) == 2 else None
     knee = "" if not sits(c, i, who) or t is None or not p.get("seat") else " Both knees are as near to us." if abs(math.sin(math.radians(t[0]))) < .2 else f" The {'right' if way('out', t[0], 'right')[2] > 0 else 'left'} knee is nearest to us."
     return (f"- {c.name(i).capitalize()}, {who}" + (f", pose {k} of {of}" if of > 1 else "") + f": {said(p.get('pose', ''))}. Weight: {said(p.get('weight', ''))}." + (f" Hips turned {t[0]:g}, shoulders {t[1]:g}." if t else "")
-            + f" Elbows: {said(p.get('elbows', ''))}." + (f" On the seat: {said(p['seat'])}." if p.get("seat") else "") + knee)
+            + f" Elbows: {said(p.get('elbows', ''))}." + (f" On the seat: {said(p['seat'])}." if p.get("seat") else "") + (f" The lap: {said(p['lap'])}." if p.get("lap") else "") + knee)
 
 
 def crowd_lines(M, c, i, known):
@@ -555,7 +593,7 @@ def crowd_lines(M, c, i, known):
     F = [w for w in v.get("front") or () if w in G]
     new = [f"  {w}: {said(G[w].get('look', ''))}; {said(G[w].get('habit', ''))}." for w in F if (g, w) not in known and isinstance(G[w], dict)]
     known.update((g, w) for w in F)
-    return [f"- {c.name(i).capitalize()}, the crowd \"{g}\". In front: {', '.join(F)}. Behind: {said(v.get('behind', 'nobody'))}. Free floor: {said(v.get('free', ''))}." + "".join(f" {w} {said(t)}." for w, t in (v.get("does") or {}).items()), *new]
+    return [f"- {c.name(i).capitalize()}, the crowd \"{g}\". In front: {', '.join(F)}." + "".join(f" Together, one over the other: {', '.join(q)}." for q in v.get("knots") or () if len(q) > 1) + f" Behind: {said(v.get('behind', 'nobody'))}. Free floor: {said(v.get('free', ''))}." + "".join(f" {w} {said(t)}." for w, t in (v.get("does") or {}).items()), *new]
 
 
 def place_line(M, c, room, short=False):
@@ -592,7 +630,9 @@ def lines(M, st, unit, u, mine):
                 N.append(f"- Hair, beard and headdress of {who} are taken from {f or name}: {said(what)}. Open it before you draw. Take how it sits, never the likeness.")
             if unit == "person":
                 continue
-            Q = poses_of(c.shots[i], who)
+            Q = poses_of(c.shots[i], who) or poses_of(c.setup(i), who)
+            if (big := (c.setup(i).get("heads") or {}).get(who, 0)) >= FILLS:
+                N.append(f"- The head of {who} fills {c.name(i)} ({big:.0%} of its height): draw a face for this size. Two lights in the eye, the fold of the lid, the edge of the lip, a second shade, loose hairs. A face made for a smaller picture and blown up is an evenly lit mask with a helmet, and lost against the smaller one.")
             P += [pose_line(M, c, i, who, k, p, len(Q)) for k, p in enumerate(Q, 1)]
             seat |= sits(c, i, who) and waits(M, c, i, who)
             if (size := large(M, c, i, who)) is not None and size < LARGE:
