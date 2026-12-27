@@ -28,6 +28,7 @@ from material import Material, read
 
 bad, work = 0, Path(tempfile.mkdtemp(prefix="rank-")).resolve()
 LIGHT = [200, 60, 190, 50, 180, 70, 170, 40, 210, 160, 220, 150]      # how good each shot is: the looker prefers the lighter picture
+LIGHT_NAMES = [f"{i:03d}" for i in range(1, 13)]
 ROOM = ["street", "kitchen"] * 4 + ["street", "yard", "street", "yard"]
 
 
@@ -83,6 +84,14 @@ try:
     ok("one with six shots needs no ranking", not rank.due(Material(movie(work / "small", LIGHT[:6]))))
     code, said = quiet(rank.make, M, 3000)
     ok("the tokens do not reach: it waits, and says so", code == 0 and "waits" in said and "3,000 are left" in said and not list((film / "out/line/rank/tasks").glob("*")), said)
+    code, said = quiet(rank.make, M, 14000)
+    part = read(film / "out/line/rank/book.json")["asked"]["prints"]
+    ok("they reach for a part of the film: twice each, and those that stand longest first", code == 1 and 8 <= len(part) < 12 and f"OK {len(part)} of 12 shots" in said and "is seen 2 times" in said, said)
+    quiet(rank.run, M)
+    code, said = quiet(rank.make, Material(film), 14000)
+    ok("  the next time the others are among them", set(LIGHT_NAMES) <= set(part) | set(read(film / "out/line/rank/book.json")["asked"]["prints"]), said)
+    shutil.rmtree(film / "out")
+    M = Material(film)
     code, said = quiet(rank.main, ["make", str(film)])
     Q = read(film / "out/line/rank/book.json")["asked"]
     P = [tuple(p) for L in Q["pages"].values() for p in L]

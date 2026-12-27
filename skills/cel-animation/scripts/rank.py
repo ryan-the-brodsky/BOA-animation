@@ -80,13 +80,14 @@ def measure(M):
 
 
 def due(M):
-    """Is it time for a ranking? The film is printed, it has shots enough, and a third of it was never ranked as it is now."""
+    """Is it time for a ranking? The film is printed, it has shots enough, and a third of it was never ranked as it is now, or the tokens did not reach for all of it the last time."""
     import line
     S = M.shots()
     if len(S) < LEAST or line.printed(M) is None:
         return False
-    now, seen = prints(M), book(M).get("prints", {})
-    return sum(seen.get(s["shot"]) != now[s["shot"]] for s in S) >= CHANGED * len(S)
+    now, B = prints(M), book(M)
+    seen = B.get("seen", {})
+    return bool(set(B.get("left", ())) & set(now)) or sum(seen.get(s["shot"]) != now[s["shot"]] for s in S) >= CHANGED * len(S)
 
 
 def stills(M, d):
@@ -125,7 +126,7 @@ def pairs(names, others, alike, looks, seed):
 
 
 def make(M, tokens=None, again=False):
-    """-> how many pages. tokens: at most so many; then everybody is seen less often, and with fewer than two looks nobody is asked."""
+    """-> how many pages. tokens: at most so many. Then everybody is seen less often, but twice at least; and if that is still too much, those come first that nobody has ranked yet and that stand longest."""
     import cv2
     d, now = folder(M), prints(M)
     if not again and book(M).get("order") and not due(M):
@@ -143,9 +144,15 @@ def make(M, tokens=None, again=False):
     each = (2 * first.shape[1] + 42) * (first.shape[0] + 58) // 750 + 60
     price = lambda n: round(1.05 * (math.ceil(n / PAIRS) * (swarm.SMALL + 700) + n * each), -3)
     looks = next((k for k in range(LOOKS, FEWER - 1, -1) if tokens is None or price(k * len(files) / 2) <= tokens), 0)
+    whole, seen = len(P), book(M).get("seen", {})
     if not looks:
-        print(f"   the ranking of the shots waits: it needs about {price(FEWER * len(files) / 2):,.0f} tokens, and {tokens:,} are left in this round")
-        return 0
+        looks, L = FEWER, sorted(P, key=lambda s: (seen.get(s) == now[s], -S[s]["n"]))
+        n = next((n for n in range(whole, 0, -1) if price(FEWER * (n + len(best)) / 2) <= tokens), 0)
+        if n < LEAST:
+            print(f"   the ranking of the shots waits: it needs about {price(FEWER * (LEAST + len(best)) / 2):,.0f} tokens at least, and {tokens:,} are left in this round")
+            return 0
+        P = {s: P[s] for s in sorted(L[:n])}
+        files = {n: f for n, f in files.items() if n in P or n.startswith("measure ")}
     L = pairs(list(P), [n for n in files if n not in P], alike, looks, sha(M.home.name, sorted(now.items()), time.time() if again else 0))
     for f in [*(d / "tasks").glob("*.md"), *(d / "answers").glob("*.json"), *(d / "cards").glob("*.jpg")]:
         f.unlink()
@@ -157,8 +164,8 @@ def make(M, tokens=None, again=False):
             T.append(f"- {i}: {f}")
         (d / "tasks" / f"{name}.md").write_text(ASK.format(file=d / "answers" / f"{name}.json", cards="\n".join(T)), encoding="utf-8")
         pages[name] = L[k:k + PAIRS]
-    write(d / "book.json", {**book(M), "asked": {"pages": pages, "prints": {s: now[s] for s in P}, "measure": whose, "looks": looks, "stills": {n: str(f) for n, f in files.items()}}}, indent=0)
-    print(f"OK {len(P)} shots{f' and the {len(best)} best of {whose}' if best else ''}, {len(L)} pairs on {len(pages)} pages, everybody is seen {looks} times. About {price(len(L)):,.0f} tokens")
+    write(d / "book.json", {**book(M), "asked": {"pages": pages, "prints": {s: now[s] for s in P}, "measure": whose, "looks": looks, "left": [s for s in now if s not in P and s not in seen] if len(P) < whole else [], "stills": {n: str(f) for n, f in files.items()}}}, indent=0)
+    print(f"OK {len(P)} {f'of {whole} ' if len(P) < whole else ''}shots{f' and the {len(best)} best of {whose}' if best else ''}, {len(L)} pairs on {len(pages)} pages, everybody is seen {looks} times. About {price(len(L)):,.0f} tokens")
     return len(pages)
 
 
@@ -200,7 +207,7 @@ def take(M):
     ours = sorted((n for n in V if n in Q["prints"]), key=V.get)
     lost, seen = Counter(r[1] for r in R), Counter(x for r in R for x in r[:2])
     other = [r for r in R if (r[0] in Q["prints"]) != (r[1] in Q["prints"])]
-    B = {"when": time.strftime("%Y-%m-%d %H:%M"), "order": [[n, round(V[n], 2), lost[n], seen[n]] for n in ours], "why": {n: sorted(L, key=lambda q: -q[0]) for n, L in why.items() if n in Q["prints"]}, "prints": Q["prints"], "measure": Q["measure"],
+    B = {"when": time.strftime("%Y-%m-%d %H:%M"), "order": [[n, round(V[n], 2), lost[n], seen[n]] for n in ours], "why": {n: sorted(L, key=lambda q: -q[0]) for n, L in why.items() if n in Q["prints"]}, "prints": Q["prints"], "seen": {**B.get("seen", {}), **Q["prints"]}, "measure": Q["measure"], "left": Q["left"],
          "against": [sum(r[0] in Q["prints"] for r in other), len(other)], "stills": {n: Q["stills"][n] for n in ours}}
     shutil.rmtree(d / "best", ignore_errors=True)
     (d / "best").mkdir()
@@ -236,7 +243,8 @@ def enter(M, B):
         rows[n] = row(int(bad), f"Shot {n} is number {i + 1} from the bottom of {N}: it lost {lost} of {seen} blind pairs. What cost it most: {'; '.join(dict.fromkeys(q[2] for q in W[:3]))}." if bad else "", [n], back=KINDS[kind], picture=B["stills"][n] if bad else "", numbers={"lost": lost, "of": seen})
     for r, low, mine in causes(M, B):
         rows[f"place-{r}"] = row(1, f"{len(low)} of the {len(mine)} shots that play in {r} are among the weakest quarter of the film ({', '.join(low)}): so look at the place first and not at the people. Paint it anew once, and all of them rise.", low, back="place", picture=str(folder(M) / "sheet.jpg"))
-    write(M.out / "gates" / f"{GATE}.json", rows, indent=0)
+    old = read(M.out / "gates" / f"{GATE}.json") or {}         # of a long film that was ranked in parts
+    write(M.out / "gates" / f"{GATE}.json", {**{k: r for k, r in old.items() if k not in rows and not k.startswith("place-") and not set(r["shots"]) & set(now)}, **rows}, indent=0)
 
 
 def run(M, W=()):
