@@ -42,6 +42,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mode
 import reading as rd
+import wait_turn
 
 fc, np = rd.fc, rd.np
 stop = fc.stop
@@ -168,13 +169,14 @@ def call(c, page, pictures, folder, output, seconds):
         return "", why
     output.unlink(missing_ok=True)
     cmd, said = words(c, page, pictures, folder, output, seconds)
-    p = subprocess.Popen(cmd, cwd=folder, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace", start_new_session=True)
-    try:
-        out, err = p.communicate(said, timeout=seconds + 20)
-    except subprocess.TimeoutExpired:
-        os.killpg(p.pid, signal.SIGTERM)                       # its own group: only what was started here
-        p.communicate()
-        return "", f"no answer after {seconds / 60:.0f} minutes, stopped"
+    with wait_turn.looking():                                  # one line for all who are asked something on this computer
+        p = subprocess.Popen(cmd, cwd=folder, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace", start_new_session=True)
+        try:
+            out, err = p.communicate(said, timeout=seconds + 20)
+        except subprocess.TimeoutExpired:
+            os.killpg(p.pid, signal.SIGTERM)                   # its own group: only what was started here
+            p.communicate()
+            return "", f"no answer after {seconds / 60:.0f} minutes, stopped"
     text = output.read_text(encoding="utf-8", errors="replace") if output.is_file() else out
     if REFUSED.search(err[-3000:]) and (p.returncode or not text.strip()):
         return text, f"no quota: {' '.join(err[-3000:].split())}"

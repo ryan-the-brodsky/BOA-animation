@@ -58,6 +58,7 @@ import cv2
 import numpy as np
 
 import mode
+import wait_turn
 
 HERE = Path(__file__).resolve().parent
 FORM = json.loads((HERE.parent / "assets" / "swarm-form.json").read_text(encoding="utf-8"))["pages"]
@@ -939,9 +940,10 @@ def run(d, s):
     def one(n):
         k = "neck_" if re.search(r"-necks(-\d+)?$", n) else "judge_" if n.startswith("claims-") else ""
         who = {w: s.get("readers", {}).get(n.rsplit("-r", 1)[0], {}).get(w, s[k + w]) for w in ("model", "effort")}      # a question may have a reader of its own (cards.py)
-        r = subprocess.run([tool, "-p", f"Read {d / 'tasks' / (n + '.md')} and do exactly what it says.", "--agents", json.dumps(AGENT), "--agent", "drawing-checker", "--tools", "Read,Write",
-                            "--allowedTools", "Read,Write", "--permission-mode", "acceptEdits", "--model", who["model"], "--effort", who["effort"], "--setting-sources", "", "--strict-mcp-config",
-                            "--disable-slash-commands", "--no-session-persistence", "--output-format", "json"], cwd=d, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        with wait_turn.looking():
+            r = subprocess.run([tool, "-p", f"Read {d / 'tasks' / (n + '.md')} and do exactly what it says.", "--agents", json.dumps(AGENT), "--agent", "drawing-checker", "--tools", "Read,Write",
+                                "--allowedTools", "Read,Write", "--permission-mode", "acceptEdits", "--model", who["model"], "--effort", who["effort"], "--setting-sources", "", "--strict-mcp-config",
+                                "--disable-slash-commands", "--no-session-persistence", "--output-format", "json"], cwd=d, stdin=subprocess.DEVNULL, capture_output=True, text=True)
         try:
             a = json.loads(r.stdout)
         except ValueError:

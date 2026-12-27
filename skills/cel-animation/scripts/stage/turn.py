@@ -3,11 +3,13 @@
     import turn; turn.take()            before numpy and the body are loaded; it is given back when the program ends, however it ends
     with turn.held(): ...               only for a piece of the work
     turn.next_please()                  between two pieces of a long job: whoever waits may go first. Costs nothing in the first three minutes
+    turn.crew(4)                        how many programs a program may start side by side: never count the processors yourself
+    with turn.looking(): ...            somebody is asked something: a place for judges and checkers, a line of its own for the whole computer
     turn.now()                          how many places there are, how many are taken, how many programs wait: line.py says by it how many helpers may start
 A program started by the one that has the turn may go on at once. Needs nothing but Python.
 A quick look (QUICK) has a line of its own: of four places and more the last one is never taken by a long job, and two are for looks as soon as several wait. Six people who drew once sat still, each waiting for a picture of twenty seconds behind films of five minutes.
 Nobody goes ahead without a place because he has waited long. Another queue on this computer had that rule, after nine minutes: when nineteen waited, the first ones went ahead, everybody became slower, more of them had their nine minutes, and the load was 205 on 8 processors. A rule against a line that stands still must not make it worse the longer it is."""
-import contextlib, os, sys, tempfile, time
+import contextlib, os, random, sys, tempfile, time
 from pathlib import Path
 FILE = None
 SINCE = time.time()                                                   # from here on this program has been at work
@@ -20,6 +22,7 @@ LATER = 'STAGE_LAST'                                                  # STAGE_LA
 LINE = 'STAGE_LINE'                                                   # STAGE_LINE=FOLDER: a line of its own, for tests
 ONE = 'STAGE_ONE_THREAD'                                              # this program was started on a full computer: one thread (right_python.py tells OpenCV)
 QUICK = 'look', 'still', 'large', 'frame', 'sheet'                     # the word after the program: cut.py look, still; chart.py large; night.py frame, sheet. A few pictures, and somebody sits there until they come
+EYES = 5                                                              # so many judges and checkers look at once on this computer, for all rounds of all films together (JUDGE_PLACES). Each is a program of 300 MB: four rounds of six at once were a load of 121
 GB, FULL = 3, 1.25                                                    # memory for one place; so much load for each processor, and the computer is full
 
 
@@ -110,6 +113,31 @@ def full():
     """Is there more to do on this computer than its processors can bear? STAGE_LOAD: a load for tests."""
     try: return float(os.environ.get('STAGE_LOAD') or os.getloadavg()[0]) > FULL * (os.cpu_count() or 8)
     except (AttributeError, OSError, ValueError): return False
+
+
+def crew(most):
+    """So many programs a program may start side by side. Whoever counted the processors by himself did not see the others: a list of attempts started seven at once beside a film, and the load was 138 on 8 processors. One on a full computer, and one below
+    somebody who has a place, for all of them work on that place; else at most half of the processors. Whoever draws or measures for longer takes a place of its own besides: wait_turn.here()"""
+    return 1 if FILE or os.environ.get(MINE) or full() else max(1, min(most, (os.cpu_count() or 4) // 2))
+
+
+@contextlib.contextmanager
+def looking():
+    """Held as long as somebody is asked something (critics.call, swarm.run). Waiting for it does not count as time for the answer"""
+    own = os.environ.get(LINE); d = Path(own) / 'ask' if own else Path('/tmp/cel-ask'); k = max(1, int(os.environ.get('JUDGE_PLACES') or EYES)); f = None
+    try:
+        import fcntl
+        d.mkdir(parents=True, exist_ok=True)
+        while f is None:
+            for i in random.sample(range(k), k):
+                s = open(d / str(i), 'a')
+                try: fcntl.flock(s, fcntl.LOCK_EX | fcntl.LOCK_NB); f = s; break
+                except BlockingIOError: s.close()
+            if f is None: time.sleep(random.uniform(.3, .9))
+    except (ImportError, OSError): pass                               # Windows, or the folder belongs to somebody else: no line
+    try: yield
+    finally:
+        if f: f.close()
 
 
 def threads():

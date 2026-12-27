@@ -27,6 +27,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 import attempts
 import line
+import wait_turn
 from material import Material, Wrong, read, write
 
 ELEMENTS, KEPT = HERE.parent / "assets" / "elements.json", HERE.parent / "assets" / "evals.json"
@@ -103,7 +104,8 @@ def attempt(W):
             raise Wrong(f"the film of the attempts cannot be made: {r.stdout[-400:]}")
         cells = read(ELEMENTS)["cells"]
         every = list(dict.fromkeys(n for k in names for n in _gates(cells, attempts.ALL[k], without)))
-        with ThreadPoolExecutor(6) as ex:                      # what the sound film is asked anyway. Its register is made once, all attempts begin with it
+        many = wait_turn.crew(7)                               # each of them takes a place of its own in the line of this computer, behind everybody for whom somebody waits
+        with ThreadPoolExecutor(many) as ex:                   # what the sound film is asked anyway. Its register is made once, all attempts begin with it
             first = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), "_said", str(base), *every[:1]], capture_output=True, text=True)
             P = list(ex.map(lambda n: subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), "_said", str(base), n], capture_output=True, text=True), every))
         said = {}
@@ -117,7 +119,7 @@ def attempt(W):
             p = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), "_one", str(base), str(d / n), n, ",".join(without)], capture_output=True, text=True)
             shutil.rmtree(d / n, ignore_errors=True)
             return n, json.loads(p.stdout.split("@@")[-1]) if "@@" in p.stdout else {"how": "broken", "gate": "", "said": (p.stderr or p.stdout)[-300:]}
-        with ThreadPoolExecutor(max(2, min(7, (os.cpu_count() or 4) - 1))) as ex:
+        with ThreadPoolExecutor(many) as ex:
             R = dict(ex.map(go, names))
     finally:
         shutil.rmtree(d, ignore_errors=True)
@@ -157,6 +159,8 @@ def table():
 
 
 def main(W):
+    if W[:1] in (["_one"], ["_said"]):
+        wait_turn.here("an attempt", last=True)
     if W[:1] == ["_one"]:
         print("@@" + json.dumps(_one(Path(W[1]), Path(W[2]), W[3], [x for x in W[4].split(",") if x])))
         return 0

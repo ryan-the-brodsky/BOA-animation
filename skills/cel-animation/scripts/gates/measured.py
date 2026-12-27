@@ -33,6 +33,7 @@ import filmcheck
 import filmstats
 import flashtest
 import strobe
+import wait_turn
 from material import Wrong, read, sha, write
 
 SHOTWISE = "pops", "steps", "slides", "stiff", "flicker", "strobe"
@@ -246,7 +247,7 @@ class Kept:
         items = [[*q[:6], str(self.root / "shots" / q[6])] for q in items if not (self.root / "shots" / q[6]).exists()]
         if not items:
             return
-        many = max(1, (os.cpu_count() or 2) // 2)
+        many = wait_turn.crew(8)
         size, groups = max(240, sum(q[2] - q[1] for q in items) / (3 * many)), [[]]
         for q in items:
             if groups[-1] and sum(z[2] - z[1] for z in groups[-1]) >= size:
@@ -373,7 +374,7 @@ def _share(M, K, I):
     f, kit = K.root / "share.json", Path(__file__).resolve().parents[1] / "stylekit"
     known, code, groups = read(f) or {}, sha(*[(kit / n).read_bytes() for n in ("bodyshare.py", "motion.py")]), []
     name = {s: sha(code, I["files"][s]) for s, _, _ in K.E}
-    many = max(1, (os.cpu_count() or 2) // 2)
+    many = wait_turn.crew(8)
     size = max(480, sum(b - a for s, a, b in K.E if name[s] not in known) / many)
     for s, a, b in K.E:
         if name[s] not in known:

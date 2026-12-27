@@ -314,7 +314,7 @@ def programs(M, G, shots, at_once=0):
         r = subprocess.run([sys.executable, "-B", str(HERE / "line.py"), "_one", str(M.home), n, *shots], capture_output=True, text=True, env=env)
         return n, r.returncode, (r.stdout.strip().splitlines() or [""])[-1], r.stderr.strip()[-400:]
     broken = []
-    with ThreadPoolExecutor(at_once or max(1, min(4, (os.cpu_count() or 4) // 2))) as pool:
+    with ThreadPoolExecutor(at_once or wait_turn.crew(4)) as pool:
         for n, code, said, err in pool.map(go, names):
             if code:
                 broken.append(n)

@@ -2436,7 +2436,7 @@ def everything(args):
     out.mkdir(parents=True, exist_ok=True)
     fps, said, found = [f"fps={opt['fps']}"] if "fps" in opt else [], [], 0
 
-    side = ThreadPoolExecutor(number(opt, "side", max(1, min(4, (os.cpu_count() or 2) - 1)), int))      # each part is a program of its own, so several work side by side
+    side = ThreadPoolExecutor(number(opt, "side", __import__("wait_turn").crew(4), int))      # each part is a program of its own, so several work side by side
 
     def part(*a):
         r = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), *map(str, a), *([] if a[0] == "movie" else fps)], capture_output=True, text=True)

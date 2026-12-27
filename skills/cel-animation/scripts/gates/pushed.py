@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import wait_turn
 from material import card
 
 MOST = 60             # pictures round the liveliest moment of a shot. With 40 there is too little to tell the ground from the figure
@@ -61,7 +62,7 @@ def look(M, pieces):
         a, b = window(small, s["first"], s["n"])
         if b - a >= 8:
             jobs.append((p.key, str(M.movie), a, b, head))
-    with ThreadPoolExecutor(max(1, min(4, (os.cpu_count() or 4) // 2))) as pool:
+    with ThreadPoolExecutor(wait_turn.crew(4)) as pool:
         for key, a, r in pool.map(apart, jobs):
             if "error" in r or len(r["pushes"]) <= PUSHES:
                 out[key] = {"weight": 0, "numbers": r}

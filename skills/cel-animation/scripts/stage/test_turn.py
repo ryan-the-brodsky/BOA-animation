@@ -160,6 +160,15 @@ def main():
         os.environ.update({turn.LINE: had} if had else {}); had or os.environ.pop(turn.LINE)
         tell = "import os; print([os.environ.get(k) for k in ('STAGE_ONE_THREAD', 'OMP_NUM_THREADS', 'VECLIB_MAXIMUM_THREADS')])"
         said = [subprocess.run([*wait, sys.executable, "-c", tell], env={k: v for k, v in {**env, "STAGE_LOAD": n}.items() if "_THREADS" not in k}, capture_output=True, text=True).stdout.strip() for n in ("0", "999")]
+        alone = [turn.crew(7) for os.environ["STAGE_LOAD"] in ("0", "99")]; os.environ[turn.MINE] = "1"; below = turn.crew(7); os.environ.pop(turn.MINE); os.environ["STAGE_LOAD"] = "0"
+        check("crew(): half of the processors at most, one on a full computer, one below a program that has a place", alone == [min(7, max(1, (os.cpu_count() or 4) // 2)), 1] and below == 1, (alone, below))
+        os.environ.update({turn.LINE: str(d), "JUDGE_PLACES": "1"}); seen_eyes = []
+        def looks(n):
+            with turn.looking(): seen_eyes.append("in " + n); time.sleep(.2); seen_eyes.append("out " + n)
+        import threading; L = [threading.Thread(target=looks, args=(n,)) for n in "abc"]; [q.start() for q in L]; [q.join() for q in L]; [os.environ.pop(k) for k in (turn.LINE, "JUDGE_PLACES")]
+        check("looking(): one judge after the other, when there is one place for them", [x[:3] for x in seen_eyes] == ["in ", "out"] * 3, seen_eyes)
+        alone = [f"{f.name}, line {n}" for f in sorted(HERE.parent.rglob("*.py")) if f.name != "test_turn.py" for n, x in enumerate(f.read_text(encoding="utf-8").split("\n"), 1) if re.search(r"(PoolExecutor|\bPool)\([^#]*cpu_count|^\s*many = [^#]*cpu_count", x)]
+        check("nobody starts a pool of his own by counting the processors: turn.crew()", not alone, alone)
         check("a full computer: the program behind wait_turn.py gets one thread, otherwise nobody touches it", said == ["[None, None, None]", "['1', '1', '1']"], said)
         if importlib.util.find_spec("cv2"):
             tell = "import sys; sys.path[:0] = [sys.argv[1], sys.argv[2]]; import cv2; L = []; cv2.setNumThreads = L.append; import turn, right_python; right_python.one_thread(); turn.few_threads(); print(L)"

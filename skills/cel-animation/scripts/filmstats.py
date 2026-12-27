@@ -455,7 +455,7 @@ def compose(pics, shots, F, last=90., many=14, known=None):
     known = {} if known is None else known; name = {(i, k): hashlib.md5(np.asarray(p[k]).tobytes()).hexdigest()[:16] for i, p in pics.items() for k in (0, 1)}; used = {}
     al, cuts, feats, small, W, fps, a = Alike(), [], {}, {}, F['W'], F['fps'], F['from']
     old = {z[k:k + 16] for z in known for k in (0, 16)}; todo = [q for q in name if name[q] not in old]      # points of new pictures, several at a time
-    with ThreadPoolExecutor(max(1, (os.cpu_count() or 2) // 2)) as pool: al.c.update(zip(todo, pool.map(lambda q: Alike().points(cv2.imdecode(pics[q[0]][q[1]], 0)), todo)))
+    with ThreadPoolExecutor(__import__("wait_turn").crew(8)) as pool: al.c.update(zip(todo, pool.map(lambda q: Alike().points(cv2.imdecode(pics[q[0]][q[1]], 0)), todo)))
     def ft(i, k):
         if (i, k) not in feats: feats[i, k] = al.f((i, k), pics[i][k])
         return feats[i, k]

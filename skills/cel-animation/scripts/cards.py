@@ -47,6 +47,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 import mode
 import swarm
+import wait_turn
 from material import Material, Wrong, read, sha, write
 
 FORMS = HERE.parent / "assets" / "forms"
@@ -246,7 +247,7 @@ def _cut(job):
 def cut(M, name, P, folder_):
     """The cards of one question. Many pieces are cut by several processes, each with whole shots of its own: a program may look at all people of a shot together."""
     shots = list(dict.fromkeys(p.shots[0] if p.shots else "" for p in P))
-    many = min(4, (os.cpu_count() or 4) // 2)
+    many = wait_turn.crew(4)
     if len(shots) < 24 or many < 2 or "" in shots:
         return program(name).cards(M, P, folder_)
     from concurrent.futures import ProcessPoolExecutor

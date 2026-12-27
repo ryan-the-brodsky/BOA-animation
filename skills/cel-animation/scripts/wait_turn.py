@@ -41,24 +41,36 @@ def clock(job, now=None):
     return f"[clock of {job}: {m:.0f} of {CAP} minutes; {say}]"
 
 
-def here(what="a place on the computer"):
-    """For a program that is heavy itself: it waits for a place before it begins. Started by wait_turn.py or by a program that has a place, it goes on at once."""
+def _turn():
     sys.path.insert(0, str(Path(__file__).resolve().parent / "stage"))
     try:
         import turn
-        turn.take(what)
+        return turn
     finally:
         sys.path.pop(0)
+
+
+def here(what="a place on the computer", last=False):
+    """For a program that is heavy itself: it waits for a place before it begins. Started by wait_turn.py or by a program that has a place, it goes on at once. last: nobody waits for it, so it lets others go first."""
+    if last:
+        os.environ.setdefault("STAGE_LAST", "1")
+    _turn().take(what)
+
+
+def crew(most):
+    """How many programs a program may start side by side: never count the processors yourself (stage/turn.py)"""
+    return _turn().crew(most)
+
+
+def looking():
+    """with wait_turn.looking(): a place for a judge or a checker, for the whole computer"""
+    return _turn().looking()
 
 
 def room():
     """(places for drawing on this computer, how many are taken, how many programs wait, is it full of other work): line.py says by it how many drawers may start"""
-    sys.path.insert(0, str(Path(__file__).resolve().parent / "stage"))
-    try:
-        import turn
-        return (*turn.now(), turn.full())
-    finally:
-        sys.path.pop(0)
+    t = _turn()
+    return (*t.now(), t.full())
 
 
 if __name__ == "__main__":

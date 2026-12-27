@@ -22,6 +22,7 @@ if str(HERE) not in sys.path:
 import desk as table
 from desk import text as e
 import board
+import wait_turn
 from material import Material, Wrong, read, sha, write
 
 CHOICES = {"good": "Good", "change": "Change it", "out": "Leave it out"}
@@ -99,7 +100,7 @@ def pictures(M, shots):
     if todo:
         print(f"   {sum(len(F) for _, F, _ in todo)} pictures of {len(todo)} shots", flush=True)
     jobs = [(str(M.home), shot, F) for shot, F, _ in todo]
-    many = min(3, (os.cpu_count() or 2) // 2, len(jobs))
+    many = min(wait_turn.crew(3), len(jobs))
     if many > 1:                                               # a drawing takes a second: several shots at once, each in a process of its own
         import multiprocessing
         from concurrent.futures import ProcessPoolExecutor
