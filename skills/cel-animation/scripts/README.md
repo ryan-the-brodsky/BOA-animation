@@ -95,10 +95,10 @@ These read only finished pictures and sound, so it does not matter which program
 | `night/night.py hear FILM` | Mixes the sound and measures it: pauses that are dead silence, blows beside the voices, voices without distance, movements that nobody hears. Page: `references/sound.md`. Its test: `selftest_sound.py`, half a minute |
 | `outside.py FILM.mp4 [SHOTS.csv]`, `ab A.mp4 B.mp4`, `ask FOLDER [--send]`, `page FOLDER` | A viewer who knows nothing and can hear: pieces of half a minute with their prompts, two versions in both orders, the answers on one page. Sends nothing without `--send`. Page: `references/outside-viewer.md`. Its test asks no model: `selftest_outside.py` |
 | `ears.py`, `selftest_ears.py` | What a program hears in a recording: loudness, whisper, echo, peaks that are cut off, speed, pitch, whose voice it is. The gates `voice`, `words`, `heard`, `music`, `mix`, `outsider` and the questions `speaks`, `stands_where`, `wants`, `clearer` use it. The self test plants their faults, about two minutes |
-| `night/night.py print FILM [SHOT ...]`, `join FILM [--sound FILE.wav]` | Prints the shots that have changed and says why, each in a program of its own (`--hands 2`: two at once), and waits by itself while disk or memory are nearly full. Joins them with the sound, refuses what is missing, half written or too short, and keeps the film of before until the new one is counted. Then it puts every cut on a sheet beside the film. `--why` only says what is old. Its test: `selftest_press.py`, under two minutes |
+| `night/night.py print FILM [SHOT ...]`, `join FILM [--sound FILE.wav]` | Prints the shots that have changed and says why, each in a program of its own (`--hands 2`: two at once), and waits by itself while disk or memory are nearly full. Joins them with the sound, refuses what is missing, half written or too short, and keeps the film of before until the new one is counted. Then it puts every cut on a sheet beside the film and makes the page for the client. `--why` only says what is old. Its test: `selftest_press.py`, under two minutes |
 | `night/night.py gate FILM NAME`, `faces`, `yes`, `no FILM NAME "why"` | A held drawing whose face acts: 21 faces on one sheet and the faults that can be measured. Then somebody looks and answers; a yes against a measured fault needs its reason. The test of the whole machine: `selftest_night.py`, under a minute |
 | `natural.py list`, `show GESTURE`, `find "words"`, `POSE.json [--as GESTURE] [--picture OUT.jpg]` | How recorded people make a gesture, and whether anybody would stand like a given pose. Names the hand that scoops before the belly (`scoop.py`; `chart.py` asks the same of a movement). Not a picture check: it reads joints in space. `references/natural-poses.md` |
-| `screening.py MASTER OUTDIR FILM.json [limit=29]` | The page for the viewer's phone |
+| `screening.py desk FILM`, `calls`, `notes`, `answer FILM ID done "WORDS"`; `MASTER OUTDIR FILM.json` for any film | The page on which the client watches the film and writes what is wrong, for a phone and a desk. The film machine makes it after every whole print. Below: "The screening page". Its test: `selftest_screening.py`, a minute and a half |
 | `line.py verdict FILM GATE KEY yes`, `worth FILM [FILM2 …]` | Was a claim right, and which check is worth its tokens (`worth.py`)? Page: `references/line.md`. Its test calls no model: `selftest_worth.py`, a few seconds |
 | `night/worn.py` | What somebody wears on the head: glasses pushed up into the hair, a hat, a flower. A place on the head is written like a hand, `"rose hair"`; the head turns and tilts it. A pair of glasses to copy: `assets/kit/worn-glasses.py` |
 | `register.py FILM [SHOT ...]` | What is in each shot, by name: who and what, who draws it, where it stands in metres, how much of it one sees, how large, for how long, whose arms are not told. The gates `visible`, `world`, `itself`, `chance`, `patches`, `limbs` (`gates/registered.py`) and `handform` take their list from it. Page: `systems/0-elements.md` |
@@ -147,7 +147,7 @@ Before the fine drawings: `first`, scene by scene, from the rough print. What a 
 7. After joining: `same`, then `movie` with the numbers you wanted.
 8. From the second version on: `changed`, old against new. Did somebody work on every shot it names? Then give exactly these shots to a last reader: `drawings NEW last.jpg only=changed.csv`.
    And `steps` with `old=` and the list of the version before: it shows only the places that are new. That is where a repair breaks something.
-9. `screening.py`, and open the page on a phone once.
+9. `screening.py`: the page for the client. Open it on a phone once.
 
 ## Examples (small test films, real answers)
 
@@ -353,28 +353,54 @@ what to change first: nearly black, whole picture (%): from 9.6 into the range 0
 
 ## The screening page
 
-Tested by a program in the engines of Chrome and Safari, without a window: play over the border of two parts, jump, write two notes, delete one, reload. Looked at in the sizes of a phone (both ways round) and of a desktop. Nobody has opened it on a real phone yet, and the button "Full screen" could not be tested.
+The client watches the film on it, stops anywhere, taps a word ("Hand", "Sound") or writes a line, and you get the note with its second, its shot and a full picture of that moment. Under the film lies a small picture of every shot, with a bright edge when it has been watched.
 
-Copy `../assets/screening/example.json`, write your own words into it, then:
+**For a film of this skill nobody has to call anything.** `night.py print` and `join` make the page in `FILM/out/screening`, and only the parts of the film that have changed are made again. The last line says how to show it:
+
+| Who works with the client | Command | The way of a note |
+|---|---|---|
+| Claude | `cel screening calls FILM` | It prints the calls that publish the page as an artifact on claude.ai, in uploads below 60 MB, and the two things to declare. Each note comes to you at once as a message. `cel screening notes FILM "the message"` makes its picture and lets the line know of it |
+| everybody else (Codex has no artifacts) | `cel screening desk FILM` | It prints an address that only this computer can open. Give it to the client and leave the command running in the background: it says each note at once and writes it into `out/screening/notes.json` |
+| nobody: the page was sent as a folder | open `index.html` | The notes stay in the browser until the client presses "Save my notes". `notes`, `line round` and `line done` find the file in the folder for downloads by themselves |
 
 ```
-$ screening.py film.mp4 page ferry.json limit=2 height=360
-film-1.mp4: frames 0-167, 7.0 s, 1.0 MB
-OK: page/index.html with film parts: 1, chapters: 2, captions: 0, changes: 1, open questions: 1.
-Note: there are no captions.
-This cannot tell: whether the page works on the viewer's phone. Open it there once, play, jump to a change, write a note and copy it.
+$ cel screening notes bus
+2 notes taken in from ~/Downloads/notes-the-last-stop.json. The file stays there
+The last stop: 2 notes, 2 wait for an answer
+nmy54l5s7qk  0:10.88  shot 102, picture 93 of it  [new]  Hand: the thumb is on the wrong side
+    it shows: Ben, to the belt, and the road that runs out into the fields. The watch, he speaks, he looks up. Ben: "The last bus was yesterday."
+    picture: bus/out/screening/notes/nmy54l5s7qk.jpg
+[the second note is left out here; ends with 1: somebody waits]
+
+$ cel screening answer bus nmy54l5s7qk done "the hand is drawn anew"
+OK nmy54l5s7qk is "done" now. 1 note still waits for an answer. The page on this computer shows it.
 [ends with 0]
 ```
 
-- Times are seconds (`83.5`), minutes (`"1:23.5"`) or frames (`"f2004"`).
-- `limit=` is the largest size of one movie part in MB. Parts begin at chapters where that is possible.
-- Captions come from `captions=FILE.srt` (`captions.py` writes it from the table of the film), or else from the master. Chapters come from `chapters=FILE.csv` (columns `at,name`), or else from the JSON, or else from the master.
-- Only the words changed? Add `page=only`; the movie parts stay as they are.
-- `colours` and `texts` in the JSON change the look and every word on the page, for another language too. The names of the texts are at the top of `screening.py`.
-- The page asks for nothing from outside. Open `index.html` from the folder, or publish the whole folder.
-- One bar runs over the whole film, however many parts it has, and the page goes on where the viewer stopped.
-- The line for notes under the film belongs to the picture at which it was touched. The film waits, Enter keeps the note, the line is empty again, and the note stands in the list with its time.
-- The viewer's notes stay in their browser. They come back to you only when the viewer copies them and sends them. One exception: published as an artifact on claude.ai with the capability `comments` declared, every note also goes straight to the agent that made the page. Read the guide of the artifact tools before you declare it.
+- **A note is a fault until it has an answer.** The gate `notes` keeps `line done` from saying OK, and the word that was tapped decides who gets the order: a hand goes to the drawer, a sound to the sound maker. Once the shot is changed the note waits for the print (it never holds up a print), and once that is there the line asks you to look and to answer. `read` and `work` tell the client where you are. `done` and `meant` close the note and want a sentence, because the client reads it on the page. No verdict and no waiver talks a note away.
+- In a new version a note goes with its shot, also when the shots have other numbers. What the client has watched stays marked, and a shot that was drawn anew is open again and says "New".
+- What stands on the page of a film: `about.json`, `"screening": {"line": "...", "changes": [...], "unsure": [...]}`, in the form of `../assets/screening/example.json`. `"screening": "no, and why"`: no page.
+
+**Any other finished film:** copy the example, write your own words into it, then:
+
+```
+$ screening.py film.mp4 page ferry.json limit=2 height=360
+  film-5dde7132.mp4: frames 0-478, 20.0 s, 0.7 MB
+  film-b68626b3.mp4: frames 479-959, 20.1 s, 0.7 MB
+  film-49bf9bd1.mp4: frames 960-1438, 20.0 s, 0.7 MB
+OK: page/index.html with film parts: 3, shots: 4, chapters: 3, captions: 0, changes: 2, open questions: 1.
+Note: there are no captions.
+This cannot tell: whether the page works on the viewer's phone. Open it there once, play, jump to a shot, write a note.
+Show it. Claude: ... calls page     Everybody else: ... desk page
+[ends with 0]
+```
+
+- Times are seconds (`83.5`), minutes (`"1:23.5"`) or frames (`"f2004"`). `limit=` is the largest size of one movie part in MB. Parts begin where a scene begins and the sound is quiet, if that is possible.
+- `shots=` is a film folder, or a csv or json with second, name and what one sees. Without it the shots come from the film folder in which the master lies, or else the cuts are found.
+- Captions come from `captions=FILE.srt` (`captions.py` writes it), or else from the master. Chapters come from `chapters=FILE.csv` (columns `at,name`), or else from the JSON, the storyboards or the master. Only the words changed? Add `page=only`.
+- `colours`, `texts` and `kinds` (the words for one tap) change the look and every word, for another language too. The names of the texts are at the top of `screening.py`.
+- The page asks for nothing from outside. Publish only what `calls` names: `notes.json`, `notes.js`, `made.json` and the folder `notes` are for this computer.
+- Its test runs the page in Apple's engine or in Chrome, with all three ways of a note: `selftest_screening.py`, a minute and a half. "Full screen" and a real phone it cannot try.
 
 ## What a pass does not prove
 

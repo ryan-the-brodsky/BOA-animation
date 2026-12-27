@@ -108,6 +108,6 @@
  "other checks": {
   "the work itself": ["scenes", "table", "handbook", "client", "cast", "charts", "places", "voices", "lost", "stray", "ranges", "unfound"],
   "sound": ["voice", "words", "heard", "music", "clearer", "speaks", "stands_where", "wants", "mix", "outsider"],
-  "the whole film": ["viewers", "watched", "toomuch", "drawings"]
+  "the whole film": ["viewers", "watched", "notes", "toomuch", "drawings"]
  }
 }

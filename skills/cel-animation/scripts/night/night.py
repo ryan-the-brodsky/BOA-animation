@@ -17,6 +17,7 @@ FILM is a folder with film.json and the folders people, places, things, sounds. 
                                                    a yes against a measured fault needs the reason: night.py yes FILM NAME "why it is right"
   printing   night.py print FILM [03 ...]          every shot that is old, and why it is, then the film. With numbers: only these shots
                                                    beside the film lies whats-new.mp4: what looks different from the last one, before above, now below
+                                                   and screening/: the page on which the client watches it and writes notes (screening.py). The last line says how to show it
              night.py join  FILM                   the strips and the sound once more, for example after a new recording
 
   --wide 960     width of the picture. Usual: 1920 for frame and print (960 for print if the mode of the film is sketch), 960 for clip
@@ -33,6 +34,7 @@ if __name__ == "__main__":                                     # the Python that
     import os, sys; sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); import right_python; sys.path.pop(0); right_python.go()
 import argparse
 import json
+import subprocess
 import sys
 import time
 import traceback
@@ -186,11 +188,13 @@ def print_(a):
         return 0
     F = the_film(a, a.out)
     file, said = joining(a, F, got["wide"], press.through(a.film, "look", (), got["wide"], a.out)[1] if got["printed"] else got["rows"])
-    print(f"OK {len(set(done))} of {n} shots printed: {as_what(a, file, got['wide'])}{said}")
+    file = as_what(a, file, got["wide"])
+    print(f"OK {len(set(done))} of {n} shots printed: {file}{said}")
     if done:
         found = questions(a, done)[1]
         print(f"   the checks have {len(found)} questions about what is new: night.py check {a.film} {' '.join(dict.fromkeys(done))}" if found else "   the checks have no question about what is new")
     print(f"   the sound, measured: night.py hear {a.film}")
+    for_the_client(a, file)
     return 0
 
 
@@ -198,7 +202,21 @@ def join(a):
     wide, looked = press.through(a.film, "look", (), a.wide, a.out)
     allowed(a, [k for k, q in looked if q["why"] and q["why"] != press.NEVER])
     file, said = joining(a, the_film(a, a.out), wide, looked)
-    print(f"OK {as_what(a, file, wide)}{said}")
+    file = as_what(a, file, wide)
+    print(f"OK {file}{said}")
+    for_the_client(a, file)
+
+
+def for_the_client(a, file):
+    """The film is whole: so the page on which the client watches it and says what is wrong is made as well (screening.py), in a program of its own, and only what has changed. Nobody has to remember it. The film is there and right, whatever happens here."""
+    if not (Path(a.film) / "about.json").exists():             # a table without a film around it
+        return
+    from night import whatsnew
+    r = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve().parents[1] / "screening.py"), "film", str(a.film), str(file), f"new={','.join(whatsnew.last)}"], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    said = [q for q in r.stdout.splitlines() if q.strip() and not q.startswith("  film-")]
+    if r.returncode not in (0, 1) or not said:
+        return print(f"LOOK the page for the client could not be made: {(said or r.stderr.strip().splitlines() or ['no answer'])[-1][:300]}")
+    print("   the page for the client: " + "\n   ".join(said))
 
 
 def as_what(a, file, wide):
@@ -237,7 +255,9 @@ def allowed(a, old=()):
         a.unseen = f"{len(q['hints'])} hints wait for a yes, no or small: line.py hints {a.film}"
         print(f"   {a.unseen}")
     if (d / "rounds.csv").exists() or (d / "gates").exists():
-        stands = [f"{x['gate']} {x['key']}" for x in q["faults"]]
+        stands = [f"{x['gate']} {x['key']}" for x in q["faults"] if not x["answered with"]]
+        if said := [x["key"] for x in q["faults"] if x["answered with"]]:      # a print is how the client sees what has been repaired so far, so their open notes hold up only the end
+            print(f"   what the client wrote still waits: shot {', '.join(said[:8])}{' ...' if len(said) > 8 else ''}")
         if stands:
             why.append(f"{len(stands)} gate{'s stand' if len(stands) > 1 else ' stands'} on FAULT ({', '.join(stands[:4])}{' ...' if len(stands) > 4 else ''}): line.py {a.film}")
     if old:

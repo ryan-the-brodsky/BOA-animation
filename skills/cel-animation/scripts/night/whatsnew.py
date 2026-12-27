@@ -10,6 +10,7 @@ import numpy as np
 from . import sound
 
 WIDE, SMALL, GRAIN, MOST = 960, 160, 10, 40                    # points of each half; points on which they are compared; so much of 255 is only the noise of packing; shots, the most changed first
+last = []                                                      # the names of the shots that looked different the last time somebody asked
 
 
 def keep(strip):
@@ -54,10 +55,11 @@ def make(F, film, wide):
     S = [(s, folder / f"{s.name}_{wide}.mp4", F.strip(s, wide)) for s in F.shots]
     S = [(*much(a, b), s, a, b) for s, a, b in S if a.exists() and b.exists()]
     S = sorted((q for q in S if q[0] > 0), key=lambda q: -q[0])
+    last[:] = [q[3].name for q in sorted(S, key=lambda q: q[3].start)]
     if not S:
         shutil.rmtree(folder, ignore_errors=True)
         return ""
-    names, S = [q[3].name for q in sorted(S, key=lambda q: q[3].start)], sorted(S[:MOST], key=lambda q: q[3].start)
+    names, S = last, sorted(S[:MOST], key=lambda q: q[3].start)
     high = 2 * round(WIDE * F.h / F.w / 2)
     marks = [F.out / f"whats-new.{k}.png" for k in "ab"]
     label(marks[0], "BEFORE", WIDE, high)

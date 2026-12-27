@@ -49,6 +49,8 @@ It happens. `FILM/line.json`: `{"waive": {"seam 102-ann": "the white line is the
 
 ## When the client finds something
 
+What they write on the screening page becomes an order by itself (gate `notes`), and it stands until they have an answer: `cel screening answer FILM NOTE done "what is different now"`, or `meant "why it stays"`.
+
 That is the dearest check there is, so it must not be needed twice. `cel line missed FILM SHOT "what the client said"` shows what every gate had said about that shot, and keeps the remark. Then:
 
 1. Repair the shot. **Which station should have stopped it?** There is a gate for this? Then it was too weak: look at the card it saw. Too small, wrong moment, a question that lets one say yes?

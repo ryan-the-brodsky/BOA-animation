@@ -32,7 +32,7 @@ Then change one number in a storyboard, for example `"smile": 0.8`, run `board.p
 ## A film is a folder
 
 ```
-about.json         title, voices, beds, marks: what is true for the whole film. Also mode, modes, checkers, approved: for those who work on it, not for film.json
+about.json         title, voices, beds, marks: what is true for the whole film. Also mode, modes, checkers, approved, screening: for those who work on it, not for film.json
 boards/            one storyboard for each scene. board.py makes film.json from them
 film.json          the table. It knows from which storyboards it was made: if one of them is newer, the film machine says so
 cast/ann.json      how somebody looks who moves: body, hair, clothes, colours. Or `"by"`: your own code draws this person on the same body (scripts/toon/Toon.md)

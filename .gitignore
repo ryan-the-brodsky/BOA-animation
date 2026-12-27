@@ -8,6 +8,7 @@ skills/cel-animation/scripts/stage/.turn*
 skills/cel-animation/scripts/soft/soft-*
 skills/cel-animation/scripts/places/places-*
 out/strips/
+out/screening/
 *.part.mp4
 .turn*
 .clocks/

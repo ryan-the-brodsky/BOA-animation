@@ -217,9 +217,9 @@ class Source:
             return {f: im for r in pool.map(go, runs) for f, im in r}
 
 
-def packets(movie):
-    """[(is it a key picture, fingerprint)] of the packed pictures of a movie in the order in which they are seen. Nothing is decoded: half a second for a quarter of an hour"""
-    r = run([FP, "-v", "error", "-select_streams", "v:0", "-show_packets", "-show_data_hash", "md5", "-show_entries", "packet=pts,flags,data_hash", "-of", "csv=p=0", movie], text=True).stdout
+def packets(movie, stream="v:0"):
+    """[(is it a key picture, fingerprint)] of the packed pictures of a movie in the order in which they are seen ("a:0": of its sounds). Nothing is decoded: half a second for a quarter of an hour"""
+    r = run([FP, "-v", "error", "-select_streams", stream, "-show_packets", "-show_data_hash", "md5", "-show_entries", "packet=pts,flags,data_hash", "-of", "csv=p=0", movie], text=True).stdout
     try:
         P = sorted((int(q[0]), "K" in q[1], q[2]) for q in (x.split(",") for x in r.splitlines()) if len(q) >= 3)
     except ValueError:

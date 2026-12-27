@@ -3,7 +3,13 @@
   "line": "Second version, 60 seconds. Best with sound.",
   "language": "en",
   "poster": "0:12",
-  "colours": { "back": "#17181c", "panel": "#24262d", "button": "#3a3e49", "text": "#f3efe6", "accent": "#f2c14e" },
+  "colours": { "back": "#1c1636", "panel": "#2e2556", "text": "#f7f1ff", "accent": "#ffc95c" },
+  "shots": [
+    { "at": 0, "name": "The pier", "what": "Fog. A lamp swings over the water." },
+    { "at": "0:08", "name": "The teacher", "what": "She counts the children and is one short." },
+    { "at": "0:20", "name": "On board" },
+    { "at": "f960", "name": "Morning" }
+  ],
   "chapters": [
     { "at": 0, "name": "The pier" },
     { "at": "0:20", "name": "On board" },
@@ -16,5 +22,6 @@
   "unsure": [
     { "at": "f700", "text": "Is it clear whose hand holds the rope?" }
   ],
-  "texts": { "note": "Note at" }
+  "kinds": ["Hand", "Face", "Shadow", "Movement", "Words", "Sound", "Story", "Water"],
+  "texts": { "note": "Note at {time}", "placeholder": "What is wrong here? One word is enough." }
 }

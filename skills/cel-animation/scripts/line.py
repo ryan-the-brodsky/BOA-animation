@@ -22,7 +22,7 @@ A gate that is wrong about one piece: FILM/line.json {"waive": {"GATE KEY": "why
 A film with a machine of its own says there also how a repair goes: "how": {"drawing": ["first ...", "then ..."], "all": [...]}. These steps stand in the orders instead of ours; {film} {shots} {unit} {skill} are filled in.
 The stations and gates are assets/stations/*.json; a program gate is gates/NAME.py: look(material, pieces), or "run": "gates/FILE.py:FUNCTION" -> {key: {"weight": 0 to 3, "say": "one sentence", "numbers": {}, "picture": file}}.
 Words of a gate in the table: "looks at": ["charts/{key}.json"] files that open it again when they change; "quick": it takes no time, so it is measured whenever somebody asks; "empty": it also looks
-at a film without a shot; "beside": its work need not wait for the drawings. A result may say "units": ["2-kitchen"], the pieces of work it is about, one order for each.
+at a film without a shot; "beside": its work need not wait for the drawings; "answered with": a program, because whoever wrote it reads the answer, so neither a verdict nor a "waive" takes it away; "only with": a file of the film without which there is no such gate. A result may say "units": ["2-kitchen"], the pieces of work it is about, one order for each.
 Ends with 0 = everything passed, 1 = something is open, 2 = CANNOT RUN."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()
@@ -100,6 +100,8 @@ def own(M):
         for n, why in q.get(k, {}).items():
             if not n.strip() or len(str(why).split()) < 4:
                 raise Wrong(f'line.json, {k}, {n!r}: a reason of at least four words belongs here, for the report. {"The name is the gate and the piece, as line.py prints them" if k == "waive" else ""}')
+            if k == "waive" and (w := table()[1].get(n.split()[0], {}).get("answered with")):
+                raise Wrong(f"line.json, waive, {n!r}: whoever wrote this reads the answer, so it is given and not waived: {w} FILM NOTE done|meant \"WORDS\"")
     return q.get("waive", {}), q.get("off", {})
 
 
@@ -113,7 +115,7 @@ def wanted(M, G, w):
         if w[k] and w[k] not in order:
             raise Wrong(f"there is no station {w[k]}. There are: {', '.join(order)}")
     near = lambda g: not w["until"] or w["until"] in (g["station"], g["back"]) or not g.get("beside") and order.index(g["station"]) < order.index(w["until"])
-    return {n: g for n, g in G.items() if near(g) and (g["kind"] != "viewers" or viewers.been(M, n)) and MODES.index(g.get("from", "sketch")) <= level and n not in off and (not w["only"] or n in w["only"]) and (not w["station"] or g["station"] == w["station"])
+    return {n: g for n, g in G.items() if near(g) and (g["kind"] != "viewers" or viewers.been(M, n)) and (M.home / g.get("only with", ".")).exists() and MODES.index(g.get("from", "sketch")) <= level and n not in off and (not w["only"] or n in w["only"]) and (not w["station"] or g["station"] == w["station"])
             and fits(M, g)}
 
 
@@ -266,6 +268,15 @@ def look(M, name, g, shots=()):
             R[p.key] = {**named_before(R.get(p.key, {}), q), "weight": int(q.get("weight", 0)), "say": q.get("say", ""), "numbers": q.get("numbers", {}), "picture": str(q.get("picture") or ""), "back": q.get("back", g["back"]), "print": mark(M, g, p),
                         "shots": q.get("shots", p.shots), "by": "program", **{x: q[x] for x in ("units", "open") if x in q}}
     return todo, R
+
+
+def saved(home):
+    """What the client has saved as a file on the screening page comes in before anything is judged. Nobody has to know that it lies in the folder for downloads."""
+    out = Path(home) / "out" / "screening"
+    if (out / "made.json").is_file():
+        import screening
+        for said in screening.gather(out):
+            print(f"   {said}")
 
 
 def refresh(M, G):
@@ -516,7 +527,7 @@ def glance(home, files=()):
     later = lambda why: why.startswith("waits for the print")
     kind = lambda n: "measure" if G[n]["kind"] == "program" else "look"
     never = lambda n, why: why.startswith((EARS, "waits for what is not made yet")) or kind(n) == "measure" and why != "new or changed"      # measured, and it waits for another repair
-    q = {"of": len(rows), "passed": sum(all(c in " +-" for c in r.values()) for r in rows.values()), "faults": [{"gate": n, "key": k, "say": r["say"], "shots": r["shots"], "picture": r.get("picture", ""), "station": r.get("back") or G[n]["back"]}
+    q = {"of": len(rows), "passed": sum(all(c in " +-" for c in r.values()) for r in rows.values()), "faults": [{"gate": n, "key": k, "say": r["say"], "shots": r["shots"], "picture": r.get("picture", ""), "station": r.get("back") or G[n]["back"], "answered with": G[n].get("answered with", "")}
          for w, n, k, r in faults if w > 1], "measure": [], "look": [], "after the print": [], "waits": [f"{n} {k}: {why}" for n, k, why in open_ if never(n, why) and not later(why)],
          "hints": [{"gate": n, "key": k, "say": r["say"], "shots": r["shots"], "picture": r.get("picture", "")} for w, n, k, r in unanswered(faults)]}
     for n, k, why in open_:
@@ -564,6 +575,7 @@ def out_now(M):
 def orders(M, S, G, by="", instead=False):
     """One page for each piece of work. by="kind": for a film that is finished, one page for all faults of one kind instead of one for every shot: sixty faults are eight jobs, because the second mouth goes four times as fast as the first. A piece goes back to the first station that has to do with its faults: what is drawn again there passes all later gates anew by itself.
     What somebody is working on stays with them until they hand in (line.py back), and no fault stands on two pages. instead: somebody asks for pages by kind (line.py orders FILM by=kind), so they take the place of those for single shots."""
+    refresh(M, G)                                              # what the client has written since the last round is on a page too
     _, faults, _ = standing(M, S, G)
     d = M.out / "orders"
     d.mkdir(parents=True, exist_ok=True)
@@ -842,6 +854,8 @@ def done(home):
     T += ["", "## Let through by hand"] + ([f"- {k}: {v}" for k, v in {**waive, **off}.items()] or ["- nothing"])
     T += ["", "## Turned down by whoever looked at them large"] + ([f"- {v['gate']} {v['key']}: {v['claim'][:200]}" + (f". {v['why']}" if v["why"] else "") for v in {(v["gate"], v["key"]): v for v in cards.verdicts(M.home)}.values() if v["verdict"] == "no"] or ["- nothing"])
     T += ["", "## Questions that rest"] + ([f"- {say}" for n, (say, _) in cards.resting(M).items() if n in G] or ["- none"])
+    if N := read(M.home / "out" / "screening" / "notes.json"):
+        T += ["", "## What the client wrote on the screening page"] + [f"- Shot {n['shot']} at {n['t']:.2f} s: \"{n['text']}\". " + ({"done": "Done: ", "meant": "It stays: "}[n["state"]] + n["reply"] if n["state"] in ("done", "meant") else "NO ANSWER YET") for n in N]
     T += ["", "## Still standing"] + ([f"- {n} {k}: {r['say']}" + (f" (seen: {r['answered']})" if r.get("answered") else "") for w, n, k, r in faults] or ["- nothing"])
     if (M.home / "missed.csv").exists():
         with open(M.home / "missed.csv", encoding="utf-8", newline="") as h:
@@ -850,6 +864,7 @@ def done(home):
         T += ["", "## Printed anyway", *(f"- {x}" for x in (M.out / "anyway.txt").read_text(encoding="utf-8").splitlines())]
     if (M.out / "rounds.csv").exists():
         T += ["", "## The rounds", "", *(f"    {x}" for x in (M.out / "rounds.csv").read_text(encoding="utf-8").splitlines())]
+    M.out.mkdir(parents=True, exist_ok=True)
     (M.out / "report.md").write_text("\n".join(T) + "\n", encoding="utf-8")
     accounts(M)
     left = unanswered(faults)
@@ -866,8 +881,11 @@ def hints(home):
     G = wanted(M, G, words([])[0])
     refresh(M, G)
     left, f = unanswered(standing(M, S, G)[1]), M.out / "hints.csv"
+    if own := [q for q in left if G[q[1]].get("answered with")]:      # words of the client: no row of a table answers them
+        print("\n".join(f"LOOK {n} {k}: {r['say']}" for _, n, k, r in own))
+        left = [q for q in left if q not in own]
     if not left:
-        return print("OK no hint waits for an answer") or 0
+        return print("OK no hint waits for an answer") or 0 if not own else 1
     f.parent.mkdir(parents=True, exist_ok=True)
     with open(f, "w", encoding="utf-8", newline="") as h:
         c = csv.writer(h)
@@ -905,6 +923,8 @@ def verdict(home, W):
             raise Wrong(f"there is no gate {n!r}. line.py list")
         if said not in ("yes", "no", "small"):
             raise Wrong(f"{n} {k}: the verdict is yes, no or small, not {said!r}")
+        if G[n].get("answered with"):
+            raise Wrong(f"{n} {k}: whoever wrote this reads the answer, so there is no verdict about it: {G[n]['answered with']} FILM NOTE done|meant \"WORDS\"")
         if G[n].get("quick") and n not in M.__dict__.get("fresh", {}):
             refresh(M, {n: G[n]})
         p, r = next((p for p in pieces(M, G[n]) if p.key == k), None), results(M, n).get(k)
@@ -1016,6 +1036,8 @@ def main(W):
     if not W or W[0].startswith("-") or W[0] in ("help",):
         print(__doc__)
         return 2
+    if W[0] in ("round", "orders", "done") and len(W) > 1:
+        saved(W[1])
     if W[0] == "round" and len(W) > 1:
         return round_(W[1], W[2:])
     if W[0] == "gate" and len(W) > 1:

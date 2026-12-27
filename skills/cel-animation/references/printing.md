@@ -71,9 +71,9 @@ Split the slow ones into parts and run them at the same time.
 ## For the client's phone
 
 - One file per chapter of three to four minutes, 720p, below 30 MB. Phones and chat programs refuse large files.
-- One page that plays them one after another, with chapters, a button for one frame forwards and backwards, the time and frame number on screen, and one line for notes under the film (`scripts/screening.py`). Put the frame number of the film on it, so that "the hand at 7:12" becomes a number you can work with.
+- One page that plays them one after another, goes shot by shot and slowly, and takes notes beside the film (`scripts/screening.py`). Each note carries its second, its shot and its picture, so that "the hand at 7:12" becomes something you can work with.
 - **The film is one film, however many files it is in.** One bar over the whole length, one clock, one list of notes. The browser's own bar belongs to one file, starts again at 0:00 with every part, and makes every time the client writes down wrong. Switch it off.
-- **One note at a time.** The film waits while the client writes, Enter sends, the line is empty again at once, and the note stands in a list on the same page with its time. A form that keeps its old words, or gives no sign that something was sent, costs you the client's notes: they type them once more, or not at all.
+- **One note at a time.** The film waits while the client writes, one tap on a word is enough, Enter sends, the line is empty again at once, and the note stands in a list on the same page with its time and later with your answer. A form that keeps its old words, or gives no sign that something was sent, costs you the client's notes: they type them once more, or not at all.
 - The page goes on where the client stopped, also after a reload. Put a new version in place only when nobody is watching, and say in one line on the page what is being exchanged.
 - Test the page in two browser engines before the client does: play over the border of two parts, write two notes, reload.
 - On the page: what is new and where to look first, before and after, a short list of doubts. Twenty lines and not two hundred.

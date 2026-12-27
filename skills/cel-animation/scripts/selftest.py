@@ -7,7 +7,6 @@ if __name__ == "__main__":                                     # the Python that
     import right_python; right_python.go()
 import csv
 import io
-import json
 import re
 import subprocess
 import sys
@@ -19,7 +18,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import filmcheck as fc
-import screening
 import cv2
 import numpy as np
 
@@ -504,22 +502,6 @@ def main(d):
     (d / "mine.txt").write_text("a?\nb?\nc?\nd?\ne?\n")
     c, s = ask("first", clean, d / "set-7", f"ask={d / 'mine.txt'}")
     check("first: more than four questions of your own tell too much", c == 2 and "At most four" in s and not (d / "set-7").exists(), s)
-    # the page
-    (d / "film.json").write_text(json.dumps(dict(title="Pic <nic> & more", chapters=[dict(at=0, name="One"), dict(at="f88", name="Two")], changes=[dict(at=["0:01.5", "f100"], text="A </script> hand")], unsure=["Is it clear?"])))
-    (d / "c.srt").write_text("1\n00:00:01,000 --> 00:00:04,500\nHello\n")
-    said = io.StringIO()
-    with redirect_stdout(said):
-        try:
-            c = screening.main([str(d / "clean.mp4"), str(d / "page"), str(d / "film.json"), "limit=0.2", "height=240", f"captions={d / 'c.srt'}"])
-        except SystemExit as e:
-            c = e.code
-    s = said.getvalue()
-    page = (d / "page/index.html").read_text() if c == 0 else ""
-    data = json.loads(re.search(r'type="application/json">(.*?)</script>', page, re.S)[1]) if page else dict(parts=[], captions=[])
-    P = data["parts"]
-    exact = all(read_number(a) == p["first"] + f for p in P for f, a in fc.Source(d / "page" / p["src"]).grab([0, p["count"] - 1], 640).items())
-    check("screening: parts under the size limit, cut at the chapter, exact to the frame", c == 0 and len(P) > 1 and 88 in [p["first"] for p in P] and exact and sum(p["count"] for p in P) == n and all((d / "page" / p["src"]).stat().st_size < 200000 for p in P), s + str(P))
-    check("screening: words are safe, captions are there, nothing is asked from outside", "Pic &lt;nic&gt; &amp; more</title>" in page and data["captions"] == [[1.0, 4.5, "Hello"]] and data["changes"][0]["at"] == [36, 100] and not re.search(r"https?://|{{", page), s)
     # everything at once
     c, s = ask("all", d / "hand.mp4", d / "look")
     form = (d / "look/look.md").read_text() if (d / "look/look.md").exists() else ""

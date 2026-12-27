@@ -39,7 +39,7 @@ Whoever made it no longer sees it. "Better than before" passes nothing.
 
 ## Show early
 
-Ten finished seconds in the first hour. Then the sheets of the people, for the client's yes. Then the film with rough movements, all of it. Then the finished one. `scripts/screening.py` makes a review page for a phone, with a bar over the whole film and notes that stay with their picture.
+Ten finished seconds in the first hour. Then the sheets of the people, for the client's yes. Then the film with rough movements, all of it. Then the finished one. After every whole print the client's page lies in `out/screening`: Claude publishes it (`cel screening calls FILM`), everybody else opens it with `cel screening desk FILM`. A note there is a fault until `cel screening answer` has closed it.
 
 ## The computer
 

@@ -35,7 +35,7 @@ HERE = Path(__file__).resolve().parent
 STATE, SUMS = mode.COPY, "original.sha256"
 NOT = {".venv", ".uv", ".git", "__pycache__", ".DS_Store"}
 OURS = ("out/", "tried/", "pairs/", STATE, SUMS, "about.json", "cel")         # what may differ in the copy without a word
-HELPERS = ("mode", "modes", "checkers", "approved")
+HELPERS = ("mode", "modes", "checkers", "approved", "screening")
 ENOUGH, CLOSE = 16, .35                                        # new drawings a second in professional films; a head of this part of the height is near. The weights in plan are a guess
 
 
