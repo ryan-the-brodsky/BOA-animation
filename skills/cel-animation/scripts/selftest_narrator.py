@@ -92,14 +92,14 @@ try:
         G = {"coversentence": line.table()[1]["coversentence"]}
         line.questions(M, G, [], ["light"])
     R = read(film / "out/line/gates/coversentence.json")
-    ok("one checker names it, a second one too, then a judge: a fault for the planner. The other sentence has passed", R[one]["weight"] == 2 and R[one]["back"] == "plan" and "reads the picture aloud" in R[one]["say"] and R[P["teller"].key]["weight"] == 0 and not R[P["teller"].key]["open"], (R, asked))
-    ok("and nobody has read more than that", [k for k, _ in asked] == ["coversentence", "coversentence", "claims"] and one in asked[1][1] and asked[2][1] == [one], asked)
+    ok("one checker names it: a remark with its sentence, not a fault, and it holds nothing up. The other sentence has passed", R[one]["weight"] == 1 and "reads the picture aloud" in R[one]["say"] and not R[one].get("open") and R[P["teller"].key]["weight"] == 0 and not R[P["teller"].key]["open"], (R, asked))
+    ok("nobody is asked a second time for a remark: of 76 sentences that belong, this question named 18, so it may not cost a judge", [k for k, _ in asked] == ["coversentence"] and one in asked[0][1], asked)
     asked.clear()
     with contextlib.redirect_stdout(io.StringIO()):
         line.questions(Material(film), G, [], ["light"])
         line.orders(Material(film), line.table()[0], G)
     page = film / "out/line/orders/plan-1-stop.md"
-    ok("a second round asks nothing again, and the planner's page has the sentence for the repair", not asked and page.exists() and "Take the sentence out, keep the shot as long as it is" in page.read_text(encoding="utf-8"), (asked, page.exists()))
+    ok("a second round asks nothing again, and no planner gets an order out of a remark", not asked and not page.exists(), (asked, page.exists()))
     print("A film from elsewhere")
 
     own = work / "own"
