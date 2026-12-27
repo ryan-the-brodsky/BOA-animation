@@ -53,7 +53,7 @@ def body(c, P, tilt=0, dx=0, dy=0):
     cline(c, "-98,250 -108,284 -114,340 -112,430", P['dress_'], None, .1, .02); cline(c, "142,238 168,234 194,252 208,286 212,330 208,430", P['dress_'], None, .1, .02)
 
 
-def draw(c, light='room', tilt=3, dx=12, dy=9, lean=-3, **k):
+def draw(c, light='room', tilt=5, dx=12, dy=9, lean=-3, **k):
     P = Pal(LADY, light); dy += throat.DOWN                                                                                        # the head sits as deep on this neck as on a posed body
     with posed(c, lean, (30, 260)): body(c, P, tilt - lean, dx, dy)
     with posed(c, tilt, PIVOT, dx, dy): head(c, P, **k)

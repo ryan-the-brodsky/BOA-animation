@@ -12,8 +12,8 @@ This page says in words what `profile.json`, `heads.json` and `outlines.json` sa
 - **Nose:** a short side line with one small wedge of shadow, its tip at .70 of the head.
 - **Chin:** pointed, small.
 - **Hair:** five to ten large locks with one connected shadow and few thin streaks of shine. It lies **over** the forehead: from hair to eyes is 1.15 times as far as from eyes to chin.
-- **Ground:** a painted room or night, out of focus, in one hue, about .7 as bright as the head before it. The figure has a line, the ground has none.
-- **Print:** clean, no visible grain, glow only at windows and lamps. No bright outline all round a figure.
+- **Ground:** a painted room or night in one hue. Behind a head it is out of focus, one quiet tone, about .7 as bright as the head; behind whole people it is sharp. The figure has a line, the ground has none.
+- **Print:** clean, no visible grain, glow only at windows and lamps. Nothing is darker than 24 of 255. No bright outline all round a figure.
 - **Time:** in ordinary scenes a body moves for a third of the time. One movement has about four drawings and lasts half a second, then it rests as long. A still body, a mouth in three drawings and one blink carry a line.
 
 ## Soft rules: may change with age, mood and light

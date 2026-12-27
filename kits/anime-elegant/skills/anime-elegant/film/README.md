@@ -39,7 +39,7 @@ Name, seconds, the lines with the second at which each begins, and what one sees
 | `C.lips('A1')` | the mouth of that line: shut, half, open, each at least three pictures long |
 | `C.word('A1', 'ten')`, `C.at('A1')` | the picture in which a word, a line begins |
 | `C.camera(...)`, `C.shake(a, b)` | keys of zoom and place; a blow |
-| `C.photo(glow, dark, rim, ...)` | how it is photographed. `style.json`, "mood", says it for whole scenes |
+| `C.photo(glow, dark, rim, ...)` | how it is photographed. `style.json`, "mood", says it for whole scenes. By itself the machine lifts the darkest tones, puts one quiet tone behind a head, opens tired lids, lifts the chin, and behind people with their feet in the picture it makes the room sharp and leaves out the edge of light: what blind judges paid for (`../decisions.md`). `plain=True`: this shot stays as it is written |
 
 **What moves.** Movement needs a reason, stillness needs none. A gesture has four drawings and then stands; `timesheet.py` drops the movements that are too many. Where a body may move more, and how, says [a page of its own](fluid.md). Lips and one blink carry a line.
 

@@ -46,8 +46,14 @@ def draw(c, light='room', shot='', pic=1, **states):
         c.restore()
 
 
+def feet_seen(d):
+    """Does one of these people stand in the picture with his feet? Then the room behind him is sharp (cut.py)"""
+    a, to = (np.array(d['cam'][k], float) for k in ('at', 'to')); f = unit(to - a); r = unit(np.cross(f, (0, 0, 1.))); u = np.cross(r, f); k = d['cam'].get('lens', 50) / 36 * 1920; P = [np.array([*p.get('at', (0, 0))[:2], 0.]) - a for p in d['people']]
+    return any((z := float(p @ f)) > .3 and abs(k * float(p @ r) / z) < 960 and k * float(p @ u) / z > -540 for p in P)
+
+
 def shoot(C, shot, **states):
-    import cut as K; d = SHOTS[shot]
+    import cut as K; d = SHOTS[shot]; C.whole |= feet_seen(d)
     for p in d['people']:                                                                                               # the first time: everybody's moves go on one sheet
         if isinstance(p.get('moves'), dict): lively.ACTS['posed', shot, p['who']] = ((lambda m, n, w: lambda: alive(m, n, seed=f'{shot} {w}'))(p['moves'], C.n, p['who']), None)
     if d.get('sheet'): timesheet.HAND['posed', shot] = d['sheet']

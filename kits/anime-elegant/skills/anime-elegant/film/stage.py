@@ -44,7 +44,7 @@ def _place(module, fn, view, colours, **k):
 
 
 def place(name, view, blur=0, **k):
-    K.VIEW = view
+    K.VIEW, blur = view, K.in_focus(blur)
     if K.MOOD and 'light' not in k: k['light'] = K.MOOD                                                               # the light of the scene (style.json, "mood")
     return _place(name, name, view, ('#a8a39c', '#6d6a6c'), blur=blur, **k)
 

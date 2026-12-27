@@ -69,4 +69,4 @@ def bust(c, P, open=.80, mouth='shut', look=(-.8, 0), brow=(-9, 3), tilt=4, lean
     with posed(c, tilt, PIVOT, dx, dy): head(c, P, look, open, mouth, brow)
 
 
-def draw(c, light='room', tilt=0, **k): bust(c, Pal(GENTLEMAN, light), tilt=4 + tilt, **k)
+def draw(c, light='room', tilt=5, **k): bust(c, Pal(GENTLEMAN, light), tilt=tilt, **k)

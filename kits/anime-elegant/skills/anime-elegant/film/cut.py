@@ -106,7 +106,7 @@ def place_of(line, id): S, _ = starts(); return next((S[c['id']] + int(round(s *
 
 class Table:
     """What a cut function gets."""
-    def __init__(self, d): self.d, self.n, self.id = d, d['n'], d['id']; self.laid = []; self.layers, self.cam, self.shakes, self.light = [], [(0, 1, W / 2, H / 2, 0)], [], {}; self.cam_ease = 'io'; self.after = []; self.marks = set(); self.waits = []; self.seed = sum(map(ord, self.id))
+    def __init__(self, d): self.d, self.n, self.id = d, d['n'], d['id']; self.laid, self.whole = [], False; self.layers, self.cam, self.shakes, self.light = [], [(0, 1, W / 2, H / 2, 0)], [], {}; self.cam_ease = 'io'; self.after = []; self.marks = set(); self.waits = []; self.seed = sum(map(ord, self.id))
 
     def at(self, id):                                                                                                 # picture in which a line begins, also when it began in an earlier cut
         USES.add(f'line {id}'); a, b = place_of(id, self.id)
@@ -165,7 +165,7 @@ class Table:
     # -- layers
     def ground(self, src, hold=1, depth=None, at=(0, 0), size=1.0, blur=0, start=0, end=None):
         """src: picture (float BGR), or function of t. depth: how much of the camera it follows (1 like the figures, less = far away). Left out: .55 behind a portrait; 1 when a whole drawing stands in it (stands_on)."""
-        src = picture_of(src); self.layers.append(dict(kind='ground', src=src, hold=hold, depth=.55 if depth is None else depth, told=depth is not None, at=at, size=size, blur=blur, start=start, end=end if end is not None else self.n)); hasattr(src, 'bind') and src.bind(self, self.layers[-1])      # a world that begins later learns when
+        src = picture_of(src); blur = in_focus(blur); self.layers.append(dict(kind='ground', src=src, hold=hold, depth=.55 if depth is None else depth, told=depth is not None, at=at, size=size, blur=blur, start=start, end=end if end is not None else self.n)); hasattr(src, 'bind') and src.bind(self, self.layers[-1])      # a world that begins later learns when
 
     def figure(self, who, view='34', at=(960, 400), scale=2.5, flip=False, light=None, depth=1.0, hold=3, start=0, end=None, blink='auto', rim=None, blur=0, alpha=1.0, move=(0, 0), act=None, **state):
         """who: name of a cast file or a function draw(c, light, **state). Every state value may be a number, a word, or a function of t (keys, lips)."""
@@ -243,7 +243,7 @@ class Table:
 
     def shake(self, a, b, size=8): self.shakes.append((a, b, size))
 
-    def photo(self, **k): self.light.update(k)                                                                       # para, glow, curve, tint, grain, soften, dark (vignette), bars
+    def photo(self, **k): self.light.update(k)                                                                       # para, glow, curve, tint, grain, soften, dark (vignette), bars; plain=True: as it is written, without anything of "how a picture is photographed" below
 
     def frame(self, f): self.after.append(f)                                                                          # f(picture uint8, t) -> picture, the very last word
 
@@ -432,8 +432,8 @@ class Camera:
             try: paint_figure(c, _drawer(L['who'], L['view']), light, st)
             finally: pen.PAPER = False
             a = s.makeImageSnapshot().toarray(colorType=skia.kBGRA_8888_ColorType, alphaType=skia.kPremul_AlphaType)
-            rim = L['rim'] if L['rim'] is not None else self.T.light.get('rim', (-5, 1, '#bcd4e4', .45) if LOOK < 2 else None)          # a bright line all round a figure reads as computer light: only the side the light comes from, and only against the sky or the windows
-            air = getattr(self.T, 'air', {}); rims = [rim] if L['rim'] is not None or not air or self.T.light.get('rim') else [r for r in (air.get('rim'), air.get('rim2')) if r]
+            rim = L['rim'] if L['rim'] is not None else False if whole(L) and not self.T.light.get('plain') else self.T.light.get('rim', (-5, 1, '#bcd4e4', .45) if LOOK < 2 else None)          # a bright line all round a figure reads as computer light: only the side the light comes from, only against the sky or the windows, and never round a whole figure (+4 / +5)
+            air = getattr(self.T, 'air', {}); rims = [rim] if L['rim'] is not None or rim is False or not air or self.T.light.get('rim') else [r for r in (air.get('rim'), air.get('rim2')) if r]
             for rim in rims if rim else ():
                 dx, dy, colour, k = rim; dx *= src * (-1 if L['flip'] else 1); A = a[..., 3]; e = cv2.subtract(A, cv2.warpAffine(A, np.float32([[1, 0, dx], [0, 1, dy * src]]), (w, h))); e = cv2.multiply(cv2.GaussianBlur(e, (0, 0), max(.3, 1.1 * src)), A, scale=k / 255.0)
                 C = cv2.merge([cv2.convertScaleAbs(e, alpha=v / 255.0) for v in rgb(colour)[::-1]]); I = 255 - a[..., :3]; a = np.dstack([255 - cv2.multiply(I, 255 - C, scale=1 / 255.0), A])
@@ -446,6 +446,7 @@ class Camera:
         def make():
             a = L['src'](q - L['start']) if fn else L['src']; L['goes_on'] = getattr(a, 'goes_on', False)                     # a thing on top that says of itself that it goes on past the picture (the cloth before us, fire from below) is stretched outwards like a ground when the camera shakes
             if L['blur']: a = soft(u8(a).astype(np.float32) / 255, L['blur'])
+            if L.get('quiet'): a = quieted(a, L['quiet'])
             return plate(a), (a.shape[0] / H if fn else 1.0)
         return key, self.keep(key, make)
 
@@ -485,7 +486,7 @@ class Camera:
             key = ((t // 2) % 6, self.w, n)
             if key not in GRAIN: q = cv2.GaussianBlur(np.random.RandomState(key[0]).randn(self.h, self.w).astype(np.float32), (0, 0), .9)[..., None] * 2.0 * n * 255; q = np.repeat(q, 3, 2); GRAIN[key] = (np.clip(q + .5, 0, 255).astype(np.uint8), np.clip(-q + .5, 0, 255).astype(np.uint8))
             o = cv2.subtract(cv2.add(img, GRAIN[key][0]), GRAIN[key][1])
-        b = T.light.get('bars', 0)
+        o = o if T.light.get('plain') else film_black(o); b = T.light.get('bars', 0)
         if b: o = o.copy(); b = int(b * self.s); o[:b] = 0; o[-b:] = 0
         for f in T.after: o = f(o, t)
         return o
@@ -499,6 +500,48 @@ SOFT, DUST = (.75, .005) if LOOK < 2 else (float(os.environ.get('BOA_SOFT', 1.0)
 # photographed, the words of C.photo and "rim"); "back": ["windows"] (views with the light behind whoever stands there: they take the air "gold_back", if there is one)
 MOOD, VIEW = None, None
 def mood_of(id): m = STYLE.get('mood', {}); return m.get(id, m.get(id[0]))
+
+
+# ---- how a picture is photographed ------------------------------------------------------------------------------------------------------
+# Read off a study in which one change at a time was judged blind among the same real frames (quality / style, in marks). It holds for every shot by itself; C.photo(plain=True) in its table leaves the picture as it is written.
+DARK, LIFT = 62., .38                                              # what is darker than this of 255 is raised by so much of the difference: +2 to +7 / +4 to +10 in three rounds. Raised by .6 it lost 14
+LIDS, CHIN = (.55, .84), 5.                                        # a portrait with lids between these is tired and not sad: it opens; its chin is up by so many degrees. Together with the quiet tone behind it +2.5 / +2.5, each alone about 1
+SHARP, SOFTENED = [False], [False]                                 # behind a whole figure the room is sharp: +9 / +14
+_UP = (np.clip(DARK - np.arange(256, dtype=np.float32), 0, None) * LIFT).astype(np.float32)
+
+
+def film_black(o):
+    """No tone of the finished picture is as dark as ink on a screen"""
+    d = _UP[cv2.cvtColor(o, cv2.COLOR_BGR2GRAY)]; return np.clip(o.astype(np.float32) + d[..., None], 0, 255).astype(np.uint8) if d.any() else o
+
+
+def quieted(a, at):
+    """The ground behind a head: softer, and the darker the lighter it was there. A dark room stays as it is: dimmed once more it lost 5. at: the head, in points of the frame"""
+    im = u8(a)[:, :, :3]; h, w = im.shape[:2]; k = h / H; x, y = at[0] * k, at[1] * k; r = int(330 * k); m = float(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY)[max(0, int(y) - r):int(y) + r, max(0, int(x) - r):int(x) + r].mean()) / 255; low = 1 - .36 * float(np.clip((m - .20) / .22, 0, 1))
+    if not low < .985: return a
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); f = np.clip(low + (1 - low) * .8 * np.clip(np.hypot((xx - x) / (900 * k), (yy - y) / (700 * k)) - .5, 0, 1), low, 1); return np.ascontiguousarray(cv2.GaussianBlur(im.astype(np.float32) / 255, (0, 0), 4.5 * k) * f[..., None], dtype=np.float32)
+
+
+def whole(L): return abs(float(_v(L['scale'], L['start'])) - 1) < .02 and tuple(L['at']) == (W / 2, H / 2)      # drawn in points of the frame, not as a portrait
+
+
+def in_focus(blur):
+    """How soft a room is. It is laid down before one knows who stands in it: table() lays a shot a second time if it was a whole figure"""
+    if not callable(blur) and blur: SOFTENED[0] = True; return 0 if SHARP[0] else blur
+    return blur
+
+
+def faces(T):
+    """A head and shoulders by themselves: chin, lids, and what lies behind the head"""
+    for L in T.layers:
+        if L['kind'] != 'figure' or whole(L) or not isinstance(L['who'], str) or L['view'] not in ('34', 'front', 'side') or float(_v(L['scale'], L['start'])) < 1.7: continue
+        S = L['state']; usual = inspect.signature(_drawer(L['who'], L['view'])).parameters.get('tilt')
+        if L['view'] == '34' and 'tilt' not in S and usual is not None and usual.default not in (0, None, inspect.Parameter.empty): S['tilt'] = max(CHIN, float(usual.default))      # 0: counted from the middle of the drawing itself
+        if 'open' in S:                                            # the highest that these lids stand in the shot. Whoever lowers them in the course of it lowers them from there
+            v = S['open']; top = max(float(_v(v, t)) for t in range(L['start'], max(L['start'] + 1, min(L['end'], T.n)), 3)); up = LIDS[1] - top if LIDS[0] <= top < LIDS[1] else 0
+            if up: S['open'] = (lambda t, v=v: float(_v(v, t)) + up) if callable(v) else v + up; getattr(v, 'exact', False) and setattr(S['open'], 'exact', True)
+        for G_ in T.layers:
+            if G_['kind'] == 'ground' and G_['start'] < L['end'] and L['start'] < G_['end'] and not getattr(G_['src'], 'graphic', None): G_.setdefault('quiet', tuple(_v(L['at'], L['start'])))      # rays and roses are loud on purpose (graphic.py)
 
 
 def stands_on(T):
@@ -539,10 +582,13 @@ def inside(T):
 
 def table(id):
     global MOOD, VIEW
-    import lively; lively.LAID.clear(); d = CUTS[id]; T = Table(d); MOOD, VIEW = mood_of(id), None
-    try: d['f'](T)
-    finally: M_, V_, MOOD, VIEW = MOOD, VIEW, None, None
-    T.laid = list(lively.LAID); stands_on(T); inside(T)
+    import lively; d = CUTS[id]; SOFTENED[0] = False
+    for SHARP[0] in (False, True):
+        lively.LAID.clear(); T = Table(d); MOOD, VIEW = mood_of(id), None
+        try: d['f'](T)
+        finally: M_, V_, MOOD, VIEW, SHARP[0] = MOOD, VIEW, None, None, False
+        if not (SOFTENED[0] and T.whole) or T.light.get('plain'): break
+    T.laid = list(lively.LAID); T.light.get('plain') or faces(T); stands_on(T); inside(T)
     if M_ and V_:
         A = STYLE.get('air', {}); T.figure_light = M_ + '_back' if V_ in STYLE.get('back', ()) and M_ + '_back' in A else M_; T.air = A.get(T.figure_light, {})
         T.light = {**{k: v for k, v in T.air.items() if k not in ('rim', 'rim2')}, **T.light}

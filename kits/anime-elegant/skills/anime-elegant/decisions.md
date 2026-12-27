@@ -26,6 +26,10 @@ Judged blind among real frames unless it says otherwise. "5 of 5" are looks at o
 | women's eyes rebuilt after 34 real heads | the first thing that gave us away, 16 of 30 | no gain; the darker version lost 4 | no |
 | a side parting for a tidy man instead of a row of locks | a tidy man has tidy hair | +4, +10, +5 in quality in three shots | yes |
 | depth instead of a row: over a dark shoulder that the frame cuts | every real talk scene has it | +12 / +16, the largest step of all | yes |
+| the room behind a whole figure sharp instead of soft | real frames of whole people | +9 / +14. A little soft lost 3 to 7 | yes |
+| the darkest tones lifted: by .38 of what they lie under 62 of 255 | real black is not black | +3 / +4, +7 / +10, +2 / +4 in three rounds. Lifted by .6: -14 / -14 | yes |
+| no edge of light round a whole figure | it reads as computer light | +4 / +5 | yes |
+| portraits: chin up, tired lids open, one quiet tone behind the head | named in most looks | each alone about +1, together +2.5 / +2.5. A dark room dimmed once more: -5 | yes, where the ground is light |
 
 Time and joints were judged by rulers and by a person:
 
