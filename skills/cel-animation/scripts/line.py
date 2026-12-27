@@ -137,19 +137,21 @@ def pieces(M, g, shots=()):
     P = M.pieces(g["per"], shots)
     if not P and g["per"] == "film" and g.get("empty"):
         P = [Piece("film", [], "no shot yet")]
-    for p in P if g.get("looks at") else ():
-        files = {f for k in g["looks at"] for f in M.home.glob(k.replace("{key}", p.key).replace("{who}", p.about.get("who", "-")))}
-        p.print = sha(p.print, [[f.name, M._content(f)] for f in sorted(files)], *above(M, g))
+    more = above(M, g)
+    for p in P if g.get("looks at") or more else ():
+        files = {f for k in g.get("looks at", ()) for f in M.home.glob(k.replace("{key}", p.key).replace("{who}", p.about.get("who", "-")))}
+        p.print = sha(p.print, [[f.name, M._content(f)] for f in sorted(files)], *more)
     return P
 
 
 def above(M, g):
-    """What a gate looks at that stands outside the film: an answer that was given once for the whole series, in the line.json above it, and the first page of the bible."""
+    """What a gate looks at that stands outside the film: an answer that was given once for the whole series, in the line.json above it, the first page of the bible, the numbers of the style."""
     out = []
     for k in g.get("decided", ()):
         v, f = decided(M.home, k)
         out += [v] if f and f.name == "line.json" else []
         out += [M._content(page)] if k == "bible" and (page := bible.first_page(M.home)) else []
+        out += [M._content(q) for q in map(M.style_file, ("profile.json", "hands.json")) if q] if k == "style" else []
     return [out] if out else []
 
 

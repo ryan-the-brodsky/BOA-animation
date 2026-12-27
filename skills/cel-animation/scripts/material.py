@@ -139,6 +139,12 @@ class Material:
     def fps(self):
         return float((read(self.home / "film.json") or self.about).get("fps", 24)) if self.made else self._foreign()[1]
 
+    def style_file(self, name):
+        """A file of the style in which this film is drawn, hands.json or profile.json: its about.json, or once for a series the line.json above it, says "style": the name of a kit or a folder. None: no style, or it has no such file."""
+        said, f = decided(self.home, "style")
+        there = (f.parent / said, Path(said), HERE.parent / "styles" / said, HERE.parents[2] / "kits" / said / "skills" / said) if isinstance(said, str) and said.strip() else ()
+        return next((p / name for p in there if os.path.isfile(p / name)), None)
+
     def boards(self):
         return [(f, read(f, {})) for f in sorted((self.home / "boards").glob("*.json"))]
 

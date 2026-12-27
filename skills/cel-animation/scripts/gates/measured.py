@@ -5,6 +5,7 @@ packed pictures. So the next print costs only the shots that are new. No gate by
     measured(M, "stats")     filmstats.py: life, camera and cuts of every shot          "frames"   where a drawing is new, what is black; small(M): every picture, 64 x 36
     measured(M, "pops")      also steps, slides, stiff, flicker of filmcheck.py         "strobe"   strobe.py: light that pumps, paper that jumps
     measured(M, "flash")     flashtest.py: every second with too many flashes
+    measured(M, "share")     stylekit/bodyshare.py: how much of each shot a body, a face, the camera, nothing moves, and the drawings of a body. Only for a film whose style has numbers for it
 
     measured.py FILM         measures and says how long it took. Up to half of the processors work.
 Two gates that need the same measurement at the same time: one measures, the other waits."""
@@ -367,6 +368,45 @@ def _flash(M, K, I):
     return out
 
 
+def _share(M, K, I):
+    """{shot: how its time is spent}, read with the ruler with which the styles were measured: another one counts otherwise what stands for four pictures. Neighbours are read in one go, and a shot that is in the next print too keeps its numbers."""
+    f, kit = K.root / "share.json", Path(__file__).resolve().parents[1] / "stylekit"
+    known, code, groups = read(f) or {}, sha(*[(kit / n).read_bytes() for n in ("bodyshare.py", "motion.py")]), []
+    name = {s: sha(code, I["files"][s]) for s, _, _ in K.E}
+    many = max(1, (os.cpu_count() or 2) // 2)
+    size = max(480, sum(b - a for s, a, b in K.E if name[s] not in known) / many)
+    for s, a, b in K.E:
+        if name[s] not in known:
+            if not groups or groups[-1][-1][2] != a or groups[-1][-1][2] - groups[-1][0][1] >= size:
+                groups.append([])
+            groups[-1].append([name[s], a, b])
+
+    def go(k):
+        spec = K.d / f"share-{os.getpid()}-{k}.json"
+        write(spec, {"movie": str(K.movie), "shots": groups[k]})
+        r = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), "_share", str(spec)], capture_output=True, text=True, env={**os.environ, "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "VECLIB_MAXIMUM_THREADS": "1"})
+        out = read(spec) if not r.returncode else None
+        spec.unlink()
+        if not isinstance(out, dict) or "shots" in out:
+            raise Wrong(f"{K.movie.name} could not be measured: {(r.stdout + r.stderr).strip()[-300:]}")
+        return out
+    with ThreadPoolExecutor(many) as pool:
+        for q in pool.map(go, range(len(groups))):
+            known.update(q)
+    write(f, {k: known[k] for k in name.values()})
+    return {s: known[k] for s, k in name.items()}
+
+
+def share(spec):
+    """One stretch of the film, in a process of its own: the file with the question becomes the answer."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "stylekit"))
+    import bodyshare
+    J = read(spec)
+    a = J["shots"][0][1]
+    R = bodyshare.M.scan(J["movie"], a, J["shots"][-1][2] - 1)
+    write(spec, {k: {q: v for q, v in bodyshare.shot(R, p - a, z - 1 - a).items() if q not in ("moves", "rests")} for k, p, z in J["shots"]}, default=float)
+
+
 def _stats(M, K, I):
     F, E = I["F"], K.E
     if F["pulled"]:                                            # a copy with repeated pictures counts otherwise than the file: measured in one piece, as before
@@ -401,6 +441,8 @@ def _stats(M, K, I):
 if __name__ == "__main__":
     if sys.argv[1:2] == ["_work"]:
         sys.exit(work(sys.argv[2]))
+    if sys.argv[1:2] == ["_share"]:
+        sys.exit(share(sys.argv[2]))
     from material import Material
     M = Material(sys.argv[1])
     began = time.time()
