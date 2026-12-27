@@ -214,11 +214,8 @@ def furniture(q, im, box, k, front):
 
 # -------------------------------------------------------------------- the film of a proof
 def font(size, bold=False):
-    from PIL import ImageFont
-    for f, i in (("/System/Library/Fonts/HelveticaNeue.ttc", int(bold)), ("/usr/share/fonts/truetype/dejavu/DejaVuSans%s.ttf" % ("-Bold" * bold), 0), ("C:/Windows/Fonts/arial%s.ttf" % ("bd" * bold), 0)):
-        if Path(f).exists():
-            return ImageFont.truetype(f, size, index=i)
-    return ImageFont.load_default(size)
+    import skia as sk
+    return sk.Font(sk.Typeface("Helvetica Neue" if sys.platform == "darwin" else "Arial", sk.FontStyle.Bold() if bold else sk.FontStyle.Normal()), size)
 
 
 COLOUR = {"smooth": (34, 112, 74), "a little jerky": (168, 112, 22), "very jerky": (178, 52, 38), "rests": (90, 90, 90)}
@@ -228,25 +225,27 @@ TOP = 72                                                       # points for the 
 
 
 def panel(im, title, n, drawn, T, t, wide):
-    from PIL import Image, ImageDraw
+    import numpy as np
+    import skia as sk
     h, w = im.shape[:2]
-    c = Image.new("RGB", (wide, h + TOP + 38), (250, 249, 246))
-    c.paste(Image.fromarray(im), ((wide - w) // 2, TOP))
-    g, ink = ImageDraw.Draw(c), COLOUR[n["verdict"]]
-    g.text((14, 6), f"{title}: {n['verdict']}", font=font(21, True), fill=ink)
+    a = np.full((h + TOP + 38, wide, 4), (250, 249, 246, 255), "u1")
+    a[TOP:TOP + h, (wide - w) // 2:(wide - w) // 2 + w, :3] = im
+    c, ink = sk.Surface(a, colorType=sk.kRGBA_8888_ColorType).getCanvas(), COLOUR[n["verdict"]]
+    paint = lambda v, wide_=1.: sk.Paint(AntiAlias=True, Color=sk.Color(*v), StrokeWidth=wide_)
+    c.drawString(f"{title}: {n['verdict']}", 14, 26, font(21, True), paint(ink))
     lines, small = [""], font(14)
     for word in n["says"].split():
-        if g.textlength(f"{lines[-1]} {word}", font=small) > wide - 28:
+        if small.measureText(f"{lines[-1]} {word}") > wide - 28:
             lines.append("")
         lines[-1] = f"{lines[-1]} {word}".strip()
     for i, line in enumerate(lines[:2]):
-        g.text((14, 31 + 17 * i), line, font=small, fill=(96, 92, 86))
+        c.drawString(line, 14, 45 + 17 * i, small, paint((96, 92, 86)))
     x, y = (lambda f: 18 + (wide - 36) * (f - T[0]) / max(1, T[-1] - T[0])), h + TOP + 20
-    g.line((x(T[0]), y, x(T[-1]), y), fill=(200, 196, 188))
+    c.drawLine(x(T[0]), y, x(T[-1]), y, paint((200, 196, 188)))
     for f in drawn:
-        g.line((x(f), y - 8, x(f), y + 8), fill=ink, width=2)
-    g.ellipse((x(t) - 5, y - 5, x(t) + 5, y + 5), fill=(30, 30, 30))
-    return c
+        c.drawLine(x(f), y - 8, x(f), y + 8, paint(ink, 2.))
+    c.drawCircle(x(t), y, 5, paint((30, 30, 30)))
+    return a[..., :3]
 
 
 def shown(T):
@@ -284,18 +283,19 @@ def film(file):
     cols = 2 if len(P) == 4 else len(P)
     rows = -(-len(P) // cols)
     H = (h + TOP + 38 + 1) // 2 * 2
-    from PIL import Image
+    import cv2
     store = {}
     for t in T:
-        c = Image.new("RGB", (cols * wide, rows * H), (250, 249, 246))
+        c = np.full((rows * H, cols * wide, 3), (250, 249, 246), "u1")
         for i, (name, v) in enumerate(P.items()):
-            c.paste(panel(ims[at(v, t)], NAMES[name], N[name], v, T, t, wide), (i % cols * wide, i // cols * H))
+            p = panel(ims[at(v, t)], NAMES[name], N[name], v, T, t, wide)
+            c[i // cols * H:i // cols * H + p.shape[0], i % cols * wide:i % cols * wide + wide] = p
         store[t] = c.tobytes()
     write(out / f"{file.stem}.mp4", (store[t] for t in shown(T)), (cols * wide, rows * H))
     own, w2, h2 = P["plan"], w // 2 * 2, h // 2 * 2
     once = [own[0]] * 6 + [at(own, t) for t in T] + [own[-1]] * 12
     write(out / f"{file.stem}-alone.mp4", (ims[t][:h2, :w2].tobytes() for t in once * 2), (w2, h2))
-    Image.frombytes("RGB", (cols * wide, rows * H), store[T[len(T) // 2]]).save(out / f"{file.stem}.jpg", quality=86)
+    cv2.imwrite(str(out / f"{file.stem}.jpg"), np.frombuffer(store[T[len(T) // 2]], "u1").reshape(rows * H, cols * wide, 3)[..., ::-1], [cv2.IMWRITE_JPEG_QUALITY, 86])
     said = dict(chart=chart.stamp(file), who=q["who"], kind=q["c"].get("kind"), because=q["c"].get("because", ""), pictures=T[-1] - T[0] + 1, size=[cols * wide, rows * H], plans={k: {**N[k], "at_pictures": P[k]} for k in P}, chart_says=[x for x in q["bad"] if "answer the question" not in x], impossible=q["never"])
     (out / f"{file.stem}.json").write_text(json.dumps(said, indent=1, ensure_ascii=False), encoding="utf-8")
     return said
