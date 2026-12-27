@@ -117,12 +117,15 @@ def wanted(M, G, w):
         if w[k] and w[k] not in order:
             raise Wrong(f"there is no station {w[k]}. There are: {', '.join(order)}")
     near = lambda g: not w["until"] or w["until"] in (g["station"], g["back"]) or not g.get("beside") and order.index(g["station"]) < order.index(w["until"])
-    return {n: g for n, g in G.items() if near(g) and (g["kind"] != "viewers" or viewers.been(M, n)) and (M.home / g.get("only with", ".")).exists() and ("only if" not in g or getattr(cards.program(g["id"]), g["only if"])(M)) and MODES.index(g.get("from", "sketch")) <= level and n not in off and (not w["only"] or n in w["only"]) and (not w["station"] or g["station"] == w["station"])
+    return {n: g for n, g in G.items() if near(g) and (g["kind"] != "viewers" or viewers.been(M, n)) and (M.home / g.get("only with", ".")).exists() and MODES.index(g.get("from", "sketch")) <= level and n not in off and (not w["only"] or n in w["only"]) and (not w["station"] or g["station"] == w["station"])
             and fits(M, g)}
 
 
 def fits(M, g):
-    """Can this gate look at such a film at all? Some need storyboards and takes, some are for films of which there is only the file, and some need only what a film with a machine of its own can write itself: the register, or the places of the joints."""
+    """Can this gate look at such a film at all? Some need storyboards and takes, some are for films of which there is only the file, and some need only what a film with a machine of its own can write itself: the register, or the places of the joints.
+    And some say it themselves ("only if")."""
+    if "only if" in g and not getattr(cards.program(g["id"]), g["only if"])(M):
+        return False
     return not g.get("foreign films only") if M.made else not g.get("own films only") or bool(g.get("register")) and (M.home / "register").is_dir() or bool(g.get("joints")) and M.limbs_known()
 
 

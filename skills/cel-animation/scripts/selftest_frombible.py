@@ -71,6 +71,9 @@ def page(station, unit, u, home=film):
 try:
     plan({})
     ok("a film without a bible: nobody asks, and no order speaks of it", asked() == (False, {}) and "bible of this film" not in page("plan", "scene", "1-stop"))
+    code, said = quiet(line.worth_, [film])
+    ok("  and the accounts of a film without a bible know no such gate", code == 0 and "frombible" not in said, said)
+    ok("  also when somebody answers all hints of a gate at once, and the whole table is gone through", line.look(Material(film), "frombible", line.table()[1]["frombible"])[1]["1-stop"]["weight"] == 0)
     (series / "BIBLE.md").write_text(BIBLE)
     (series / "line.json").write_text(json.dumps({"about": {"bible": "BIBLE.md"}}))
     there, R = asked()

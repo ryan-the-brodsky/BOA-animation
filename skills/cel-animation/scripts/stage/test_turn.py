@@ -140,7 +140,8 @@ def main():
         try: got = [places(*q) for q in ((4, 8), (8, 4), (16, 8), (64, 8), (128, 32))]
         finally: os.sysconf, os.cpu_count = was
         check("one place for every 3 GB of memory, at least 3, and not more than processors", got == [3, 3, 5, 8, 32], got)
-        a = start("holder", go="go"); until(lambda: log()[-1:] == ["in holder"], "holder"); b = start("waits", copy="two"); until(lambda: tickets() == 1, "the ticket of waits")
+        for f in ("log", "go"): (d / f).unlink(missing_ok=True)       # or the holder finds the word of the last scene and holds nothing
+        a = start("holder", go="go"); until(lambda: log() == ["in holder"], "holder"); b = start("waits", copy="two"); until(lambda: tickets() == 1, "the ticket of waits")
         seen = turn.now(); (d / "go").touch(); end(a); end(b); free = turn.now()
         check("now(): places, how many are taken, how many programs wait. Asking takes none away", seen == (1, 1, 1) and free == (1, 0, 0), (seen, free))
         os.environ.update({turn.LINE: had} if had else {}); had or os.environ.pop(turn.LINE)

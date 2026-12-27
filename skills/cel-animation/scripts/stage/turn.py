@@ -79,10 +79,10 @@ def usual():
 
 def now():
     """-> (places, how many of them are taken, how many programs wait for one)"""
+    try: import fcntl
+    except ImportError: return usual(), 0, 0                          # Windows: no queue
     p = place()
     if not p: return usual(), 0, 0
-    try: import fcntl
-    except ImportError: return many(p), 0, 0
     n = many(p); taken = 0
     for i in range(n):
         with open(p if not i else p.with_name(f'.turn{i}'), 'a') as f:

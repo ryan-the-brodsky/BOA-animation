@@ -14,6 +14,8 @@ def named(M):
 
 def look(M, P):
     page = bible.first_page(M.home)
+    if page is None:                                           # somebody goes through the whole table, also through what this film has not
+        return {}
     if not page.is_file():
         return {p.key: {"weight": 3, "say": f"The bible of this film, {page}, is not there. Put it there, or say in about.json where it is: \"bible\": \"PATH\", or \"no, and why\""} for p in P}
     if not M.made and not M.about.get("plan"):
