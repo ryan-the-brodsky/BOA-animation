@@ -241,6 +241,14 @@ def main(d):
     code, said = ask("make", f)
     book = json.loads((f / "asked.json").read_text())
     check("every arm, hand and neck of every person once, and the same drawing not twice", code == 0 and len(book) == 15 and sum(b["also"] == ["two"] for b in book) == 5 and sum(b["kind"] == "neck" for b in book) == 3, (said, [(b["file"], b["also"]) for b in book]))
+    q = d / "known"                                            # a film with a machine of its own says which drawings are the same: nothing is compared, no picture is needed
+    shutil.copytree(f, q)
+    (q / "joints.json").write_text(json.dumps({**J, "three": {"ann": {**J["one"]["ann"], "same": {"right": "two", "left": "one", "neck": None}}, "ben": J["two"]["ben"] | {"same": {"right": "one", "left": "one", "neck": "one"}}}}))
+    swarm.write_rows(q, R + [{**r, "picture": "three"} for r in R[:2]])
+    code2, said2 = ask("make", q)
+    B = {(b["person"], b["picture"], b["side"], b["kind"]): b["also"] for b in json.loads((q / "asked.json").read_text())}
+    check("whoever knows which drawings are the same says so, and none of them is cut out or asked again", code2 == 0 and len(B) == 15 and "three" in B["ann", "two", "right", "arm"] and "three" in B["ann", "one", "left", "hand"] and "three" in B["ben", "one", "neck", "neck"]
+          and not any("three" in v for (w, _, s, _), v in B.items() if (w, s) == ("ann", "neck")) and "three" not in B["ann", "one", "right", "arm"], (said2, B))
     check("one page for each person and one for all necks, and the price before anything starts", "3 pages for 3 checkers" in said and "tokens" in said and not asked(), said)
     cuts = {(b["key"], b["kind"]): cv2.imread(str(f / "cuts" / b["file"])) for b in book}
     check("the whole shoulder and the finger tips are in every picture of an arm", all(seen(i, SHOULDER) and seen(i, TIP) for (_, k), i in cuts.items() if k == "arm"), [k for k, i in cuts.items() if k[1] == "arm" and not (seen(i, SHOULDER) and seen(i, TIP))])

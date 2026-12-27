@@ -267,8 +267,8 @@ def pieces(cam, t, neckfit=True, T_=None):
 
 
 def looked(id):
-    """The names of what somebody has looked at in this shot as it is drawn now: {"lady right hand"}. FILM/looked.json is written by hand_over.py after a round with checkers, and by gate.py eye; a drawing that has changed since is open again."""
-    f = f'{FILM}/looked.json'; L = json.load(open(f, encoding='utf-8')).get(str(id), {}) if os.path.exists(f) else {}
+    """The names of what somebody has looked at in this shot as it is drawn now: {"lady right hand"}. FILM/looked.json is written by hand_over.py as soon as the checkers of the line have answered, and by gate.py eye; a drawing that has changed since is open again."""
+    import hand_over; hand_over.took_new(); f = f'{FILM}/looked.json'; L = json.load(open(f, encoding='utf-8')).get(str(id), {}) if os.path.exists(f) else {}
     return {k for k, v in L.items() if (v[0] if isinstance(v, list) else v) == stamp(id)} if L else set()
 
 
@@ -279,9 +279,9 @@ def stamp(id):
 
 def shot(id, pics=None, neckfit=True, T=None):
     """-> the answer of this question for one shot. Only in a process that never films."""
-    import cut as M, gate; worst, asked, small, sure, T_, seen = {}, 0, {}, {}, table(), looked(id) if T is None else set()
+    import cut as M, moments; worst, asked, small, sure, T_, seen = {}, 0, {}, {}, table(), looked(id) if T is None else set()
     with Watch() as w, L.named():
-        T = T or M.table(id); pics = pics or gate.moments(T); cam = camera(T, w)
+        T = T or M.table(id); pics = pics or moments.of(T); cam = camera(T, w)
         for t in pics:
             for p in pieces(cam, t, neckfit, T_)[0]:
                 k = p['drawing'], p['who'], p['part']

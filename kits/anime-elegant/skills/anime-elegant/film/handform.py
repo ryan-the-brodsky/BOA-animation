@@ -6,7 +6,7 @@ back of the hand; real ones are usually 1.15 times as long, at most 1.6. Every o
   check(id)                   the gate's question `handform`, in a process of its own, for the palettes are exchanged while it looks
 
 What a hand does, and so what it is measured against, says the name of its drawing (WHAT) or the drawing itself (HANDS in its file, handmap.py). It does not see beauty, nor a thumb on the wrong side (handside.py), nor a hand that means nothing: that is asked by the checkers of the line."""
-import json, os, re, subprocess, sys
+import json, os, re, shutil, subprocess, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'kit')); sys.dont_write_bytecode = True
 import where
 if __name__ == '__main__': where.python()
@@ -25,19 +25,23 @@ def ask(d):
 
 
 def look(id):
-    """Every pose that stands in a shot -> what the gate wants to know. of: whose hands were measured; small: those that are too small or out of focus for it"""
-    import cut as M, gate, handmap as HM; T = M.table(id); n = T.n; F = where.general('stylekit/handforms'); B, asked, of, small, dumb = {}, 0, set(), set(), {}
-    for p in gate.moments(T, way=False):
+    """Every pose that stands in a shot -> what the gate wants to know. of: whose hands were measured; small: those that are too small or out of focus for it. The most doubtful drawing of every hand, or else the largest, is laid down for the line of the main plugin, as a small picture with its joints: FILM/out/gate/parts/ID-hands.json (hand_over.py)"""
+    import cut as M, moments, handmap as HM; T = M.table(id); n = T.n; F = where.general('stylekit/handforms'); B, asked, of, small, dumb, K = {}, 0, set(), set(), {}, {}; d_ = f'{FILM}/out/gate/parts/{id}-hands'; shutil.rmtree(d_, ignore_errors=True); os.makedirs(os.path.dirname(d_), exist_ok=True)
+    def lay(d, who, side, p, w, kind): k = who, side; q = (w, d['long']); K[k] = (q, d, p, kind) if k not in K or q > K[k][0] else K[k]
+    for p in moments.of(T, way=False):
         for d in HM.maps(T, p):
             who, side = str(d.get('person') or d['figure']), str((d.get('told') or {}).get('name') or d['side']).split(' ')[0]
-            if d['long'] < SMALL or d['blur'] >= 3: small.add((who, side)); continue
-            asked += 1; x, V, kind = ask(d)
+            if d['long'] < SMALL or d['blur'] >= 3: small.add((who, side)); lay(d, who, side, p, 0, None); continue
+            asked += 1; x, V, kind = ask(d); lay(d, who, side, p, max((w for w, *_ in V), default=0), kind)
             if x['fingers'] is None and x['narrow'] is None and kind not in F.CLOSED: dumb.setdefault((who, side), p + 1); continue
             of.add((who, side))
             for w, m, say, allowed in V:
                 k = who, side, m
                 if w > B.get(k, (0,))[0]: B[k] = (w, dict(who=who, what=f'{side} hand: {say}', real=allowed, picture=p + 1, pictures=n, side=side))
-    return dict(asked=asked, of=sorted(of), small=sorted(small), found=[f for w, f in B.values() if w > 1], near=[f for w, f in B.values() if w == 1] + [dict(who=w, what=f'{s} hand: painted, and this question could not measure it: nobody has said where its joints are', real='', picture=p, side=s, blind=True) for (w, s), p in dumb.items() if (w, s) not in of])
+    L = []; K and os.makedirs(d_)
+    for n_, ((who, side), (_, d, p, kind)) in enumerate(sorted(K.items())):
+        f = f'{d_}/{n_}.png'; cv2.imwrite(f, d['map']); L.append(dict(who=who, side=side, picture=p, box=d['box'], large=round(d['long'] if d['blur'] < 3 else 0, 1), mask=os.path.relpath(f, FILM), wrist=d['wrist'], joints=d['joints'], kind=kind, seen=(d.get('told') or {}).get('seen', 'back')))
+    json.dump(L, open(d_ + '.json', 'w'), default=lambda v: v.item()); return dict(asked=asked, of=sorted(of), small=sorted(small), found=[f for w, f in B.values() if w > 1], near=[f for w, f in B.values() if w == 1] + [dict(who=w, what=f'{s} hand: painted, and this question could not measure it: nobody has said where its joints are', real='', picture=p, side=s, blind=True) for (w, s), p in dumb.items() if (w, s) not in of])
 
 
 def check(id):

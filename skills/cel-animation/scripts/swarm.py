@@ -35,6 +35,7 @@ joints.json: {"PICTURE": {"PERSON": {"hair_top": [x, y], "chin": [x, y], "right"
 if you know them also "neck_l" and "neck_r", the two sides of the neck where it is narrowest, "cloth", the place below the chin where the skin ends, and
 "neckline": "closed" (tie, buttoned or standing collar), "round" or "open" (open shirt, V): then the length and the width of the neck are measured, without a reader.
 "neck": {"right shoulder": [x, y], "left shoulder": [x, y]} are the shoulders if no arm is to be seen; "neck": null says that the neck is not in the picture.
+"same": {"right": "104_044", "neck": "102_034", "left": null} says that the right hand and the neck are the drawings on those pictures: they are counted there and not asked again, and need no picture. null: too small, nobody is asked.
 A neck nobody could see is counted as skipped, never as passed. Right is the person's own right, null is what is not in the picture.
 A film with a machine of its own writes these places into its own FILM/joints.json: then line.py round FILM asks about arms, hands and necks there as in a film of this skill.
 Ends with 0 = OK, 1 = LOOK (something was named, or answers are missing), 2 = CANNOT RUN."""
@@ -782,12 +783,15 @@ def make(d, s):
     hands = lambda w: f"-{fingers[w]}" if w in fingers else ""
     shared, bare = {}, []                                      # people of whom there are only a few pictures share a page: every new checker costs tokens before it has looked at anything. bare: necks that are not in the picture
     page_of = lambda b: "follow" if b["kind"] == "follow" else f"{only}s" + (hands(b["person"]) if only == "hand" else "") if only else "necks" if b["kind"] == "neck" else shared.get(b["person"], b["person"])       # necks have a stronger reader, so pages of their own; one kind alone: several people share a page
+    known_same = lambda r: (J.get((r["picture"], r["person"])) or {}).get("same") or {}      # a film with a machine of its own knows better than any comparison which drawings are the same
     for r in R:
-        a, found = J.get((r["picture"], r["person"])), set()
+        a, found, same = J.get((r["picture"], r["person"])), set(), known_same(r)
+        if {*SIDES, "neck"} <= set(same):
+            continue
         big = _picture(d, r)
         for kind, side, i, hand in pieces(big, a, r["follow"]):
             found.add((kind, side))
-            if only and kind != only or r["why"] and kind != "follow":
+            if side in same or only and kind != only or r["why"] and kind != "follow":
                 continue
             p = _print(i)
             if kind == "neck":
@@ -806,8 +810,13 @@ def make(d, s):
                      print=p.tolist(), also=[], pages=[], size=i.shape[:2])
             book.append(b)
             groups[r["person"], r["picture"], side].append(b)
-        hidden += [f"{r['person']} {r['picture']} {w}" for w in SIDES if ("arm", w) not in found and not r["why"]]
-        bare += [f"{r['person']} {r['picture']}"] * (("neck", "neck") not in found)
+        hidden += [f"{r['person']} {r['picture']} {w}" for w in SIDES if ("arm", w) not in found and w not in same and not r["why"]]
+        bare += [f"{r['person']} {r['picture']}"] * (("neck", "neck") not in found and "neck" not in same)
+    for r in R:
+        for b in book:
+            if b["person"] == r["person"] and known_same(r).get(b["side"]) == b["picture"] and r["picture"] not in b["also"]:
+                b["also"] = sorted({*b["also"], r["picture"]})
+                twins += 1
     # the most doubtful first, then what stands longest; what does not fit into the budget waits
     stands = {(r["person"], r["picture"]): 1e6 if r["why"] in ("comes in", "goes out", "covered") else r["stands"] for r in R}      # where an arm comes in, goes out or lies over a thing nobody else looks, and it is one small picture
     few, full = Counter(b["person"] for g in groups for b in groups[g] if b["kind"] in ("arm", "hand")), Counter()

@@ -60,6 +60,7 @@ No file of a film may have the name of a program of this kit (`fan.py`, `hands.p
   `"105>106"` a cut that jumps, `"207"` somebody who slides, `"theatre 104"`, `"walks 301"`, `"faces 104 lady"` (also `cards`, `hands`, `handform`, `gestures`, `seams`), `"gone 103>104 guest"`, `"crossed 105>106"`, `"style film.body"`, `"loud 101"`.
 - **`cast/who_is_in.json`**: who is in a drawing that is neither a portrait nor a posed body: `{"a_crowd": {"guest": ["face", "left hand"]}}`.
   Without a row its skin belongs to nobody, and the gate refuses. A row only gives a name: somebody still has to look (`cel gate eye 104 "guest left hand" "what was seen"`).
+- **`cast/arms.json`**: where the arms of such a drawing begin, bend and end, in its own units, so that the line can ask about them: `{"a_crowd": {"guest": {"right": [[-180, 60], [-240, 150], [-205, 230]], "left": null}}}`, or a word instead of a point: `"outside"`, `"covered"`. `cel hand_over grid OUT.jpg 104_020` lays the units over a picture of the film.
 - **`known.json`**: `{"104": "her hand is being drawn anew"}`: a fault that somebody has seen and no program knows. It stands on the picture of every rough cut until the row is taken out.
 - **`context.json`**: for every line what causes it and what comes of it, for every person who introduces them and why one should care (`context.py`).
 - **`script.md`**: the lines, `| A1 | It is ten, Mister Ashe. |`. A word in capitals carries the sentence. **`sounds/`**: see below. **`about.json`, `line.json`**: the main plugin's page `references/line.md`.
@@ -88,7 +89,7 @@ A line that stands only in `script.md` has a guessed length and is mumbled, so a
 | `drawn` | a stand-in, a brown plate, a state that a drawing does not know |
 | `coverage` | skin that nobody has named, and every arm, hand and neck that no question has really **measured** |
 
-**Nothing to ask is not passed.** Every question says whom it has measured. Whatever is painted and was measured by nobody is "not looked at yet", and the shot is open: draw it so that it can be measured, or let somebody who has not drawn it look, large.
+**Nothing to ask is not passed.** Every question says whom it has measured. They look wherever a drawing changes (`moments.py`), not at three fixed pictures. Whatever is painted and was measured by nobody is "not looked at yet", and the shot is open: draw it so that it can be measured, or let somebody who has not drawn it look, large.
 
 `cel gate film` asks the film as a whole: `manner.py` (is it still this style: how much stands still, line, colour, loud moments at least 30 seconds apart), `company.py` (whoever stood here a moment ago is still here), `context.py` (no line without a cause), the cuts. `cel gate hints` lists what lies near a limit: look, then `cel gate answer 104 "what you saw"`.
 
@@ -97,15 +98,17 @@ A line that stands only in `script.md` has a guessed length and is mumbled, so a
 ## The line, and handing over
 
 ```
-cel hand_over            tells the main plugin who stands where, joint by joint (register/, joints.json, shots.csv)
+cel hand_over            joins the newest pieces of film and tells the main plugin who stands where, joint by joint, with a small picture of every hand (register/, joints.json, shots.csv)
 cel line round . free    its programs look at the finished film; without `free` its checkers, too (that costs tokens)
 cel line_state           what still holds the film back, and the next step
 cel reel make out/last.mp4      1920 x 1080 after `cel cut make all`; joins nothing as long as one shot or one question is open
 ```
 
+The checkers see every arm, hand and neck once for each drawing, where it is largest: a hand that does two things in a shot is asked about twice, also when it is there for one second only, and the neck of a portrait once for all its shots. What they have looked at and found right counts at once for the gate of this kit, for as long as the drawing stays the same.
+
 `start.py` has switched the guard on (`line.json`): in Claude Code the hooks of the main plugin name every changed shot that nobody has filmed or looked at, and stop `reel make`. In a rough cut (`reel proof`) a refused shot stays, and its reason stands on the picture.
 
-Two gates of the line, `stands` and `drawings`, are off with their reason: they know films that move fully. `manner.py` asks the same with the numbers of this style.
+Some questions of the line are off, each with its reason in `line.json`: they know films that move fully, or another one asks the same and finds more.
 
 ## What it cannot
 

@@ -7,7 +7,7 @@ In a program: import line_state; line_state.state()['shots']['202']['faults'].
 
 faults  somebody or a program has seen it, and it stands: written on the picture of a rough cut (reel.py)
 open    drawn anew and not filmed; filmed and not seen by the line; refused by the gate of this kit; claimed by one and not decided; a question that nobody has been asked. What was never asked is open, never passed"""
-import csv, json, os, re, subprocess, sys
+import json, os, re, subprocess, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'kit')); sys.dont_write_bytecode = True
 import where
 if __name__ == '__main__': where.python()
@@ -19,13 +19,9 @@ def rd(f, other=None):
     except (OSError, ValueError): return other
 
 
-def when(f): return os.path.getmtime(f) if os.path.exists(f) else 0.
-
-
 def newer(order):
-    """Filmed since the film was joined that the line has looked at. hand_over.py has compared the pictures: what was filmed once more and looks the same is not newer"""
-    t, seen = when(FILM + '/film.mp4'), when(FILM + '/out/line/newer.json'); known = set((rd(FILM + '/out/line/newer.json') or {}).get('newer', ()))
-    return [i for i in order if (m := when(f'{FILM}/out/proof/{i}.mp4')) > t and (m > seen or i in known)]
+    """Filmed since the line has looked: this piece of film is not the one that hand_over.py has joined"""
+    P = (rd(FILM + '/out/line/copy.json') or {}).get('film', {}).get('pieces', {}); of = lambda s: [s.st_size, int(s.st_mtime)]; return [i for i in order if os.path.exists(f := f'{FILM}/out/proof/{i}.mp4') and P.get(i) != of(os.stat(f))]
 
 
 def line_next():
@@ -39,7 +35,7 @@ def state():
     if not M.CUTS: M.load()
     L = FILM
     if not os.path.exists(L + '/shots.csv'): return dict(film=['the film does not stand on the line yet, so nothing has been asked: cel hand_over, then cel line round . free'], shots={})
-    order = [r['shot'] for r in csv.DictReader(open(L + '/shots.csv', encoding='utf-8'))]; S = {i: dict(faults=[], open=[]) for i in order}; out = dict(film=[], shots=S)
+    order = M.ORDER; S = {i: dict(faults=[], open=[]) for i in order}; out = dict(film=[], shots=S)
     def add(i, kind, say):
         if i in S and say not in S[i][kind]: S[i][kind].append(say)
     old, new = M.stale('proof'), newer(order)
@@ -60,7 +56,7 @@ def state():
     for g, k, s in q['measure']: [dumb.setdefault(i, []).append(g) for i in s if len(s) < many]
     for i, g in dumb.items(): add(i, 'open', f"not measured: {', '.join(dict.fromkeys(g))}")
     for i, g in never.items(): add(i, 'open', f"nobody has been asked, or not everybody has answered: {', '.join(dict.fromkeys(g))}")
-    c = rd(L + '/out/line/claims.json') or {}
+    import hand_over; hand_over.took_new(); c = rd(L + '/out/line/claims.json') or {}
     for x in c.get('claims', ()):                                # arms, hands and necks, looked at by somebody who did not draw them
         w = f"{x['who']}, {x['part']}: {x['judge'] or x['says']}"
         for i in x['shots']:
@@ -71,7 +67,7 @@ def state():
 
 
 # ---- in words ------------------------------------------------------------------------------------------------------------------------
-GROUPS = [('drawn anew and not filmed', 'film them: cel cut proof {s}'), ('has not been before the gate', 'film them: cel cut proof {s}'), ('the gate:', 'repair the cause, then film them: cel cut proof {s}'), ('filmed anew', 'cel reel proof out/film.mp4, cel hand_over, cel line round . free {s}'),
+GROUPS = [('drawn anew and not filmed', 'film them: cel cut proof {s}'), ('has not been before the gate', 'film them: cel cut proof {s}'), ('the gate: not looked at yet', 'cel hand_over, cel line round . (this one costs tokens), then cel cut proof {s}'), ('the gate:', 'repair the cause, then film them: cel cut proof {s}'), ('filmed anew', 'cel hand_over, cel line round . free {s}'),
           ('not measured', 'cel line round . free {s}'), ('was claimed', 'somebody who did not draw them has to look again'), ('one checker', 'look at them large and decide'), ('nobody', 'cel line round . (this one costs tokens)')]
 
 
@@ -91,7 +87,7 @@ def brief(st, ids):
     for head, do in GROUPS:
         mine = [i for i in left if any(w.startswith(head) for w in S[i]['open'])]; left = [i for i in left if i not in mine]
         if mine:
-            W = list(dict.fromkeys(re.sub(r' \(picture \d+\)$', '', w) for i in mine for w in S[i]['open'] if w.startswith(head))); say = W[0] if len(W) == 1 or head in ('the gate:', 'nobody', 'one checker', 'was claimed', 'not measured') else head + (' (' + ', '.join(list(dict.fromkeys(x for w in W for x in w.partition('(')[2].rstrip(')').split(', ')))[:6]) + ')' if '(' in W[0] else '')
+            W = list(dict.fromkeys(re.sub(r' \(picture \d+\)$', '', w) for i in mine for w in S[i]['open'] if w.startswith(head))); say = W[0] if len(W) == 1 or head in ('the gate:', 'the gate: not looked at yet', 'nobody', 'one checker', 'was claimed', 'not measured') else head + (' (' + ', '.join(list(dict.fromkeys(x for w in W for x in w.partition('(')[2].rstrip(')').split(', ')))[:6]) + ')' if '(' in W[0] else '')
             out.append(f"  {len(mine)} shot{'s' * (len(mine) > 1)}: {' '.join(mine[:9])}{' ...' if len(mine) > 9 else ''}: {say[:110]}{' ...' if len(say) > 110 else ''}{f' (and {len(W) - 1} other things)' if len(W) > 1 and say == W[0] else ''}. Next: {do.format(s=' '.join(mine[:9]) + (' ...' if len(mine) > 9 else ''))[:150]}")
     open_ = [i for i in ids if S[i]['faults'] or S[i]['open']]
     if not S: return True, st['film']

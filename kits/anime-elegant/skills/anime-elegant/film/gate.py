@@ -36,8 +36,8 @@ if __name__ == '__main__': where.python()
 FILM = where.film()
 import numpy as np
 import look
+from moments import layers, sheets
 LIMIT = dict(joint=3., body=.50, theatre=.75, walk=1., stage=.24, walks=.05)      # degrees beyond the range of a person; share of the time in which a body moves: in a shot, in a shot of open theatre, in a shot of walkers; how much of the film may be such theatre, or walking. The film as a whole: manner.py
-STANDS = 6                                                              # pictures: a drawing that stays so long can be looked at
 ONE = 14                                                                # pictures: one movement is always allowed, however short the shot is (ordinary anime: 12 pictures a movement)
 # Where the shares come from: 44 real shots of ordinary talk, 161 s. 76 % of the time lies in shots in which a body moves for at most half of it, 95 % in shots of at most .75. Of 4,000 episodes of ten minutes cut together at random from these shots 95 in 100 stay under .36 (half of them under .31).
 # Theatre and walks: meant.json. Walkers and machines cannot stand still: together at most `walks` of the film, 5 % of the time in ordinary anime lies in shots that move for more than .75. A battle must not be refused because it moves more than a talk:
@@ -107,44 +107,6 @@ def joints(used):
 
 
 # ---- the time sheet -----------------------------------------------------------------------------------------------------------
-def sheets(laid):
-    """laid: T.laid, the posed shots of this shot -> (pictures with a new drawing of a body, counted from 0; is everybody who moves on a sheet)"""
-    at, seen, whole = set(), False, True
-    for SHOTS, shot in laid:
-        seen = True
-        for p in SHOTS[shot]['people']: m = p.get('moves'); m = m() if callable(m) else m; whole &= not m or hasattr(m, 'times'); at |= {int(t) - 1 for t in getattr(m, 'times', ()) if t > 1}
-    return (sorted(at) if seen else None), whole
-
-
-FACES = {'mouth', 'open', 'look', 'brow', 'blush', 'wet', 'joy', 'glint', 'shut', 'wide', 'small', 'key', 'flash', 'near', 'focus', 'size'}      # states of a drawing that are no body: what a face does, a light, and how near the camera is
-
-
-def layers(T):
-    """The pictures (from 0) on which the film machine lays down a new drawing of a body in a layer that is not on a time sheet: exact, because it asks the layers themselves."""
-    import cut as M; at = set()
-    for L in T.layers:
-        if L['kind'] != 'figure' or 'pic' in L['state']: continue
-        was = None
-        for t in range(L['start'], min(L['end'], T.n)):
-            q = L['start'] + (t - L['start']) // L['hold'] * L['hold']; k = lambda k: k[:-6] if k.endswith('_mouth') else k
-            now = (tuple((a, str(M._v(v, q))) for a, v in sorted(L['state'].items()) if a not in FACES and not a.endswith('_mouth')), tuple(round(float(x)) for x in M._v(L.get('move', (0, 0)), t)))
-            if was is not None and now != was: at.add(t)
-            was = now
-    return at
-
-
-def moments(T, most=8, way=True):
-    """The pictures at which a shot is worth a look: near its beginning, its middle and its end, for the camera may have moved; and one in every stretch in which nobody comes, goes or is drawn anew, the longest first. A tenth, the middle and nine tenths alone had missed a hand that was in the picture for one second.
-    Whoever is there at any time has a picture, however many stretches are longer. Drawings on the way from one pose to the next follow each other quickly: of them one picture for each second. way=False leaves them out: what is measured against drawings that stand would find a hand strange that turns towards us for two pictures."""
-    n = T.n; at = {T.later(t) for t in sheets(T.laid)[0] or ()} | layers(T) | {q for L in T.layers for q in (L['start'], L['end'])}; at = sorted({0, *(t for t in at if 0 < t < n)}); S, W = [], []
-    for a, b in zip(at, at[1:] + [n]):
-        if b - a >= STANDS: S.append((a, b))
-        elif W and W[-1][1] == a and b - W[-1][0] <= 24: W[-1] = (W[-1][0], b)
-        else: W.append((a, b))
-    S = sorted(S + (W if way or not S else []), key=lambda s: s[0] - s[1]); must = [s for L in T.layers if (s := next((s for s in S if s[0] < L['end'] and s[1] > L['start']), None))]
-    return sorted({*(p for p in (n // 16, (n - 1) // 2, n - 1 - n // 16) if any(a <= p < b for a, b in S)), *((a + b - 1) // 2 for a, b in list(dict.fromkeys(must + S))[:max(most, len(set(must)))])})
-
-
 def limit(id, n):
     """How much of its time a body may move in this shot."""
     import cut as M

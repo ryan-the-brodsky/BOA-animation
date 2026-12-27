@@ -106,7 +106,7 @@ def place_of(line, id): S, _ = starts(); return next((S[c['id']] + int(round(s *
 
 class Table:
     """What a cut function gets."""
-    def __init__(self, d): self.d, self.n, self.id = d, d['n'], d['id']; self.layers, self.cam, self.shakes, self.light = [], [(0, 1, W / 2, H / 2, 0)], [], {}; self.cam_ease = 'io'; self.after = []; self.marks = set(); self.waits = []; self.seed = sum(map(ord, self.id))
+    def __init__(self, d): self.d, self.n, self.id = d, d['n'], d['id']; self.laid = []; self.layers, self.cam, self.shakes, self.light = [], [(0, 1, W / 2, H / 2, 0)], [], {}; self.cam_ease = 'io'; self.after = []; self.marks = set(); self.waits = []; self.seed = sum(map(ord, self.id))
 
     def at(self, id):                                                                                                 # picture in which a line begins, also when it began in an earlier cut
         USES.add(f'line {id}'); a, b = place_of(id, self.id)
@@ -532,12 +532,12 @@ def note(id, kind, **k): f, j = piece(id, kind); j.update(k); json.dump(j, open(
 
 
 def same(id, kind='proof', limit=16.0):
-    """A program has changed, but perhaps nothing that one sees in this shot. Does the table still say the same, picture by picture? Then one picture of every drawing that stands is drawn again and compared with the film, field by field. All alike: the piece is signed as up to date.
+    """A program has changed, but perhaps nothing that one sees in this shot. Does the table still say the same, picture by picture? Then every picture that tells something new (moments.py) is drawn again and compared with the film, field by field. All alike: the piece is signed as up to date.
     Measured: grain and compression alone give up to 11 in the worst field, a changed figure 140."""
-    import gate; global SMALL; f, j = piece(id, kind); s, SMALL, every, *_ = KINDS[kind]; USES.clear(); MISSING.clear(); T = table(id); v = cv2.VideoCapture(f + '.mp4'); d = 0.
-    if j['n'] != T.n or int(v.get(cv2.CAP_PROP_FRAME_COUNT)) != T.n or j.get('table') != T.told(): return f'{id} differs: the table says something else. Film it again'
-    C = Camera(T, s); mouths = sorted(t for t in T.marks if 0 < t < T.n)
-    for t in sorted({t // every * every for t in (*gate.moments(T, 10), *mouths[::max(1, len(mouths) // 3)])}):
+    import moments; global SMALL; f, j = piece(id, kind); s, SMALL, every, *_ = KINDS[kind]; USES.clear(); MISSING.clear(); T = table(id); v = cv2.VideoCapture(f + '.mp4'); d = 0.
+    if every > 1 or j['n'] != T.n or int(v.get(cv2.CAP_PROP_FRAME_COUNT)) != T.n or j.get('table') != T.told(): return f'{id} differs: the table says something else. Film it again'
+    C = Camera(T, s)
+    for t in moments.of(T, 16, every=True):
         v.set(cv2.CAP_PROP_POS_FRAMES, t); ok, a = v.read()
         if not ok: return f'{id} cannot be read. Film it again'
         b = np.asarray(C.shot(t))[:, :, :3]; d = max(d, float(cv2.resize(cv2.absdiff(a, b).astype(np.float32).mean(2), (C.w // 12, C.h // 12), interpolation=cv2.INTER_AREA).max()))

@@ -37,7 +37,7 @@ def main():
     wait = {i: w for i, w in no.items() if gate.only_open(w)}; bad = {i: [x for x in w if not gate.only_open([x])] for i, w in no.items() if i not in wait}
     for i, w in bad.items(): print(f'  held back {i}:', '; '.join(w[:3]))
     for i, w in wait.items(): print(f'  waits for a second look {i}:', '; '.join(w[:2])[:150])
-    json.dump(dict(shots=len(ORDER), n={i: M.CUTS[i]['n'] for i in ORDER}, faults=bad, waiting=wait), open(os.path.splitext(out)[0] + '-open.json', 'w'), indent=0)
+    json.dump(dict(shots=len(ORDER), faults=bad, waiting=wait), open(os.path.splitext(out)[0] + '-open.json', 'w'), indent=0)
     if F: [print('  the whole film:', w) for w in F['why']]
     [print('  the line:', w) for w in L['film']]
     if kind == 'make' and (no or F and F['why'] or L['film']): sys.exit(f'NOT RELEASED: {len(no)} of {len(ORDER)} shots are refused, by this gate or by the line of the main plugin')

@@ -324,19 +324,23 @@ def to_swarm(m, shots=(), least=.3):
     if own and shots and (d / "people.csv").exists():          # the others were asked before and stay
         R = [r for r in swarm.rows(d) if r["picture"].rpartition("_")[0] not in shots]
     A = {k: v for k, v in (read(d / "joints.json") or {}).items() if own and shots and k.rpartition("_")[0] not in shots}
+    parts, small = {"right", "left", "neck"}, lambda q: parts <= set(q.get("same") or ()) and not any(q["same"].values())      # whoever wrote the joints says that nobody can see anything of these
     for k in K:
         s, _, f = k.rpartition("_")
-        big = [(w, q) for w, q in J[k].items() if min(q["box"][3], 1080) - max(q["box"][1], 0) > least * 1080]
+        big = [(w, q) for w, q in J[k].items() if min(q["box"][3], 1080) - max(q["box"][1], 0) > least * 1080 and not small(q)]
         if not big:
             continue
-        p = m.pictures([(s, int(f))], 1920)[s, int(f)]
-        cv2.imwrite(str(d / "pictures" / f"{k}.png"), p)
+        high = 9999
+        if any(not parts <= set(q.get("same") or ()) for _, q in big):      # else every drawing in it is counted with another picture
+            p = m.pictures([(s, int(f))], 1920)[s, int(f)]
+            cv2.imwrite(str(d / "pictures" / f"{k}.png"), p)
+            high = p.shape[0]
         for w, q in big:
             x0, y0, x1, y1 = q["box"]
             e = .06 * (y1 - y0)
             if own:
-                A.setdefault(k, {})[w] = {a: q[a] for a in ("hair_top", "chin", "right", "left", "neck_l", "neck_r", "cloth", "neckline", "neck") if a in q}
-            R.append(dict(picture=k, person=w if own else f"{s}-{w}", wears=q["wears"], x0=round(max(0, x0 - e)), y0=round(max(0, y0 - e)), x1=round(min(p.shape[1], x1 + e)), y1=round(min(p.shape[0], y1 + e)), seen="back" if q["seen"] == "back" else "front",
+                A.setdefault(k, {})[w] = {a: q[a] for a in ("hair_top", "chin", "right", "left", "neck_l", "neck_r", "cloth", "neckline", "neck", "same") if a in q}
+            R.append(dict(picture=k, person=w if own else f"{s}-{w}", wears=q["wears"], x0=round(max(0, x0 - e)), y0=round(max(0, y0 - e)), x1=round(min(1920, x1 + e)), y1=round(min(high, y1 + e)), seen="back" if q["seen"] == "back" else "front",
                           stands=m.shot(s)["n"], why="", follow=""))
     swarm.write_rows(d, R)
     if own:
