@@ -5,6 +5,7 @@ lash .11 to .15 long, lips and chin step back on one slanting line, chin under t
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import parts
 from parts import *
+import small as SM
 from parts import _even, _mix, brow as _brow
 
 SKULL = "540,690 590,600 590,470 520,330 400,200 240,150"
@@ -152,7 +153,9 @@ def faceside(c, P, M, look=(0, 0), open=1.0, mouth='shut', brow=(0, 0), fringe=N
     """Draws face, features and (ear=True) the ear. fringe = polygon (units) of the shadow the hair throws. Returns the face as a polygon, for everything that must stay inside it.
     With ear=False the caller lays the hair first and then draws earside(c, M['ear'], P) on it."""
     import parts; parts.SEX = 'w' if M.get('lips') else 'm'; M = lit(M); cornered = new('pjaw') and not M['lips'] and not M.get('jawline')
-    L, S2 = P['skin_'], P['skin2']; d = JAW.get(mouth, 0); J = lambda Q, soft=None: dropped(Q, d, soft, CHIN.get(mouth, 1)); T, B = p(M['top']), groove(p(M['low']), J(p(M['low']))); b = next(i for i, q_ in enumerate(T) if q_[2]); up_ = LIFT.get(mouth, 0); T = [(x, y - up_ * max(0, (i - b) / (len(T) - 1 - b)), k) for i, (x, y, k) in enumerate(T)]; face = T + B + p(M.get('skull', SKULL)); fill(c, face, P['skin'])
+    L, S2 = P['skin_'], P['skin2']; d = JAW.get(mouth, 0); J = lambda Q, soft=None: dropped(Q, d, soft, CHIN.get(mouth, 1)); T, B = p(M['top']), groove(p(M['low']), J(p(M['low']))); b = next(i for i, q_ in enumerate(T) if q_[2]); up_ = LIFT.get(mouth, 0); T = [(x, y - up_ * max(0, (i - b) / (len(T) - 1 - b)), k) for i, (x, y, k) in enumerate(T)]; face = T + B + p(M.get('skull', SKULL))
+    if SM.now(c): a_, k_ = T[-1], p('%g,%g' % M['mouth'])[0]; SM.face(c, P, M, 'side', [T, B], face, lambda s: J(p(s), (740, 900)), [(p(M['eye']['up']), p(M['eye']['lo']), 1)], [p(s) for s in M['brows']], ((a_[0] + k_[0]) / 2 + .8, k_[1], (k_[0] - a_[0]) / 2 + 1.5), None, look, open, mouth, brow, fringe); ear and earside(c, M['ear'], P); return face
+    fill(c, face, P['skin'])
     with inside(c, face):
         if fringe: fill(c, fringe, S2)
         soft = 1 - parts.hard(P); fill(c, [(x + 92 * .236 * soft, y, k_) for x, y, k_ in J(p(M['shade']), (740, 900))], S2)          # ordinary light: lit cheek, dark neck

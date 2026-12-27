@@ -53,7 +53,7 @@ A cape, an apron, an open coat is drawn **over** a dress, and the dress goes on 
 |---|---|
 | `where.py` | the only file that knows a path: finds the main plugin and says its version, keeps finished poses |
 | `pen.py`, `parts.py`, `whole.py` | the pen and its law for the line, with the measured cuts of the main plugin (`cutsafe.py`); units, palettes, eye, brow, nose; one skin is one shape |
-| `face34.py`, `facefront.py`, `faceside.py`, `mouths.py` | the head in three views, the speaking mouths as one set |
+| `face34.py`, `facefront.py`, `faceside.py`, `mouths.py`, `small.py` | the head in three views, the speaking mouths as one set; and the other drawing of all of them for a head under 90 points, which takes its place by itself |
 | `up.py` | hair, pinned up or combed: one mass, wedges of shadow along the comb, a broken shine |
 | `ladies.py`, `gentlemen.py` | a lady and a gentleman with nobody's face: the middle numbers, as examples of people made from the same heads |
 | `people.py`, `stand.py`, `human.py`, `living.py` | bodies; the figure poses and this measures; no pose that a person cannot take. `living.py` is the time sheet of this style: few drawings, then rest. Only a film needs it |

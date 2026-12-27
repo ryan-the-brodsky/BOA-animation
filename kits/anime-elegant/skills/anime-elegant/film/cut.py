@@ -428,9 +428,9 @@ class Camera:
     def figure(self, L, t):
         st, light, bl = self.T.state(L, t); src = min(1.7, max(1.0, 1 + (self.zmax - 1) * L['depth'])) * self.s; key = (id(L), str(light) + str(bl), tuple(sorted((k, str(v)) for k, v in st.items())))
         def make():
-            x0, y0, x1, y1 = self.region(L); w, h = max(4, math.ceil((x1 - x0) * src)), max(4, math.ceil((y1 - y0) * src)); s = surface(w, h); c = s.getCanvas(); c.clear(0); c.scale(src, src); c.translate(L['at'][0] - x0, L['at'][1] - y0); big = self.grown(L, t)[0]; c.scale(-big if L['flip'] else big, big); pen.BASE, pen.PAPER = src, True
+            x0, y0, x1, y1 = self.region(L); w, h = max(4, math.ceil((x1 - x0) * src)), max(4, math.ceil((y1 - y0) * src)); s = surface(w, h); c = s.getCanvas(); c.clear(0); c.scale(src, src); c.translate(L['at'][0] - x0, L['at'][1] - y0); big = self.grown(L, t)[0]; c.scale(-big if L['flip'] else big, big); pen.BASE, pen.PAPER, pen.SEEN = src, True, 1 + (self.zmax - 1) * L['depth']
             try: paint_figure(c, _drawer(L['who'], L['view']), light, st)
-            finally: pen.PAPER = False
+            finally: pen.PAPER, pen.SEEN = False, 1.
             a = s.makeImageSnapshot().toarray(colorType=skia.kBGRA_8888_ColorType, alphaType=skia.kPremul_AlphaType)
             rim = L['rim'] if L['rim'] is not None else False if whole(L) and not self.T.light.get('plain') else self.T.light.get('rim', (-5, 1, '#bcd4e4', .45) if LOOK < 2 else None)          # a bright line all round a figure reads as computer light: only the side the light comes from, only against the sky or the windows, and never round a whole figure (+4 / +5)
             air = getattr(self.T, 'air', {}); rims = [rim] if L['rim'] is not None or rim is False or not air or self.T.light.get('rim') else [r for r in (air.get('rim'), air.get('rim2')) if r]

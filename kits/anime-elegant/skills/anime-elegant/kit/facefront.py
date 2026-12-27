@@ -4,6 +4,7 @@ face width at the cheekbones 1.10 to 1.23, outer corners of the eyes .42 to .45 
 Nothing is mirrored: light from the left, so the right half carries the shadow and the nose has one dark side. Left and right are written down separately in every model."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from parts import *
+import small as SM
 from parts import _even, _mix
 import mouths
 from mouths import speaking
@@ -97,6 +98,7 @@ def facefront(c, P, M, look=(0, 0), open=1.0, mouth='shut', brow=(0, 0), fringe=
     L, S2 = P['skin_'], P['skin2']; j = JAW.get(mouth, 0); down = lambda pts: [(x, y + max(0, min(1, (y - _y(800)) / 50)) * j * .236, q_) for x, y, q_ in pts]
     A, B = down(f(M['left'])), down(f(M['right'])); face = A + B[::-1][1:] + f(SKULL)
     for bx, lit in zip(M['ears'], (True, False)): earfront(c, bx, P, lit)
+    if SM.now(c): x0, x1, y_ = M['mouth']; return SM.face(c, P, M, 'front', [A[2:] + B[-2:1:-1]], face, lambda s: down(f(s)), [(f(M[e]['up']), f(M[e]['lo']), 1 if e == 'righteye' else -1) for e in ('lefteye', 'righteye')], [f(s) for s in M['brows']], (_x((x0 + x1) / 2), _y(y_), (x1 - x0) * .118), (_x(9), _y(748), -.7), look, open, mouth, brow, fringe)
     fill(c, face, P['skin'])
     with inside(c, face):
         if fringe:

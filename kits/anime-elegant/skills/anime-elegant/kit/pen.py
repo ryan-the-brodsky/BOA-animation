@@ -42,6 +42,7 @@ def _tangents(P, closed):
     return T
 
 
+SEEN = 1.0           # how near the camera comes to what is drawn, at its nearest (film/cut.py): so much larger is it in the finished picture
 WARP = None          # points (n, 2) -> points: bends every shape once, at the moment it is drawn, while it is set (parts.bust). line() stays straight, whoever reckons with its points
 
 

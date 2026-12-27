@@ -235,9 +235,16 @@ class Body:
 
     @contextlib.contextmanager
     def head(s, c, x0=10, tilt=0, dx=0, dy=0):
-        c.save(); c.translate(*(s.foot + s.u * (dx * s.rt - (dy + s.low) * s.up))); c.rotate(s.tilt + tilt); c.scale(s.u, s.u); c.translate(-x0, -138)
+        import small; was, small.GROWS[0] = small.GROWS[0], s.largest / s.u; c.save(); c.translate(*(s.foot + s.u * (dx * s.rt - (dy + s.low) * s.up))); c.rotate(s.tilt + tilt); c.scale(s.u, s.u); c.translate(-x0, -138)
         try: yield
-        finally: c.restore()
+        finally: c.restore(); small.GROWS[0] = was
+
+    @property
+    def largest(s):
+        """The size of the head where it is largest in this shot: whether somebody has a small head (small.py) is settled once, also for whoever comes towards us"""
+        res, who, *_ = s.made; k = (id(res), who, 'largest')
+        if k not in _OPENING: _OPENING[k] = max(d['people'][who]['film_head']['height'] for d in res['drawings'].values()) / HEAD
+        return _OPENING[k]
 
     low = 0                                                      # by how many units the head sits lower on the neck (wear.neck sets it)
 

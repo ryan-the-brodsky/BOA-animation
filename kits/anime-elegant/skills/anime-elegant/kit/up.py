@@ -11,6 +11,7 @@ import numpy as np
 from pen import ink
 from parts import *
 from parts import _even
+import small as SM
 
 
 def _n(s):
@@ -42,6 +43,7 @@ def lens(K, w):
 
 
 def mass(c, shape, P, K, conv=None, base='hair', dark='hair2', line_='hair_', light=.50, w=.98):
+    if SM.now(c): SM.hair(c, shape, P, K, lambda k: points(k, conv), lambda d: corners(d, conv), wedge, base, dark, line_, light); w and cline(c, shape, P[line_], W * w, .0, .0, closed=True); return
     fill(c, shape, P[base])
     with inside(c, shape):
         for d in K.get('D', ()): fill(c, corners(d, conv), P[dark])
@@ -54,6 +56,7 @@ def mass(c, shape, P, K, conv=None, base='hair', dark='hair2', line_='hair_', li
 
 def strand(c, K, w, P, conv=None, sway=0, base='hair', dark='hair2', line_='hair_', skin=None, face=None, root=.55, off=(1.9, 2.6)):
     """One loose strand. root: width at the root, as a share of the full width (it comes out from under the hair)."""
+    if (tiny := SM.now(c)) and w < 4.5: return                       # a hair by itself is dirt on a small head
     Q = points(K, conv); n = len(Q) - 1; L = max(1., abs(Q[-1][1] - Q[0][1])); up_ = L - (L * L - min(.7 * L, abs(sway)) ** 2) ** .5                 # a lock that swings out does not get longer: its tip rises
     Q = [(x + sway * (i / n) ** 1.6, y - up_ * (i / n) ** 1.6 * (1 if Q[-1][1] > Q[0][1] else 0), 0) for i, (x, y, _) in enumerate(Q)]; s = _even(Q, 56); t = np.linspace(0, 1, 56); N = _n(s)
     h = np.interp(t, (0, .22, .62, .84, 1), (root, 1, .84, .46, 0))[:, None] * w / 2; A, B = s + N * h, s - N * h
@@ -61,10 +64,11 @@ def strand(c, K, w, P, conv=None, sway=0, base='hair', dark='hair2', line_='hair
         with inside(c, face), posed(c, 0, (0, 0), *off): c.drawPath(poly(A, B[::-1]), paint(skin))
     c.drawPath(poly(A, B[::-1]), paint(P[base]))
     if w > 2.6: c.drawPath(poly(s + N * h * .1, (s + N * h * (1 if N[20][0] > 0 else -1))[::-1]), paint(P[dark]))
-    for e in (A, B): ink(c, e, W * .86, P[line_], .10, .08, .14, weight=.15)
+    for e in (A, B)[:1 if tiny else 2]: ink(c, e, W * .86, P[line_], .10, .08, .14, weight=.15)
 
 
 def underside(c, shape, P, K, conv=None, dark='hair3'):
     """The hair lifts off the forehead: along the hairline one looks into the dark, in flat crescents."""
+    if SM.now(c): return
     with inside(c, shape):
         for q_ in K: c.drawPath(wedge(points(q_[0], conv), q_[1], q_[2], .5), paint(P[dark]))

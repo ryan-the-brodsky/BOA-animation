@@ -2,6 +2,7 @@
 Head height = top of the HAIR to the chin. Measured on kept stills: hair top to eyes = 1.15 x eyes to chin (women 1.25), hairline .28 from the top."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from parts import *
+import small as SM
 
 SKULL = "410,560 440,330 380,140 120,110 -60,210!"
 import mouths
@@ -145,7 +146,9 @@ def face34(c, P, M, look=(0, 0), open=1.0, mouth='shut', brow=(0, 0), fringe=Non
     if parts.SEX == 'w' and new('jawf'): M = fuller(M)
     if new('feye') or new('lidp'): M = settled(M)
     L, S2 = P['skin_'], P['skin2']; j = JAW.get(mouth, 0); C = [(x, y + max(0, min(1, (y - 98 + 98 - _y(800)) / 50)) * j * .236, k) for x, y, k in q(M['contour'])]; n = len(C); chin = max(range(n), key=lambda i: C[i][1])
-    ear34(c, M['ear'], P); face = C + q(M.get('skull', SKULL)); fill(c, face, P['skin'])
+    ear34(c, M['ear'], P); face = C + q(M.get('skull', SKULL))
+    if SM.now(c): x0, x1, y_ = M['mouth']; tip = min(q(M['nose'])); return SM.face(c, P, M, '34', [C], face, q, [(q(M['near']['up']), q(M['near']['lo']), 1), (q(M['far']['up']), q(M['far']['lo']), -1)], [q(s) for s in M['brows']], (_x((x0 + x1) / 2), _y(y_), (x1 - x0) * .118), (tip[0], tip[1], 1), look, open, mouth, brow, fringe)
+    fill(c, face, P['skin'])
     with inside(c, face):
         if fringe:
             fill(c, fringe, S2)

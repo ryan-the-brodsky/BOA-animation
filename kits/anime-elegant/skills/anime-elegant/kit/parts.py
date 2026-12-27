@@ -293,6 +293,8 @@ class bust:
 
 def pearls(c, K, n, r, P, seed=1, light=None, wrap=0):
     """A string of pearls as a hand draws it: no two of the same size or distance, the ring stays open, the light sits on some of them only. K: points along the string. wrap: the string goes round a neck; degrees at which its ends disappear: toward them the pearls stand closer, overlap and get smaller (critics on a lady: "a stiff, shallow curve", three of three)."""
+    import small
+    if small.now(c) and not wrap: return small.strung(c, K, P)
     R = __import__('random').Random(seed); S = np.r_[0, np.cumsum(np.hypot(*np.diff(np.asarray(K)[:, :2], axis=0).T))]; T = np.cumsum([0] + [R.uniform(.80, 1.20) for _ in range(n)]); T = (T[:-1] + T[1:]) / 2 / T[-1]; z = np.radians(wrap) * (2 * T - 1); T = ((np.sin(z) / math.sin(math.radians(wrap)) + 1) / 2 if wrap else T) * S[-1]; order = sorted(range(n), key=lambda i: -abs(z[i]))          # the ones farthest round first, the front ones lie over them
     for i in order:
         t = T[i]; x, y = np.interp(t, S, K[:, 0]), np.interp(t, S, K[:, 1]); q = r * R.uniform(.86, 1.10) * (.66 + .34 * math.cos(z[i])); a0 = R.uniform(0, 6.28); w = np.linspace(a0, a0 + R.uniform(4.7, 5.7), 26); c.drawPath(oval(x, y, q, q * R.uniform(.92, 1.04)), paint(P['pearl2'])); c.drawPath(oval(x - q * .24, y - q * .24, q * .70, q * .68), paint(P['pearl']))
