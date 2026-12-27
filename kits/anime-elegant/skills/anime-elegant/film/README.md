@@ -45,7 +45,7 @@ Name, seconds, the lines with the second at which each begins, and what one sees
 
 ## People, places, effects
 
-- **A person:** copy `kit/ladies.py` or `kit/gentlemen.py` to `cast/NAME.py` and change numbers and colours. `draw()` is the portrait, `M` its measures, `BASE` its colours, `posed(c, b, P)` the whole figure. Without `M` no ruler can ask its neck, and the gate says so.
+- **A person:** copy `kit/ladies.py` or `kit/gentlemen.py` to `cast/NAME.py` and change numbers and colours. `draw()` is the portrait, `M` its measures, `BASE` its colours, `posed(c, b, P)` the whole figure; [its clothes lie in layers](../kit/README.md#clothes-lie-in-layers). Without `M` no ruler can ask its neck, and the gate says so.
 - **A place:** `places/NAME.py` with a function `NAME(view, blur)` that returns a picture (BGR, 0 to 1). It is painted once and kept until something changes on which it stands. Until somebody has painted it a grey stand-in is shown.
 - **A world that moves, an effect:** a function `NAME(t, w, h, ...)` in a module that `style.json` names under "worlds" or "graphic".
 - **Something the kit draws otherwise:** `own.py` is loaded before everything else.

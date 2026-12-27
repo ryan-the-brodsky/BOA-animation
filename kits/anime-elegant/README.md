@@ -41,7 +41,7 @@ shows eight of them.
 
 ## What it refuses
 
-**Every shot of a film** goes through a gate while it is filmed. It asks what a person cannot do or nobody does, what no real drawing of this style looks like, how much moves, whether a card covers a face, whether the cut into the shot jumps, and whether something was painted that no question has measured. The film as a whole is asked whether it is still this style, whether every line has a cause, and whether whoever stood there a moment ago is still there. A shot that is refused is not joined to the finished film, and there is no switch for it.
+**Every shot of a film** goes through a gate while it is filmed. It asks what a person cannot do or nobody does, what no real drawing of this style looks like, how much moves, whether a card covers a face, whether one sees the room through somebody, whether the cut into the shot jumps, and whether something was painted that no question has measured. The film as a whole is asked whether it is still this style, whether every line has a cause, and whether whoever stood there a moment ago is still there. A shot that is refused is not joined to the finished film, and there is no switch for it.
 
 **A still** is asked the nine questions about bodies: `python3 skills/anime-elegant/rulers/look.py FILE.py` ends with 1 if one of them says no. The [page of the rulers](skills/anime-elegant/rulers/README.md) says what each of them cannot see.
 

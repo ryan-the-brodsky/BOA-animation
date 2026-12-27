@@ -43,6 +43,10 @@ still([lambda c: lady(c, b, P, mouth='half')], 'her.png')
 
 The words of a pose are those of `Stage.md` in the main skill. `human.py` cures a pose that no person can take, or nobody takes, before anything is drawn. `human.LEFT` says what it could not cure.
 
+## Clothes lie in layers
+
+A cape, an apron, an open coat is drawn **over** a dress, and the dress goes on underneath it, from the shoulder to the floor. Paint the whole dress first, then lay the other garment on it. Never leave out what "nobody sees": the pose of the next shot shows it. One cape was painted without a dress under it, and in the film it floated above its skirt, with the wall between them. The gate of a film refuses that (`holes`); of a still nobody asks it.
+
 ## The files
 
 | File | What it holds |
