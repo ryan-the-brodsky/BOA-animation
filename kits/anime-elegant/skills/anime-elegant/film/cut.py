@@ -149,9 +149,9 @@ class Table:
         return v
 
     # -- layers
-    def ground(self, src, hold=1, depth=.55, at=(0, 0), size=1.0, blur=0, start=0, end=None):
-        """src: picture (float BGR), or function of t. depth: how much of the camera it follows (1 like the figures, less = far away)."""
-        self.layers.append(dict(kind='ground', src=src, hold=hold, depth=depth, at=at, size=size, blur=blur, start=start, end=end if end is not None else self.n)); hasattr(src, 'bind') and src.bind(self, self.layers[-1])      # a world that begins later learns when
+    def ground(self, src, hold=1, depth=None, at=(0, 0), size=1.0, blur=0, start=0, end=None):
+        """src: picture (float BGR), or function of t. depth: how much of the camera it follows (1 like the figures, less = far away). Left out: .55 behind a portrait; 1 when a whole drawing stands in it (stands_on)."""
+        self.layers.append(dict(kind='ground', src=src, hold=hold, depth=.55 if depth is None else depth, told=depth is not None, at=at, size=size, blur=blur, start=start, end=end if end is not None else self.n)); hasattr(src, 'bind') and src.bind(self, self.layers[-1])      # a world that begins later learns when
 
     def figure(self, who, view='34', at=(960, 400), scale=2.5, flip=False, light=None, depth=1.0, hold=3, start=0, end=None, blink='auto', rim=None, blur=0, alpha=1.0, move=(0, 0), act=None, **state):
         """who: name of a cast file or a function draw(c, light, **state). Every state value may be a number, a word, or a function of t (keys, lips)."""
@@ -470,12 +470,20 @@ MOOD, VIEW = None, None
 def mood_of(id): m = STYLE.get('mood', {}); return m.get(id, m.get(id[0]))
 
 
+def stands_on(T):
+    """Whoever stands in a painted room follows the camera together with its floor. With the room at .55 and the people at 1 their feet slid over the boards as soon as the camera moved: in 50 shots of five films, up to 330 points. A blurred ground is far away and may lag; whoever wants it otherwise says depth= in the scene."""
+    W_ = [L for L in T.layers if L['kind'] == 'figure' and not callable(L['scale']) and abs(float(L['scale']) - 1) < .02 and tuple(L['at']) == (960, 540)]
+    for g in T.layers:
+        with_ = [L for L in W_ if L['start'] < g['end'] and g['start'] < L['end']]
+        if g['kind'] == 'ground' and with_ and not g['told'] and not callable(g['blur']) and not g['blur']: g['depth'] = max(float(_v(L['depth'], L['start'])) for L in with_)
+
+
 def table(id):
     global MOOD, VIEW
     import lively; lively.LAID.clear(); d = CUTS[id]; T = Table(d); MOOD, VIEW = mood_of(id), None
     try: d['f'](T)
     finally: M_, V_, MOOD, VIEW = MOOD, VIEW, None, None
-    T.laid = list(lively.LAID)
+    T.laid = list(lively.LAID); stands_on(T)
     if M_ and V_:
         A = STYLE.get('air', {}); T.figure_light = M_ + '_back' if V_ in STYLE.get('back', ()) and M_ + '_back' in A else M_; T.air = A.get(T.figure_light, {})
         T.light = {**{k: v for k, v in T.air.items() if k not in ('rim', 'rim2')}, **T.light}

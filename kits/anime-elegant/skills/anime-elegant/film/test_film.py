@@ -148,6 +148,7 @@ def rules(d, M, gate):
     """What the gate does with an answer"""
     import moments; r, t = quiet(moments.proof); say(not r, 'moments.py: whoever is there for a moment or comes late is in one of the pictures that are looked at', t)
     J = lambda id: json.load(open(f'{d}/out/gate/{id}.json')); import cutfit
+    G_ = lambda i: next(L['depth'] for L in M.table(i).layers if L['kind'] == 'ground'); say(G_('926') == 1. and G_('901') == .55, 'whoever stands in a painted room follows the camera together with its floor; behind a portrait the blurred wall lags', (G_('926'), G_('901')))
     import speaks; T = M.table('902'); [L['state'].pop('mouth', None) for L in T.layers if L['kind'] == 'figure']; r = speaks.check('902', T); say(r['pass'] is False, 'speaks: somebody whose face one sees says a line, and nobody has told the mouth', r)
     say(gate.released('901')[0] and not gate.released('903')[0], 'only what has passed is released'); json.dump({'cards 904 lady': 'the title is meant to blind her'}, open(d + '/meant.json', 'w')); cutfit.meant.cache_clear() if hasattr(cutfit.meant, 'cache_clear') else None
     M.make('904', 'proof'); say(J('904')['checks']['cards']['pass'] and J('904')['checks']['cards'].get('meant'), 'what is meant so, with its reason in meant.json, passes and is written down', J('904')['why'])

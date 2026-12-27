@@ -28,9 +28,7 @@ libs="%s"                                 # where that first Python found its pa
 FILM="$here" exec "$python" -B "$kit/cel.py" "$@"
 """
 GUARD = {'watch': ['scene*.py', 'style.json', 'own.py', 'cast/**/*', 'places/**/*', 'sounds/**/*'], 'locked': ['reel make', 'reel.py make'], 'measure': 'sh ./cel line_state hook'}      # references/guard.md of the main skill
-OFF = {'stands': 'this style rests: in real series nothing moves for 24 to 60 % of the time (profile.json, film.nothing); cel manner asks that of every joined film',
-       'drawings': 'a body has 2 to 8 new drawings a second in this style (profile.json, film.drawings); cel manner asks that of every joined film',
-       'staging': 'this style stands still on purpose: a drawing holds while only lips and lids move, so somebody who waits for nothing is no fault',
+OFF = {'staging': 'this style stands still on purpose: a drawing holds while only lips and lids move, so somebody who waits for nothing is no fault',
        'silentlips': 'the lips come from the sheet of the voices (C.lips), so nobody moves them without a line',
        'cuff': 'coats of about 1800 have turned-back cuffs with a seam, and this question names every one of them',
        'wholearms': 'armsseen asks the same about the whole picture and finds more', 'joined': 'armsseen asks the same about the whole picture and finds more'}      # questions of the line that do not fit this style, or that another one asks better. Take a row out of line.json, and it is asked again
