@@ -1,8 +1,9 @@
-"""A few at a time: a queue for programs that need much memory. All copies of this skill on a computer stand in one line. How many work at once: the number in the file .turns beside this one, else 3.
+"""A few at a time: a queue for programs that need much memory. All copies of this skill on a computer stand in one line. How many work at once: the number in the file .turns beside this one, else one for every 3 GB of memory (usual).
 
     import turn; turn.take()            before numpy and the body are loaded; it is given back when the program ends, however it ends
     with turn.held(): ...               only for a piece of the work
     turn.next_please()                  between two pieces of a long job: whoever waits may go first. Costs nothing in the first three minutes
+    turn.now()                          how many places there are, how many are taken, how many programs wait: line.py says by it how many helpers may start
 A program started by the one that has the turn may go on at once. Needs nothing but Python."""
 import contextlib, os, sys, tempfile, time
 from pathlib import Path
@@ -15,6 +16,8 @@ MINE = 'STAGE_TURN'                                                   # tells pr
 EXPRESS = 'STAGE_FIRST'                                               # STAGE_FIRST=1 before a command: it counts as one that has waited 20 minutes already. Whoever has waited longer still goes before it: once nothing but express tickets moved, and 22 others stood for 40 minutes
 LATER = 'STAGE_LAST'                                                  # STAGE_LAST=1 before a command that nobody waits for, a self-test for example: it lets everybody go first who comes in the next three hours
 LINE = 'STAGE_LINE'                                                   # STAGE_LINE=FOLDER: a line of its own, for tests
+ONE = 'STAGE_ONE_THREAD'                                              # this program was started on a full computer: one thread (right_python.py tells OpenCV)
+GB, FULL = 3, 1.25                                                    # memory for one place; so much load for each processor, and the computer is full
 
 
 def place():
@@ -30,7 +33,7 @@ def place():
 def take(what='the stage', again=False):
     """Waits until nobody else is at work. True if the turn was taken now, False if this program had it already. again: a long job gives its place back and takes a new ticket, behind as many others as there are places."""
     global FILE, SINCE, AT
-    if not again and (FILE or os.environ.get(MINE)): return False
+    if not again and (FILE or os.environ.get(MINE)): few_threads(); return False
     try: import fcntl
     except ImportError: return False                                  # Windows: no queue
     p = place()
@@ -57,14 +60,54 @@ def take(what='the stage', again=False):
     finally: mine.unlink(missing_ok=True)
     for s in seats:
         if s is not f: s.close()
-    FILE = f; SINCE = time.time(); os.environ[MINE] = str(os.getpid()); return True
+    FILE = f; SINCE = time.time(); os.environ[MINE] = str(os.getpid()); few_threads(); return True
 
 
 def many(p):
     for f in (Path(__file__).resolve().with_name('.turns'), p.with_name('.turns')):
         try: return max(1, int(f.read_text()))
         except (OSError, ValueError): pass
-    return 3
+    return usual()
+
+
+def usual():
+    """Places, if nobody has written down a number: one for every 3 GB of memory (16 GB: 5), at least 3, and not more than there are processors. With more the memory runs out, and everybody waits for the disk."""
+    try: gb = os.sysconf('SC_PAGE_SIZE') * os.sysconf('SC_PHYS_PAGES') / 2 ** 30
+    except (AttributeError, OSError, ValueError): gb = 8
+    return max(3, min(int(gb // GB), os.cpu_count() or 4))
+
+
+def now():
+    """-> (places, how many of them are taken, how many programs wait for one)"""
+    p = place()
+    if not p: return usual(), 0, 0
+    try: import fcntl
+    except ImportError: return many(p), 0, 0
+    n = many(p); taken = 0
+    for i in range(n):
+        with open(p if not i else p.with_name(f'.turn{i}'), 'a') as f:
+            try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)        # free: closing the file gives it back at once
+            except OSError: taken += 1
+    return n, taken, len(waiting(p))
+
+
+def full():
+    """Is there more to do on this computer than its processors can bear? STAGE_LOAD: a load for tests."""
+    try: return float(os.environ.get('STAGE_LOAD') or os.getloadavg()[0]) > FULL * (os.cpu_count() or 8)
+    except (AttributeError, OSError, ValueError): return False
+
+
+def threads():
+    """What a program that starts now gets into its environment: on a full computer one thread. Eight programs with eight threads each were a load of 135 on eight processors, and everybody waited."""
+    return {ONE: '1', **{k: os.environ.get(k, '1') for k in ('VECLIB_MAXIMUM_THREADS', 'OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS')}} if os.environ.get(ONE) or full() else {}
+
+
+def few_threads():
+    """The same from inside: before numpy is loaded, or it does not listen. OpenCV reads no such word, and on a Mac it knows only one thread or all."""
+    os.environ.update(threads())
+    if os.environ.get(ONE):
+        try: import cv2; cv2.setNumThreads(1)
+        except ImportError: pass
 
 
 def alive(pid):

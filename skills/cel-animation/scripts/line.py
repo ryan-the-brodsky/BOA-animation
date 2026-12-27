@@ -47,6 +47,7 @@ import cards
 import mode
 import swarm
 import viewers
+import wait_turn
 import worth
 from material import Material, Piece, Wrong, allowed, decided, read, sha, write
 
@@ -676,8 +677,23 @@ def orders(M, S, G, by="", instead=False):
         for f, who, u, n in made[:20]:
             again = given[f.stem]["times"]
             print(f"  {f.name:34} {who}, {n} {'fault' if n == 1 else 'faults'}" + (f", for the {again}{'nd' if again == 2 else 'rd' if again == 3 else 'th'} time: another way, or another staging" if again > 2 else ""))
+        if pages := sum(who == "drawer" for _, who, *_ in made):
+            print(may_start(M, pages))
         print(f'Whoever hands in: line.py back {M.home.name} NAME "what they said"')
     return made
+
+
+def may_start(M, pages):
+    """How many drawers at once: one for each place of the drawing queue, less those who are at work (their programs in the queue, or their pages, as far as the hooks have seen somebody open one). More of them make nothing faster: with nine on five
+    places 225 of 343 pieces stood in the line, and half of the helpers' time was waiting."""
+    n, taken, waiting, full = wait_turn.room()
+    opened = set(((read(M.out / "guard.json") or {}).get("pages") or {}).values())
+    work = sum(o["who"] == "drawer" and k in opened for k, o in out_now(M).items())
+    free = max(0, n - max(taken + waiting, work))
+    said = [f"{work} {'is' if work == 1 else 'are'} at work"] * bool(work) + [f"{taken} {'place is' if taken == 1 else 'places are'} taken"] * bool(taken) + [f"{waiting} {'program waits' if waiting == 1 else 'programs wait'}"] * bool(waiting)
+    return (f"At most {n} drawers at once, one for each place for drawing on this computer" + (f"; {', '.join(said)}" if said else "") + ". "
+            + ("Start nobody now" if not free else f"Start {free} of these {pages} now" if free < pages else "Start it now" if pages == 1 else f"Start all {pages} now") + (", and one more whenever somebody has handed in" if free < pages else "")
+            + (". Other work fills this computer already, so fewer are faster" if full else "") + ". Planners and sound makers come on top")
 
 
 def back(home, name, said=""):

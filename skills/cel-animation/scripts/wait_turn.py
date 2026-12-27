@@ -11,7 +11,8 @@ STAGE_LAST=1 lets the others go first for three hours. That is for whatever nobo
 --nap is the same and more: the program also makes room in the middle of its work. It is stopped with everything it has started as soon as somebody else waits, and goes on when nobody
 does. Nothing is lost, but it keeps its memory while it sleeps, so two may sleep at a time. Not for a program that measures time or gives another one a time limit: the clock goes on.
 A script with ten programs in it holds one place for all ten: put this in front of each of them instead. A long program of your own calls turn.next_please() (scripts/stage/turn.py) between two pieces of its work.
-How many places: the number in scripts/stage/.turns, else 3. Half the number of processor cores is right; the file may be changed at any time. All copies of this skill on a computer stand in one line.
+How many places: the number in scripts/stage/.turns, else one for every 3 GB of memory (16 GB: 5). The file may be changed at any time. All copies of this skill on a computer stand in one line.
+On a full computer (a load of more than 1.25 for each processor) the program gets one thread instead of all.
 Why: one night 25 programs of several helpers drew at once on 8 cores. The memory was swapped to the disk, and every one of them took four times as long.
 The clock: one shot, one helper, 45 minutes. A helper does not notice time passing. The clock of a name starts with its first use, waiting counts, and a name that nobody has used for three hours starts anew.
 Two films at once? Put the film into the name: --job=harbour-03."""
@@ -49,6 +50,16 @@ def here(what="a place on the computer"):
         sys.path.pop(0)
 
 
+def room():
+    """(places for drawing on this computer, how many are taken, how many programs wait, is it full of other work): line.py says by it how many drawers may start"""
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "stage"))
+    try:
+        import turn
+        return (*turn.now(), turn.full())
+    finally:
+        sys.path.pop(0)
+
+
 if __name__ == "__main__":
     args, job, nap = sys.argv[1:], None, False
     while args and (args[0] == "--nap" or args[0].startswith("--job=")):
@@ -76,7 +87,7 @@ if __name__ == "__main__":
         try: os.killpg(p.pid, what); return True
         except (ProcessLookupError, PermissionError): return False      # it has just ended
     try:
-        with subprocess.Popen(args, env={**os.environ, **mine}, preexec_fn=begin if hasattr(os, "nice") else None) as p:
+        with subprocess.Popen(args, env={**os.environ, **mine, **turn.threads()}, preexec_fn=begin if hasattr(os, "nice") else None) as p:
             try:
                 while p.poll() is None:
                     try: p.wait(1)

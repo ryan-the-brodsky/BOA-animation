@@ -40,9 +40,16 @@ def lean():
     sys.stdout.flush(); os.execve(sys.executable, [sys.executable, *sys.orig_argv[1:]], {**os.environ, "MallocLargeCache": "0"})
 
 
+def one_thread():
+    """The queue has found the computer full when this program was started (stage/turn.py). numpy reads that by itself, OpenCV has to be told from inside."""
+    if os.environ.get("STAGE_ONE_THREAD"):
+        import cv2
+        cv2.setNumThreads(1)
+
+
 def go(must=True):
     """must=False: this program can do a part of its work without the packages, so only look for a better Python."""
-    if not missing(): return lean()
+    if not missing(): lean(); return one_thread()
     if not os.environ.get("CEL_SECOND_PYTHON"):
         for q in others():
             if complete(q):

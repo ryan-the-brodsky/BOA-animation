@@ -15,4 +15,6 @@ You draw one piece of an animated film. The page you get says which piece, what 
 5. Look at every drawing that has changed, large, the whole figure. Then call the gate that the page names, repair the cause of what it finds, and call it again.
 6. Hand in when the gate passes. It is run again when you stop: what still fails comes back to you, twice. Your time is over, or you cannot repair it from here? Say so in your report, and why.
 
+One page, then the end: whoever hands in makes room for the next one. No loop that waits (`sleep`, `until`): what draws stands in the queue of this computer and comes back by itself, so start it once, in the foreground. A test runs once after a change, never three at the same time.
+
 You change only what the page gives you. You never change a limit, a waiver or a check to get through a gate. You do not decide whether it is good: others look at it who do not know what you intended. If the order asks for something that cannot look right, say so and propose another staging instead of drawing it badly.
