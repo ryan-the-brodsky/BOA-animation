@@ -338,7 +338,7 @@ def film(kind='proof'):
     A = manner.check(kind); W = list(A['found'])                                                                          # is it still this style?
     if stage / max(1, n) > LIMIT['stage']: W.append(f'{100 * stage / n:.0f} % of the film is open theatre, at most {100 * LIMIT["stage"]:.0f} %')
     if walks / max(1, n) > LIMIT['walks']: W.append(f'{100 * walks / n:.0f} % of the film are walkers and machines, at most {100 * LIMIT["walks"]:.0f} %')
-    import cutfit
+    import cutfit, names; W += [f'a program is broken: {names.say(f, r)}' for f, L in names.film().items() for r in L]
     for id in M.ORDER:                                                                                                    # the cut INTO a shot is another one as soon as the shot before it has changed
         r = cutfit.check(id); W += [f"{id}: {f['what']}" for f in r['found']] if S[id]['pass'] else []
     K = context.check(); W += [f"{f['id']} {f['what']}: {f['words']}" for f in K['found']]      # every spoken line has a prompt and a consequence, and nobody is meant whom we do not know

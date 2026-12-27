@@ -287,7 +287,9 @@ def stale(kind='draft'):
     """Shots that are not filmed as they stand in the table now, with the reason"""
     r = {}
     for i in ORDER:
-        d = piece(i, kind)[1]; w = ['not made'] if d is None else why_old(i, d)
+        d = piece(i, kind)[1]
+        try: w = ['not made'] if d is None else why_old(i, d)
+        except SyntaxError as e: w = [f'{os.path.basename(e.filename or "a program")} cannot be read']      # somebody is writing it, or has broken it (names.py)
         if w: r[i] = ', '.join(w)
     return r
 
@@ -550,6 +552,19 @@ def make(id, kind='make'):
 
 def note(id, kind, **k): f, j = piece(id, kind); j.update(k); json.dump(j, open(f + '.json.new', 'w')); os.replace(f + '.json.new', f + '.json')
 
+def broke(id, kind, words=None):
+    """Why a shot could not be drawn, beside its place: line_state.py says it until it can. No words: it has been drawn"""
+    f = piece(id, kind)[0] + '.broke'; os.makedirs(os.path.dirname(f), exist_ok=True)
+    if words: open(f, 'w', encoding='utf-8').write(words)
+    elif os.path.exists(f): os.remove(f)
+
+
+def filmed(id, kind, anew=()):
+    """One shot, as somebody orders it: what is filmed already is only compared. An error is written down before it ends the program"""
+    try: s = kind != 'draft' and not anew and spared(id, kind) or make(id, kind); broke(id, kind); return s
+    except Exception as e: broke(id, kind, f'{type(e).__name__}: {str(e)[:200]}'); raise
+
+
 
 def same(id, kind='proof', limit=16.0):
     """A program has changed, but perhaps nothing that one sees in this shot. Does the table still say the same, picture by picture? Then every picture that tells something new (moments.py) is drawn again and compared with the film, field by field. All alike: the piece is signed as up to date.
@@ -579,18 +594,23 @@ def spared(id, kind):
 
 def side_by_side(cmd, ids, k, anew=()):
     """Several shots at once, each in a program of its own; the queue of the main plugin lets in as many as this computer can bear (wait_turn.py). What stands as it was filmed, and has passed, waits in no queue."""
-    from concurrent.futures import ThreadPoolExecutor; import gate
-    old = stale(cmd); fresh = [i for i in ids if cmd != 'draft' and not anew and i not in old and gate.released(i, cmd)[0]]; ids, all_ = [i for i in ids if i not in fresh], len(ids)
+    from concurrent.futures import ThreadPoolExecutor; import gate, names
+    broken = names.film(); os.environ['CEL_NAMES'] = 'asked'; [print(f'BROKEN {names.say(f, r)}', flush=True) for f, L in broken.items() for r in L]; no = {i: w for i in ids if broken and (w := names.stands_on(i, broken))}      # before anything is drawn, and not an hour later at the end of a log
+    for i, w in no.items(): broke(i, cmd, w); print(f'{i} BROKE: {w}', flush=True)
+    old = stale(cmd); fresh = [i for i in ids if cmd != 'draft' and not anew and i not in old and gate.released(i, cmd)[0]]; ids, all_ = [i for i in ids if i not in fresh and i not in no], len(ids)
     if fresh: print(f"{len(fresh)} stand as they were filmed: {' '.join(fresh)}", flush=True)
     def one(i): p = subprocess.run([sys.executable, '-B', os.path.abspath(__file__), cmd, i, *anew], capture_output=True, text=True); s = p.stdout.strip().splitlines(); print(s[-1] if s and not p.returncode else f'{i} BROKE: ' + (p.stderr.strip().splitlines() or s or ['?'])[-1][:300], flush=True); return p.returncode or 'REFUSED' in (s or [''])[-1]
-    with ThreadPoolExecutor(k) as pool: bad = sum(map(bool, pool.map(one, ids)))
+    with ThreadPoolExecutor(k) as pool: bad = len(no) + sum(map(bool, pool.map(one, ids)))
     print(f'{all_ - bad} of {all_} pass'); return int(bool(bad))
 
 
 def main(A):
     k = next((int(a[8:]) for a in A if a.startswith('at_once=')), 3); anew = ['anew'] * ('anew' in A); A = [a for a in A if not a.startswith('at_once=') and a != 'anew']
     if not A or A[0] not in ('list', 'look', 'still', 'draft', 'proof', 'make', 'stale'): print(__doc__); return 2
-    load(); cmd, *ids = A; ids = ORDER if ids == ['all'] else ids; wrong = [i for i in ids if i.split(':')[0] not in CUTS and cmd != 'stale']
+    import names; broken = {} if os.environ.get('CEL_NAMES') or A[0] in ('list', 'stale') or 'all' in A or A[0] in KINDS and len(A) > 2 else names.film(); [print(f'BROKEN {names.say(f, r)}', flush=True) for f, L in broken.items() for r in L]
+    try: load()
+    except SyntaxError as e: print(f'CANNOT RUN: {os.path.basename(e.filename or "a scene")} cannot be read, line {e.lineno}: {e.msg}'); return 2
+    cmd, *ids = A; ids = ORDER if ids == ['all'] else ids; wrong = [i for i in ids if i.split(':')[0] not in CUTS and cmd != 'stale']
     if wrong: print(f'CANNOT RUN: there is no shot {wrong[0]}. There are: {" ".join(ORDER)}'); return 2
     if cmd == 'list':
         S, n = starts()
@@ -599,7 +619,8 @@ def main(A):
     if cmd == 'stale': r = stale(*[i for i in ids if i in KINDS][:1]); print(' '.join(r) if '-v' not in ids else '\n'.join(f'{i} {w}' for i, w in r.items())); return 0
     if cmd in KINDS and len(ids) > 1: return side_by_side(cmd, ids, k, anew)
     where.general('wait_turn').here('a place to draw')
-    for x in ids: print(still(*x.split(':')) if cmd == 'still' else look(x) if cmd == 'look' else cmd != 'draft' and not anew and spared(x, cmd) or make(x, cmd), flush=True)
+    for x in ids: print(still(*x.split(':')) if cmd == 'still' else look(x) if cmd == 'look' else filmed(x, cmd, anew), flush=True)
+    if broken and (no := {x: w for x in ids if (w := names.stands_on(x.split(':')[0], broken))}): [(print(f'{x} BROKE: {w}'), cmd in KINDS and broke(x, cmd, w)) for x, w in no.items()]; return 1
     if MISSING: print('missing:', ', '.join(sorted(MISSING)))
     return 0
 

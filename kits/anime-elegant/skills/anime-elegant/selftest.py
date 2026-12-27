@@ -70,7 +70,7 @@ def files():
         if f.suffix == '.json': json.loads(t)
         if re.search(r'/(Users|private|home)/[a-z]', t): wrong.append(f.name)
     say(not wrong, f'{len(P)} files can be read, none holds a path of one computer', wrong)
-    lost = strangers(); say(not lost, 'every import leads somewhere', lost)
+    lost = strangers(); say(not lost, 'every import leads somewhere', lost); sys.path.append(str(KIT / 'film')); import names; ours = [str(KIT / d) for d in ('film', 'kit', 'rulers')]; F = [str(f) for f in P if f.suffix == '.py']; lost = [names.say(f, r) for f in F for r in names.lost(f, ours)]; r, text = quiet(names.proof); say(not lost and not r, f'every word in {len(F)} programs is defined', lost or text)
     others = [f.name for f in KIT.rglob('*') if f.is_file() and f.suffix.lower() in ('.png', '.jpg', '.jpeg', '.webp', '.gif', '.mp4', '.mov', '.wav', '.mp3', '.npz')]; say(not others, 'no picture, clip or sound of anybody', others)
     alone = orphans(); say(not alone, 'every program is started by another one or by a page', alone)
     lies = [f'{p.name}: {m}' for p in KIT.rglob('*.md') for m in re.findall(r'\]\((?!http|#)([^)#]+)', p.read_text(encoding='utf-8')) if not (p.parent / m).exists()]; say(not lies, 'every link in the pages leads somewhere', lies)

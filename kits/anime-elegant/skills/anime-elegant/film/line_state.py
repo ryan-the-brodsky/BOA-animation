@@ -6,7 +6,7 @@
 In a program: import line_state; line_state.state()['shots']['202']['faults'].
 
 faults  somebody or a program has seen it, and it stands: written on the picture of a rough cut (reel.py)
-open    drawn anew and not filmed; filmed and not seen by the line; refused by the gate of this kit; claimed by one and not decided; a question that nobody has been asked. What was never asked is open, never passed"""
+open    a program broke while it was drawn; drawn anew and not filmed; filmed and not seen by the line; refused by the gate of this kit; claimed by one and not decided; a question that nobody has been asked. What was never asked is open, never passed"""
 import json, os, re, subprocess, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'kit')); sys.dont_write_bytecode = True
 import where
@@ -39,6 +39,9 @@ def state():
     def add(i, kind, say):
         if i in S and say not in S[i][kind]: S[i][kind].append(say)
     old, new = M.stale('proof'), newer(order)
+    import names; out['film'] += [f'a program is broken: {names.say(f, r)}' for f, L in names.film().items() for r in L]
+    for i in order:
+        if os.path.exists(f := f'{FILM}/out/proof/{i}.broke'): add(i, 'open', 'could not be drawn: ' + open(f, encoding='utf-8').read())
     for i, w in old.items(): add(i, 'open', f'drawn anew and not filmed ({w})')
     for i in new: add(i, 'open', 'filmed anew, and the line has not seen it')
     for i in order:                                              # the gate of this kit
@@ -68,7 +71,7 @@ def state():
 
 
 # ---- in words ------------------------------------------------------------------------------------------------------------------------
-GROUPS = [('drawn anew and not filmed', 'film them: cel cut proof {s}'), ('has not been before the gate', 'film them: cel cut proof {s}'), ('was never asked', 'it is asked by itself, and nothing is filmed for it: cel cut proof {s}'), ('the gate: not looked at yet', 'cel hand_over, cel line round . (this one costs tokens), then cel cut proof {s}'), ('the gate:', 'repair the cause, then film them: cel cut proof {s}'), ('filmed anew', 'cel hand_over, cel line round . free {s}'),
+GROUPS = [('could not be drawn', 'repair the program, then film them: cel cut proof {s}'), ('drawn anew and not filmed', 'film them: cel cut proof {s}'), ('has not been before the gate', 'film them: cel cut proof {s}'), ('was never asked', 'it is asked by itself, and nothing is filmed for it: cel cut proof {s}'), ('the gate: not looked at yet', 'cel hand_over, cel line round . (this one costs tokens), then cel cut proof {s}'), ('the gate:', 'repair the cause, then film them: cel cut proof {s}'), ('filmed anew', 'cel hand_over, cel line round . free {s}'),
           ('not measured', 'cel line round . free {s}'), ('was claimed', 'somebody who did not draw them has to look again'), ('one checker', 'look at them large and decide'), ('nobody', 'cel line round . (this one costs tokens)')]
 
 

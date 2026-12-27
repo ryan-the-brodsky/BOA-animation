@@ -281,6 +281,8 @@ def right():
     duller('102'); c, t = cel('line_state', '102'); say(c == 1 and 'was never asked: holes, with the sharper ruler' in t, 'until it has been asked again, the shot is open', t); cel('gate', 'later', '102')
     c, t = cel('line_state'); say(c == 1 and 'nobody has been asked' in t, 'what no checker has been asked yet is open and not passed', t); c, t = cel('reel', 'make', 'out/last.mp4'); say(c != 0 and not os.path.exists(d + '/out/last.mp4'), 'so the film is not released', t)
     s = open(d + '/scene1.py').read(); open(d + '/scene1.py', 'w').write(s.replace('blink=[13, 36]', 'blink=[13, 40]')); c, t = cel('line_state', 'hook', CEL_EVENT='end', CEL_CHANGED='scene1.py'); say(c == 1 and '106' in t and 'not filmed' in t, 'a shot that is changed and not filmed is named at the end of the turn', t); shutil.rmtree(os.path.dirname(d), ignore_errors=True)
+    her = d + '/cast/lady.py'; s = open(her).read(); open(her, 'w').write('from ladies import LADY as BASE, M; import ladies      # her colours; SIZE = 1.\ndef draw(c, light="room", **k): c.scale(SIZE, SIZE); ladies.draw(c, light, **k)\nfrom figures import lady as posed, lady_from_behind as behind\n')      # a remark has swallowed the end of its line
+    c, t = cel('cut', 'proof', '102', '103'); say(c == 1 and '102 BROKE: lady.py:2 draw uses "SIZE", and nobody defines it' in t and '1 stand as they were filmed: 103' in t, 'a word that nobody defines is named before anything is drawn, and only who stands on it is held back', t); c, t = cel('line_state', '102'); say(c == 1 and 'could not be drawn' in t, 'and the state of the line says so until it can be drawn', t); open(her, 'w').write(s)
 
 
 def main(A):
