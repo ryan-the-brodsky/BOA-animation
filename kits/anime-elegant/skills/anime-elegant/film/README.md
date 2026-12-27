@@ -89,6 +89,7 @@ A line that stands only in `script.md` has a guessed length and is mumbled, so a
 | `cut` | a cut that jumps; a bust that goes up like a lift |
 | `speaks` | somebody who speaks, and one sees no mouth move |
 | `holes` | the room shows through somebody: a sleeve that does not meet its shoulder, a skirt that begins below its cape, a head that floats above its collar. And a lock of hair that lies on a hat. A hole under 400 points is a hint |
+| `twice` | a drawing that is another one when it is drawn a second time. It remembers something, and the person jumps whenever a state comes back |
 | `drawn` | a stand-in, a brown plate, a state that a drawing does not know |
 | `coverage` | skin that nobody has named, and every arm, hand and neck that no question has really **measured** |
 
