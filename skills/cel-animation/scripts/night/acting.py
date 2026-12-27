@@ -43,6 +43,8 @@ def sounds(text, cries):
         parts.pop()
     return parts
 
+NEAR = .1                                                      # heads smaller than this part of the picture open the mouth once as wide as it goes. Measured on two faces, in points of a picture 960 wide between shut and half open, open, wide: at .1 49, 87, 114, at .07 26, 48, 65
+
 
 def mouths(text, stretches, loud, n, lead=1, words=None):
     """One mouth for every frame of a line. stretches: the parts of the line in which there is a voice, as frames. loud(f): 0 ... 1. Back: {frame: (mouth, strength)}.
@@ -86,6 +88,15 @@ def mouths(text, stretches, loud, n, lead=1, words=None):
         say(mouth, when(at) - lead, when(at + long) - lead)
         at += long
     return found
+
+
+def widest(found, loud):
+    """The same mouths for a head that is small in the picture: once in the line, on its loudest vowel, the mouth opens as wide as it goes. Half open and shut differ by a third of the points only, and an outside viewer called such a speaker frozen."""
+    V = [f for f, (m, _) in found.items() if m in ("wide", "open", "small", "tongue", "round")]
+    if not V or any(m in ("shout", "yell") for m, _ in found.values()):
+        return found
+    top = max(V, key=lambda f: (loud(f), found[f][0] in ("wide", "open"), -f))
+    return {**found, **{f: ("wide", 1.05) for f in (top, top + 2) if f == top or found.get(f, ("",))[0] == found[top][0]}}
 
 
 def blinks(n, seed, quiet=()):
