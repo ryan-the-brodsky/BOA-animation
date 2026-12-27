@@ -25,7 +25,7 @@ SHOT.json: {"cut", "kind", "pass", "piece": fingerprint of the film file, "why":
   coverage  coverage.py: every piece of skin that one sees has been asked, or somebody has looked at it; and every arm and neck that is painted has really been MEASURED by a question that is made for it. Nothing to ask is not passed
   drawn     everything that the table asks for is drawn: no grey stand-in, no brown plate, no state that the drawing does not know
   cut       cutfit.py: the cut into this shot does not jump, and nobody slides as one piece
-  handform  handform.py: has anybody such a hand? Every hand over 60 points against the measured hands of finished films: how long, how uneven, how narrow at the end its fingers are, no light on its knuckles
+  handform  handform.py: has anybody such a hand? Every hand over 60 points against the measured hands of finished films: how long, how uneven, how narrow at the end its fingers are, no light on its knuckles; its thumb on the side of its arm, and not thinner than the fingers
   seams     seamfilm.py: no line across a joint, no step in an outline where two parts meet
   speaks    speaks.py: whoever speaks and is in the picture has a mouth that one sees move
   traced    traced.py: nobody moves like somebody who was filmed, and a posed body lies under every whole figure that acts

@@ -60,7 +60,7 @@ No file of a film may have the name of a program of this kit (`fan.py`, `hands.p
   `"105>106"` a cut that jumps, `"207"` somebody who slides, `"theatre 104"`, `"walks 301"`, `"faces 104 lady"` (also `cards`, `hands`, `handform`, `gestures`, `seams`, `speaks`, `traced`), `"holes 104"` (a glass: one sees through it), `"gone 103>104 guest"`, `"crossed 105>106"`, `"style film.body"`, `"loud 101"`, `"asked handform"`.
 - **`cast/who_is_in.json`**: who is in a drawing that is neither a portrait nor a posed body: `{"a_crowd": {"guest": ["face", "left hand"]}}`.
   Without a row its skin belongs to nobody, and the gate refuses. A row only gives a name: somebody still has to look (`cel gate eye 104 "guest left hand" "what was seen"`).
-- **`cast/arms.json`**: where the arms of such a drawing begin, bend and end, in its own units, so that the line can ask about them: `{"a_crowd": {"guest": {"right": [[-180, 60], [-240, 150], [-205, 230]], "left": null}}}`, or a word instead of a point: `"outside"`, `"covered"`. `cel hand_over grid OUT.jpg 104_020` lays the units over a picture of the film.
+- **`cast/arms.json`**: where the arms of such a drawing begin, bend and end, in its own units, so that the line can ask about them, and `handform` whether the right hand sits on the right arm: `{"a_crowd": {"guest": {"right": [[-180, 60], [-240, 150], [-205, 230]], "left": null}}}`, or a word instead of a point: `"outside"`, `"covered"`. `cel hand_over grid OUT.jpg 104_020` lays the units over a picture of the film.
 - **`known.json`**: `{"104": "her hand is being drawn anew"}`: a fault that somebody has seen and no program knows. It stands on the picture of every rough cut until the row is taken out.
 - **`context.json`**: for every line what causes it and what comes of it, for every person who introduces them and why one should care (`context.py`).
 - **`script.md`**: the lines, `| A1 | It is ten, Mister Ashe. |`. A word in capitals carries the sentence. **`sounds/`**: see below. **`about.json`, `line.json`**: the main plugin's page `references/line.md`.
@@ -80,7 +80,7 @@ A line that stands only in `script.md` has a guessed length and is mumbled, so a
 |---|---|
 | `joints` `limbs` `shoulders` `necks` `neckform` `hands` | what no body can do, and what no real drawing of this style looks like ([rulers](../rulers/README.md)) |
 | `gestures` | an arm that nobody of 55,000 recorded moments holds like that |
-| `handform` | a hand that nobody has: fingers too long for its back, like sausages, like a comb, light on the knuckles. Measured against `../hands.json` |
+| `handform` | a hand that nobody has: fingers too long for its back, like sausages, like a comb, light on the knuckles. Measured against `../hands.json`. A left hand on the right arm, a thumb thinner than the fingers |
 | `portraits` | a neck behind the chin, too thin, too wide, like a vase; miniatures, too |
 | `faces` `cards` | an arm, a card, a title across a face |
 | `seams` | lines across a limb, paint that does not reach its line, a step where two parts meet |
@@ -119,7 +119,7 @@ Some questions of the line are off, each with its reason in `line.json`: they kn
 
 - Nobody has judged a film that was made with nothing but this kit, except the example. It has one room, two people and one loud ground.
 - `seams`, `limbs` and `necks` ask only what is painted with the shared functions of `../kit`. A body drawn by hand is open until somebody has looked.
-- `handform` cannot measure a gloved hand or a closed one. It is open until somebody has looked. About a hand that is inked over the bones of a posed body it only gives hints.
+- `handform` cannot measure a gloved hand or a closed one: fingers that are folded away are no short fingers. It is open until somebody has looked. About a hand that is inked over the bones of a posed body it only gives hints.
 - Lines without a recording have no accents: `acting.py` needs the sounds.
 - A complex movement (a dance, a fight) wants the posed figure and few, clear poses: `systems/8-dance-stunt-fight-fall.md` of the main skill. `traced` reads joints and time, no line and no shadow.
 - It has run on Macs only.

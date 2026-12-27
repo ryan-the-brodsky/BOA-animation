@@ -24,6 +24,21 @@ HER = {'who': 'lady', 'at': (.44, .06), 'pose': 'contrapposto', 'side': 'left', 
 HIM = {'who': 'gentleman', 'at': (-.22, 0), 'pose': 'contrapposto', 'side': 'right', 'face': 24, 'spine': dict(bend=-2, twist=-6), 'head': dict(turn=10, nod=-1, tilt=3), **hangs('left', .27), 'right hand': SHOWS}
 
 
+HANDS = []
+def two_arms(c, light='room', **k):
+    """The arms of a guest, drawn line by line (cast/arms.json says where they are): twice the same hand, a left one that shows its back"""
+    import handwork as HW, ladies; [HW.draw(c, Pal(ladies.LADY, light), 'flat', (x, 150), 2.4, flip=True) for x in (-300, 300)]
+def paper_hand(c, light='room', side='right', turned=False, thumb=1., long=1., shut=False, **k):
+    """The back of a hand, line by line, that says itself what it is"""
+    import ladies; P = Pal(ladies.LADY, light); g = -1 if turned else 1; J = {n: np.array(q, float) * (g, 1) for n, q in dict(index=[(-46, -150), (-62, -215), (-70, -262), (-70, -302)], middle=[(-12, -162), (-8, -238), (0, -290), (12, -330)], ring=[(20, -156), (30, -222), (42, -268), (58, -302)], little=[(48, -138), (76, -184), (98, -216), (122, -240)], thumb=[(-36, -60), (-86, -106), (-118, -144), (-138, -186)]).items()}
+    for n, Q in J.items():
+        if n != 'thumb': Q[:] = Q[0] + (Q - Q[0]) * long
+        if n != 'thumb' and shut: Q[1:] = [Q[0] + (Q[1] - Q[0]) * v for v in (.35, .2, .05)]                              # seen from behind they are short, and their tips come back
+        for a, b, w in zip(Q, Q[1:], (33, 31, 17)): c.drawLine(*map(float, (*a, *b)), skia.Paint(AntiAlias=True, Color=skia.ColorSetRGB(*rgb(P['skin'])), StrokeWidth=w * (thumb if n == 'thumb' else 1), StrokeCap=skia.Paint.kRound_Cap))
+    fill(c, [(g * x, y, 1) for x, y in ((-32, 10), (-62, -60), (-66, -150), (-20, -178), (30, -172), (66, -140), (60, -50), (32, 10))], P['skin']); HANDS[:] = [dict(name=f'{side} hand', kind='open and relaxed', seen='back', poly=[(-170, 30), (-170, -350), (170, -350), (170, 30)], wrist=(0, 0), joints={n: list(Q) for n, Q in J.items()}, m=c.getTotalMatrix())]
+def closed_hand(c, light='room', **k): paper_hand(c, light, side='left', turned=True, shut=True)
+
+
 def both(id, him={}, her={}, n=12, then=None, **k):
     """him, her: another pose for one of them, None takes a word out. then: what he changes in the course of the shot"""
     he = {k: v for k, v in {**HIM, **him}.items() if v}; pose = {k: v for k, v in he.items() if k not in ('who', 'at')}; he = {'who': 'gentleman', 'at': he['at'], 'moves': {1: pose, 14: {**pose, **then}}} if then else he
@@ -78,6 +93,10 @@ def capped(c, light='room', **k):
     import ladies, parts, throat; P = Pal(ladies.LADY, light); ladies.draw(c, light, **k)
     with parts.posed(c, 3, ladies.PIVOT, 12, 9 + throat.DOWN): fill(c, "-100,4! -112,-50 -70,-108 20,-124 104,-98 130,-30! 70,-44 -20,-44!", P['lace']); fill(c, "0,-92! 12,-101 28,-102 42,-94 32,-88! 22,-94 10,-90!", P['hair'])
 one('930', who=capped)
+@cut('931', .5, [], 'a left hand on the right arm')
+def _(C): C.ground(flat('#6b5560')); C.figure(two_arms, at=(960, 600), scale=1., blink=None)
+@cut('932', .5, [], 'four hands: a thin thumb; the wrong way round; short fingers; a closed one')
+def _(C): C.ground(flat('#6b5560')); [C.figure(f, at=(300 + 440 * i, 700), scale=1., blink=None, **k) for i, (f, k) in enumerate(((paper_hand, dict(thumb=.6)), (paper_hand, dict(turned=True)), (paper_hand, dict(side='left', turned=True, long=.4)), (closed_hand, {})))]
 @cut('927', .75, [], 'a man cut out of paper waves')
 def _(C): C.ground(flat('#2a2030')); C.figure(card_man, at=(960, 540), scale=1., blink=None, hold=3, up=lambda t: t / 14)
 @cut('924', 4., [], 'a hand that is there for half a second')
@@ -108,6 +127,10 @@ def long_fingers():
     finally: H.POSES['offer'] = was; del os.environ['PLANTED']
 
 
+WHO = {'card_man': {'guest': ['face', 'right hand']}, 'two_arms': {'guest': ['right hand', 'left hand']}}
+ARMS = {'two_arms': {'guest': {'right': [[-300, 600], [-300, 420], [-300, 150]], 'left': [[300, 600], [300, 420], [300, 150]]}}}
+
+
 def say(ok, what, more=''):
     print(('  ok   ' if ok else '  BAD  ') + what, flush=True); ok or FAILED.append(what)
     if not ok and more: print('       ' + str(more).strip().replace('\n', '\n       ')[-1200:], flush=True)
@@ -125,26 +148,29 @@ def swap(m, name, f):
 
 
 def plants():
-    """{question: (shot, what is wrong in it, how it gets in: nothing if the scene already says it; the question that has to refuse it, if that is not its name)}"""
+    """{question: (shot, what is wrong in it, how it gets in: nothing if the scene already says it; the question that has to refuse it, if that is not its name; a word of its sentence, if it knows several faults)}"""
     import limbcheck, parts, seamcheck, tube, wear; drawn_as = lambda w: swap(parts, 'OLD', lambda o: set(o) | {w}); no = contextlib.nullcontext
     return dict(holes=('928', 'an eye of light in her coat', no), cape=('929', 'a cape, and a skirt that begins below it', no, 'holes'), lock=('930', 'a lock of hair on her cap', no, 'holes'), traced=('926', 'a movement in which no pose stands and every step is like the one before', no), flat=('927', 'a whole figure that acts, and no posed body lies under it', no, 'traced'), cut=('903', 'the same person, hardly larger, before the same wall: the picture jumps', no), cards=('904', 'a title across the eyes', no), movement=('905', 'somebody who sways without end', no), portraits=('906', 'an open collar, and the neck stands behind the chin', no),
         drawn=('907', 'somebody whom nobody has drawn', no), coverage=('908', 'a hand on a chair that nobody has named', no), moments=('924', 'the same hand, in the picture for half a second only', no), joints=('909', 'a hand that bends 50 degrees too far in the course of a movement', no), gestures=('910', 'an upper arm held level to the side, and the forearm forwards', no), faces=('911', 'his arm lies across her mouth', no),
-        hands=('912', 'the thumb on the wrong side', no), handform=('923', 'fingers nearly twice as long as the back of the hand, as they were really drawn once', long_fingers), necks=('913', 'a neck half as wide again', lambda: swap(tube, 'WIDE', lambda w: 1.5 * w)), neckform=('914', 'a neck that comes in on its way down, as it was really drawn once', lambda: drawn_as('tube')), speaks=('925', 'somebody who speaks with a mouth that the drawing does not draw', no), limbs=('915', 'an arm thin as a stick', lambda: swap(wear, 'arm_scale', lambda f: lambda *a, **k: (lambda g: lambda t: .55 * g(t))(f(*a, **k)))),
+        hands=('912', 'the thumb on the wrong side', no), handform=('923', 'fingers nearly twice as long as the back of the hand, as they were really drawn once', long_fingers), necks=('913', 'a neck half as wide again', lambda: swap(tube, 'WIDE', lambda w: 1.5 * w)), swapped=('931', 'a left hand on the right arm', no, 'handform', 'of a right hand'), thin=('932', 'a thumb thinner than the fingers', no, 'handform', 'thin thumb'), told=('932', 'the wrong way round, in a drawing that says itself what its hand is', no, 'handform', 'swapped'), short=('932', 'fingers half as long as they should be', no, 'handform', 'too short'), neckform=('914', 'a neck that comes in on its way down, as it was really drawn once', lambda: drawn_as('tube')), speaks=('925', 'somebody who speaks with a mouth that the drawing does not draw', no), limbs=('915', 'an arm thin as a stick', lambda: swap(wear, 'arm_scale', lambda f: lambda *a, **k: (lambda g: lambda t: .55 * g(t))(f(*a, **k)))),
         shoulders=('916', 'a sleeve like an egg on the shoulder, as it was really drawn once', lambda: drawn_as('sewn')), seams=('917', 'the paint of a sleeve does not reach its line', lambda: swap(seamcheck.Ear, 'plant', lambda _: seamcheck.planted('gap', 'right'))), unmeasured=('918', 'an arm that its ruler cannot measure', lambda: swap(limbcheck, 'number', lambda f: lambda d: None)), nobody=('919', 'a hand where nobody was ever recorded with it', no))
 
 
 def faults(names):
     """Films the planted shots, all in this program"""
-    d = tempfile.mkdtemp(prefix='gate-') + '/film'; ok, text = new(d); say(ok, 'a folder for the planted faults', text); open(d + '/scene9.py', 'w').write(SCENE); open(d + '/cast/wrong.py', 'w').write(WRONG); open(d + '/own.py', 'w').write(OWN); json.dump({'card_man': {'guest': ['face', 'right hand']}}, open(d + '/cast/who_is_in.json', 'w')); open(d + '/script.md', 'a').write('\n| A9 | Good evening to you. |\n'); os.environ['FILM'] = d; where.film()
+    d = tempfile.mkdtemp(prefix='gate-') + '/film'; ok, text = new(d); say(ok, 'a folder for the planted faults', text); open(d + '/scene9.py', 'w').write(SCENE); open(d + '/cast/wrong.py', 'w').write(WRONG); open(d + '/own.py', 'w').write(OWN); [json.dump(q, open(f'{d}/cast/{n}.json', 'w')) for n, q in (('who_is_in', WHO), ('arms', ARMS))]; open(d + '/script.md', 'a').write('\n| A9 | Good evening to you. |\n'); os.environ['FILM'] = d; where.film()
     import cut as M, gate; M.load(); M.ORDER[:] = [i for i in M.ORDER if i[0] == '9']; Q = plants(); asked = {}
     for id in ('901', '902') if not names else ():
         M.make(id, 'proof'); r = json.load(open(f'{d}/out/gate/{id}.json')); say(r['pass'], f'{id} is right and passes', '; '.join(r['why'])); [asked.__setitem__(k, c['pass']) for k, c in r['checks'].items() if c.get('asked') or c['pass']]
     if not names: say(not (rest := [k for k in gate.ASKED if not asked.get(k)]), f'{len(gate.ASKED)} questions found something to ask in these two shots', 'nothing to ask: ' + ', '.join(rest)); say(not (rest := set(gate.ASKED) - set(Q)), 'every question has a planted fault', rest)
+    last = None
     for name, (id, what, how, *k) in Q.items():
         if names and name not in names: continue
-        k = k[0] if k else name
-        with how(): M.make(id, 'proof')
-        r = json.load(open(f'{d}/out/gate/{id}.json')); c = r['checks']; F = [w for w in r['why'] if w.startswith('not looked at yet')] if k not in c else c[k]['found'] if c[k]['pass'] is False else []; say(bool(F) and not r['pass'], f"{name}: {what}: {(F[0] if isinstance(F[0], str) else F[0].get('what') or F[0].get('kind') or F[0])if F else 'NOT REFUSED'}", '; '.join(r['why']) or 'the gate says: passes')
+        k, word = k[0] if k else name, k[1] if len(k) > 1 else ''
+        if id != last or how is not contextlib.nullcontext:                                                                    # several faults in one shot: it is filmed once
+            with how(): M.make(id, 'proof')
+        last = id
+        r = json.load(open(f'{d}/out/gate/{id}.json')); c = r['checks']; F = [w for w in r['why'] if w.startswith('not looked at yet')] if k not in c else [f for f in c[k]['found'] if word in str(f.get('what'))] if c[k]['pass'] is False else []; say(bool(F) and not r['pass'], f"{name}: {what}: {(F[0] if isinstance(F[0], str) else F[0].get('what') or F[0].get('kind') or F[0])if F else 'NOT REFUSED'}", '; '.join(r['why']) or 'the gate says: passes')
     if not names: rules(d, M, gate); whole(d, M)
     shutil.rmtree(os.path.dirname(d), ignore_errors=True)
 
@@ -162,6 +188,9 @@ def rules(d, M, gate):
     J = lambda id: json.load(open(f'{d}/out/gate/{id}.json')); import cutfit, holes; r, t = quiet(holes.proof); say(not r, 'holes.py: a cape above its skirt, a lock on a hat, and ten things that only look like it', t)
     p = f'{d}/out/gate/parts/928-coverage.json'; was = open(p).read(); q = json.loads(was); [x.__setitem__(0, 300) for x in q['holes']['at'].values()]; json.dump(q, open(p, 'w')); r = holes.check('928'); open(p, 'w').write(was); say(r['pass'] and len(r['near']) == 1, 'a hole of 300 points is a hint, and no more', r)
     G_ = lambda i: next(L['depth'] for L in M.table(i).layers if L['kind'] == 'ground'); say(G_('926') == G_('901') == 1. and G_('902') == .55, 'whoever stands in a painted room follows the camera together with its floor; behind a portrait the wall lags', (G_('926'), G_('901'), G_('902')))
+    h = J('932')['checks']['handform']; q = next(q for q in json.load(open(f'{d}/out/gate/parts/932-hands.json')) if q['who'] == 'closed_hand'); R = where.general('stylekit/handforms'); r = R.verdict(R.form(dict(q, kind='open and relaxed'), M.cv2.imread(f"{d}/{q['mask']}", 0)), json.load(open(os.path.dirname(HERE) + '/hands.json')), 'open and relaxed')
+    say(any(w == 2 and 'too short' in t for w, _, t, _ in r) and not any(f['who'] == 'closed_hand' for f in h['found']) and any(f['who'] == 'closed_hand' and 'it is closed' in f['what'] for f in h['near']), 'folded: as an open hand this one would have far too short fingers; it is closed, so nobody measures them, and somebody has to look', (r, h))
+    say([f['side'] for f in J('931')['checks']['handform']['found']] == ['right'], 'a left hand on the left arm is right', J('931')['checks']['handform']['found'])
     import reel; S = reel.PLAIN; short = lambda t: 0 < len(t.split()) < 9 and not re.search(r'\d', t); say(set(S) == set(gate.ASKED) and len({R[-1][1] for R in S.values()}) == len(S) and all(R[-1][0] == '' for R in S.values()) and not (rest := [b for R in S.values() for _, b in R if not short(re.sub(r'\\\d', 'left', b))]), 'every question of the gate has a plain sentence of its own for the picture of a refused shot: fewer than nine words, no number', rest if set(S) == set(gate.ASKED) else set(S) ^ set(gate.ASKED))
     N = {i: reel.label(i, w) for i in M.ORDER if os.path.exists(f'{d}/out/gate/{i}.json') and (w := [w for w in J(i)['why'] if not gate.only_open([w])])}; two = [w for w in J('929')['why'] if 'two pieces' in w]; bare = [t.partition(' not finished: ')[2].removesuffix(', and more') for t in N.values()]; say(all(map(short, bare)) and reel.label('929', two) == '929 not finished: somebody is in two pieces', f'what stands on {len(N)} planted shots, among it: ' + '; '.join(list(dict.fromkeys(bare))[:9]), N)
     f = reel.labelled({'929': two}, d + '/out/proof', d + '/out/labelled')['929']; v, w = (M.cv2.VideoCapture(x) for x in (f, d + '/out/proof/929.mp4')); a, b = v.read()[1], w.read()[1]; say(v.get(7) == w.get(7) and M.np.abs(a.astype(int) - b)[-60:, :400].mean() > 20, 'and it stands there from the first picture to the last', f)
