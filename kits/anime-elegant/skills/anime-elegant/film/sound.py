@@ -48,7 +48,7 @@ def music():
 
 
 def lufs(a):
-    p = subprocess.run([M.FFMPEG, '-hide_banner', '-nostats', '-f', 'f32le', '-ar', str(R), '-ac', '2', '-i', '-', '-af', 'ebur128', '-f', 'null', '-'], input=a.astype('<f4').tobytes(), capture_output=True).stderr.decode(); return float(re.findall(r'I:\s+(-?[\d.]+) LUFS', p)[-1]) if abs(a).max(initial=0) > 1e-6 else -99.
+    p = subprocess.run([M.FFMPEG, '-hide_banner', '-nostats', '-f', 'f32le', '-ar', str(R), '-ac', '2', '-i', '-', '-af', 'ebur128', '-f', 'null', '-'], input=a.astype('<f4').tobytes(), capture_output=True).stderr.decode(); return float(re.findall(r'I: +(-?[\d.]+) LUFS', p)[-1]) if abs(a).max(initial=0) > 1e-6 else -99.
 
 
 def up(y, to): q = lufs(y); return y * 10 ** ((to - q) / 20) if q > -90 else y
