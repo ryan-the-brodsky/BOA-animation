@@ -4,6 +4,8 @@
 
 What separates us from a studio is not the number of drawings in a second. It is what lies between the good poses: they are blended there, and in a studio they are planned.
 
+Dance, stunt, fight, fall: `systems/8-dance-stunt-fight-fall.md`.
+
 ## The way
 
 1. **Watch it first.** A recording (`scripts/natural.py show GESTURE`) or a film you may use. How do people do it?
