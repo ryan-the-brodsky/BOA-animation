@@ -122,6 +122,17 @@ def main():
         check("next_please(): a long job lets as many others in as there are places, then it goes on", order == "long a long b c", order)
         order, *_ = scene("long", "a", "b", more="slow")
         check("... also when the computer is so busy that the first of them is at work before the long job stands in the line again", order == "long a long b", order)
+        (line / ".turns").write_text("4"); (d / "cut.py").write_text("import sys; del sys.argv[1]\n" + WORK); (d / "log").unlink(missing_ok=True); at = {}; seen_ = lambda: {x[3:] for x in log() if x[:3] == "in "}
+
+        def comes(name, look=False, enters=True):              # it works until the file go-NAME is there
+            (d / f"go-{name}").unlink(missing_ok=True); k = tickets() + len(list(line.glob(".look-*")))
+            if look: ALL.append(subprocess.Popen([sys.executable, "-B", str(d / "two" / "wait_turn.py"), sys.executable, "-B", str(d / "cut.py"), "look", str(d), "one", name, f"go-{name}", ""], env=env, stdout=subprocess.PIPE, text=True)); at[name] = ALL[-1]
+            else: at[name] = start(name, go=f"go-{name}")
+            until((lambda: name in seen_()) if enters else (lambda: tickets() + len(list(line.glob(".look-*"))) == k + 1), name)
+        [comes(n) for n in ("film 1", "film 2", "film 3")]; comes("film 4", enters=False); comes("look 1", True); comes("look 2", True, False); comes("look 3", True, False); early = sorted(seen_())
+        (d / "go-film 3").touch(); until(lambda: "look 2" in seen_() or "film 4" in seen_(), "the free place"); free = "look 2" in seen_() and "film 4" not in seen_()
+        (d / "go-film 1").touch(); until(lambda: "film 4" in seen_(), "film 4"); [(d / f"go-{n}").touch() for n in at]; [end(p) for p in at.values()]; (line / ".turns").write_text("1")
+        check("four places: the last one is kept for a quick look, and the next free one, too, when several wait; then the films go on", early == ["film 1", "film 2", "film 3", "look 1"] and free, (early, log()))
         wait = [sys.executable, "-B", str(d / "two" / "wait_turn.py")]
         order, _, a = scene("long", "a", "b", more="again", before=wait)
         check("the same after wait_turn.py, which holds the place for its program", order == "long a long b" and a.returncode == 0, order)
@@ -198,7 +209,7 @@ def main():
         check("a place that is opened while programs wait goes to the first of them", log() == ["in holder", "in waits"], log())
         c = start("third"); until(lambda: tickets() == 1, "the ticket of third"); (line / ".turns").write_text("1"); time.sleep(.5); (d / "go2").touch(); end(b); time.sleep(1.5); (d / "go").touch(); end(a); end(c)
         check("a place that is closed while programs wait is not given away again", log()[-3:] == ["out holder", "in third", "out third"], log())
-        (line / ".turn1").unlink(missing_ok=True)
+        [(line / f".turn{i}").unlink(missing_ok=True) for i in (1, 2, 3)]
         t = time.time() + 60
         while running() and time.time() < t: time.sleep(.1)
         check("nobody of all these is still running", not running(), running())

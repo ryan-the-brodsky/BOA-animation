@@ -6,6 +6,7 @@
     wait_turn.py --nap python scripts/selftest_swarm.py                        a long test that makes room: it sleeps while somebody else wants its place
 
 It waits until a place is free, runs the program, gives the place back (also after a crash) and hands on the exit code. Start it in the background, for waiting may take minutes. It says how many are before it.
+A quick look (cut.py look, still; chart.py large; night.py frame, sheet) needs no word for it: it has a line and a place of its own, two if several wait.
 STAGE_FIRST=1 in front of the command goes before all who have waited less than 20 minutes. That is for the one or two pieces that hold everybody up, never for all.
 STAGE_LAST=1 lets the others go first for three hours. That is for whatever nobody waits for: self-tests, measurements, a prettier version of something that is good enough.
 --nap is the same and more: the program also makes room in the middle of its work. It is stopped with everything it has started as soon as somebody else waits, and goes on when nobody

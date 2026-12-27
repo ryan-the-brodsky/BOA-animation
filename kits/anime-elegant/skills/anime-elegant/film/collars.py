@@ -12,7 +12,7 @@ All lengths in E, from the middle of the eyes to the tip of the chin. Read from 
   open    it stands off .50 to .87, and then always with a clear corner or a point that sticks out
 Round AND far off is none of them. rim: how far the outer edge stands off the neck; bulge: how far it swells over the straight line from its highest point to the shoulder; corner: its sharpest turn outwards, in degrees; free: how long it stands before it reaches the shoulder.
 
-A bare neck is asked, too: nothing stands off it. Not asked is a head whose neck lies outside the picture. The collar needs a name of its own in the colours of a drawing, `collar`. Without it, it is read as part of the coat, and then a collar that stands too far off cannot be told from a sleeve that lies beside it.
+A bare neck is asked, too: nothing stands off it. Over a neckline the skin gets wider under the chin (neckline), and what stands beside that neck is the shoulder of a dress and no collar: six ladies were refused for it. Not asked is a head whose neck lies outside the picture. The collar needs a name of its own in the colours of a drawing, `collar`. Without it, it is read as part of the coat, and then a collar that stands too far off cannot be told from a sleeve that lies beside it.
 How wide a neck is and whether it stands under its chin, neckfit.py asks the portraits and neckcheck.py the posed bodies: they know who is a man and who is a woman. Everybody else's neck is open until somebody has looked (coverage.py).
 Meant so? FILM/meant.json: {"collars 104 lady": "a ruff"}."""
 import math, os, sys
@@ -24,8 +24,8 @@ import cv2, numpy as np
 import labels as L, neckfit as NF, upright as U
 N, PX = L.N, U.PX
 LARGE = 84.                                                       # points of a picture 1920 wide from the eyes to the chin: on a smaller head nobody sees how a collar sits
-LIES, FAR, POINT, ROUND, FREE = .36, .95, 62., .125, .40         # so far off a collar may be in any case; so far never; a corner is as sharp as this; it bulges from here on; and it stands at all if it is free for so long. Seven collars that a client had refused: rim .49 to .79, bulge .16 to .36, corner 28 to 53, free .54 to .76. Those that took their place: bulge up to .09, free up to .28
-RULER = U.RULER + 0                                               # goes up with the finder of the heads, and by itself whenever this file refuses more than before (gate.py)
+LIES, FAR, POINT, ROUND, FREE, BARE = .36, .95, 62., .125, .40, 1.1         # so far off a collar may be in any case; so far never; a corner is as sharp as this; it bulges from here on; and it stands at all if it is free for so long. Seven collars that a client had refused: rim .49 to .79, bulge .16 to .36, corner 28 to 53, free .54 to .76. Those that took their place: bulge up to .09, free up to .28
+RULER = U.RULER + 1                                               # goes up with the finder of the heads, and by itself whenever this file refuses more than before (gate.py)
 EDGE = {'34': dict(near=(.60, .95), far=(-.35, .10)), 'front': dict(near=(.34, .56), far=(-.56, -.34))}      # where the edge of a neck may be, seen from the tip of the chin: a high collar hides it
 
 
@@ -39,7 +39,8 @@ def follow(names, x0, out, top, low, named):
         what, beyond = (r[int(np.clip(edge + k, 0, len(r) - 1))] for k in (-2, .035 * PX)); mine = what == N['collar'] or what == N['cloth'] and not named and (r[:edge] == N['skin']).sum() < .28 * PX or what == N['neckwear'] and bool(P) and edge < .28 * PX      # beyond a bare shoulder begins a gown or a sleeve, and no collar
         if mine and beyond in (0, 255): P.append((y, x0 + out * edge)); other = 0; continue
         other += bool(P)
-        if other > .03 * PX: break
+        if other > .03 * PX and len(P) < .15 * PX: P, other = [], 0      # a row or two under the ear were no collar yet: it may begin lower
+        elif other > .03 * PX: break
     return P
 
 
@@ -67,7 +68,7 @@ def measure(names, view='34'):
     if view not in EDGE: return None, 'from the side'
     cx, cy = U.chin(view); m = NF.plain(names); neck = NF.under_the_chin(m, cx, cy, PX)
     if neck is None: return None, 'nothing of a neck is to be seen: something stands before it'
-    named = bool((m == N['collar']).sum() > 400); out = dict(named=named, near=None, far=None); low = int(cy + .78 * PX)
+    named = bool((m == N['collar']).sum() > 400); out = dict(named=named, near=None, far=None, dress=neckline(m, view)); low = int(cy + .78 * PX)
     for side, o, at in (('near', 1, neck['wnear']), ('far', -1, neck['wfar'])):
         x0 = int(cx + float(np.clip(at, *EDGE[view][side])) * PX); P = follow(m, x0, o, int(cy - .75 * PX), low, named); shape = (m == N['collar']) | (m == N['cloth']) & (not named) | (m == N['neckwear']) & ((np.arange(m.shape[1]) - x0) * o < .28 * PX)[None]      # a neckcloth belongs to it; what is white farther out is a sleeve
         if len(P) < .15 * PX: continue                            # nothing stands beside the neck
@@ -78,9 +79,15 @@ def measure(names, view='34'):
     return out, None
 
 
+def neckline(names, view):
+    """Does this neck run down into a dress that leaves the breast free? In the opening of a shirt or a coat the skin gets narrower towards the bottom, over a neckline it gets as wide as the face is high"""
+    cx, cy = map(int, U.chin(view)); wide = [int((names[cy + int(d * PX), max(0, cx - int(1.3 * PX)):cx + int(1.3 * PX)] == N['skin']).sum()) for d in (.45, .55, .65, .75)]; return sorted(wide)[-2] > BARE * PX and not (names == N['collar']).any()
+
+
 def faults(q):
     """What is wrong with this collar, in words"""
     F = []
+    if q.get('dress'): return F
     for side in ('near', 'far'):
         s = q[side]
         if s is None or s['free'] < FREE: continue                # it does not stand, it lies on the shoulders
@@ -137,7 +144,13 @@ def proof():
         say((not F) == right, f"{kind}: {'; '.join(F) or 'passes'}   " + ('' if q is None or q['near'] is None else 'near: ' + ', '.join(f'{a} {v:.2f}' for a, v in q['near'].items())))
     for left, right in (('shut', 'pillow'), ('pillow', 'lies')):
         m = names(lambda c, light, **k: two_at_a_table(c, light, left, right)); H = sorted(U.heads(m), key=lambda h: h.x); got = [bool(faults(measure(h.cut(m), h.view)[0])) for h in H]; say(got == [left == 'pillow', right == 'pillow'] and [h.looks for h in H] == ['left', 'right'], f'two in one drawing, {left} and {right}: refused {got}, they look {[h.looks for h in H]}')
-    import ladies; m = names(lambda c, light, **k: (c.translate(0, -60), c.scale(1.7, 1.7), ladies.draw(c, light))); H = U.heads(m); q, why = measure(H[0].cut(m), H[0].view); say(q is not None and not faults(q), f'a bare neck, and nothing stands off it: {why or q}')
+    import ladies
+    def shoulder(shut):
+        """The cloth of a raised shoulder lies against her neck. shut: and her dress goes up to the throat"""
+        def draw(c, light='room', **k): from parts import Pal, fill; P = Pal(ladies.LADY, light); c.translate(0, -60); c.scale(1.7, 1.7); ladies.draw(c, light); shut and fill(c, "-40,196! 20,190 74,190! 260,300! 260,460! -240,460! -240,300!", P['dress']); fill(c, "52,206! 56,150! 62,116 80,96 106,94 126,112 132,146 126,180 104,206 84,214!", P['dress'])
+        m = names(draw); H = U.heads(m); return measure(H[0].cut(m), H[0].view)[0]
+    a, b = shoulder(False), shoulder(True); say(a['dress'] and not faults(a) and bool(faults(dict(a, dress=False))) and not b['dress'] and bool(faults(b)), f"the shoulder of a dress beside a bare neck is no collar ({(faults(dict(a, dress=False)) or ['WITHOUT THE RULE NOTHING EITHER'])[0][:60]}, it said before); beside a dress that is shut to the throat it is asked as ever: {(faults(b) or ['NOTHING'])[0][:60]}")
+    m = names(lambda c, light, **k: (c.translate(0, -60), c.scale(1.7, 1.7), ladies.draw(c, light))); H = U.heads(m); q, why = measure(H[0].cut(m), H[0].view); say(q is not None and not faults(q), f'a bare neck, and nothing stands off it: {why or q}')
     print('PROOF OK' if ok else 'PROOF FAILED'); return 0 if ok else 1
 
 
