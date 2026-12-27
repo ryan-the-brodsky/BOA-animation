@@ -27,11 +27,12 @@ LINE = [('stands in the storyboard, but', 'something planned is not in the pictu
 def plain(w, k=None):
     """A reason in a few plain words. w: as the ruler or a checker says it; k: the question of the gate, if it is one. Of a sentence that nobody has thought of here one reads the beginning"""
     if 'nobody could ' in w: return 'a program could not look at it'
+    if '[handform ' in w: k = 'handform'                           # the line of the main plugin asks hands with the same ruler
     if k in PLAIN: return next(m.expand(b) for a, b in PLAIN[k] if (m := re.search(a, w)))
     if w.startswith('known: '): return w[7:]
     if b := next((b for a, b in LINE if re.search(a, w)), None): return b
     w = re.sub(r'\s*\[[^\]]*\]$|\([^)]*\)', '', re.sub(r'^the checkers: (Shot \S+: )?', '', w)); w = re.sub(r'^[^:;.]*: ', '', w) if re.match(r'[^:;.]*\b(arm|hand|neck)[^:;.]*: ', w) else w      # "lady, left arm and hand: ..."
-    w = re.split(r'[:;.]\s', w + ' ')[0]; w = w.split(', ')[0] if len(w.split()) > 8 else w; W = re.sub(r'\S*\d\S*\s*', '', w[:1].lower() + w[1:]).split(); return ' '.join(W[:8]).strip(' .,') + ' ...' * (len(W) > 8)
+    w = re.sub(r'\b(for |by |in |at |on |of )?\d[\d.,]*( (%( of the (time|film|picture))?|s|cm|m|dB|degrees|points|pixels|times|pictures?|seconds?)(?!\w))? ?', '', re.split(r'[:;.]\s', w + ' ')[0]); w = w.split(', ')[0] if len(w.split()) > 8 else w; W = (w[:1].lower() + w[1:]).split(); return (' '.join(W[:8]).strip(' .,') or 'somebody has found a fault') + ' ...' * (len(W) > 8)
 
 
 def label(i, W):

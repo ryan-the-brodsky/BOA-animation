@@ -11,7 +11,7 @@
   a lock     hair that lies ON a hat or a bonnet: an island of hair above the face, with cloth all round it. A loose lock that is drawn last lies on whatever she wears that day
 
 Of a drawing without a posed body nobody knows where its flesh is, and its holes are not asked about: `traced` asks why there is no body. coverage.py paints the moments of a shot in names anyway, and this looks at the same pictures.
-Meant so? FILM/meant.json: {"holes 104": "a glass: one sees through it"}, for the whole shot, or for one person {"holes 104 lady": "the feather on her hat stands free"}."""
+Meant so? FILM/meant.json: {"holes 104": "the wall shows through a carafe"}, for the whole shot, or for one person {"holes 104 lady": "the feather on her hat stands free"}."""
 import json, math, os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'kit')); sys.dont_write_bytecode = True
 import where
@@ -94,6 +94,9 @@ def on_hat(w, before, k=2., face=0):
     return out
 
 
+def fault(a, sure): return a >= REFUSE if sure is None else sure
+
+
 def see(cam, t, best):
     """Every figure of picture t, for coverage.py. best: {'asked': so many, 'at': {who, part and drawing: [points, in words, is it a fault? None: that depends on its size]}}"""
     import coverage as V, cut as M; K, own, D = cam.names(t); k = 1920 / cam.w
@@ -101,7 +104,8 @@ def see(cam, t, best):
         if Q['kind'] != 'figure' or w is None or (w > 0).sum() < 400: continue
         name = V.source(Q)[0]; over = own > i; F = flesh(cam, Q, src, A, t, got); p = V.portrait(cam, Q, src, A, t) if not F else None
         def put(who, part, a, at, say, sure=None):
-            if (key := f'{who}|{part}|{name}') not in best['at'] or a > best['at'][key][0]: best['at'][key] = [a, dict(who=who, what=f'{say}: {a} points at {int(at[0] * k)}, {int(at[1] * k)} in the drawing {name}', real='', picture=t + 1, pictures=cam.T.n), sure]
+            key = f'{who}|{part}|{name}'; was = best['at'].get(key)                                                   # of several pictures the worst: a fault before a hint, however large that is
+            if was is None or (fault(a, sure), a) > (fault(was[0], was[2]), was[0]): best['at'][key] = [a, dict(who=who, what=f'{say}: {a} points at {int(at[0] * k)}, {int(at[1] * k)} in the drawing {name}', real='', picture=t + 1, pictures=cam.T.n), sure]
         skin = w == L.N['skin']; round_ = lambda mid, r: cv2.circle(np.zeros(w.shape, np.uint8), tuple(int(v) for v in mid), int(r), 1, -1) > 0; heads = [(who, (chin + crown) / 2, V.far(chin, crown)) for who, part, (chin, crown), _ in V.bodies_on(cam, Q, src, A, t, got) if part == 'face']
         for who, mid, r in heads or [(Q['who'] if isinstance(Q['who'], str) else name, None, 0)]:                       # of several people everybody is asked for himself
             for a, at in on_hat(np.where(round_(mid, 1.3 * r), w, 0) if len(heads) > 1 else w, over, k, int((skin & (round_(mid, .6 * r) if r else p[0] if p else False)).sum())): put(who, 'hat', a, at, 'a lock of hair lies on the hat')
@@ -111,7 +115,7 @@ def see(cam, t, best):
 
 
 def check(id, T=None, used=None, path=None, eyes=None):
-    import coverage; B = coverage.noted(id, 'holes', RULER) or {}; F, H = ([d for a, d, sure in B.get('at', {}).values() if (a >= REFUSE if sure is None else sure) == no] for no in (True, False)); B or F.append(dict(who='this shot', what='nobody could look for holes', real='', picture=1, pictures=1))
+    import coverage; B = coverage.noted(id, 'holes', RULER) or {}; F, H = ([d for a, d, sure in B.get('at', {}).values() if fault(a, sure) == no] for no in (True, False)); B or F.append(dict(who='this shot', what='nobody could look for holes', real='', picture=1, pictures=1))
     return {'pass': (not F) if F or H or B['asked'] else None, 'limit': REFUSE, 'asked': B.get('asked', 0), 'found': F, 'near': H}
 
 

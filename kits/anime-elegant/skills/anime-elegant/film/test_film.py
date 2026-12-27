@@ -204,6 +204,7 @@ def rules(d, M, gate):
     json.dump({'holes 928': 'a brooch of glass'}, open(d + '/meant.json', 'w')); r = gate.let_through('928', J('928')['checks'])['holes']; say(r['pass'] and r['meant'][0]['why'] == 'a brooch of glass', 'a hole that is meant needs the shot and a reason, and nobody by name', r)
     gate.check('912'); say(not J('912')['pass'], 'a refused shot that is asked again without being filmed stays refused'); f = f'{d}/out/gate/901.json'; r = J('901'); r['checks'].pop('faces'); json.dump(r, open(f, 'w')); say(not gate.released('901')[0], 'a shot that was never asked one of the questions is not released')
     r['checks']['necks']['ruler'] = 0; json.dump(r, open(f, 'w')); young = gate.released('901')[1]; t = M.spared('901', 'proof'); say('necks, with the sharper ruler' in young[0] and t and gate.released('901')[0], 'the same for a ruler that looks on while a shot is filmed: it is put to the poses that stand, and nothing is filmed', (young, t, J('901')['why']))
+    p = f'{d}/out/gate/parts/901-seams.json'; was = open(p).read(); json.dump(dict(json.loads(was), ruler=0), open(p, 'w')); r = gate.seams('901', None); open(p, 'w').write(was); say(r['pass'] is None and 'film it again' in r['missing'] and gate.seams('901', None)['pass'], 'only the seams need the brush itself: for them the shot is filmed once more', r)
     open(f'{d}/out/proof/902.mp4', 'ab').write(b'x'); say(gate.released('902') == (False, ['filmed again since it was checked']), 'another piece of film than the one that was asked is not released')
 
 
