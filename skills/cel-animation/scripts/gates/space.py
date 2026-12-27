@@ -24,8 +24,8 @@ def cards(m, pieces, d):
     out = []
     for p in pieces:
         s = m.shot(p.shots[0])
-        f = s["n"] // 2
-        B = [q["joints"]["hair_top"] for q in m.people(s["shot"], f).values() if q.get("box") and min(q["box"][3], 1080) - max(q["box"][1], 0) > SMALL * 1080]
+        f = s["n"] // 2                                        # of somebody one may see a hand only: nobody can tell by that how tall they are
+        B = [top for q in m.people(s["shot"], f).values() if (top := q["joints"].get("hair_top")) and q.get("box") and min(q["box"][3], 1080) - max(q["box"][1], 0) > SMALL * 1080]
         if len(B) > 1:
             out.append(dict(key=p.key, shot=s["shot"], seconds=p.seconds, file=Q.save(d / f"space-{p.key}.jpg", letters(m.pictures([(s["shot"], f)], 720)[s["shot"], f], B[:6]))))
     return out

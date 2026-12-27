@@ -153,6 +153,22 @@ try:
     code, said = quiet(line.main, ["back", str(d), "sound-film", "done"])
     ok("and whoever hands it in hears only about that", "What stood on their page now: 1 faults" in said, said)
 
+    man = lambda x: {"box": [x - 120, 300, x + 120, 1080], "hair_top": [x, 300], "chin": [x, 480], "wears": "man in a blue coat", "seen": "front", "whole": False, "right": None, "left": {"shoulder": [x + 80, 560], "elbow": [x + 110, 760], "wrist": [x + 60, 900], "tips": [x + 40, 980]}}
+    hand = {"box": [1500, 500, 1800, 700], "wears": "one hand of a guest", "seen": "front", "whole": False, "left": None, "right": {"wrist": [1780, 600], "tips": [1520, 600]}}
+    (d / "joints.json").write_text(json.dumps({"001_024": {"tom": man(500), "ann": man(1000), "guest": hand}}), encoding="utf-8")
+    F, M = cards.forms(), Material(d)
+    every = [n for n, q in F.items() if not q.get("own films only") and not q.get("ear")]
+    broken, got = {}, {}
+    for n in every:
+        (d / "try").mkdir(exist_ok=True)
+        try:
+            got[n] = cards.program(n).cards(M, [p for p in M.pieces(F[n]["per"], ["001"])], d / "try")
+        except Exception as e:                                 # every question by itself: one that breaks must not hide the next
+            broken[n] = repr(e)
+    ok("no question breaks over somebody of whom one sees only a hand", not broken and len(got["space"]) == 1, broken)
+    (d / "joints.json").unlink()
+    shutil.rmtree(d / "out/line/ask", ignore_errors=True)
+
     quiet(cards.main, ["make", str(d), "001", "002", "only=armsseen", "light", "all"])
     f = d / "out/line/ask/book.json"
     B, bad_, fine = read(f), ["A", "A", "B", "C"], ["A", "A", "A", "A"]
