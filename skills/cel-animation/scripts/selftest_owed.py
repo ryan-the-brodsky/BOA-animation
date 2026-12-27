@@ -8,6 +8,7 @@ import copy
 import io
 import json
 import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -202,6 +203,9 @@ try:
     planted("clocks", "a camera that needs no time", lambda b: shot(b, 1).update(camera={"kind": "follow", "who": "ann", "first": 60, "stop": 61}), "a way of less than 3 pictures is a cut")
     planted("clocks", "a change of the ledger behind the end of the scene", lambda b: b["states"]["changes"][0].update(at=700), "it changes on picture 700")
 
+    planted("clocks", "a field of another form: the line goes on and says so", lambda b: b["setups"]["C"].update(heads=[["ben", .3]]), "cannot be read")
+    planted("handlines", "  the same for the hands", lambda b: b["setups"]["C"].update(heads=[["ben", .3]]), "has another form than it should")
+
     print("A shot that flows")
     found = lambda: [x for x in board.found(plain / "boards" / "1-stop.json")[2] if "flow" in x[2]]
     for what, change, word in (("184 pictures of it", lambda b: shot(b, 4).update(fluid="she dances for joy"), "it flows for 184 pictures"), ("120 are right", lambda b: (shot(b, 4).update(fluid="she dances for joy", stop=576), b["lines"].clear()), ""),
@@ -243,6 +247,32 @@ try:
         line.main(["orders", str(plain)])
     O = {f.stem: f.read_text(encoding="utf-8") for f in (plain / "out/line/orders").glob("*.md")}
     ok("as long as it is missing only the planner has work", set(O) == {"plan-1-stop"} and all(f"[{g} 1-stop]" in O["plan-1-stop"] for g in ("handlines", "keyposes", "necklines", "models", "lightline")), list(O))
+
+    second = copy.deepcopy(BOARD)
+    for w in "ann", "ben":
+        [second["states"]["start"][w].pop(k) for k in ("neck", "model")]
+    second.pop("places")
+    second["states"]["meanwhile"] = "it is the next evening, and she has come back to the bench"
+    write(plain, second, "2-road")
+    write(plain, BOARD)
+    ok("what was said once holds for the next scene", not any(ask(g, plain) for g in GATES), {g: ask(g, plain) for g in GATES})
+    b = copy.deepcopy(BOARD)
+    start(b, "ben").pop("model")
+    b.pop("places")
+    write(plain, b)
+    (plain / "cast" / "ben.json").rename(plain / "ben.json")
+    R = line.look(Material(plain), "models", line.table()[1]["models"])[1]
+    ok("a missing model is asked of one planner, and all shots with this person wait, in both scenes", {k for k, r in R.items() if r["weight"]} == {"1-stop"} and R["1-stop"]["shots"] == ["101", "102", "104", "201", "202", "204"], R)
+    with contextlib.redirect_stdout(io.StringIO()):
+        subprocess.run([sys.executable, "-B", str(HERE / "board.py"), "film", str(plain)], capture_output=True)
+        line.main(["orders", str(plain)])
+    O = {f.stem for f in (plain / "out/line/orders").glob("*.md")}
+    ok("  so no order for a new face or a place goes out before it", O == {"plan-1-stop"}, O)
+    write(plain, BOARD)
+    with contextlib.redirect_stdout(io.StringIO()):
+        line.main(["orders", str(plain)])
+    O = {f.stem for f in (plain / "out/line/orders").glob("*.md")}
+    ok("  and with it both go out, once", {"people-ben", "place-stop"} <= O, O)
 
     print("What it does not touch")
     write(finished, BOARD)

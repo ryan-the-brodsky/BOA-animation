@@ -1,18 +1,22 @@
 """Does the storyboard say what a drawer would otherwise invent? Hands, key poses, necks, the picture behind an old hair style, the light of a place, its floor plan, the people of a crowd. What is asked: scripts/owed.py. The refusal
 carries the form, so no page has to. A finished drawing is not asked about any more: others look at it."""
 import owed
-from plans import scenes
 
 MOST = 14                                                      # so many places are named in one sentence
 
 
 def _ask(M, P, find, head, tail):
     out = {}
-    for p, c in scenes(M, P):
-        R = find(M, c)
+    for p in P:
+        try:
+            c = owed.scene(M, p.key)
+            R = find(M, c) if c.ok else ()                     # a storyboard without shots is named by the gate "board"
+        except (KeyError, TypeError, ValueError, AttributeError, IndexError) as e:      # these are asked whenever somebody looks, so one slip of the pen must not stop the line
+            out[p.key] = {"weight": 2, "say": f"A field of the storyboard has another form than it should ({type(e).__name__}: {e}), so nobody could ask what it says for whoever draws. board.py check says where. {tail}"}
+            continue
         if R:
-            shots = sorted({c.names[i] for i, _ in R if i < len(c.names)}) or p.shots
-            out[p.key] = {"weight": 2, "say": f"{head} {'; '.join(t for _, t in R[:MOST])}{f'; and {len(R) - MOST} more' if len(R) > MOST else ''}. {tail}", "numbers": {"missing": len(R)}, "shots": shots}
+            shots = [s["shot"] for s in M.shots() if any(s["shot"] in S for S, _ in R)]      # of a person or a place all of them in the film: nobody draws a face of which the plan says nothing
+            out[p.key] = {"weight": 2, "units": [p.key], "say": f"{head} {'; '.join(t for _, t in R[:MOST])}{f'; and {len(R) - MOST} more' if len(R) > MOST else ''}. {tail}", "numbers": {"missing": len(R)}, "shots": shots}
     return out
 
 

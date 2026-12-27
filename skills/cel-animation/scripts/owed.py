@@ -48,7 +48,10 @@ first = lambda t: (re.findall(r"[a-z]+", str(t).lower()) or [""])[0]
 
 def scene(M, key):
     import cards
-    return cards.program("plans").Scene(M, key)
+    known = M.__dict__.setdefault("_owed", {})                 # every place is asked over the whole film
+    if key not in known:
+        known[key] = cards.program("plans").Scene(M, key)
+    return known[key]
 
 
 def scenes(M, keys=()):
@@ -132,7 +135,7 @@ def spot(P, q):
 
 def seen_at(P, view, at):
     """(x in the painting, 0 its left edge and 1 its right one; metres before the camera) of a spot of the floor plan. None: nobody knows this view"""
-    if (k := camera(P, view)) is None or at is None:
+    if (k := camera(P, view)) is None or at is None or P["views"][view].get("goes"):      # a painting for a camera that walks along is longer than the others
         return None
     a, f, far, wide = k
     d = at[0] - a[0], at[1] - a[1]
@@ -222,7 +225,7 @@ def none(v):
 
 
 def hands(M, c):
-    """[(shot, what is wrong)]: every person whose hands are larger than a twelfth of the picture gets a line for each of them, or the word that there is none, and why"""
+    """[(shots, what is wrong)]: every person whose hands are larger than a twelfth of the picture gets a line for each of them, or the word that there is none, and why"""
     out = []
     for i in range(len(c.shots)):
         for who in sorted(c.seen(i)):
@@ -231,13 +234,13 @@ def hands(M, c):
                 continue
             H, held, n = hands_of(c, i, who), holds(c, i, who), c.name(i)
             if lost := [k for k in ("left", "right") if not H.get(k)]:
-                out.append((i, f"{n}: nobody has said what the {' and the '.join(lost)} hand{'s' * (len(lost) > 1)} of {who} {'do' if len(lost) > 1 else 'does'}"))
+                out.append(([c.names[i]], f"{n}: nobody has said what the {' and the '.join(lost)} hand{'s' * (len(lost) > 1)} of {who} {'do' if len(lost) > 1 else 'does'}"))
             for k, v in H.items():
                 if isinstance(v, str):
                     if not none(v):
-                        out.append((i, f"{n}, {who} {k}: \"{v[:60]}\" is no line. A hand that is not in the picture: \"none: and why\""))
+                        out.append(([c.names[i]], f"{n}, {who} {k}: \"{v[:60]}\" is no line. A hand that is not in the picture: \"none: and why\""))
                     elif k in held:
-                        out.append((i, f"{n}, {who} {k}: there is no such hand, says the plan, but it holds the {held[k]}, and that is in the picture"))
+                        out.append(([c.names[i]], f"{n}, {who} {k}: there is no such hand, says the plan, but it holds the {held[k]}, and that is in the picture"))
                     continue
                 bad = [x for x, least in (("does", 5), ("touch", 4), ("arm", 3), ("fingers", 2)) if many(v.get(x)) < least] if isinstance(v, dict) else ["everything"]
                 if isinstance(v, dict):
@@ -248,7 +251,7 @@ def hands(M, c):
                         odd = [f"to which side is {who} turned? \"turned\": 0 looks at us, -90 to the left edge, 90 to the right one"]
                     bad = [f"{', '.join(bad)}: too short or missing"] * bool(bad) + odd
                 if bad:
-                    out.append((i, f"{n}, {who} {k}: {'; '.join(bad)}"))
+                    out.append(([c.names[i]], f"{n}, {who} {k}: {'; '.join(bad)}"))
     return out
 
 
@@ -280,7 +283,7 @@ def sits(c, i, who):
 
 
 def poses(M, c):
-    """[(shot, what is wrong)]: whoever acts has key poses in words"""
+    """[(shots, what is wrong)]: whoever acts has key poses in words"""
     out = []
     for i in range(len(c.shots)):
         for who in sorted(c.seen(i)):
@@ -288,15 +291,15 @@ def poses(M, c):
                 continue
             P, n, least = poses_of(c.shots[i], who), c.name(i), min(2, len(postures(c, i, who)))
             if len(P) < least:
-                out.append((i, f"{n}: {who} acts and has no key pose" if not P else f"{n}: the posture of {who} changes, so there are two key poses at least, before and after"))
+                out.append(([c.names[i]], f"{n}: {who} acts and has no key pose" if not P else f"{n}: the posture of {who} changes, so there are two key poses at least, before and after"))
             for k, p in enumerate(P, 1):
                 t = p.get("turned")
                 bad = [x for x, short in (("pose", 3), ("weight", 2), ("elbows", 2)) if many(p.get(x)) < short]
                 bad += ["turned (hips and shoulders, in degrees)"] * (not (isinstance(t, list) and len(t) == 2 and all(isinstance(v, (int, float)) and abs(v) <= 180 for v in t)))
                 if bad:
-                    out.append((i, f"{n}, {who}, pose {k}: {', '.join(bad)} too short or missing"))
+                    out.append(([c.names[i]], f"{n}, {who}, pose {k}: {', '.join(bad)} too short or missing"))
             if P and sits(c, i, who) and not any(many(p.get("seat")) > 3 for p in P):
-                out.append((i, f"{n}: {who} sits, and no pose says what the seat does to thighs and clothes (\"seat\")"))
+                out.append(([c.names[i]], f"{n}: {who} sits, and no pose says what the seat does to thighs and clothes (\"seat\")"))
     return out
 
 
@@ -312,14 +315,21 @@ def told(M, c, key):
     return out
 
 
+def once(M, c, name, of):
+    """{who or where: all their shots in the film} of what somebody still has to draw, and only for the first scene that shows it: one person and one place are asked about once, and until the answer is there all of these shots wait."""
+    known = M.__dict__.setdefault("_once", {})
+    if name not in known:
+        known[name] = {}
+        for q in scenes(M):
+            for i in range(len(q.shots)):
+                for x in of(q, i):
+                    known[name].setdefault(x, []).append((q.key, q.names[i]))
+    return {x: [s for _, s in L] for x, L in known[name].items() if L[0][0] == c.key}
+
+
 def people(M, c):
-    """{who: the first shot} of everybody whom somebody still has to draw in this scene, and who is large enough to have a neck"""
-    out = {}
-    for i in range(len(c.shots)):
-        for who in sorted(c.seen(i)):
-            if (c.setup(i).get("heads") or {}).get(who, 1) >= SMALL and waits(M, c, i, who):
-                out.setdefault(who, i)
-    return out
+    """Everybody whom somebody still has to draw, and who is large enough to have a neck"""
+    return once(M, c, "people", lambda q, i: [w for w in sorted(q.seen(i)) if (q.setup(i).get("heads") or {}).get(w, 1) >= SMALL and waits(M, q, i, w)])
 
 
 def necks(M, c):
@@ -401,19 +411,15 @@ def place_told(M, c, room):
 
 
 def bare_places(M, c):
-    """{place: the first shot of it in this scene} of those that somebody still has to paint"""
-    out = {}
-    for i in range(len(c.shots)):
-        if (room := c.setup(i).get("place")) and not painted(M, board.painting(c.setup(i))):
-            out.setdefault(room, i)
-    return out
+    """The places that somebody still has to paint"""
+    return once(M, c, "places", lambda q, i: [r] if (r := q.setup(i).get("place")) and not painted(M, board.painting(q.setup(i))) else [])
 
 
 def light(M, c):
     out = []
     for room, i in bare_places(M, c).items():
         q = place_told(M, c, room)
-        anybody = any(c.seen(j) for j in range(len(c.shots)) if c.setup(j).get("place") == room)
+        anybody = any(q_.seen(j) for q_, j in rooms(M)[room])
         bad = [x for x, least in (("light", 4), ("dark", 3), ("free", 3)) if many(q.get(x)) < least and (x != "free" or anybody)]
         S = q.get("stands")
         if bad or not isinstance(S, list) or not S:
@@ -427,17 +433,16 @@ def plans(M, c):
     """A place with more than two shots has one plan from above, and every painted side of it is a view of that plan. Then: who has to be in the picture by the plan, and is not?"""
     out, R = [], rooms(M)
     for room, i in bare_places(M, c).items():
-        if len(R.get(room, ())) <= SHOTS or none(place_told(M, c, room).get("plan")):
+        if len(R[room]) <= SHOTS or none(place_told(M, c, room).get("plan")):
             continue
         P = read(M.home / "places" / f"{room}.plan.json")
         if not isinstance(P, dict):
-            if R[room][0][0].key == c.key:                     # one place, one plan: the first scene that shows it makes it
-                out.append((i, f"{len(R[room])} shots play in {room}, and it has no floor plan"))
+            out.append((i, f"{len(R[room])} shots play in {room}, and it has no floor plan"))
             continue
-        lost = sorted({board.painting(c.setup(j)) for j in range(len(c.shots)) if c.setup(j).get("place") == room and camera(P, board.painting(c.setup(j)).removeprefix(f"{room}_")) is None})
+        lost = sorted({n for q, j in R[room] if camera(P, (n := board.painting(q.setup(j))).removeprefix(f"{room}_")) is None})
         if lost:
             out.append((i, f"{', '.join(lost)}: no such view in the plan of {room}. There are: {', '.join(f'{room}_{v}' for v in P.get('views') or {}) or 'none'}"))
-        nobody = sorted({w for j in range(len(c.shots)) if c.setup(j).get("place") == room for w in c.seen(j) if spot(P, w) is None})
+        nobody = sorted({w for q, j in R[room] for w in q.seen(j) if spot(P, w) is None})
         if nobody:
             out.append((i, f"{room}: the plan does not say where {', '.join(nobody)} {'stand' if len(nobody) > 1 else 'stands'} (\"people\")"))
     return out + missing(M, c)
@@ -451,15 +456,15 @@ def missing(M, c):
         room, (P, view) = u.get("place"), floor(M, c, i)
         if u.get("master"):
             there[room] = {}
-        if P is not None and not painted(M, board.painting(u)) and not u.get("close"):
-            cam = u.get("camera") if isinstance(u.get("camera"), list) else [1920, 0, 3840]
+        cam = u.get("camera")
+        if P is not None and not painted(M, board.painting(u)) and not u.get("close") and isinstance(cam, list):      # a camera that follows a head has no frame yet
             for who, since in there.get(room, {}).items():
                 left = any(q.get("who") == who and q.get("what") not in ("left hand", "right hand", "posture") and since <= q.get("at", -1) <= s["first"] + 12 for q in (c.b.get("states") or {}).get("changes") or ())
                 if who in here or left or who in (s.get("gone") or u.get("gone") or ()) or f"gone {who}" in (s.get("meant") or {}):
                     continue
                 q = seen_at(P, view, spot(P, who))
                 if q and q[1] > .6 and (cam[0] - .44 * cam[2]) / 3840 < q[0] < (cam[0] + .44 * cam[2]) / 3840:
-                    out.append((i, f"{c.name(i)}: by the plan {who} stands {q[1]:.1f} m before this camera and is not in the picture. Put {who} in (out of focus or from behind is enough), or say why not: \"meant\": {{\"gone {who}\": \"...\"}}"))
+                    out.append(([c.names[i]], f"{c.name(i)}: by the plan {who} stands {q[1]:.1f} m before this camera and is not in the picture. Put {who} in (out of focus or from behind is enough), or say why not: \"meant\": {{\"gone {who}\": \"...\"}}"))
         there.setdefault(room, {}).update({w: s["first"] for w in here})
     return out
 
@@ -498,7 +503,7 @@ def crowds(M, c):
         if not v and not word or none(v) or ready(M, c, i):
             continue
         if not isinstance(v, dict):
-            out.append((i, f"{n} speaks of \"{word}\", and nobody has said who they are" if word else f"{n}: \"crowd\" is a group, not {v!r}"))
+            out.append(([c.names[i]], f"{n} speaks of \"{word}\", and nobody has said who they are" if word else f"{n}: \"crowd\" is a group, not {v!r}"))
             continue
         F, does, bad = v.get("front") if isinstance(v.get("front"), list) else [], v.get("does") if isinstance(v.get("does"), dict) else {}, []
         if not G:
@@ -514,7 +519,7 @@ def crowds(M, c):
         if (s["stop"] - s["first"]) / c.fps > LONG and not any(w in F and many(t) > 1 for w, t in does.items()):
             bad.append("the shot is longer than four seconds, and none of them does anything (\"does\")")
         if bad:
-            out.append((i, f"{n}: {'; '.join(bad)}"))
+            out.append(([c.names[i]], f"{n}: {'; '.join(bad)}"))
     return out
 
 

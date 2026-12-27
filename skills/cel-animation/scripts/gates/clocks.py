@@ -3,8 +3,8 @@ without a reason. A storyboard does not show them, because the drawings are stil
 import math
 import re
 
-import board
-from plans import scenes, told
+import owed
+from plans import told
 
 GLIDE, FAR = 3, 60                                             # pictures; points of the painting: a shorter way may be a trembling
 READ, WORD = 1.5, .3                                           # seconds for the shortest card, and for each of its words
@@ -82,10 +82,14 @@ def shot(c, i):
 
 def look(M, P):
     out = {}
-    for p, c in scenes(M, P):
-        last = c.shots[-1]["stop"]
-        bad = [x for i in range(len(c.shots)) for x in shot(c, i)]
-        bad += [(2, f"\"states\", {q.get('who')}, {q.get('what')}: it changes on picture {q['at']}, and the scene has {c.shots[0]['first']} to {last}.") for q in (c.b.get("states") or {}).get("changes") or () if number(q.get("at")) and not c.shots[0]["first"] <= q["at"] < last]
+    for p in P:
+        try:
+            if not (c := owed.scene(M, p.key)).ok:
+                continue
+            bad, last = [x for i in range(len(c.shots)) for x in shot(c, i)], c.shots[-1]["stop"]
+            bad += [(2, f"\"states\", {q.get('who')}, {q.get('what')}: it changes on picture {q['at']}, and the scene has {c.shots[0]['first']} to {last}.") for q in (c.b.get("states") or {}).get("changes") or () if number(q.get("at")) and not c.shots[0]["first"] <= q["at"] < last]
+        except (KeyError, TypeError, ValueError, AttributeError, IndexError) as e:      # it is asked whenever somebody looks: one slip of the pen must not stop the line
+            bad = [(2, f"A row of the storyboard has another form than it should ({type(e).__name__}: {e}), so its times cannot be read. board.py check says where.")]
         if bad:
             out[p.key] = told(bad)
     return out
