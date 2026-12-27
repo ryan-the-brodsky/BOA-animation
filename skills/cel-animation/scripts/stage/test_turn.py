@@ -19,7 +19,7 @@ WORK = """import os, sys, time; from pathlib import Path
 here, copy, name, go, more = Path(sys.argv[1]), *sys.argv[2:]
 sys.path[:0] = [str(here), str(here / copy / "stage")]; import turn; from wanted import wanted
 now = time.time
-if name == "old": time.time = lambda: now() - 1500       # has waited 25 minutes
+if name[:3] == "old": time.time = lambda: now() - 1500       # has waited 25 minutes
 def say(what): f = open(here / "log", "a"); f.write(what + " " + name + "\\n"); f.close()
 def work():
     say("in")
@@ -114,6 +114,8 @@ def main():
         order, said, _ = scene("holds", "whenever", "second", "third", "old", "express")
         check("who was started by the one at work does not wait. Then who has waited 25 minutes, STAGE_FIRST=1, the others as they came, STAGE_LAST=1", order == "holds inside old express second third whenever", order)
         check("each one says how many are before it", [said[n][:1] for n in ("second", "third", "express")] == [["next in line, waiting for the test"], ["1 before me, waiting for the test"], ["1 before me, waiting for the test"]], said)
+        order, *_ = scene("holds", *(f"old{i}" for i in range(9)))
+        check("nine have waited 25 minutes: one after the other all the same, as they came. Waiting long is no place", order == "holds inside " + " ".join(f"old{i}" for i in range(9)), order)
         order, _, a = scene("crash", "after", more="crash")
         check("a crash gives the place back, and nobody waits for a ticket whose program is gone", order == "crash after" and a.returncode == 3, order)
         order, *_ = scene("long", "a", "b", "c", more="again")

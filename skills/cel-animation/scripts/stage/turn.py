@@ -4,7 +4,8 @@
     with turn.held(): ...               only for a piece of the work
     turn.next_please()                  between two pieces of a long job: whoever waits may go first. Costs nothing in the first three minutes
     turn.now()                          how many places there are, how many are taken, how many programs wait: line.py says by it how many helpers may start
-A program started by the one that has the turn may go on at once. Needs nothing but Python."""
+A program started by the one that has the turn may go on at once. Needs nothing but Python.
+Nobody goes ahead without a place because he has waited long. Another queue on this computer had that rule, after nine minutes: when nineteen waited, the first ones went ahead, everybody became slower, more of them had their nine minutes, and the load was 205 on 8 processors. A rule against a line that stands still must not make it worse the longer it is."""
 import contextlib, os, sys, tempfile, time
 from pathlib import Path
 FILE = None
