@@ -266,12 +266,12 @@ def check(id, kind='proof', eyes=None):
 
 
 def later(id, kind='proof'):
-    """The questions that are younger than the answer of this shot. They need the poses only: three pictures as small as a stamp work out which of them it uses. Which arms were painted, the eyes have noted while it was filmed."""
-    import cut as M, body
+    """The questions that are younger than the answer of this shot. They need the poses only: the telling pictures (moments.py), as small as a stamp, work out which of them it uses. Which arms were painted, the eyes have noted while it was filmed."""
+    import cut as M, body, moments
     f = f'{folder()}/{id}.json'; d = json.load(open(f)); path = f'{M.OUT}/{"cuts" if kind == "make" else kind}/{id}.mp4'; new = set(ASKED) - set(d['checks'])
     if not new and d['pass']: return d
     assert d['piece'] == mark(path) and not new & set(WATCHED), f'{id}: filmed again, or never asked at all: gate.py {id}'
-    T = M.table(id); body.USED.clear(); C = M.Camera(T, 1 / 16); [C.shot(k) for k in sorted({0, T.n // 2, T.n - 1})]; Q = asks(id, T, path); c = dict(d['checks'], drawn=drawn(id, path), seams=seams(id, path))
+    T = M.table(id); body.USED.clear(); C = M.Camera(T, 1 / 16); [C.shot(k) for k in moments.of(T, way=False)]; Q = asks(id, T, path); c = dict(d['checks'], drawn=drawn(id, path), seams=seams(id, path))
     c.update({k: q() for k, q in Q.items() if not new or k in new}); c = unmeasured(id, let_through(id, {k: c[k] for k in ASKED}), T, None); return write(f, dict(d, checks=c, why=words(c), **{'pass': all(v['pass'] is not False for v in c.values()) and not c['seams'].get('missing')}))      # a question that has an answer is not asked again; if all have one and the shot is refused, all are
 
 
