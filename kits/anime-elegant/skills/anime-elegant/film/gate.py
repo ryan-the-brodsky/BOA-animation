@@ -16,7 +16,7 @@ is wrong repairs the ruler, with a planted fault in its proof. What is MEANT sta
 
 SHOT.json: {"cut", "kind", "pass", "piece": fingerprint of the film file, "why": [words], "checks": {NAME: {"pass": true, false or null (nothing there to check), "limit", "found": [...]}}}. `found` refuses, `near` lies outside the real frames, but not clearly.
   joints    the posable figure: every joint of every drawn picture of every posed body lies in the range of a person, at most 3 degrees beyond it
-  movement  how much of the time a body moves: bodyshare.py of the main plugin over the finished piece (the ruler of the real series), and the exact count of the new drawings that were laid down; the smaller one counts. And no body moves in a steady beat, like a clock
+  movement  how much of the time a body moves: bodyshare.py of the main plugin over the finished piece (the ruler of the real series), and the exact count of the new drawings that were laid down; the smaller one counts. And no body moves in a steady beat, like a clock. A dance or a run may ask to be fluid (fluid.md): then fluid.py says whether it is, or whether it has become a western film
   necks, neckform, limbs, hands, shoulders      the rulers of real frames (rulers/README.md) on every drawing, while it is painted
   gestures  would.py: would anybody hold an arm like that? Asked of recorded people
   faces     facefree.py: nobody's arm lies across somebody else's mouth, nose or eyes for longer than half a second
@@ -120,28 +120,45 @@ def joints(used):
 
 
 # ---- the time sheet -----------------------------------------------------------------------------------------------------------
+def treat(id):
+    """Why this shot may be fluid (fluid.md): @cut(..., fluid='why') or FILM/meant.json, {"fluid 510": why}. None: it is an ordinary one"""
+    import cut as M; return (M.CUTS.get(str(id)) or {}).get('fluid') or meant('fluid', id)
+
+
+def flows(id, path, n):
+    """A shot that asks to be fluid has to be fluid the way anime is, by the ruler of 47 Japanese and 18 western shots (fluid.py); a dance among the walkers may at least not be western and not hop -> (word, [faults], [hints]), or None: it does not ask for it"""
+    import fluid, re, cut as M; why, dance = treat(id), re.search(r'\b(danc|waltz)', str(meant('walks', id) or ''))
+    if not (why or dance) or not os.path.exists(path): return None
+    word, say, *_ = fluid.ask(path); say = f"{word}: {'; '.join(say)}"; F = [say] if word in ('WESTERN', 'HOPS') or why and word == 'LIMITED' else []
+    if why and not 24 <= n <= 120: F.append(f'a fluid shot is 24 to 120 pictures long, this one has {n}. Make two of it: first near and calm, then the turns')
+    S = [i for i in M.ORDER if i[0] == str(id)[0]]; i = S.index(str(id)) if str(id) in S else None; near = [k for k in S[max(0, i - 1):i] + S[i + 1:i + 2] if treat(k)] if why and i is not None else []
+    if near: F.append(f"{' and '.join(near)} beside it is fluid, too: before and after the treat the picture is calm")
+    return word, F, [say] if word == 'NOT MEASURED' else []
+
+
 def limit(id, n):
     """How much of its time a body may move in this shot."""
     import cut as M
+    if treat(id): return 1.
     return min(1., max(LIMIT['walk' if meant('walks', id) else 'theatre' if meant('theatre', id) else 'body'], (M.STYLE.get('limits', {}).get(str(id)[0]) or {}).get('body', 0), ONE / n))
 
 
 EVEN = .16                                                                # how unequal the pauses between the movements are, their spread over their mean. Of 514 finished shots 8 with five movements and more lay under it: three heads that a program had tipped every half second, and five clocks and steps that are meant
-RULER = 2                                                                 # joints, movement, drawn. 2: a steady beat
+RULER = 2                                                                 # joints, movement, drawn. 2: a steady beat, and shots that ask to be fluid
 
 
 def beat(id, moves, at=None):
     """A body that moves again and again after the same pause is a machine. moves: the first picture of every movement, as the ruler of the real series finds them in the piece of film; at: the pictures on which a new drawing of a body was laid down, where all of them are known. Both have to tick, or it was only the camera that came nearer in steps.
     What is meant to tick stands in FILM/meant.json: {"beat 109": "he counts the strokes of the clock"}. Whoever walks is not asked."""
     even = lambda a: len(a) > 4 and np.std(np.diff(a)) < EVEN * np.mean(np.diff(a)); new = None if at is None else [t for k, t in enumerate(at) if not k or t - at[k - 1] > 4]
-    if not even(moves) or new is not None and not even(new) or meant('walks', id) or meant('beat', id): return None
+    if not even(moves) or new is not None and not even(new) or meant('walks', id) or meant('beat', id) or treat(id): return None
     return f'{len(moves)} movements, one every {np.mean(np.diff(moves)):.0f} pictures, like a clock'
 
 
 def movement(id, path, at, T, whole=True):
     """Two counts. film: the ruler of the real series over the finished piece; it cannot tell a body from rays, a change of light or a zoom. drawn: every new drawing of a body that was laid down, exactly. What is seen and comes from a body is the smaller of the two; when somebody moves who is not on a time sheet the second count is not complete, and the film decides alone."""
-    B = where.general('stylekit/bodyshare'); n = T.n; s = B.piece(path) if os.path.exists(path) else None; at = sorted(set(at or ()) | layers(T)); plan = float(B.moves(at, n)[1].mean()); most = round(limit(id, n), 3); v = (min(plan, s['body']) if whole else s['body']) if s else plan; tick = beat(id, [m[0] for m in s['moves']], at if whole else None) if s else None; ok = round(v, 2) <= round(most, 2)           # the limit has two decimals
-    return {'pass': ok and not tick, 'limit': most, 'body': round(v, 3), 'film': None if s is None else round(s['body'], 3), 'nothing': None if s is None else round(s['nothing'], 3), 'a_second': None if s is None else round(s['a_second'], 1), 'drawn': round(plan, 3) if whole else None, 'theatre': meant('theatre', id), 'walk': meant('walks', id), 'piece': s, 'found': ([] if ok else [dict(body=round(v, 3), limit=most)]) + ([dict(beat=tick)] if tick else [])}
+    B = where.general('stylekit/bodyshare'); n = T.n; s = B.piece(path) if os.path.exists(path) else None; at = sorted(set(at or ()) | layers(T)); plan = float(B.moves(at, n)[1].mean()); most = round(limit(id, n), 3); v = (min(plan, s['body']) if whole else s['body']) if s else plan; tick = beat(id, [m[0] for m in s['moves']], at if whole else None) if s else None; ok = round(v, 2) <= round(most, 2); word, bad, hint = flows(id, path, n) or (None, [], [])           # the limit has two decimals
+    return {'pass': ok and not tick and not bad, 'flow': word, 'near': [dict(who='this shot', what=f'asks to be fluid, and nobody could measure whether it is: {h}', real='', picture=1, pictures=n) for h in hint], 'limit': most, 'body': round(v, 3), 'film': None if s is None else round(s['body'], 3), 'nothing': None if s is None else round(s['nothing'], 3), 'a_second': None if s is None else round(s['a_second'], 1), 'drawn': round(plan, 3) if whole else None, 'theatre': meant('theatre', id), 'walk': meant('walks', id), 'piece': s, 'found': ([] if ok else [dict(body=round(v, 3), limit=most)]) + ([dict(beat=tick)] if tick else []) + [dict(flow=w) for w in bad]}
 
 
 # ---- the rulers of real frames, on small drawings of the shot -----------------------------------------------------------------
@@ -212,6 +229,7 @@ def reasons(checks):
         if c['pass'] is not False: continue
         for f in c['found'][:3]:
             if k == 'joints': w = f"{f['who'].capitalize()}, {f['joint']}: {f['degrees']:.0f} degrees, a person can {f['limit']:.0f} (picture {f['picture']:.0f})"
+            elif k == 'movement' and 'flow' in f: w = f"the movement is not fluid the way anime is: {f['flow']} (film/fluid.md)"
             elif k == 'movement' and 'beat' in f: w = f"a body moves in a steady beat: {f['beat']}"
             elif k == 'movement': w = f"a body moves for {100 * f['body']:.0f} % of the time, at most {100 * f['limit']:.0f} %"
             elif k == 'coverage': w = f"{OPEN}{f['who']}, {f['what']} (picture {f['picture']})"

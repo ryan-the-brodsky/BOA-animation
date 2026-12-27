@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """cut.py: the shooting table. A shot is a function that puts layers on it; this program photographs them, 24 pictures a second, drawings held on threes. The shots stand in FILM/scene1.py, scene2.py ..., in the order of the film.
 
-    @cut('105', 1.9, [('A3', .1)], 'She points the fan at us')          name, seconds, lines and the second at which they begin, what one sees
+    @cut('105', 1.9, [('A3', .1)], 'She points the fan at us')          name, seconds, lines and the second at which they begin, what one sees; fluid='why': fluid.md
     def _(C):
         C.ground(place('salon', 'window', blur=4))
         C.figure('lady', '34', at=(960, 420), scale=2.6, mouth=C.lips('A3'), brow=(-18, 6))
