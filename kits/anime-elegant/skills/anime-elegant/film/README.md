@@ -13,7 +13,7 @@ MYFILM/cel reel proof out/film.mp4            joins them with their sound
 
 `cel NAME` starts every program of this kit and of the main plugin with the right Python. `cel cut list` shows the shots and their times, `cel wants lady` everything that the film asks of one drawing.
 
-**What is old.** A shot is filmed again only when something has changed on which it really stands: its own lines, a function that its people are drawn with, its words, its light (`cel cut stale proof -v` says what, `depends.py` how that is known). If only a program has become another one, a few pictures are compared first, and what still looks the same is not filmed. `cel cut proof 104 anew` films it in any case.
+**What is old.** Before anything is drawn, `names.py` looks for words that nobody defines, a line that a remark has swallowed for example: who stands on such a line is named at once and held back, all others go on. A shot is filmed again only when something has changed on which it really stands: its own lines, a function that its people are drawn with, its words, its light (`cel cut stale proof -v` says what, `depends.py` how that is known). If only a program has become another one, a few pictures are compared first, and what still looks the same is not filmed; a new light on a face is a change, however faint. `cel cut proof 104 anew` films it in any case.
 
 ## A shot
 
@@ -123,6 +123,8 @@ Some questions of the line are off, each with its reason in `line.json`: they kn
 - Nobody has judged a film that was made with nothing but this kit, except the example. It has one room, two people and one loud ground.
 - `seams`, `limbs` and `necks` ask only what is painted with the shared functions of `../kit`. A body drawn by hand is open until somebody has looked.
 - `handform` cannot measure a gloved hand or a closed one: fingers that are folded away are no short fingers. It is open until somebody has looked. About a hand that is inked over the bones of a posed body it only gives hints.
+- `collars` and `facelight` find a head by its two eyes. Of one from the side `facelight` asks only a portrait whose drawing has an `M`; how its collar sits nobody can measure, so it is open until somebody has looked. Nobody asks a head from behind, or one behind a fan.
+- `fluid` needs a Mac, and it measures time, not drawing: that a body stretches like rubber only an eye sees.
 - Lines without a recording have no accents: `acting.py` needs the sounds.
 - A complex movement (a dance, a fight) wants the posed figure and few, clear poses: `systems/8-dance-stunt-fight-fall.md` of the main skill. `traced` reads joints and time, no line and no shadow.
 - It has run on Macs only.

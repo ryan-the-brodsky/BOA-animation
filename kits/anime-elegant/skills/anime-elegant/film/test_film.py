@@ -119,6 +119,9 @@ def undressed(c, light='room', pic=1, **k):
 @cut('940', .5, [], 'a gown without its front')
 def _(C): C.ground(place('salon', 'wall', blur=5)); C.figure(undressed, at=(960, 540), scale=1., blink=None, rim=False, hold=1)
 one('941', n=84, who='gentleman', view='mantel', tilt=lambda t: (0, 4, 0, -4)[t // 12 % 4])
+for i, masked in (('942', True), ('943', False)):
+    @cut(i, .5, [], 'a gentleman from the side')
+    def _(C, masked=masked): C.ground(place('salon', 'mantel', blur=9)); C.figure('profile', 'side', at=(1000, 520), scale=2.7, blink=None, masked=masked)
 @cut('931', .5, [], 'a left hand on the right arm')
 def _(C): C.ground(flat('#6b5560')); C.figure(two_arms, at=(960, 600), scale=1., blink=None)
 @cut('932', .5, [], 'four hands: a thin thumb; the wrong way round; short fingers; a closed one')
@@ -133,6 +136,15 @@ WRONG = '''"""The gentleman without a neckcloth, and his neck stands too far bac
 import gentlemen as G, neckfit
 M, BASE = G.M, G.GENTLEMAN
 def draw(c, light='room', **k): P = G.Pal(BASE, light); G.fill(c, "-30,196! -124,290 -132,460! 222,460! 206,284 122,208 84,160!", P['coat']); neckfit.behind_the_chin(c, P, 6, 2, 6); G.head(c, P)
+'''
+
+
+PROFILE = '''"""A gentleman from the side. masked: he lights himself, as all profiles were lit once: the shade begins before his ear"""
+import gentlemen, faceside as FS, parts
+from parts import *
+M, BASE = dict(FS.MAN), gentlemen.GENTLEMAN
+def draw(c, light='room', masked=False, **k):
+    P = Pal(BASE, light); c.drawPath(oval(20, -26, 104, 88), paint(P['hair'])); fill(c, "-20,120! 60,90! 70,230! -10,230!", P['skin2']); parts.STARK = masked; FS.faceside(c, P, M, open=.8); parts.STARK = False
 '''
 
 
@@ -180,12 +192,12 @@ def plants():
     return dict(holes=('928', 'an eye of light in her coat', no), bare=('940', 'a gown without its front', no, 'holes', 'bare skin'), beat=('941', 'a head that tips every half second', no, 'movement', 'like a clock'), cape=('929', 'a cape, and a skirt that begins below it', no, 'holes', 'two pieces'), head=('933', 'a head without a neck floats above her cape', no, 'holes', 'head floats'), lock=('930', 'a lock of hair on her cap', no, 'holes', 'lock of hair'), twice=('934', 'a drawing function that remembers', no), traced=('926', 'a movement in which no pose stands and every step is like the one before', no), flat=('927', 'a whole figure that acts, and no posed body lies under it', no, 'traced'), cut=('903', 'the same person, hardly larger, before the same wall: the picture jumps', no), cards=('904', 'a title across the eyes', no), movement=('905', 'somebody who sways without end', no), portraits=('906', 'an open collar, and the neck stands behind the chin', no),
         drawn=('907', 'somebody whom nobody has drawn', no), card=('938', 'an empty card that says what one has to see', no, 'drawn', 'empty card'), coverage=('908', 'a hand on a chair that nobody has named', no), moments=('924', 'the same hand, in the picture for half a second only', no), joints=('909', 'a hand that bends 50 degrees too far in the course of a movement', no), gestures=('910', 'an upper arm held level to the side, and the forearm forwards', no), faces=('911', 'his arm lies across her mouth', no),
         hands=('912', 'the thumb on the wrong side', no), handform=('923', 'fingers nearly twice as long as the back of the hand, as they were really drawn once', long_fingers), necks=('913', 'a neck half as wide again', lambda: swap(tube, 'WIDE', lambda w: 1.5 * w)), swapped=('931', 'a left hand on the right arm', no, 'handform', 'of a right hand'), thin=('932', 'a thumb thinner than the fingers', no, 'handform', 'thin thumb'), told=('932', 'the wrong way round, in a drawing that says itself what its hand is', no, 'handform', 'swapped'), short=('932', 'fingers half as long as they should be', no, 'handform', 'too short'), neckform=('914', 'a neck that comes in on its way down, as it was really drawn once', lambda: drawn_as('tube')), speaks=('925', 'somebody who speaks with a mouth that the drawing does not draw', no), frozen=('939', 'an open mouth that stands while the voice goes on', no, 'speaks', 'one open mouth'), limbs=('915', 'an arm thin as a stick', lambda: swap(wear, 'arm_scale', lambda f: lambda *a, **k: (lambda g: lambda t: .55 * g(t))(f(*a, **k)))),
-        shoulders=('916', 'a sleeve like an egg on the shoulder, as it was really drawn once', lambda: drawn_as('sewn')), collars=('935', 'a collar like a pillow, on somebody in a drawing of two', no), facelight=('936', 'a drawing that lights its own head: a face like a mask', no), seams=('917', 'the paint of a sleeve does not reach its line', lambda: swap(seamcheck.Ear, 'plant', lambda _: seamcheck.planted('gap', 'right'))), unmeasured=('918', 'an arm that its ruler cannot measure', lambda: swap(limbcheck, 'number', lambda f: lambda d: None)), nobody=('919', 'a hand where nobody was ever recorded with it', no))
+        shoulders=('916', 'a sleeve like an egg on the shoulder, as it was really drawn once', lambda: drawn_as('sewn')), collars=('935', 'a collar like a pillow, on somebody in a drawing of two', no), facelight=('936', 'a drawing that lights its own head: a face like a mask', no), profile=('942', 'a profile whose shade begins before the ear', no, 'facelight'), seams=('917', 'the paint of a sleeve does not reach its line', lambda: swap(seamcheck.Ear, 'plant', lambda _: seamcheck.planted('gap', 'right'))), unmeasured=('918', 'an arm that its ruler cannot measure', lambda: swap(limbcheck, 'number', lambda f: lambda d: None)), nobody=('919', 'a hand where nobody was ever recorded with it', no))
 
 
 def faults(names):
     """Films the planted shots, all in this program"""
-    d = tempfile.mkdtemp(prefix='gate-') + '/film'; ok, text = new(d); say(ok, 'a folder for the planted faults', text); open(d + '/scene9.py', 'w').write(SCENE); open(d + '/cast/wrong.py', 'w').write(WRONG); open(d + '/own.py', 'w').write(OWN); [json.dump(q, open(f'{d}/cast/{n}.json', 'w')) for n, q in (('who_is_in', WHO), ('arms', ARMS))]; open(d + '/script.md', 'a').write(SAID); os.environ['FILM'] = d; where.film()
+    d = tempfile.mkdtemp(prefix='gate-') + '/film'; ok, text = new(d); say(ok, 'a folder for the planted faults', text); open(d + '/scene9.py', 'w').write(SCENE); open(d + '/cast/wrong.py', 'w').write(WRONG); open(d + '/own.py', 'w').write(OWN); open(d + '/cast/profile_side.py', 'w').write(PROFILE); [json.dump(q, open(f'{d}/cast/{n}.json', 'w')) for n, q in (('who_is_in', WHO), ('arms', ARMS))]; open(d + '/script.md', 'a').write(SAID); os.environ['FILM'] = d; where.film()
     import cut as M, gate; M.load(); M.ORDER[:] = [i for i in M.ORDER if i[0] == '9']; Q = plants(); asked = {}
     for id in ('901', '902') if not names else ():
         M.make(id, 'proof'); r = json.load(open(f'{d}/out/gate/{id}.json')); say(r['pass'], f'{id} is right and passes', '; '.join(r['why'])); [asked.__setitem__(k, c['pass']) for k, c in r['checks'].items() if c.get('asked') or c['pass']]
@@ -246,6 +258,7 @@ def rules(d, M, gate):
     import reel; S = reel.PLAIN; short = lambda t: 0 < len(t.split()) < 9 and not re.search(r'\d', t); say(set(S) == set(gate.ASKED) and len({R[-1][1] for R in S.values()}) == len(S) and all(R[-1][0] == '' for R in S.values()) and not (rest := [b for R in S.values() for _, b in R if not short(re.sub(r'\\\d', 'left', b))]), 'every question of the gate has a plain sentence of its own for the picture of a refused shot: fewer than nine words, no number', rest if set(S) == set(gate.ASKED) else set(S) ^ set(gate.ASKED))
     N = {i: reel.label(i, w) for i in M.ORDER if os.path.exists(f'{d}/out/gate/{i}.json') and (w := [w for w in J(i)['why'] if not gate.only_open([w])])}; two = [w for w in J('929')['why'] if 'two pieces' in w]; bare = [t.partition(' not finished: ')[2].removesuffix(', and more') for t in N.values()]; say(all(map(short, bare)) and reel.label('929', two) == '929 not finished: somebody is in two pieces', f'what stands on {len(N)} planted shots, among it: ' + '; '.join(list(dict.fromkeys(bare))[:9]), N)
     f = reel.labelled({'929': two}, d + '/out/proof', d + '/out/labelled')['929']; v, w = (M.cv2.VideoCapture(x) for x in (f, d + '/out/proof/929.mp4')); a, b = v.read()[1], w.read()[1]; say(v.get(7) == w.get(7) and M.np.abs(a.astype(int) - b)[-60:, :400].mean() > 20, 'and it stands there from the first picture to the last', f)
+    M.make('943', 'proof'); r = J('943')['checks']['facelight']; say(r['pass'] and r['of'] == ['profile'], 'a profile that is lit as far as the ear was asked and passes', r)
     r = J('937')['checks']['facelight'] if os.path.exists(f'{d}/out/gate/937.json') else (M.make('937', 'proof'), J('937')['checks']['facelight'])[1]; say(r['pass'] and r['meant'][0]['why'].startswith('he threatens'), 'the same light on a villain passes, and its reason is written down', r)
     import speaks; T = M.table('902'); [L['state'].pop('mouth', None) for L in T.layers if L['kind'] == 'figure']; r = speaks.check('902', T); say(r['pass'] is False, 'speaks: somebody whose face one sees says a line, and nobody has told the mouth', r)
     say(gate.released('901')[0] and not gate.released('903')[0], 'only what has passed is released'); json.dump({'cards 904 lady': 'the title is meant to blind her'}, open(d + '/meant.json', 'w')); cutfit.meant.cache_clear() if hasattr(cutfit.meant, 'cache_clear') else None
