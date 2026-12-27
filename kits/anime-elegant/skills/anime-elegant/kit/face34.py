@@ -37,7 +37,7 @@ def axis(M, kind='man', taper=1.0, **k):
     """Puts eyes, nose, mouth and chin on ONE head. Distances from the inner corner of the far eye in thousandths of the head, measured on eight kept stills:
     gap between the eyes 94 to 152, tip of the nose -35 to 44, middle of the mouth 61 to 117, chin 36 to 140; the far eye is just as flat as the near one and .76 as long (the style bank says .55 to .78, my own seven stills .81 to .90, and five of six blind critics wanted ours at .83 narrower), with skin (room) outside it;
     at the height of the mouth the far cheek lies .10 inside its widest point (taper 1; less for stout people)."""
-    A = dict(AXIS[kind], **k); M = dict(M); R = lambda s: [list(p) for p in row(s)]; T = lambda P: ' '.join(f"{x:.0f},{y:.0f}{'!' if k_ else ''}" for x, y, k_ in P)
+    A = dict(AXIS[kind], **k); M = dict(M, sex=kind); R = lambda s: [list(p) for p in row(s)]; T = lambda P: ' '.join(f"{x:.0f},{y:.0f}{'!' if k_ else ''}" for x, y, k_ in P)
     C = R(M['contour']); b = max(range(len(C)), key=lambda i: C[i][1]); low = C[b][1]; w = min((i for i in range(b) if 590 < C[i][1] < 730), key=lambda i: C[i][0]); wx, wy = C[w][:2]; edge = min(p[0] for p in C[:b] if 500 < p[1] < 620)
     n, f = dict(M['near']), dict(M['far']); nu, fu = R(n['up']), R(f['up']); ni, no = nu[0][0], nu[-1][0]; fi, fo = fu[0][0], fu[-1][0]
     F = lambda x: edge + A['room'] + (x - fo) * A['far'] / (fi - fo); f0 = F(fi); N = lambda x: f0 + A['gap'] + (x - ni) * A['near'] / (no - ni); near = lambda P: T([(N(x), y, k_) for x, y, k_ in P]); far = lambda P: T([(F(x), y, k_) for x, y, k_ in P])

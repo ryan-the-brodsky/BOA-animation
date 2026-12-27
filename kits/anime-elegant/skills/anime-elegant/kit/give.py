@@ -5,6 +5,7 @@ from fan import fan_hand
 import handwork as HW, inked as INK
 from grown import grown, has
 
+GIVEN = None                                                                                                   # rulers/look.py lays a list here: every hand that is drawn at the end of an arm
 NATURAL = dict(fan_point=90, point=90)                                                                         # drawings of hands whose fingers point to the left; all others stand upright
 
 
@@ -22,6 +23,7 @@ def give(c, b, P, side, limb, dark, what, size=None, turn=0, **k):
     a name in hands.py                       a hand with its thing: cup, fan_open; clasp, two hands in each other
     a function f(c, b, P, side, limb, dark, **k)      a hand that only one picture needs
     size: times the posed hand (None: 1.2 for an inked one, 1.12 for a drawn one). glove: a colour of the palette."""
+    if GIVEN is not None: GIVEN.append(dict(b=b, who=b.who, side=side, what='own' if callable(what) else what, inked=what in ('grown', 'palm', 'inked', 'fan', 'fan_point', 'baton') and new('ink') and has(b, side) and not k.get('over')))
     if callable(what): return what(c, b, P, side, limb, dark, **k)
     if what in HW.POSES or what in HW.BLOCKS: return HW.give(c, b, P, side, limb, dark, what, size or 1.12, turn, **{a: v for a, v in k.items() if a in ('flip', 'kind', 'glove', 'mix', 'thing', 'front')})
     if what in ('grown', 'palm', 'inked') and new('ink') and has(b, side) and not k.get('over'): return INK.inked(c, b, P, side, limb, dark, **{a: v for a, v in dict(k, size=k.get('grow', size or 1.2)).items() if a in ('size', 'kind', 'glove', 'nails', 'thing')})

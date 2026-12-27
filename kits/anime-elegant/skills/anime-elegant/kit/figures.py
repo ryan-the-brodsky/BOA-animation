@@ -76,7 +76,10 @@ def lady_from_behind(c, b, P, edge=1, head=None, gloves=False, long=True, nape=6
 
 def neckcloth(c, b, P):
     """Collar, neckcloth and bow of cravat.py on this neck."""
-    with on_neck(c, b, CR.PIVOT) as tl: CR.collar(c, P); CR.point_far(c, P); CR.cravat(c, P, lambda x, y: turn((x, y), b.tilt - tl, CR.PIVOT)); CR.bow(c, P)
+    with on_neck(c, b, CR.PIVOT) as tl:
+        T = lambda x, y: turn((x, y), b.tilt - tl, CR.PIVOT); CR.collar(c, P); b.neck_ = CR.neck(c, P, tube.MODEL.get(b.who, gentlemen.M), T, b)
+        with CR.wound(c, b.neck_): CR.point_far(c, P); CR.cravat(c, P, T)
+        CR.bow(c, P)
 
 
 def sitting(b): return min(b.J3['left hip'][2] - b.J3['left knee'][2], b.J3['right hip'][2] - b.J3['right knee'][2]) < .20
@@ -100,7 +103,7 @@ def gentleman(c, b, P, hands=None, back=(), head=None, kind='man', hand_=1.12, *
     else: legs(c, b, P, top=.50, waist=.47); flap(c, b, P); coat_side(c, b, P)
     tail_coat(c, b, P, hands=hand, back=back, fit=fit)
     with b.head(c, x0=14): (head or gentlemen.head)(c, P, **face)
-    with on_neck(c, b, CR.PIVOT): CR.point_near(c, P)                                                                    # the near point of the shirt collar stands before the jaw
+    with on_neck(c, b, CR.PIVOT), CR.wound(c, b.neck_): CR.point_near(c, P)                                                                    # the near point of the shirt collar stands before the jaw
 
 
 def gentleman_from_behind(c, b, P, edge=1, head=None, free=(), hidden=('left', 'right'), tails=True, **_):

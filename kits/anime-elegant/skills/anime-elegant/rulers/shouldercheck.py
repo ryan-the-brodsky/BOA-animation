@@ -127,6 +127,11 @@ def coated(d):
 def number(d): return coated(d) if d.get('kind') == 'coat' else puffed(d)
 
 
+def blind(d):
+    """number() has nothing to say: why?"""
+    return 'the arm points at us or away' if abs(d['toward']) > .5 else 'the arm is lifted, and all real ones that were measured hang' if way(d)[0] < .7 or d['raised'] > .25 else 'the body is turned sideways' if beside_the_neck(d) < .35 else 'most of the shoulder lies behind the body or the lace'
+
+
 def faults(t, kind='puff'):
     out = []
     for k, v in t.items():

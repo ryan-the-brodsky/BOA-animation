@@ -152,6 +152,7 @@ def from_the_back(c, b, side, *a, **k):
 def lady_behind(c, b, P, edge=1, m='dress', trim='gold', x0=10, sway=0., arm=None, nape=None):
     """nape: how high the neck goes up below the hair (units of the head): a lady's hair is pinned up and leaves it free, there it has to reach the hair (before, it ended 2 cm below, and one looked through between head and neck:).
     Bare nape and shoulders, two short puffed sleeves, a gown gathered high in the back. For somebody who sits behind a chair's back: it ends below the band."""
+    import wear; wear.NOTES is None or wear.NOTES.append(dict(who=b.who, pic=b.pic, blind='a nape from behind, and no real one was measured'))
     lit, sh, dk, ln = cloth(P, m); B, u, cm = Chest(b, pit=b.on('trunk', .985, 180), cut=((4, 200), (-96, 236), (112, 236)), lift=.030), b.u, b.m1 / 100; H = lambda x, y, k=0: (*b.H(x, y, x0), k); on = lambda t, d, k=0: (*b.on('trunk', t, 180 + d, .010), k); holes = {k: np.array([p[:2] for p in B.row(t)]) for k, t in ((1, "93,226 100,248 108,280 116,320"), (-1, "-77,226 -84,248 -92,280 -100,320"))}
     for s in ('left', 'right') if new('sewn') else ():                                                                      # in the pit of a hanging arm it is dark: between sleeve, band and gown the bright room shone through, a speck
         k = 1 if b.J[s + ' shoulder'] @ b.rt > b.J['spine top'] @ b.rt else -1; v = b.J3[s + ' elbow'] - b.J3[s + ' shoulder']; o = b.rt * k * cm

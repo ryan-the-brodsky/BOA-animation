@@ -45,6 +45,11 @@ def number(d):
     return t
 
 
+def blind(d):
+    """number() has nothing to say: why?"""
+    return 'it points at us, there is no width to measure'
+
+
 def begins(d, shapes, on=None):
     """How much of an arm's breadth begins in the middle of the gown (0 to 1 and more). d: a note of wear.beside (b, side, over = what covers the arm), shapes: the painted arm. The far arm goes behind the breast and the flank; it has to come out round the edge of the gown, never out of its middle: a glove began with a straight cut in the middle of the skirt, and so did that of a lady. No other ruler saw it, because each of them measures the arm as if all of it were there. on(points): which of these points lie on the picture; a cut below its edge is seen by nobody (a young lady, an old lady)."""
     import cv2

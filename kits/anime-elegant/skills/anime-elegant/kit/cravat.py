@@ -1,4 +1,6 @@
 """cravat.py: what a gentleman of about 1800 wears at his throat: a neckcloth wound up to the jaw and tied in a bow, the two points of his shirt collar, and the high velvet collar of the coat behind them. For coats.tail_coat (figures.gentleman shows how). Units of the head (parts.py)."""
+import contextlib
+import throat
 from parts import *
 
 PIVOT = (28, 118)          # where the head turns on the neck
@@ -6,26 +8,38 @@ PIVOT = (28, 118)          # where the head turns on the neck
 
 def button(c, x, y, r_, P, m='gold'): c.drawPath(oval(x, y, r_ + .8, r_ + .8), paint(P[m + '_'])); c.drawPath(oval(x, y, r_, r_), paint(P[m + '2'])); c.drawPath(oval(x - r_ * .18, y - r_ * .18, r_ * .72, r_ * .72), paint(P[m]))
 
-COLLAR = "88,140! 92,108 100,78! 121,82 136,114 142,156 132,194 102,229 66,252! 44,224! 74,186 85,162"
+COLLAR = "76,150! 81,128 89,108! 107,110 124,133 137,166 132,198 102,229 66,252! 44,224! 68,190 74,170"
 
 
 def collar(c, P):
     """The high velvet collar of the coat, from behind the neck; the hair falls over it."""
-    fill(c, COLLAR, P['collar']); shade(c, COLLAR, "118,86! 122,138 100,196 62,242! 74,262! 160,220! 170,80!", P['collar2']); cline(c, COLLAR, P['collar_'], W * 1.05, closed=True); inner(c, "111,92 123,128 118,168 104,196", P['collar_'], .66, .3, .7)
+    fill(c, COLLAR, P['collar']); shade(c, COLLAR, "104,110! 112,150 97,199 62,242! 74,262! 160,220! 160,96!", P['collar2']); cline(c, COLLAR, P['collar_'], W * 1.05, closed=True); inner(c, "98,117 110,144 112,176 102,200", P['collar_'], .66, .3, .7)
 
-EDGE = "106,106 88,121 64,131 38,134 12,131 -12,124 -40,112"          # upper edge of the cravat; the chin lies in front of it
-BAND = "106,106! 88,121 64,131 38,134 12,131 -12,124 -40,112! -47,140 -51,168 -51,193 -34,211 -2,222 42,218 86,204 110,183! 111,156 110,130!"
+EDGE = "104,124 88,133 64,140 38,142 12,138 -12,131 -40,120"          # upper edge of the cravat; the chin lies in front of it
+BAND = "104,124! 88,133 64,140 38,142 12,138 -12,131 -40,120! -47,142 -51,168 -51,193 -34,211 -2,222 42,218 86,204 110,183! 111,160 109,140!"
+
+
+def neck(c, P, M, T, b=None):
+    """What one sees between the jaw and the cloth: the inside of the collar, and before it the neck of throat.py, the same as in the portraits. M: the numbers of his head. T(x, y): where a point of the leaning head lies. -> its outline"""
+    fill(c, "40,120! 90,112! 86,150 70,200! 40,200!", P['collar3']); return throat.man(c, P, M, T, low=168, on=b)
+
+
+@contextlib.contextmanager
+def wound(c, N):
+    """Neckcloth and collar points, drawn from -51 to 111, on the width of this neck: they cover it from edge to edge."""
+    x0, x1 = min(p[0] for p in N[1:4]) - 9, max(p[0] for p in N[4:7]) + 7; c.save(); c.translate(x0, 0); c.scale((x1 - x0) / 162, 1); c.translate(51, 0)
+    try: yield
+    finally: c.restore()
 
 
 def cravat(c, P, T):
-    """Wound round and round up to the jaw. T(x, y): where a point of the leaning head lies, for its shadow."""
-    n = [(*T(-30, 100), 1), (*T(-20, 132), 1), (30, 150, 1), (100, 140, 1), (*T(92, 60), 1), (*T(40, 40), 1)]; fill(c, n, P['skin2'])
+    """Wound round and round up to the jaw. T: for the shadow of the head."""
     fill(c, BAND, P['linen'])
     with inside(c, BAND):
         fill(c, [(*T(-70, 90), 1), (*T(-52, 140), 1), (*T(-27, 154), 0), (*T(7, 151), 0), (*T(38, 139), 0), (*T(70, 122), 1), (*T(112, 96), 1), (*T(0, 40), 1)], P['linen2'])
         for s in ("112,136! 90,164 54,182 14,188! 56,187 94,174 114,154!", "112,162! 92,186 60,199 30,205! 66,205 100,196 114,180!", "-53,172! -38,187 -16,196! -38,195 -56,186!", "-50,148! -40,162 -24,170! -40,169 -53,162!"): fill(c, s, P['linen2'])
-    cline(c, EDGE, P['linen_'], None, .1, .1); cline(c, "-40,112 -47,140 -51,168 -51,193 -34,211 -2,222 42,218 86,204 110,183", P['linen_'], None, .1, .1); cline(c, "110,183 111,156 110,130 106,106", P['linen_'], None, .1, .2)
-    for s in ("110,133 88,163 52,181 12,188 -16,183", "110,160 90,185 58,199 26,205", "-51,172 -37,187 -12,197", "-49,148 -39,162 -18,171", "108,116 92,130 72,139"): inner(c, s, P['linen_'], .72, .15, .6)
+    cline(c, EDGE, P['linen_'], None, .1, .1); cline(c, "-40,120 -47,142 -51,168 -51,193 -34,211 -2,222 42,218 86,204 110,183", P['linen_'], None, .1, .1); cline(c, "110,183 111,160 109,140 104,124", P['linen_'], None, .1, .2)
+    for s in ("110,133 88,163 52,181 12,188 -16,183", "110,160 90,185 58,199 26,205", "-51,172 -37,187 -12,197", "-49,148 -39,162 -18,171", "106,133 92,142 72,149"): inner(c, s, P['linen_'], .72, .15, .6)
 
 
 def knotted(c, P, tails, loops, knot, fold):
@@ -50,9 +64,9 @@ def bow(c, P, sway=0):
     button(c, -9, 172, 4.4, P, 'pearl'); c.drawPath(oval(-10.6, 170.2, 1.3, 1.1), paint('#ffffff'))                               # the pearl pin
 
 
-def point_far(c, P): N = "-24,146! -52,134 -80,99! -78,126 -66,150 -46,166!"; fill(c, N, P['linen']); shade(c, N, "-64,116! -60,142 -44,170! -10,150! -44,116!", P['linen2']); cline(c, N, P['linen_'], None, closed=True)
+def point_far(c, P): N = "-26,150! -50,142 -70,120! -71,140 -62,157 -46,168!"; fill(c, N, P['linen']); shade(c, N, "-58,130! -56,148 -44,170! -10,150! -44,122!", P['linen2']); cline(c, N, P['linen_'], None, closed=True)
 
 
 def point_near(c, P):
     """The shirt collar stands up before the jaw and the lobe of the ear; its foot is held by the cravat."""
-    N = "31,135! 34,110 41,80! 60,97 80,88 97,62! 105,80 108,105! 88,121 64,131 38,135!"; fill(c, N, P['linen']); shade(c, N, "60,97! 80,88 98,58! 114,60! 114,112! 70,134! 76,112!", P['linen2']); cline(c, N, P['linen_'], None, closed=True); inner(c, "40,84 38,108 37,130", P['linen_'], .6, .1, .7)
+    N = "33,143! 36,126 42,108! 58,120 78,113 94,96! 102,108 105,124! 88,133 64,140 38,143!"; fill(c, N, P['linen']); shade(c, N, "58,120! 78,113 95,92! 112,94! 112,128! 70,143! 74,128!", P['linen2']); cline(c, N, P['linen_'], None, closed=True); inner(c, "41,112 39,126 38,138", P['linen_'], .6, .1, .7)

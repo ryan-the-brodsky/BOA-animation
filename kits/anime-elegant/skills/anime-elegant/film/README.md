@@ -1,0 +1,113 @@
+# The film machine
+
+It turns a table of shots into a film with sound, in the style of this kit, and lets nothing out that its gate refuses. The posable figure, the recordings of real people, the queue and the production line are those of the main plugin.
+
+## Begin
+
+```
+python3 film/start.py MYFILM "The title"      a new film: six shots with the lady and the gentleman, to be changed until nothing of them is left
+MYFILM/cel cut look 102                       one shot on a sheet, in seconds
+MYFILM/cel cut proof all                      films all shots; the gate looks on
+MYFILM/cel reel proof out/film.mp4            joins them with their sound
+```
+
+`cel NAME` starts every program of this kit and of the main plugin with the right Python. `cel cut list` shows the shots and their times.
+
+## A shot
+
+`scene1.py` to `scene9.py` hold the shots, in the order of the film. The first digit of a number is its scene.
+
+```python
+from stage import *
+
+@cut('102', sec('A1') + .8, [('A1', .35)], '"It is ten, Mister Ashe." She does not look at the clock.')
+def _(C):
+    C.ground(place('salon', 'window', blur=9))
+    C.figure('lady', '34', at=(1080, 440), scale=2.7, mouth=C.lips('A1'), look=(-1.2, .1), brow=(-6, 2), blink=[4])
+```
+
+Name, seconds, the lines with the second at which each begins, and what one sees. Everything is measured in a picture of 1920 x 1080 points and in pictures, 24 a second. Any value may be a function of the picture: `keys((0, 1.0), (12, .3), ease='out')`.
+
+| Word | What it does |
+|---|---|
+| `C.ground(source)` | what lies behind: `place('salon', 'wall', blur=5)`, `G('burst')`, `V('river')`, `flat('#2a2030')` |
+| `C.figure(who, view, at, scale, ...)` | a portrait; view: `34`, `front`, `side`. States: `mouth`, `open` (lids), `brow`, `look`, `tilt`, `blink`, and whatever the drawing knows |
+| `posed.shoot(C, 'door')` | posed people, written down in `posed.SHOTS`: camera, places, poses, moves (`posed.py`) |
+| `C.over(sheet)` | on top: `card('Name', 'a line')`, `lettering('LONDON', 200)`, `portrait('lady')` as a miniature. A card looks for a place where it covers no face |
+| `C.lips('A1')` | the mouth of that line: shut, half, open, each at least three pictures long |
+| `C.word('A1', 'ten')`, `C.at('A1')` | the picture in which a word, a line begins |
+| `C.camera(...)`, `C.shake(a, b)` | keys of zoom and place; a blow |
+| `C.photo(glow, dark, rim, ...)` | how it is photographed. `style.json`, "mood", says it for whole scenes |
+
+**What moves.** Movement needs a reason, stillness needs none. A gesture has four drawings and then stands; `timesheet.py` drops the movements that are too many. Lips and one blink carry a line.
+
+## People, places, effects
+
+- **A person:** copy `kit/ladies.py` or `kit/gentlemen.py` to `cast/NAME.py` and change numbers and colours. `draw()` is the portrait, `M` its measures, `BASE` its colours, `posed(c, b, P)` the whole figure. Without `M` no ruler can ask its neck, and the gate says so.
+- **A place:** `places/NAME.py` with a function `NAME(view, blur)` that returns a picture (BGR, 0 to 1). It is painted once and kept until the file changes. Until somebody has painted it a grey stand-in is shown.
+- **A world that moves, an effect:** a function `NAME(t, w, h, ...)` in a module that `style.json` names under "worlds" or "graphic".
+- **Something the kit draws otherwise:** `own.py` is loaded before everything else.
+
+No file of a film may have the name of a program of this kit (`fan.py`, `hands.py`): the kit's would be taken.
+
+## What lies in a film's folder
+
+- **`style.json`**: how this film differs from others. "voices" (letter of a line -> who speaks), "temper" and "acting" (who overacts how, `acting.py`), "mood", "air" and "back" (light by scene), "limits" (a battle may move more than a talk).
+  Also "folders" (a cast that several films share), "same" (one person under two names), "looks" (what a checker is told about somebody), "portraits" (`"rakes": "several"`, `"mimi": "child"`), "broad", "plain", "stand_in".
+- **`meant.json`**: what looks like a fault and is meant, with its reason. The gate lets it pass and writes the reason into its answer.
+  `"105>106"` a cut that jumps, `"207"` somebody who slides, `"theatre 104"`, `"walks 301"`, `"faces 104 lady"` (also `cards`, `hands`, `gestures`, `seams`), `"gone 103>104 guest"`, `"crossed 105>106"`, `"style film.body"`, `"loud 101"`.
+- **`cast/who_is_in.json`**: who is in a drawing that is neither a portrait nor a posed body: `{"a_crowd": {"guest": ["face", "left hand"]}}`.
+  Without a row its skin belongs to nobody, and the gate refuses. A row only gives a name: somebody still has to look (`cel gate eye 104 "guest left hand" "what was seen"`).
+- **`known.json`**: `{"104": "her hand is being drawn anew"}`: a fault that somebody has seen and no program knows. It stands on the picture of every rough cut until the row is taken out.
+- **`context.json`**: for every line what causes it and what comes of it, for every person who introduces them and why one should care (`context.py`).
+- **`script.md`**: the lines, `| A1 | It is ten, Mister Ashe. |`. A word in capitals carries the sentence. **`sounds/`**: see below. **`about.json`, `line.json`**: the main plugin's page `references/line.md`.
+- **`out/`**: everything that is made. It may be deleted.
+
+## Voices and sound
+
+A line that stands only in `script.md` has a guessed length and is mumbled, so a film has a sound from the first minute. Recorded lines: `sounds/voice/A1.wav` and `lines.json` with the time of every word, then `cel speech align` (it says which dictionary it needs). After that the lips follow the sounds: shut on m, b and p.
+
+`sounds/effects/effects.json` puts noises, rooms and recordings at their places (`mix.py`), `sounds/music/cues.json` the music, `sounds/rooms.json` says where a voice has an echo (`sound.py`). `cel sound OUT.wav` prints how loud each part is: voices at -17 LUFS, noises good at about -25, music goes down when somebody speaks. No program hears whether it sounds good.
+
+## The gate
+
+`cel cut proof` and `cel cut make` ask while they paint, and there is no switch. The answers lie in `out/gate/104.json`.
+
+| Question | Refused is |
+|---|---|
+| `joints` `limbs` `shoulders` `necks` `neckform` `hands` | what no body can do, and what no real drawing of this style looks like ([rulers](../rulers/README.md)) |
+| `gestures` | an arm that nobody of 55,000 recorded moments holds like that |
+| `portraits` | a neck behind the chin, too thin, too wide, like a vase; miniatures, too |
+| `faces` `cards` | an arm, a card, a title across a face |
+| `seams` | lines across a limb, paint that does not reach its line, a step where two parts meet |
+| `movement` | a body that moves for more than half of a shot |
+| `cut` | a cut that jumps; a bust that goes up like a lift |
+| `drawn` | a stand-in, a brown plate, a state that a drawing does not know |
+| `coverage` | skin that nobody has named, and every arm, hand and neck that no question has really **measured** |
+
+**Nothing to ask is not passed.** Every question says whom it has measured. Whatever is painted and was measured by nobody is "not looked at yet", and the shot is open: draw it so that it can be measured, or let somebody who has not drawn it look, large.
+
+`cel gate film` asks the film as a whole: `manner.py` (is it still this style: how much stands still, line, colour, loud moments at least 30 seconds apart), `company.py` (whoever stood here a moment ago is still here), `context.py` (no line without a cause), the cuts. `cel gate hints` lists what lies near a limit: look, then `cel gate answer 104 "what you saw"`.
+
+`python3 film/test_film.py` examines the gate itself, in two to three minutes: one planted fault for each question must be refused. Found a fault that it let through? Plant it there first, then repair the ruler.
+
+## The line, and handing over
+
+```
+cel hand_over            tells the main plugin who stands where, joint by joint (register/, joints.json, shots.csv)
+cel line round . free    its programs look at the finished film; without `free` its checkers, too (that costs tokens)
+cel line_state           what still holds the film back, and the next step
+cel reel make out/last.mp4      1920 x 1080 after `cel cut make all`; joins nothing as long as one shot or one question is open
+```
+
+`start.py` has switched the guard on (`line.json`): in Claude Code the hooks of the main plugin name every changed shot that nobody has filmed or looked at, and stop `reel make`. In a rough cut (`reel proof`) a refused shot stays, and its reason stands on the picture.
+
+Two gates of the line, `stands` and `drawings`, are off with their reason: they know films that move fully. `manner.py` asks the same with the numbers of this style.
+
+## What it cannot
+
+- Nobody has judged a film that was made with nothing but this kit, except the example. It has one room, two people and one loud ground.
+- `seams`, `limbs` and `necks` ask only what is painted with the shared functions of `../kit`. A body drawn by hand is open until somebody has looked.
+- Lines without a recording have no accents: `acting.py` needs the sounds.
+- A complex movement (a dance, a fight) wants the posed figure and few, clear poses. Whether it looks traced, nobody asks yet.
+- It has run on Macs only.

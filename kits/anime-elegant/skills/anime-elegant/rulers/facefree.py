@@ -2,7 +2,7 @@
 
   facefree.py FILE.py [NAME ...] [--json OUT]     the people of these pictures (what FILE.py has to hold: look.py). Ends with 1 if one is refused
   facefree.py proof                               planted places: an arm across a face must be refused, an arm beside it must pass
-  check(NAME, body.USED, PICTURES)                -> {'pass', 'limit', 'asked', 'found', 'near', 'meant'}: asked from the stored poses, without drawing
+  check(NAME, body.USED, PICTURES)                -> {'pass', 'limit', 'asked', 'found', 'near'}: asked from the stored poses, without drawing
 
 Asked are arm and hand (shoulder, elbow, wrist, middle finger, as thick as a sleeve) of whoever stands nearer to the camera, against four points of every face that is turned at most 95 degrees away. The own arm before the own face is a gesture and not asked.
 Heads and trunks before a face are not asked either: in a crowd one stands before the other. A gesture that only passes through is a hint (`near`)."""
@@ -12,7 +12,6 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [p for p in (H
 if __name__ == '__main__': import where; where.python()
 import numpy as np
 LIMIT, TURNED, DEEP, THICK = 12, 95, .06, (.062, .050, .045)      # pictures a face may be covered in one shot; degrees; metres the arm must be nearer than the face; half the width of upper arm, forearm and hand in metres
-EXCEPT = {}                                                       # (name of the picture, whose face, whose arm): the reason why it is meant. For example: somebody bows so low that he hides the one whom he greets
 
 
 def onto(c, p):
@@ -56,8 +55,7 @@ def check(id, used, n=None):
                     if hit: w = worst.setdefault((b, a), dict(who=b, by=a, side=by, picture=round(float(k)), pictures=0., parts=set())); w['pictures'] += stands; w['parts'] |= hit
     L = sorted(worst.values(), key=lambda w: -w['pictures'])
     for w in L: w['pictures'] = round(w['pictures']); w['parts'] = sorted(w['parts']); w['what'] = f"{' and '.join(w['parts'])} covered by the {w['side']} arm of {w['by']} for {w['pictures']} pictures"; w['real'] = ''
-    long = [w for w in L if w['pictures'] > LIMIT]; found = [w for w in long if (id, w['who'], w['by']) not in EXCEPT]
-    return {'pass': (not found) if asked else None, 'limit': LIMIT, 'asked': asked, 'found': found, 'near': [w for w in L if w['pictures'] <= LIMIT and (id, w['who'], w['by']) not in EXCEPT], 'meant': [dict(w, why=EXCEPT[id, w['who'], w['by']]) for w in long if (id, w['who'], w['by']) in EXCEPT]}
+    long = [w for w in L if w['pictures'] > LIMIT]; return {'pass': (not long) if asked else None, 'limit': LIMIT, 'asked': asked, 'found': long, 'near': [w for w in L if w['pictures'] <= LIMIT]}
 
 
 def proof():
@@ -71,7 +69,7 @@ def proof():
         try: return check('x', {f.name: ['she', 'he']}, 60)['pass']
         finally: os.unlink(f.name)
     mouth = 1.5 - (700 - .16 * .24 * m - 540) / m
-    for name, got, want in (('his sleeve lies across her mouth (405, with the elbow put right)', ask(him(mouth)), False), ('his arm lies before her breast', ask(him(mouth - .22)), True), ('his arm lies behind her', ask(him(mouth, y=.3)), True), ('she has turned her back to us', ask(him(mouth), turned=150), None)):
+    for name, got, want in (('his sleeve lies across her mouth', ask(him(mouth)), False), ('his arm lies before her breast', ask(him(mouth - .22)), True), ('his arm lies behind her', ask(him(mouth, y=.3)), True), ('she has turned her back to us', ask(him(mouth), turned=150), None)):
         good = got is want; ok &= good; print('  ' + ('' if good else 'WRONG ') + name + ':', {True: 'passes', False: 'refused', None: 'nothing to ask'}[got])
     print('PROOF OK' if ok else 'PROOF FAILED'); return 0 if ok else 1
 

@@ -156,21 +156,26 @@ def neck(c, b, B, P, x0=10, tilt=0):
     return S
 
 
+def strung(c, k, P, u, neck=None):
+    """A string of pearls with a drop. k: where it lies, from one side of the neck to the other (dense points). neck: the outline of the neck, for the shadow. The same on a posed body and in a portrait (ladies.py)."""
+    r = 3.9 * u; n = max(9, int(round(len(k) / (1.94 * r)))); at = [k[int((i + .5) / n * (len(k) - 1))] for i in range(n)]
+    if new('ndet') and new('throat'):                                                                                 # the string goes round the neck: towards its ends the beads stand closer, overlap and get smaller; each throws a small shadow on the skin
+        n += 4; z = np.linspace(-1.13, 1.13, n); at = [(*k[int((math.sin(q) / math.sin(1.13) + 1) / 2 * (len(k) - 1))], .74 + .26 * math.cos(q) ** .8) for q in z]; at.sort(key=lambda q: q[2])
+        with inside(c, neck) if neck is not None else contextlib.nullcontext():                  # a pearl at the edge of the neck throws its shadow on the neck, not into the room
+            for x, y, f in at: c.drawPath(oval(x + 1.3 * u, y + 3.0 * u, r * f, r * f * .92), paint(P['skin2']))
+        for x, y, f in at: R_ = r * f; c.drawPath(oval(x, y, R_, R_), paint(P['pearl_'])); c.drawPath(oval(x, y, R_ * .80, R_ * .80), paint(P['pearl2'])); c.drawPath(oval(x - .16 * R_, y - .16 * R_, R_ * .60, R_ * .60), paint(P['pearl']))
+        at = [q[:2] for q in at]; low_ = max(at, key=lambda q: q[1]); c.drawPath(oval(low_[0] + 2.0 * u, low_[1] + r + 14.5 * u, 4.9 * u, 6.6 * u), paint(P['skin2']))
+    else:
+      for x, y in at: c.drawPath(oval(x, y, r, r), paint(P['pearl_'])); c.drawPath(oval(x, y, r * .80, r * .80), paint(P['pearl2'])); c.drawPath(oval(x - .16 * r, y - .16 * r, r * .60, r * .60), paint(P['pearl']))
+    x, y = max(at, key=lambda q: q[1]); o = lambda dx, dy, a, d, m, al=None: c.drawPath(oval(x + dx * u, y + dy * u, a * u, d * u), paint(m, al)); y += r
+    o(0, 1.6, 2.5, 2.7, P['gold_']); o(0, 1.6, 1.5, 1.7, P['gold']); fill(c, [(x, y + 2.8 * u, 1), (x + 3.4 * u, y + 8.6 * u, 0), (x + 5.4 * u, y + 13.4 * u, 0), (x, y + 19.4 * u, 0), (x - 5.4 * u, y + 13.4 * u, 0), (x - 3.4 * u, y + 8.6 * u, 0)], P['gold_'])
+    fill(c, [(x, y + 4.6 * u, 1), (x + 2.6 * u, y + 9.2 * u, 0), (x + 4.3 * u, y + 13.3 * u, 0), (x, y + 18.1 * u, 0), (x - 4.3 * u, y + 13.3 * u, 0), (x - 2.6 * u, y + 9.2 * u, 0)], P['gold']); o(0, 13.0, 2.9, 3.6, P['gem']); o(.9, 14.4, 1.9, 2.0, P['gem2']); o(-1.0, 11.6, .9, 1.1, '#ffffff', .85)
+
+
 def pearls(c, B, P, u):
     if new('throat'): B = Throat(B)
     if new('bodice'):                                                                                                     # bead beside bead, and the drop hangs by a ring from the lowest one, straight down in the picture
-        k = line(tube.string(B.b, 213), step=1.) if tubes() else line(B.row("-26,186 -17,205 0,222 19,229 38,222 50,204 57,185" if bones() else "-26,186 -15,200 2,211 19,216 36,211 49,200 57,185" if new('throat') else "-13,187 -3,202 12,213 26,217 44,213 62,202 77,185"), step=1.); r = 3.9 * u; n = max(9, int(round(len(k) / (1.94 * r)))); at = [k[int((i + .5) / n * (len(k) - 1))] for i in range(n)]
-        if new('ndet') and new('throat'):                                                                                 # the string goes round the neck: towards its ends the beads stand closer, overlap and get smaller; each throws a small shadow on the skin
-            n += 4; z = np.linspace(-1.13, 1.13, n); at = [(*k[int((math.sin(q) / math.sin(1.13) + 1) / 2 * (len(k) - 1))], .74 + .26 * math.cos(q) ** .8) for q in z]; at.sort(key=lambda q: q[2])
-            with inside(c, tube.of(B.b)['S_']) if tubes() and 'S_' in tube.of(B.b) else contextlib.nullcontext():                  # a pearl at the edge of the neck throws its shadow on the neck, not into the room
-                for x, y, f in at: c.drawPath(oval(x + 1.3 * u, y + 3.0 * u, r * f, r * f * .92), paint(P['skin2']))
-            for x, y, f in at: R_ = r * f; c.drawPath(oval(x, y, R_, R_), paint(P['pearl_'])); c.drawPath(oval(x, y, R_ * .80, R_ * .80), paint(P['pearl2'])); c.drawPath(oval(x - .16 * R_, y - .16 * R_, R_ * .60, R_ * .60), paint(P['pearl']))
-            at = [q[:2] for q in at]; low_ = max(at, key=lambda q: q[1]); c.drawPath(oval(low_[0] + 2.0 * u, low_[1] + r + 14.5 * u, 4.9 * u, 6.6 * u), paint(P['skin2']))
-        else:
-          for x, y in at: c.drawPath(oval(x, y, r, r), paint(P['pearl_'])); c.drawPath(oval(x, y, r * .80, r * .80), paint(P['pearl2'])); c.drawPath(oval(x - .16 * r, y - .16 * r, r * .60, r * .60), paint(P['pearl']))
-        x, y = max(at, key=lambda q: q[1]); o = lambda dx, dy, a, d, m, al=None: c.drawPath(oval(x + dx * u, y + dy * u, a * u, d * u), paint(m, al)); y += r
-        o(0, 1.6, 2.5, 2.7, P['gold_']); o(0, 1.6, 1.5, 1.7, P['gold']); fill(c, [(x, y + 2.8 * u, 1), (x + 3.4 * u, y + 8.6 * u, 0), (x + 5.4 * u, y + 13.4 * u, 0), (x, y + 19.4 * u, 0), (x - 5.4 * u, y + 13.4 * u, 0), (x - 3.4 * u, y + 8.6 * u, 0)], P['gold_'])
-        fill(c, [(x, y + 4.6 * u, 1), (x + 2.6 * u, y + 9.2 * u, 0), (x + 4.3 * u, y + 13.3 * u, 0), (x, y + 18.1 * u, 0), (x - 4.3 * u, y + 13.3 * u, 0), (x - 2.6 * u, y + 9.2 * u, 0)], P['gold']); o(0, 13.0, 2.9, 3.6, P['gem']); o(.9, 14.4, 1.9, 2.0, P['gem2']); o(-1.0, 11.6, .9, 1.1, '#ffffff', .85); return
+        k = line(tube.string(B.b, 213), step=1.) if tubes() else line(B.row("-26,186 -17,205 0,222 19,229 38,222 50,204 57,185" if bones() else "-26,186 -15,200 2,211 19,216 36,211 49,200 57,185" if new('throat') else "-13,187 -3,202 12,213 26,217 44,213 62,202 77,185"), step=1.); strung(c, k, P, u, tube.of(B.b).get('S_') if tubes() else None); return
     k = line(B.row("-14,188 4,206 28,212 56,201 75,184"), step=1.); n = 15
     if new('mid'): ink(c, k, 1.5, P['pearl_'], .02, .02, .9, weight=0)                                                       # the string between the beads
     for i in range(n):
@@ -469,7 +474,7 @@ def fuller(b, kind, thin):
 
 
 def elbow_tip(p, d, q, e, E, w, r=.30, far=.66):
-    """The outer line round a bent elbow, from p on the upper arm to q on the forearm: two nearly straight edges (d and e: their directions towards the elbow) and between them the bone, one tight curve with a radius of r times the width w of the arm. Measured on two real frames with bare bent arms: .28 and .32; before the corner fell between points that lay evenly along the arm, and a bent pipe with a flat end came out. far: so many widths from the joint E the bone may reach at most: half a width in an arm that hardly bends (112:84, 27 degrees: with .66 the elbow was .71 wide, real arms .49 to .68), .66 from 70 degrees on (between, at 35 to 45 degrees, an elbow that came out earlier was .70 to .73)."""
+    """The outer line round a bent elbow, from p on the upper arm to q on the forearm: two nearly straight edges (d and e: their directions towards the elbow) and between them the bone, one tight curve with a radius of r times the width w of the arm. Measured on two real frames with bare bent arms: .28 and .32; before the corner fell between points that lay evenly along the arm, and a bent pipe with a flat end came out. far: so many widths from the joint E the bone may reach at most: half a width in an arm that hardly bends (27 degrees: with .66 the elbow was .71 wide, real arms .49 to .68), .66 from 70 degrees on (between, at 35 to 45 degrees, an elbow that came out earlier was .70 to .73)."""
     den = d[0] * e[1] - d[1] * e[0]; v = q - p; X = p + d * ((v[0] * e[1] - v[1] * e[0]) / den) if abs(den) > .15 else (p + q) / 2; out = X - E; l = max(1e-6, float(np.hypot(*out)))
     def curve(X):
         a, b = p - X, q - X; la, lb = max(1e-6, float(np.hypot(*a))), max(1e-6, float(np.hypot(*b))); a, b = a / la, b / lb; half = math.acos(float(np.clip(a @ b, -1, 1))) / 2; T = min(r * w / max(.2, math.tan(half) * math.sin(half)), .7 * la, .7 * lb); s = np.array([0, .25, .5, .75, 1])[:, None]; return (X + a * T) * (1 - s) ** 2 + X * 2 * s * (1 - s) + (X + b * T) * s ** 2

@@ -8,16 +8,16 @@ FILE.py holds PICTURES = {name: f}. f(c) paints one picture on a skia canvas, in
 
 What it asks, and which ruler knows more about it:
   joints      the posable figure itself: no joint more than 3 degrees beyond what a person can
-  necks       neckcheck.py      width, foot and corner of a bare neck, no hump
+  necks       neckcheck.py      width, foot and corner of a bare neck, no hump; of a man in a collar neckfit.py: it begins under the chin, is wide enough and does not point backwards
   neckform    neckcheck.py      how its two lines run: the throat down from behind the chin, the nape only wider and never in again, no knee
   limbs       limbcheck.py      how wide an arm is, no steps, an elbow with a corner; no arm that begins with a cut in the middle of the body
   shoulders   shouldercheck.py  a sleeve begins at the strap and rises from the line of the shoulder; it does not lie on it like a part of its own
-  hands       handside.py       palm or back, thumb on the right side, pointing where the posed hand points
+  hands       handside.py       palm or back, thumb on the right side, pointing where the posed hand points. `built`: hands inked from the joints of the posed body cannot be wrong in this; what they look like is asked on the line of the main plugin (handform)
   gestures    would.py          does anybody hold an arm like that? Asked of the recorded arms of real people
   faces       facefree.py       nobody's arm lies across the mouth, nose or eyes of somebody else
   seams       seamcheck.py      no joint shows that it was put together from parts
 
-The answer in OUT.json: {"pass", "pictures": {name: {ruler: {"pass", "asked", "found", "near"}}}}. `found` refuses. `near` lies outside the real frames, but not clearly: the ranges come from 17 necks and 11 arms, and in a sample as small as that every seventh new real neck would lie outside, too. So a refusal needs a quarter of the range beyond its end. pass null: nothing of that kind was drawn, which is not the same as right.
+The answer in OUT.json: {"pass", "pictures": {name: {ruler: {"pass", "asked", "found", "near"}}}}. `found` refuses. `of`: whom this question has measured. `near`: somebody was painted and the question could not measure it (blind), or it lies outside the real frames, but not clearly: the ranges come from 17 necks and 11 arms, and in a sample as small as that every seventh new real neck would lie outside, too. So a refusal needs a quarter of the range beyond its end. pass null: nothing of that kind was drawn, which is not the same as right.
 What no ruler here sees: whether it is a good drawing. Look at it large."""
 import importlib.util, json, os, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [p for p in (HERE, os.path.join(os.path.dirname(HERE), 'kit')) if p not in sys.path]; sys.dont_write_bytecode = True
@@ -30,6 +30,7 @@ MARGIN = 60                                                                # pix
 SMALL = 70                                                                 # pixels from crown to chin: a head smaller than this has a neck of a few pixels, and a ruler for close-ups says nothing about it
 ROD = 75                                                                   # degrees a fist may stand off its forearm in the picture
 STILL = 24                                                                 # pictures: a still is looked at for as long as one likes
+NOBODY = 'painted, and this question could not measure it: '
 BROAD = {}                                                                 # {name in people.PEOPLE: 1.12}: somebody big may have arms and shoulders so much wider than those of the real frames, which show ordinary people
 
 
@@ -47,45 +48,59 @@ def clear(v, allowed):
 
 
 class Eyes:
-    """Every bare neck, every arm, every sleeve and every hand is noted while it is painted, and measured. with Eyes() as E: draw; E.look(); then E.result()."""
-    def __init__(s): s.F = {k: {} for k in ('necks', 'neckform', 'limbs', 'hands', 'shoulders')}; s.asked = dict.fromkeys(s.F, 0); s.painted = set(); s.told = []
+    """Every bare neck, every arm, every sleeve and every hand is noted while it is painted, and measured. with Eyes() as E: draw; E.look(); then E.result(). A film looks through a camera (film/gate.py): there `picture` and `zoom` are others."""
+    zoom = 1.
+    def __init__(s): s.F = {k: {} for k in ('necks', 'neckform', 'limbs', 'hands', 'shoulders')}; s.asked = dict.fromkeys(s.F, 0); s.of = {k: set() for k in s.F}; s.dumb = {}; s.built = set(); s.painted = set(); s.told = []      # of: whom each question has measured, (who, side); dumb: whom it could not measure, and why; built: hands that are inked from their own joints and cannot be on the wrong side
 
     def __enter__(s):
-        import wear, body, coats, sewn, tube, neckcheck, limbcheck, handside, shouldercheck
-        s.wear, s.body, s.coats, s.sewn, s.tube, s.NC, s.LC, s.HS, s.SC = wear, body, coats, sewn, tube, neckcheck, limbcheck, handside, shouldercheck; handside.watch()
-        wear.NOTES, wear.STARTS, body.LIMBS, coats.STARTS, sewn.NOTES, handside.SEEN = [], [], [], [], [], []; return s
+        import wear, body, coats, sewn, tube, throat, give, neckcheck, neckfit, limbcheck, handside, shouldercheck
+        s.wear, s.body, s.coats, s.sewn, s.tube, s.throat, s.give, s.NC, s.NF, s.LC, s.HS, s.SC = wear, body, coats, sewn, tube, throat, give, neckcheck, neckfit, limbcheck, handside, shouldercheck; handside.watch()
+        throat.NOTES, wear.NOTES, wear.STARTS, body.LIMBS, coats.STARTS, sewn.NOTES, handside.SEEN, give.GIVEN = [], [], [], [], [], [], [], []; return s
 
-    def __exit__(s, *a): s.wear.NOTES = s.wear.STARTS = s.body.LIMBS = s.coats.STARTS = s.sewn.NOTES = s.HS.SEEN = None
+    def __exit__(s, *a): s.throat.NOTES = s.wear.NOTES = s.wear.STARTS = s.body.LIMBS = s.coats.STARTS = s.sewn.NOTES = s.HS.SEEN = s.give.GIVEN = None
 
-    def onto(s, b, D): return np.array([0 < (1920 - x if b.mirror else x) < 1920 and 0 < y < 1080 for x, y in (p[:2] for p in D)], bool)
+    def picture(s, b, D):
+        """Points of the drawing -> points of the finished picture, 1920 wide"""
+        return [(float(1920 - p[0] if getattr(b, 'mirror', False) else p[0]), float(p[1])) for p in D]
+
+    def onto(s, b, D): return np.array([0 < x < 1920 and 0 < y < 1080 for x, y in s.picture(b, D)], bool)
 
     def sees(s, b, side, need=(0, 1, 2), over=MARGIN):
         """Is one of these joints on the picture, or at most so many pixels beside it?"""
         if not hasattr(b, 'J'): return True
-        Q = [b.J[side + e][:2] for e in (' shoulder', ' elbow', ' wrist')]; return any(-over < (1920 - Q[i][0] if getattr(b, 'mirror', False) else Q[i][0]) < 1920 + over and -over < Q[i][1] < 1080 + over for i in need)
+        Q = s.picture(b, [b.J[side + e] for e in (' shoulder', ' elbow', ' wrist')]); return any(-over < Q[i][0] < 1920 + over and -over < Q[i][1] < 1080 + over for i in need)
 
     def say(s, k, key, words, allowed, v=None):
         w = s.F[k].setdefault(key, dict(who=key[0], what=words, real=allowed, clear=False)); far = clear(v, allowed)
         if far and not w['clear']: w.update(what=words, real=allowed, clear=True)
 
+    def measured(s, k, who, side=''): s.asked[k] += 1; s.of[k].add((who, side)); s.dumb.pop((k, who, side), None)
+    def cannot(s, k, why, who, side=''): (who, side) in s.of[k] or s.dumb.setdefault((k, who, side), why)
+
     def look(s):
         """Everything that was drawn since the last look."""
         NC, LC, HS, SC = s.NC, s.LC, s.HS, s.SC; show = lambda t: ' '.join(f'{k} {v:.2f}' for k, v in t.items() if isinstance(v, (int, float)) and not isinstance(v, bool))
-        s.painted |= {(d['who'], d['side']) for d in s.body.LIMBS}
+        s.painted |= {(d['who'], d['side']) for d in s.body.LIMBS if s.onto(d['b'], [d['b'].J[d['side'] + e] for e in (' elbow', ' wrist')]).all()}
         for d in s.wear.NOTES:
-            if d['who'] not in s.tube.MODEL or float(np.hypot(*(np.asarray(d['H'](0, 138), float)[:2] - np.asarray(d['H'](0, -98), float)[:2]))) < SMALL: continue
-            t, tilt = NC.number(d); s.asked['necks'] += 1; s.told.append(f'neck {d["who"]}: {show(t)}')
+            if 'blind' in d: s.cannot('necks', d['blind'], d['who']); continue
+            if d['who'] not in s.tube.MODEL: s.cannot('necks', 'nobody has said where the chin of this head is (tube.MODEL)', d['who']); continue
+            if s.zoom * float(np.hypot(*(np.asarray(d['H'](0, 138), float)[:2] - np.asarray(d['H'](0, -98), float)[:2]))) < SMALL: s.cannot('necks', 'too small for this question', d['who']); continue
+            t, tilt = NC.number(d); s.measured('necks', d['who']); s.told.append(f'neck {d["who"]}: {show(t)}')
             for words, allowed, k in NC.faults(t, '34', tilt, d.get('lift', 0), d.get('raised')): s.say('necks', (d['who'], k), words, allowed, t[k])
-            q, roll = NC.lines(d); s.asked['neckform'] += 1; s.told.append(f'its lines: {show(q)}')      # the places were right in necks that were refused at one glance; this asks how the two lines run
+            q, roll = NC.lines(d); s.measured('neckform', d['who']); s.told.append(f'its lines: {show(q)}')      # the places were right in necks that were refused at one glance; this asks how the two lines run
             for words, allowed, k in NC.course(q, '34', roll, d.get('lift', 0), d.get('raised')): s.say('neckform', (d['who'], k), words, allowed, q[k])
+        for d in s.throat.NOTES:                                             # a man's neck between jaw and collar
+            if s.zoom * d['u'] * 236 < SMALL: s.cannot('necks', 'too small for this question', d['who']); continue
+            q = s.NF.outlined(d); s.measured('necks', d['who']); s.told.append(f'neck {d["who"]}: {show(q)}')
+            for words in s.NF.faults(q, '34'): s.say('necks', (d['who'], words[:18]), words, '')
         for d in s.body.LIMBS:
             t = LC.number(d)
-            if t is None: continue
-            s.asked['limbs'] += 1; s.told.append(f'arm {d["who"]}, {d["side"]}, {d["what"]}: {show(t)}')
+            if t is None: s.cannot('limbs', LC.blind(d), d['who'], d['side']); continue
+            s.measured('limbs', d['who'], d['side']); s.told.append(f'arm {d["who"]}, {d["side"]}, {d["what"]}: {show(t)}')
             for words, allowed, k in LC.faults(t, d['what']):
-                if s.sees(d['b'], d['side'], NEEDS.get(k, (0, 1, 2)), -.4 * float(t[k]) * 104 * d['b'].u if k in NEEDS else MARGIN): s.say('limbs', (d['who'], d['side'], k), f'{d["side"]}: {words}', wider(allowed, BROAD.get(d['who'])) if k in NEEDS else allowed, t[k])
+                if s.sees(d['b'], d['side'], NEEDS.get(k, (0, 1, 2)), -.4 * float(t[k]) * 104 * d['b'].u * s.zoom if k in NEEDS else MARGIN): s.say('limbs', (d['who'], d['side'], k), f'{d["side"]}: {words}', wider(allowed, BROAD.get(d['who'])) if k in NEEDS else allowed, t[k])
         for d in HS.SEEN:
-            q = HS.numbers(d['b'], d['side']); s.asked['hands'] += 1; s.told.append(f'hand {d["side"]} ({d["pose"]}): {show(q)}, drawn {d["turn"]:.0f}')
+            q = HS.numbers(d['b'], d['side']); s.measured('hands', getattr(d['b'], 'who', '?'), d['side']); s.told.append(f'hand {d["side"]} ({d["pose"]}): {show(q)}, drawn {d["turn"]:.0f}')
             if not s.sees(d['b'], d['side'], (2,)): continue
             for words, k in HS.faults(q, d['back'], d['flip'], d['turn'], d['free']):
                 if k == 'way' and 'rod' in d['pose']:                      # a fist round a fan or a stick is drawn the way the stick goes; what one sees is whether it sits on its forearm like a hand
@@ -93,10 +108,11 @@ class Eyes:
                     if off <= ROD: continue
                     words = f'the fist stands {off:.0f} degrees off its forearm; a wrist bends {ROD}'
                 s.say('hands', (getattr(d['b'], 'who', '?'), d['side'], k), f'{d["side"]} ({d["pose"]}): {words}', '')
+        for d in s.give.GIVEN: s.built.add((d['who'], d['side'])) if d['inked'] else (d['who'], d['side']) in s.of['hands'] or s.cannot('hands', 'a function of its own draws it', d['who'], d['side'])
         for d in s.coats.STARTS:
             b = d['b']; who = getattr(b, 'who', '?')
             if 'end' in d:                                                 # a sleeve that ends at the elbow because the hand is said to be behind the back
-                if not d['near'] or 236 * b.u < SMALL or not s.onto(b, [d['end']])[0]: continue
+                if not d['near'] or s.zoom * 236 * b.u < SMALL or not s.onto(b, [d['end']])[0]: continue
                 if d['back'] > .03: s.say('limbs', (who, d['side'], 'stop'), f'{d["side"]}: the sleeve stops at the elbow as if the hand were behind the back, but the pose lets the arm hang', '')
                 elif d['on']: s.say('limbs', (who, d['side'], 'stop'), f'{d["side"]}: the arm goes behind the back and its sleeve stops in the middle of the coat', '')
             elif d['inside'] > .5 and s.sees(b, d['side'], (1,)): s.say('limbs', (who, d['side'], 'start'), f'{d["side"]}: the forearm begins with a cut in the middle of the body', '')
@@ -105,14 +121,14 @@ class Eyes:
             if v > LC.BEGINS: s.say('limbs', (d['who'], d['side'], 'start'), f'{d["side"]}: the arm begins with a cut in the middle of the gown', '')
         for d in s.sewn.NOTES:
             b, kind = d.get('b'), d.get('kind', 'puff')
-            if b is not None and hasattr(b, 'u') and (236 * b.u < SMALL or not s.sees(b, d['side'], (0,), 0)): continue
-            t = SC.number(d); s.asked['shoulders'] += bool(t); t and s.told.append(f'shoulder {d["who"]}, {d["side"]}, {kind}: {show(t)}')
+            if b is not None and hasattr(b, 'u') and (s.zoom * 236 * b.u < SMALL or not s.sees(b, d['side'], (0,), 0)): continue
+            t = SC.number(d); s.measured('shoulders', d['who'], d['side']) if t else s.cannot('shoulders', SC.blind(d), d['who'], d['side']); t and s.told.append(f'shoulder {d["who"]}, {d["side"]}, {kind}: {show(t)}')
             for words, allowed, k in SC.faults(t, kind): s.say('shoulders', (d['who'], d['side'], k), f'{d["side"]}: {words}', wider(allowed, BROAD.get(d['who'])) if k == 'broad' else allowed, t[k])
-        for L in (s.wear.NOTES, s.wear.STARTS, s.body.LIMBS, s.coats.STARTS, s.sewn.NOTES, HS.SEEN): L.clear()
+        for L in (s.throat.NOTES, s.wear.NOTES, s.wear.STARTS, s.body.LIMBS, s.coats.STARTS, s.sewn.NOTES, HS.SEEN, s.give.GIVEN): L.clear()
 
     def result(s):
-        clean = lambda L: [{k: v for k, v in w.items() if k != 'clear'} for w in L]
-        return {k: {'pass': (not any(w['clear'] for w in s.F[k].values())) if s.asked[k] or any(w['clear'] for w in s.F[k].values()) else None, 'asked': s.asked[k], 'found': clean(w for w in s.F[k].values() if w['clear']), 'near': clean(w for w in s.F[k].values() if not w['clear'])} for k in s.F}
+        clean = lambda L: [{k: v for k, v in w.items() if k != 'clear'} for w in L]; blind = lambda k: [dict(who=w, what=f"{side + ': ' if side else ''}{NOBODY}{why}", real='', picture=1, side=side, blind=True) for (q, w, side), why in s.dumb.items() if q == k]
+        R = {k: {'pass': (not any(w['clear'] for w in s.F[k].values())) if s.asked[k] or any(w['clear'] for w in s.F[k].values()) else None, 'asked': s.asked[k], 'found': clean(w for w in s.F[k].values() if w['clear']), 'near': clean(w for w in s.F[k].values() if not w['clear']) + blind(k), 'of': sorted(s.of[k])} for k in s.F}; R['hands']['built'] = sorted(s.built); return R
 
 
 def joints(used):
@@ -166,7 +182,7 @@ def main(argv, only=ASKED):
         print(f"{'REFUSED  ' if no else 'passes   ' if some else 'NOT ASKED'} {n}   ({', '.join(f'{k} ' + (str(q['asked']) if q['pass'] is not None else 'not asked') for k, q in r.items())})", flush=True)
         for k, q in r.items():
             for w in q['found']: print(f'   {k}: {line(w)}')
-            for w in q['near'] if loud else (): print(f'   near, {k}: {line(w)}')
+            for w in q['near']: (loud or w.get('blind')) and print(f"   {'NOT ASKED' if w.get('blind') else 'near'}, {k}: {line(w)}")
             if q.get('missing'): print(f"   {k}: {q['missing']}")
         if loud: print('\n'.join('      ' + x for x in told))
     asked = any(q['pass'] is not None for r in R.values() for q in r.values()); d = {'pass': (not bad) if asked else None, 'pictures': R}

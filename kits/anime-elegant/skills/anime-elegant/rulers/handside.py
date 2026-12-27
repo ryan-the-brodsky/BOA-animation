@@ -75,7 +75,7 @@ def proof():
         def at(s, X): return np.array([X[0] * 100, -X[2] * 100])
     palm, back, us, edge = B((0, -1, 0), (0, 0, 1), (1, 0, 0)), B((0, 1, 0), (0, 0, 1), (-1, 0, 0)), B((0, 0, -1), (0, -1, 0), (-1, 0, 0)), B((1, 0, 0), (0, 0, 1), (0, 1, 0)); ok = True
     for name, b, how, right in (('palm, drawn from the palm', palm, (False, True, 0), True), ('back, drawn from behind', back, (True, False, 0), True), ('points at us: nothing can be said', us, (True, True, 70), True), ('on its edge: nothing can be said', edge, (False, False, 5), True),
-                                ('back, drawn from the palm (204, 307 before)', back, (False, False, 0), False), ('palm, drawn from behind', palm, (True, True, 0), False), ('thumb on the wrong side', palm, (False, False, 0), False), ('the same from behind', back, (True, True, 0), False), ('points elsewhere', palm, (False, True, 75), False)):
+                                ('back, drawn from the palm', back, (False, False, 0), False), ('palm, drawn from behind', palm, (True, True, 0), False), ('thumb on the wrong side', palm, (False, False, 0), False), ('the same from behind', back, (True, True, 0), False), ('points elsewhere', palm, (False, True, 75), False)):
         f = faults(numbers(b, 'right'), *how); good = (not f) == right; ok &= good; print('  ' + ('' if good else 'WRONG ') + name + ':', '; '.join(w for w, _ in f) or 'passes')
     print('PROOF OK' if ok else 'PROOF FAILED'); return 0 if ok else 1
 

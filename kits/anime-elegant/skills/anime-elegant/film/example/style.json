@@ -1,0 +1,5 @@
+{
+ "voices": {"N": "narrator", "A": "lady", "B": "gentleman"},
+ "acting": {"1": 1.0},
+ "temper": {"lady": "calm", "gentleman": "late"}
+}

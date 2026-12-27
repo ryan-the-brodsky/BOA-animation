@@ -7,15 +7,19 @@
                  at last the newest copy that lies about, for Codex and others
   version()      which one that is, in words
   stage()        the programs of the posable figure          natural()      the recorded moments of real people
-  general(name)  a program of the main skill that this kit uses instead of a copy: 'cutsafe', 'stylekit/outlines'
+  general(name)  a program of the main skill that this kit uses instead of a copy: 'cutsafe', 'stylekit/outlines', 'wait_turn'
+  sounds()       its voices without words and its noises (scripts/night/sound.py)
   ruler(name)    a program of ../rulers, for the drawing code that asks one before it draws
+  film()         the folder of the film that is worked on: FILM in the environment, else the folder in which one stands, or one above it, that has a style.json and scenes. From then on its drawings are found, too:
+                 what lies in FILM, FILM/cast, FILM/places and in the folders that style.json names under "folders", all of them after the programs of this kit. FILM/own.py is loaded before everything else
+  source(name)   the file of a drawing or a program by its bare name, looked for in the same order
   python()       this program goes on with the Python that has the packages, found as the main plugin finds it. Every program of this kit that one starts by hand calls it first
   kept(name)     a folder for finished poses, so that nobody waits for the same one twice: KIT_WORK in the environment, else among the temporary files. It may be deleted at any time.
                  Poses are kept under a mark of the figure's own programs: after an update of the main plugin every pose is made anew"""
 import functools, hashlib, importlib, importlib.util, json, os, sys, tempfile
 from pathlib import Path
 
-KIT = Path(__file__).resolve().parent
+KIT = Path(__file__).resolve().parent; OURS = [str(KIT.parent / d) for d in ("film", "kit", "rulers")]
 MISSING = "This kit draws with the plugin boa-animation, and it is not on this computer: claude plugin marketplace add ryan-the-brodsky/BOA-animation && claude plugin install boa-animation@boa-animation (or put the path of its folder skills/cel-animation into BOA_SKILL)"
 
 
@@ -67,12 +71,48 @@ def general(name):
     if stem not in sys.modules:
         f = skill() / "scripts" / f"{name}.py"
         if not f.is_file(): raise SystemExit(f"The main plugin is older than this kit, it has no scripts/{name}.py: claude plugin update boa-animation@boa-animation. In use is {version()}")
-        s = importlib.util.spec_from_file_location(stem, f); m = importlib.util.module_from_spec(s); sys.modules[stem] = m; s.loader.exec_module(m)
+        s = importlib.util.spec_from_file_location(stem, f); m = importlib.util.module_from_spec(s); sys.modules[stem] = m; was = list(sys.path)
+        try: s.loader.exec_module(m)
+        finally: sys.path[:] = was                                                                               # some of them put their own folder first, and there lies another living.py
     return sys.modules[stem]
+
+
+@functools.lru_cache(1)
+def sounds(): sys.path.append(str(skill() / "scripts")); import night.sound as N; sys.path.pop(); return N
 
 
 def ruler(name):
     d = str(KIT.parent / "rulers"); d in sys.path or sys.path.append(d); return importlib.import_module(name)
+
+
+FOLDERS = []                                                                                                      # where the drawings and programs of this film lie, in the order in which they are looked for
+
+
+def is_film(d): return (d / "style.json").is_file() and any(d.glob("scene*.py"))
+
+
+def few_threads():
+    """As soon as the computer is full, one thread for each program: eight programs with eight threads each were load 135 on eight cores, and everybody waited. On a Mac OpenCV knows only one thread or all. Before numpy is loaded, or it does not listen"""
+    full = hasattr(os, "getloadavg") and os.getloadavg()[0] > 1.25 * (os.cpu_count() or 8)
+    if not full: return
+    for k in ("VECLIB_MAXIMUM_THREADS", "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS"): os.environ.setdefault(k, "1")
+    import cv2; cv2.setNumThreads(1)
+
+
+@functools.lru_cache(1)
+def film():
+    few_threads(); own = os.environ.get("FILM"); here = Path.cwd(); d = Path(own).resolve() if own else next((d for d in (here, *here.parents) if is_film(d)), None)
+    if d is None or not is_film(d): raise SystemExit(f"CANNOT RUN: {'FILM says ' + str(d) + ', and there is' if d else 'which film? Stand in its folder, or put FILM=FOLDER in front. There is'} no style.json with a scene*.py beside it. A new film: python3 {KIT.parent / 'film' / 'start.py'} FOLDER \"Title\"")
+    global FOLDERS; os.environ["FILM"] = str(d); more = json.loads((d / "style.json").read_text(encoding="utf-8")).get("folders", ()); P = OURS + [str(q) for q in (d, d / "cast", d / "places", *((d / m).resolve() for m in more)) if q.is_dir()]
+    ours = {p.stem for q in OURS for p in Path(q).glob("*.py")}; twice = [str(p.relative_to(d)) for q in (d, d / "cast", d / "places") if q.is_dir() for p in q.glob("*.py") if p.stem in ours]
+    if twice: raise SystemExit(f"CANNOT RUN: {', '.join(twice)} in {d}: a program of this kit has the same name, and that one would be loaded instead. Give it another name")
+    FOLDERS = P; sys.path[:] = P + [p for p in sys.path if p not in P]
+    if (d / "own.py").is_file(): importlib.import_module("own")
+    return str(d)
+
+
+def source(name):
+    film(); return next((f"{d}/{name}.py" for d in FOLDERS if os.path.isfile(f"{d}/{name}.py")), None)
 
 
 def python():

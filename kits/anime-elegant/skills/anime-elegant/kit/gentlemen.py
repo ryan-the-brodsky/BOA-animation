@@ -8,7 +8,7 @@ He has nobody's face: these are the middle numbers of face34.MAN. The hair is ma
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from parts import *
 from face34 import face34, axis, MAN
-import contextlib, up
+import contextlib, throat, up
 
 GENTLEMAN = dict(skin=['#f0d8c5', '#cc9a86', '#9a6458', '#502a2b'], lip=['#a9625e', '#7b4042', '#4c222a', '#441d22'], hair=['#5f4738', '#3f2d28', '#281b1b', '#150d0f'], shine=['#a98668'], lash=['#241419', '#241419', '#241419'],
                  eye=['#6b7f90', '#4a5b6b'], eyelight=['#a8bccb'], eyedark=['#3c4e5f'], eyerim=['#1d2833'], eyepupil=['#0f151c'], eyewhite=['#f1ecee', '#bcb0c0'], glint=['#ffffff'], linen=['#f7f4f4', '#bfb7cf', '#8f86a6', '#4a4260'], pearl=['#f7f2ef', '#c0b0c2', '#8f7f9c', '#4b3a5a'],
@@ -27,18 +27,15 @@ K = dict(D=("130,-40! 112,-34 97,-22! 113,-17 101,-6 86,0! 105,5 94,17 80,22! 95
 UNDER = (("14,-35 0,-30 -14,-28", 3.0, -1), ("-40,-24 -48,-20 -54,-13", 2.2, -1))
 
 
-def neck(c, P, tilt, dx, dy, stout=0, low=210):
-    """It begins behind the chin and stands directly under the lobe of the ear: .58 to .88 of the way from eye to chin, in eight men of real frames (rulers/neckcheck.py men). The jaw throws one shadow with a slanting edge; behind the muscle the nape catches the light. stout: units more on the near side. low: where the cloth covers it."""
-    T = lambda x, y: turn((x, y), tilt, PIVOT, dx, dy); a, b, w = T(-14, 122), T(-11, 142), stout
-    N = [(*a, 0), (*b, 0), (-8, 170, 0), (-10, low, 1), (60 + w + max(0, low - 168) * .43, low, 1), (60 + w, min(low - 6, 168), 0), (54 + w, 142, 0), (55 + w, 118, 0), (*T(63 + w, 82), 0), (*T(65 + w, 40), 1), (*T(30, 60), 1)]; fill(c, N, P['skin'])
-    with inside(c, N): fill(c, [(*a, 1), (-30, 215, 1), (12 + w, 215, 1), (19 + w, 178, 0), (28 + w, 146, 0), (*T(47 + w, 86), 1), (*T(42 + w, 50), 1)], P['skin2'])
-    cline(c, N[5:9], P['skin_'], None, .1, .1)
+def neck(c, P, tilt, dx, dy, low=210):
+    """low: where the cloth covers it. -> its outline"""
+    return throat.man(c, P, M, lambda x, y: turn((x, y), tilt, PIVOT, dx, dy), low=low)
 
 
 @contextlib.contextmanager
-def on_the_neck(c, x, k):
-    """Neckcloth and collar on the width of this neck: narrower by k, away from their far edge x."""
-    c.save(); c.translate(x, 0); c.scale(k, 1); c.translate(-x, 0)
+def on_the_neck(c, N):
+    """Neckcloth and bow, drawn from -34 to 100, on the width of this neck (what neck() gives back): they cover it from edge to edge."""
+    x0, x1 = min(p[0] for p in N[1:4]) - 6, max(p[0] for p in N[4:7]) + 5; c.save(); c.translate(x0, 0); c.scale((x1 - x0) / 134, 1); c.translate(34, 0)
     try: yield
     finally: c.restore()
 
@@ -65,8 +62,8 @@ def bust(c, P, open=.80, mouth='shut', look=(-.8, 0), brow=(-9, 3), tilt=4, lean
         w = "-22,214! -30,280 -26,360 -10,460! 92,460! 84,360 76,280 70,206!"; fill(c, w, P['vest']); shade(c, w, "44,220! 56,300 60,460! 110,460! 100,200!", P['vest2']); cline(c, w, P['vest_'], .8, .02, .02)
         for y in (330, 366, 402, 438): c.drawPath(oval(16 + (y - 330) * .05, y, 3.4, 3.6), paint(P['gold_'])); c.drawPath(oval(16 + (y - 330) * .05, y, 2.6, 2.8), paint(P['gold']))
         for s, d in (("-24,170! -46,196 -66,236 -74,290 -46,330 -28,372! -22,300 -14,240 -10,206!", "-66,300! -46,300 -28,330! -28,380!"), ("84,140! 108,176 126,226 138,290 114,330 86,392! 76,320 60,262 38,214! 66,198 78,172!", "84,140! 98,190 106,250 92,320 84,392! 160,330! 150,150!")): fill(c, s, P['coat']); shade(c, s, d, P['coat2']); cline(c, s, P['coat_'], None, .02, .02, .5, closed=True)
-        fill(c, "44,146! 83,141! 80,172 66,200! 40,206!", P['coat3']); neck(c, P, tilt - lean, dx, dy, low=164)      # behind the nape one looks into the collar of the coat
-        with on_the_neck(c, -30, .76):
+        fill(c, "44,146! 83,141! 80,172 66,200! 40,206!", P['coat3']); N = neck(c, P, tilt - lean, dx, dy, low=164)      # behind the nape one looks into the collar of the coat
+        with on_the_neck(c, N):
             n = "-30,128! -34,160 -26,190 0,206 36,206 74,190 98,160 100,122! 70,132 20,140!"; fill(c, n, L); shade(c, n, "-30,120! 10,152 44,156 66,206! 120,206! 110,110!", L2); cline(c, n, LL, None, 0, 0, .5, closed=True); inner(c, "-32,158 0,176 40,174 98,146", LL, .7, .1, .4); inner(c, "-28,180 4,192 44,188 82,170", LL, .7, .1, .5)
             for s, d in (("4,204! -16,192 -38,196 -44,212 -34,226 -12,224!", "-40,216! -20,212 4,206! -4,230! -40,230!"), ("6,204! 24,190 46,192 54,206 46,222 24,222!", "10,208! 30,210 54,204! 54,230! 20,230!"), ("-4,214! -18,244 -14,268! 2,262! 12,270! 16,240 12,214!", "6,216! 8,244 4,272! 24,272! 24,214!")): fill(c, s, L); shade(c, s, d, L2); cline(c, s, LL, .85, 0, 0, .5, closed=True)
     with posed(c, tilt, PIVOT, dx, dy): head(c, P, look, open, mouth, brow)

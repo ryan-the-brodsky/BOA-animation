@@ -49,6 +49,7 @@ class Lines(list):
 
 class Ear:
     """with Ear() as E: draw; E.S are the lines."""
+    base = None                                                                                                                     # how the canvas lies on which a figure is being painted (film/seamfilm.py)
     plant, wrong = None, None                                                                                                       # proof() puts a fault in here: plant(ear, canvas, line as noted, points, width, colour) -> the points to draw instead, or None
     def __enter__(s):
         import pen
@@ -100,7 +101,9 @@ class Ear:
         closed = bool(k.get('closed')); q = pen.line(P, closed) if not isinstance(P, np.ndarray) else P
         if len(q) < 3: return
         # gone: that bit of the arm is left to the hand (whole.last_bit)
-        q = np.asarray(pen.bent(q), float)[:, :2]; gone = np.array([bit.contains(*map(float, p)) for p in q]) if bit is not None else np.zeros(len(q), bool); m = c.getTotalMatrix(); M = np.array([[m.getScaleX(), m.getSkewX(), m.getTranslateX()], [m.getSkewY(), m.getScaleY(), m.getTranslateY()]]); z = abs(np.linalg.det(M[:, :2])) ** .5; pr = k.get('press'); fine = np.interp(np.linspace(0, 1, len(q)), *zip(*pr)) * w < 2. if pr else np.zeros(len(q), bool)      # fine: here the pen is lifted to a thin line. The outline of an arm runs out as the seam of the armhole: at the armpit of a lifted arm that is no seam that shows
+        q = np.asarray(pen.bent(q), float)[:, :2]; gone = np.array([bit.contains(*map(float, p)) for p in q]) if bit is not None else np.zeros(len(q), bool); m = c.getTotalMatrix()
+        if Ear.base is not None and m.isIdentity() and not Ear.base.isIdentity(): return                                  # drawn once on an empty canvas beside the picture, to take its measure: it is not in the picture, and its arm was looked for where nobody stands
+        M = np.array([[m.getScaleX(), m.getSkewX(), m.getTranslateX()], [m.getSkewY(), m.getScaleY(), m.getTranslateY()]]); z = abs(np.linalg.det(M[:, :2])) ** .5; pr = k.get('press'); fine = np.interp(np.linspace(0, 1, len(q)), *zip(*pr)) * w < 2. if pr else np.zeros(len(q), bool)      # fine: here the pen is lifted to a thin line. The outline of an arm runs out as the seam of the armhole: at the armpit of a lifted arm that is no seam that shows
         r_ = c.getDeviceClipBounds(); s.S.append(dict(clip=(r_.left(), r_.top(), r_.right(), r_.bottom()), fine=fine, hole=hole, q=q @ M[:, :2].T + M[:, 2], w=(pen.onpaper(c, w) if pen.PAPER else w) * z, ink=_rgb(colour), names=names, b=b, side=side, P=pal, M=M, z=z, a=a[0] if a else .2, e=a[1] if len(a) > 1 else .2, closed=closed, heavy=w >= 2.0, gone=gone, round=round_, file=file)); return s.S[-1]
 
 
@@ -133,9 +136,13 @@ def runs(on, least=3):
     d = np.flatnonzero(np.diff(np.r_[0, np.asarray(on, int), 0])); return [(a, z) for a, z in zip(d[::2], d[1::2]) if z - a >= least]
 
 
+WALL = np.array((153, 135, 128), np.float32)             # a wall of this style, as in kit/demo_people.py
+
+
 class Picture:
     def __init__(s, im, S):
-        s.im, s.S = im[..., :3], S; s.A = im[..., 3]; s.H, s.W = im.shape[:2]; s.fam = {}; s.found = []; s.glow = None
+        """In a film a figure is a layer on nothing, and nothing reads as black, nearly the colour of the ink: a sleeve that did not reach its line, all along the arm, passed. So there is always a wall behind it."""
+        s.S = S; s.A = im[..., 3]; a = im[..., 3:].astype(np.float32) / 255; s.im = (im[..., :3] * a + WALL * (1 - a) + .5).astype(np.uint8); s.H, s.W = im.shape[:2]; s.fam = {}; s.found = []; s.glow = None
 
     def lights(s):
         """[(lines before it, where)] of every strip of light, painted once more in white on nothing; s.glow: all of them, a little wider."""
@@ -177,16 +184,16 @@ class Picture:
                 except Exception: pass
         return s.fam[k_]
 
-    def of(s, st, X):
-        """Does this colour belong to the surface whose line this is (its ink is the material's ink)?"""
-        out = np.zeros(len(X), bool)
+    def of(s, st, p):
+        """Do these points lie on the surface whose line this is (its ink is the material's ink)? Where nothing is painted there is no surface, whatever colour the wall has."""
+        X = s.col(p); out = np.zeros(len(X), bool)
         if st['P'] is None: return out
         for m, C in s.families(st['P']).items():
             try: own = np.abs(_rgb(st['P'][m + '_']) - st['ink']).max() < 6
             except Exception: own = False
             if own:
                 out |= tones(X, np.array(C))
-        return out
+        return out & (s.alpha(p) > 127)
 
     def look(s):
         S = s.S
@@ -215,7 +222,7 @@ class Picture:
     def gaps(s, S):
         """Paint that does not reach its line, anywhere on a figure: a stripe of something else between the line and the surface to which it belongs."""
         if not S: return
-        n = np.array([len(st['q']) for st in S]); at = np.r_[0, np.cumsum(n)]; Q, N, seen = (np.concatenate([st[k] for st in S]) for k in ('q', 'n', 'seen')); h = np.repeat([st['w'] / 2 * 1.25 + .9 for st in S], n)[:, None]; INK = np.repeat([st['ink'] for st in S], n, axis=0); C = lambda o: s.col(Q + N * o); air = lambda o: s.alpha(Q + N * o) < 128; F = lambda a, b: np.abs(a - b).max(-1); J = {}
+        n = np.array([len(st['q']) for st in S]); at = np.r_[0, np.cumsum(n)]; Q, N, seen = (np.concatenate([st[k] for st in S]) for k in ('q', 'n', 'seen')); h, half = (np.repeat([f(st['w']) for st in S], n)[:, None] for f in (lambda w: w / 2 * 1.25 + .9, lambda w: w / 2)); INK = np.repeat([st['ink'] for st in S], n, axis=0); C = lambda o: s.col(Q + N * o); air = lambda o: s.alpha(Q + N * o) < 128; F = lambda a, b: np.abs(a - b).max(-1); J = {}
 
         def report(st, a, e, by):
             b = st['b']; cm = b.m1 / 100 * st['z']; l = float(st['len'][e - 1] - st['len'][a])
@@ -225,24 +232,25 @@ class Picture:
         on = seen & air(h + 2.) & air(-h - 2.) & (F(C(h + 1.), C(h + 3.)) < 16) & (F(C(-h - 1.), C(-h - 3.)) < 16)
         for k, st in enumerate(S):
             if len(runs(on[at[k]:at[k + 1]], 4)) == 0: continue
-            q, v, h_ = st['q'], st['n'], st['w'] / 2 * 1.25 + .9; own = lambda o: s.of(st, s.col(q + v * o)); bare = on[at[k]:at[k + 1]] & ~own(h_ + 1.) & ~own(-h_ - 1.) & ~own(h_ + 2.) & ~own(-h_ - 2.) & np.any([own(o) & s.inside(q + v * o) for o in (h_ + 6., h_ + 10., h_ + 14., -h_ - 6., -h_ - 10., -h_ - 14.)], 0)
+            q, v, h_ = st['q'], st['n'], st['w'] / 2 * 1.25 + .9; own = lambda o: s.of(st, q + v * o); bare = on[at[k]:at[k + 1]] & ~own(h_ + 1.) & ~own(-h_ - 1.) & ~own(h_ + 2.) & ~own(-h_ - 2.) & np.any([own(o) & s.inside(q + v * o) for o in (h_ + 6., h_ + 10., h_ + 14., -h_ - 6., -h_ - 10., -h_ - 14.)], 0)
             for a, e in runs(bare, 4): report(st, a, e, ', loose')
         for g in (1, -1):
             c1, c2 = C(g * (h + .8)), C(g * (h + 5.)); v = c2 - INK; t = np.clip(((c1 - INK) * v).sum(1) / np.maximum(1e-6, (v * v).sum(1)), 0, 1)      # a blend of ink and paint is the soft edge of the line
-            on = seen & (F(c1, INK + v * t[:, None]) > 34) & (F(c2, C(g * (h + 8.))) < 16) & np.all([F(C(g * (h + o)), INK) > 40 for o in (.8, 1.8, 2.8, 3.8)], 0) & s.inside(Q + N * g * (h + 5.))      # the soft edge of something behind is no paint
+            on = seen & ~air(g * (h + .8)) & (F(c1, INK + v * t[:, None]) > 34) & (F(c2, C(g * (h + 8.))) < 16) & np.all([F(C(g * (h + o)), INK) > 40 for o in (.8, 1.8, 2.8, 3.8)], 0) & s.inside(Q + N * g * (h + 5.))      # the soft edge of something behind is no paint
+            void = seen & air(g * (half + 1.)) & air(g * 3 * half) & ~air(g * (h + 5.)) & s.inside(Q + N * g * (h + 5.)); on |= void      # where nothing is painted no colour is asked (a brown wall lies between brown ink and skin like the soft edge of a line, and looks like skin in the shade): there it counts how wide the nothing is, at least as wide as the line. A dark coat from behind, its paint two points short of the ink, is seen by nobody
             for k, st in enumerate(S):
                 w = slice(at[k], at[k + 1])
                 if len(runs(on[w], 4)) == 0: continue
                 gold = s.families(st['P']).get('gold', []) if st['P'] is not None else []; sewn = np.any([np.abs(c1[w] - x).max(-1) < 16 for x in gold], 0) if gold else np.zeros(n[k], bool)      # embroidery that runs along an edge
-                ground = s.of(st, s.col(st['q'] - st['n'] * g * (st['w'] / 2 * 1.25 + 2.4)))                          # its own surface lies on the other side: then this is the ground behind it
-                for a, e in runs(on[w] & ~sewn & ~ground & s.of(st, c2[w]) & ~s.of(st, c1[w]), 4): report(st, a, e, '')
+                own = lambda o: s.of(st, st['q'] + st['n'] * g * o); h_ = st['w'] / 2 * 1.25 + .9; ground = own(-h_ - 1.5)      # its own surface lies on the other side: then this is the ground behind it
+                for a, e in runs(on[w] & ~sewn & ~ground & own(h_ + 5.) & ~own(h_ + .8), 4): report(st, a, e, '')
 
     def through(s, q):
         """Nobody can be looked through. Asked of the armhole from below the top of the shoulder to above the armpit (further down air between arm and body is right), and of the bones."""
         b, side = q['b'], q['side']; T = [st for st in s.S if st['b'] is b and st['side'] == side]; K = q.get('hole')
         if not T or K is None or len(K) < 4: return
         st = T[0]; cm = b.m1 / 100 * st['z']; J = [np.asarray(b.J[f'{side} {j}'][:2], float) for j in ('shoulder', 'elbow', 'wrist')]; frame = np.array([st['clip'] for st in s.S if st['b'] is b]); x0, y0 = frame[:, :2].min(0) + 2; x1, y1 = frame[:, 2:].max(0) - 2      # the frame of a looking-glass cuts the lady off, and the table stands below it: asked only where she could have been painted at all
-        me = next((x for x in T if q['kind'] == 'coat' and x['P'] is not None and ('pulls' in x['names'] or 'contour' in x['names'] or x['hole'])), None); cloth = lambda p, joint: s.alpha(p) > 128 if me is None or joint != 'shoulder' else (s.alpha(p) > 128) & s.of(me, s.col(p))      # at the armhole of a coat the coat itself lies on both sides; between neck and hair, between chin and hand one sees the room
+        me = next((x for x in T if q['kind'] == 'coat' and x['P'] is not None and ('pulls' in x['names'] or 'contour' in x['names'] or x['hole'])), None); cloth = lambda p, joint: s.alpha(p) > 128 if me is None or joint != 'shoulder' else s.of(me, p)      # at the armhole of a coat the coat itself lies on both sides; between neck and hair, between chin and hand one sees the room
         def under(P):
             """On the body's side of the drawn shoulder, by more than half a centimetre. The armhole of a lifted arm touches the outline, and above it brown hair looks like brown cloth."""
             if len(q.get('line', ())) < 4: return np.ones(len(P), bool)      # also for a coat of which no stroke of its own is left: a far sleeve that goes back is bounded by the ONE line of shoulder and breast, and air above that line is the room
@@ -428,7 +436,7 @@ def planted(kind, side):
             import skia
             done.add('x'); A, B = b.limb(arm, 1.50, 1.66, n=2); k = skia.Paint(Color=skia.ColorSetARGB(255, 60, 120, 70)); q = skia.Path().addPoly([skia.Point(*map(float, np.asarray(p, float)[:2])) for p in (A[0] * .9 + B[0] * .1, A[-1] * .9 + B[-1] * .1, A[-1] * .1 + B[-1] * .9, A[0] * .1 + B[0] * .9)], True); c.drawPath(q, k)
         if kind == 'step' and n in ('outline', 'draw') and d['heavy'] and not d['closed']: v = unit(np.asarray(b.J[side + ' wrist'], float)[:2] - np.asarray(b.J[side + ' elbow'], float)[:2]) * .75 * cm; P = [(x - v[1], y + v[0], k) for x, y, k in R0(P)]; d['q'] = d['q'] + d['M'][:, :2] @ np.array([-v[1], v[0]])      # three quarters of a centimetre beside the arm
-        if kind == 'gap' and n == 'contour' and d['heavy']: X = np.concatenate([np.linspace(b.J[f'{side} {u}'][:2], b.J[f'{side} {v}'][:2], 40) for u, v in (('shoulder', 'elbow'), ('elbow', 'wrist'))]); off = lambda p: np.asarray(p, float) + unit(np.asarray(p, float) - X[int(np.hypot(*(X - np.asarray(p, float)).T).argmin())]) * cm; P = [(*off((x, y)), k) for x, y, k in R0(P)]; M = d['M']; d['q'] = np.array([M[:, :2] @ off(np.linalg.solve(M[:, :2], p - M[:, 2])) + M[:, 2] for p in d['q']])
+        if kind in ('gap', 'hair') and n == 'contour' and d['heavy']: far = cm if kind == 'gap' else (d['w'] / 2 + 1.8) / d['z']; X = np.concatenate([np.linspace(b.J[f'{side} {u}'][:2], b.J[f'{side} {v}'][:2], 40) for u, v in (('shoulder', 'elbow'), ('elbow', 'wrist'))]); off = lambda p: np.asarray(p, float) + unit(np.asarray(p, float) - X[int(np.hypot(*(X - np.asarray(p, float)).T).argmin())]) * far; P = [(*off((x, y)), k) for x, y, k in R0(P)]; M = d['M']; d['q'] = np.array([M[:, :2] @ off(np.linalg.solve(M[:, :2], p - M[:, 2])) + M[:, 2] for p in d['q']])
         if kind == 'hook' and n in FOLDS and 'pulls' in d['names'] and 'x' not in done: done.add('x'); E = (np.asarray(b.J[side + ' elbow'], float)[:2] + np.asarray(b.J[side + ' wrist'], float)[:2]) / 2; r = .34 * float(np.hypot(*(lambda e: np.asarray(e[1], float)[:2] - np.asarray(e[0], float)[:2])(b.ends(arm, 1.)))); more(s, c, d, [E + r * np.array([math.cos(math.radians(a)), 1.4 * math.sin(math.radians(a))]) for a in range(200, 431, 23)], w, colour, names=['fold'] + d['names'], heavy=False)
         return P
     return plant
@@ -437,6 +445,7 @@ def planted(kind, side):
 # kind, and places for it in kit/demo_people.py, the next one if somebody has posed the first anew
 PLANTED = (('hole', ('lady, three-quarter view', 'left'), ('lady, a gesture', 'left')), ('end', ('lady, sitting', 'left'), ('lady, three-quarter view', 'left')), ('step', ('lady, three-quarter view', 'left'), ('lady, sitting', 'left')), ('double', ('lady, three-quarter view', 'left'), ('lady, a gesture', 'left')),
            ('gap', ('gentleman, sitting', 'left'), ('gentleman, a gesture', 'left')), ('hook', ('gentleman, sitting', 'left'), ('gentleman, three-quarter view', 'left')))
+QUIET = 'gentleman, from behind', 'right', ['#23402f', '#17291f', '#101c16', '#090f0c']      # a right arm in a dark coat, and its paint ends a hair before the ink. Such a coat stood in a film, the ruler cried, and nobody could see anything
 NEARER = 2.4          # a figure from head to foot hides small faults: the proof looks at one arm, so many times as large, the way a closer shot shows it
 
 
@@ -461,6 +470,10 @@ def proof():
             print(f"{'found ' if F else 'not at'}  {n}, {side} arm: {kind}, planted  [{say(F)}]", flush=True)
             if F: break
         else: bad += 1; print(f'MISSED  {kind}, planted')
+    import demo_people as D; n, side, dark = QUIET; was = D.COLOURS['gentleman']; D.COLOURS['gentleman'] = dict(was, coat=dark, collar=dark); me.Ear.plant = planted('hair', side)
+    try: F = [f for k in (1., NEARER) for f in look.ask(n, nearer(n, side, k), ('seams',))[0]['seams']['found']]
+    finally: me.Ear.plant = None; D.COLOURS['gentleman'] = was
+    bad += bool(F); print(f"{'quiet ' if not F else 'ALARM '}  {n}, {side} arm in a dark coat: its paint ends a hair before the ink  {say(F)}")
     print('PROOF OK' if not bad else f'PROOF FAILED: {bad} wrong'); return 1 if bad else 0
 
 

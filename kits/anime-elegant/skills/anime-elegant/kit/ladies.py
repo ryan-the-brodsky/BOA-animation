@@ -7,7 +7,7 @@
 She has nobody's face: these are the middle numbers of face34.WOMAN. The hair is made as up.py says: one mass, wedges of shadow along the comb, a broken shine, a few loose strands."""
 from parts import *
 from face34 import face34, axis, WOMAN
-import throat, up
+import throat, up, wear
 
 LADY = dict(skin=['#f6e0d2', '#d8a798', '#a86c68', '#5a2b30'], lip=['#c25a60', '#8d3646', '#5a1c2e', '#48142a'], lid=['#d8a094', '#ad716a', '#7c4850'], hair=['#7a4a35', '#4e2c28', '#321b1e', '#1c0f14'], shine=['#c98f62'], lash=['#24121a', '#24121a', '#24121a'],
             eye=['#5f8a86'], eyelight=['#a9cbbf'], eyedark=['#2f5054'], eyerim=['#1a2c30'], eyepupil=['#0f1a1e'], eyewhite=['#f4eff2', '#bcaec4'], glint=['#ffffff'], pearl=['#f7f2ef', '#c0b0c2', '#8f7f9c', '#4b3a5a'], gold=['#e6c27a', '#a5733c', '#6b4527', '#392212'], gem=['#6fa3b8', '#44718a', '#2d4d63', '#182a3a'],
@@ -46,14 +46,14 @@ def body(c, P, tilt=0, dx=0, dy=0):
     """The portrait's neck, shoulders and the neckline of her gown."""
     T = lambda x, y: turn((x, y), tilt, PIVOT, dx, dy); S, far, near = throat.body(T, [(-98, 258, 0), (-104, 330, 1), (-104, 430, 1), (206, 430, 1), (204, 300, 1), (190, 256, 0)]); fill(c, S, P['skin'])
     with inside(c, S): throat.shade(c, T, P['skin2'])
-    cline(c, far + [(-98, 258, 0)], P['skin_'], None, .1, .1); cline(c, near + [(190, 256, 0)], P['skin_'], None, .1, .1); throat.lines(c, P['skin_'])
+    cline(c, far + [(-98, 258, 0)], P['skin_'], None, .1, .1); cline(c, near + [(190, 256, 0)], P['skin_'], None, .1, .1); throat.lines(c, P['skin_']); wear.strung(c, throat.string(step=1.), P, 1., S)      # the pearls that she wears on a posed body, too
     D = "-84,236! -74,270 -52,300 -18,312 24,312 74,300 116,276 142,238! 168,234 194,252 208,286 212,330 208,430! -112,430! -114,340 -108,284 -98,250!"; fill(c, D, P['dress'])
     with inside(c, D): fill(c, "142,238! 134,280 116,312 104,350 112,430! 220,430! 220,240!", P['dress2']); [fill(c, q_, P['dress2']) for q_ in ("-40,310! -34,350 -36,392! -30,350!", "-6,314! 2,352 -2,396! 6,350!", "32,314! 42,352 36,396! 46,348!", "68,304! 76,344 68,386! 80,340!")]
     E = "-88,232! -78,266 -55,295 -18,306 24,306 73,294 113,271 140,234! 146,240! 119,278 76,303 25,315 -20,315 -58,303 -82,272 -93,240!"; fill(c, E, P['gold']); shade(c, E, "44,304! 73,294 113,271 140,234! 152,244! 120,284 78,306 44,316!", P['gold2']); cline(c, E, P['gold_'], .8, closed=True)
     cline(c, "-98,250 -108,284 -114,340 -112,430", P['dress_'], None, .1, .02); cline(c, "142,238 168,234 194,252 208,286 212,330 208,430", P['dress_'], None, .1, .02)
 
 
-def draw(c, light='room', tilt=3, dx=2, dy=9, lean=-3, **k):
+def draw(c, light='room', tilt=3, dx=12, dy=9, lean=-3, **k):
     P = Pal(LADY, light); dy += throat.DOWN                                                                                        # the head sits as deep on this neck as on a posed body
     with posed(c, lean, (30, 260)): body(c, P, tilt - lean, dx, dy)
     with posed(c, tilt, PIVOT, dx, dy): head(c, P, **k)

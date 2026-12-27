@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""test_film.py: the gate against itself. One planted fault for each question must be refused by this question, and the right shots must pass with every question really asked.
+
+  test_film.py                  all of it: two programs side by side, two to three minutes; the first time more, because the figures have to be posed
+  test_film.py fault [NAME ...]    only the planted faults, or one of them
+  test_film.py right            only the example film: laid out by start.py, filmed, joined, handed over to the line of the main plugin, asked by its programs
+
+A fault that the gate lets through is a hole in the gate and not in the film. Whoever finds one in a film plants it here first, then repairs the ruler."""
+import contextlib, json, os, re, shutil, subprocess, sys, tempfile, time
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'kit')); sys.dont_write_bytecode = True
+import where
+if __name__ == '__main__': where.python()
+FAILED = []
+
+SCENE = '''"""Planted: one fault in each shot. 901 and 902 are right."""
+import math
+from stage import *
+import coverage, posed
+from posed import own, hangs
+
+SHOWS = dict(to=own(-.36, .24, 1.26), at='wrist', shape='relaxed', palm=(-.05, -.60, .80), fingers=(-.90, -.36, .24), elbow='down back')
+HER = {'who': 'lady', 'at': (.44, .06), 'pose': 'contrapposto', 'side': 'left', 'face': -30, 'spine': dict(bend=1), 'head': dict(turn=-6, nod=1, tilt=-2), **hangs('left', .22, .84), **hangs('right', .22, .84)}
+HIM = {'who': 'gentleman', 'at': (-.22, 0), 'pose': 'contrapposto', 'side': 'right', 'face': 24, 'spine': dict(bend=-2, twist=-6), 'head': dict(turn=10, nod=-1, tilt=3), **hangs('left', .27), 'right hand': SHOWS}
+
+
+def both(id, him={}, her={}, n=12, then=None, **k):
+    """him, her: another pose for one of them, None takes a word out. then: what he changes in the course of the shot"""
+    he = {k: v for k, v in {**HIM, **him}.items() if v}; pose = {k: v for k, v in he.items() if k not in ('who', 'at')}; he = {'who': 'gentleman', 'at': he['at'], 'moves': {1: pose, 14: {**pose, **then}}} if then else he
+    posed.SHOTS[id] = dict(cam=dict(at=(0, -3.6, 1.44), to=(0, 0, 1.44), lens=76), order=('lady', 'gentleman'), people=[{**HER, **her}, he], gentleman=dict(mirror=True, hands=dict(right=dict(what='offer', **k))))
+    @cut(id, n / 24, [], 'two people')
+    def _(C): C.ground(place('salon', 'wall', blur=5)); posed.shoot(C, id)
+
+
+def one(id, n=12, scale=2.7, sheet=None, who='lady', view='window', **state):
+    @cut(id, n / 24, [], 'a portrait')
+    def _(C): C.ground(place('salon', view, blur=9)); C.figure(who, '34', at=(1080, 440), scale=scale, blink=None, **state); sheet is None or C.over(sheet, hold=2)
+
+
+both('901'); one('902', sheet=card('A name', 'and a word'))
+one('903', scale=2.8)
+one('904', sheet=lettering('A TITLE HERE', 210, at=(1010, 520)))
+one('905', n=60, who='gentleman', view='mantel', tilt=lambda t: 5 * math.sin(t / 3))
+one('906', who='wrong'); one('907', who='nobody')
+@cut('908', .5, [], 'a hand that nobody has named')
+def _(C): C.ground(place('salon', 'mantel', blur=9)); C.figure(coverage.on_a_chair, at=(960, 540), scale=2.4, blink=None)
+ARM = {'right hand': None, 'right arm': dict(front=20, out=10, bend=60)}
+both('909', him=ARM, then={'right arm': dict(front=20, out=10, bend=60, wrist=130)}, n=30); both('910', him={**ARM, 'right arm': dict(front=20, out=85, bend=90, turn=0)})
+both('911', him={'left hand': dict(to=(.36, -.20, 1.505), at='wrist', shape='relaxed', palm='down', elbow='down back')}, her={'at': (.42, .10)}, n=20); both('912', flip=True)
+both('913'); both('914'); both('915'); both('916'); both('917'); both('918'); both('919', him={'right hand': dict(SHOWS, to=own(-.34, .02, 1.44), elbow=own(-.52, -.30, 1.50))})
+both('920'); posed.SHOTS['920'].update(order=('gentleman',), people=[HIM])
+for i in ('921', '922'): cut(i, .5, [], 'the room leaves')(lambda C: C.ground(G('burst', at=(960, 480)), hold=2))
+'''
+WRONG = '''"""The gentleman without a neckcloth, and his neck stands too far back"""
+import gentlemen as G, neckfit
+M, BASE = G.M, G.GENTLEMAN
+def draw(c, light='room', **k): P = G.Pal(BASE, light); G.fill(c, "-30,196! -124,290 -132,460! 222,460! 206,284 122,208 84,160!", P['coat']); neckfit.behind_the_chin(c, P, 6, 2, 6); G.head(c, P)
+'''
+
+
+def say(ok, what, more=''):
+    print(('  ok   ' if ok else '  BAD  ') + what, flush=True); ok or FAILED.append(what)
+    if not ok and more: print('       ' + str(more).strip().replace('\n', '\n       ')[-1200:], flush=True)
+
+
+def new(folder, title='Ten o\'clock'):
+    p = subprocess.run([sys.executable, '-B', HERE + '/start.py', folder, title], capture_output=True, text=True); return p.returncode == 0, p.stdout + p.stderr
+
+
+@contextlib.contextmanager
+def swap(m, name, f):
+    old = getattr(m, name); setattr(m, name, f(old))
+    try: yield
+    finally: setattr(m, name, old)
+
+
+def plants():
+    """{question: (shot, what is wrong in it, how it gets in: nothing if the scene already says it)}"""
+    import limbcheck, parts, seamcheck, tube, wear; drawn_as = lambda w: swap(parts, 'OLD', lambda o: set(o) | {w}); no = contextlib.nullcontext
+    return dict(cut=('903', 'the same person, hardly larger, before the same wall: the picture jumps', no), cards=('904', 'a title across the eyes', no), movement=('905', 'somebody who sways without end', no), portraits=('906', 'an open collar, and the neck stands behind the chin', no),
+        drawn=('907', 'somebody whom nobody has drawn', no), coverage=('908', 'a hand on a chair that nobody has named', no), joints=('909', 'a hand that bends 50 degrees too far in the course of a movement', no), gestures=('910', 'an upper arm held level to the side, and the forearm forwards', no), faces=('911', 'his arm lies across her mouth', no),
+        hands=('912', 'the thumb on the wrong side', no), necks=('913', 'a neck half as wide again', lambda: swap(tube, 'WIDE', lambda w: 1.5 * w)), neckform=('914', 'a neck that comes in on its way down, as it was really drawn once', lambda: drawn_as('tube')), limbs=('915', 'an arm thin as a stick', lambda: swap(wear, 'arm_scale', lambda f: lambda *a, **k: (lambda g: lambda t: .55 * g(t))(f(*a, **k)))),
+        shoulders=('916', 'a sleeve like an egg on the shoulder, as it was really drawn once', lambda: drawn_as('sewn')), seams=('917', 'the paint of a sleeve does not reach its line', lambda: swap(seamcheck.Ear, 'plant', lambda _: seamcheck.planted('gap', 'right'))), unmeasured=('918', 'an arm that its ruler cannot measure', lambda: swap(limbcheck, 'number', lambda f: lambda d: None)), nobody=('919', 'a hand where nobody was ever recorded with it', no))
+
+
+def faults(names):
+    """Films the planted shots, all in this program"""
+    d = tempfile.mkdtemp(prefix='gate-') + '/film'; ok, text = new(d); say(ok, 'a folder for the planted faults', text); open(d + '/scene9.py', 'w').write(SCENE); open(d + '/cast/wrong.py', 'w').write(WRONG); os.environ['FILM'] = d; where.film()
+    import cut as M, gate; M.load(); M.ORDER[:] = [i for i in M.ORDER if i[0] == '9']; Q = plants(); asked = {}
+    for id in ('901', '902') if not names else ():
+        M.make(id, 'proof'); r = json.load(open(f'{d}/out/gate/{id}.json')); say(r['pass'], f'{id} is right and passes', '; '.join(r['why'])); [asked.__setitem__(k, c['pass']) for k, c in r['checks'].items() if c.get('asked') or c['pass']]
+    if not names: say(not (rest := [k for k in gate.ASKED if not asked.get(k)]), f'{len(gate.ASKED)} questions found something to ask in these two shots', 'nothing to ask: ' + ', '.join(rest)); say(not (rest := set(gate.ASKED) - set(Q)), 'every question has a planted fault', rest)
+    for k, (id, what, how) in Q.items():
+        if names and k not in names: continue
+        with how(): M.make(id, 'proof')
+        r = json.load(open(f'{d}/out/gate/{id}.json')); c = r['checks']; F = [w for w in r['why'] if w.startswith('not looked at yet')] if k not in c else c[k]['found'] if c[k]['pass'] is False else []; say(bool(F) and not r['pass'], f"{k}: {what}: {(F[0] if isinstance(F[0], str) else F[0].get('what') or F[0].get('kind') or F[0])if F else 'NOT REFUSED'}", '; '.join(r['why']) or 'the gate says: passes')
+    if not names: rules(d, M, gate); whole(d, M)
+    shutil.rmtree(os.path.dirname(d), ignore_errors=True)
+
+
+def rules(d, M, gate):
+    """What the gate does with an answer"""
+    J = lambda id: json.load(open(f'{d}/out/gate/{id}.json')); import cutfit
+    say(gate.released('901')[0] and not gate.released('903')[0], 'only what has passed is released'); json.dump({'cards 904 lady': 'the title is meant to blind her'}, open(d + '/meant.json', 'w')); cutfit.meant.cache_clear() if hasattr(cutfit.meant, 'cache_clear') else None
+    M.make('904', 'proof'); say(J('904')['checks']['cards']['pass'] and J('904')['checks']['cards'].get('meant'), 'what is meant so, with its reason in meant.json, passes and is written down', J('904')['why'])
+    gate.check('912'); say(not J('912')['pass'], 'a refused shot that is asked again without being filmed stays refused'); f = f'{d}/out/gate/901.json'; r = J('901'); r['checks'].pop('faces'); json.dump(r, open(f, 'w')); say(not gate.released('901')[0], 'a shot that was never asked one of the questions is not released')
+    open(f'{d}/out/proof/902.mp4', 'ab').write(b'x'); say(gate.released('902') == (False, ['filmed again since it was checked']), 'another piece of film than the one that was asked is not released')
+
+
+def whole(d, M):
+    """The questions about the film as a whole"""
+    import company, context, manner; order = list(M.ORDER); L = json.load(open(d + '/context.json'))
+    def ask(what, shots, f, want):
+        M.ORDER[:] = shots; F = f(); say(bool(F) == want, f"{what}: {(F[0] if isinstance(F[0], str) else F[0].get('words') or company.words(F[0])) if F else 'passes'}", F)
+    try:
+        ask('she stands beside him, and after the cut she is gone', ['901', '920'], lambda: company.film()['found'], True); ask('both are still there', ['901', '918'], lambda: company.film()['found'], False)
+        loud = lambda: [w for w in manner.check()['found'] if 'loud' in w]; ask('the room leaves twice within three seconds', ['921', '905', '922'], loud, True); ask('it leaves once', ['901', '921', '905'], loud, False)
+        first = [i for i in M.CUTS if i[0] == '1']; ask('every line has a cause and an answer', first, lambda: context.check(L, save=False)['found'], False); L['lines']['B1'].pop('prompt'); ask('a line that nothing in the film causes', first, lambda: context.check(L, save=False)['found'], True)
+    finally: M.ORDER[:] = order
+
+
+def right():
+    """The whole way of a film, as somebody goes it who has only read the page"""
+    d = tempfile.mkdtemp(prefix='film-') + '/ten'; ok, text = new(d); say(ok, 'start.py lays out a film', text); env = {**os.environ, 'BOA_SKILL': str(where.skill())}
+    def cel(*a, **k): p = subprocess.run([d + '/cel', *a], cwd=d, capture_output=True, text=True, env={**env, **k}); return p.returncode, (p.stdout + p.stderr).strip()
+    c, t = cel('cut', 'proof', 'all', 'at_once=2'); say(c == 0 and '6 of 6 pass' in t, 'its six shots are filmed and pass the gate', t); c, t = cel('gate', 'film'); say(c == 0, 'the film as a whole passes: ' + t.splitlines()[0], t)
+    c, t = cel('reel', 'proof', 'out/film.mp4'); q = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', d + '/out/film.mp4'], capture_output=True, text=True).stdout.split(); say(c == 0 and q == ['video', 'audio'], 'they are joined with their sound', t)
+    c, t = cel('hand_over'); say(c == 0, 'the film is handed over to the line of the main plugin', t); c, t = cel('line', 'round', '.', 'free'); m = re.search(r'(\d+) of 6 shots have passed everything. (\d+) faults, (\d+) to look at', t); say(bool(m) and m[2] == '0' and 'CANNOT RUN' not in t, f"its programs run, and find no fault{', ' + m[3] + ' places to look at' if m else ''}", t)
+    c, t = cel('line_state'); say(c == 1 and 'nobody has been asked' in t, 'what no checker has been asked yet is open and not passed', t); c, t = cel('reel', 'make', 'out/last.mp4'); say(c != 0 and not os.path.exists(d + '/out/last.mp4'), 'so the film is not released', t)
+    s = open(d + '/scene1.py').read(); open(d + '/scene1.py', 'w').write(s.replace('He has nothing to say.', 'He says nothing.')); c, t = cel('line_state', 'hook', CEL_EVENT='end', CEL_CHANGED='scene1.py'); say(c == 1 and '106' in t and 'not filmed' in t, 'a shot that is changed and not filmed is named at the end of the turn', t); shutil.rmtree(os.path.dirname(d), ignore_errors=True)
+
+
+def main(A):
+    if A[:1] == ['fault']: faults(A[1:])
+    elif A == ['right']: right()
+    elif not A:
+        P = [(k, subprocess.Popen([sys.executable, '-B', os.path.abspath(__file__), k], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)) for k in ('fault', 'right')]
+        for k, p in P: t = p.communicate()[0]; print({'fault': 'planted faults', 'right': 'the example film'}[k] + '\n' + '\n'.join(l for l in t.splitlines()[:-1] if not l.startswith('  !'))); p.returncode and FAILED.append(k)
+    else: print(__doc__); return 2
+    print(f'BAD: {len(FAILED)}' if FAILED else 'OK'); return int(bool(FAILED))
+
+
+if __name__ == '__main__': sys.exit(main(sys.argv[1:]))

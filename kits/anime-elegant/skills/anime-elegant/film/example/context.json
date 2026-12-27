@@ -1,0 +1,12 @@
+{
+ "who": {
+  "lady": {"name": "the lady of the house", "by": "102", "care": "she has waited for two hours and does not say so"},
+  "ashe": {"name": "Mister Ashe", "by": "103", "late": "she names him, and on the next cut we see him", "care": "he is brave everywhere, only not at her door"}
+ },
+ "lines": {
+  "N1": {"means": ["ashe"], "prompt": "101", "leads": "A1"},
+  "A1": {"means": ["ashe", "lady"], "prompt": "N1", "answer": "B1"},
+  "B1": {"means": ["ashe", "lady"], "prompt": "A1", "answer": "A2"},
+  "A2": {"means": ["lady", "ashe"], "prompt": "B1", "answer": "106"}
+ }
+}

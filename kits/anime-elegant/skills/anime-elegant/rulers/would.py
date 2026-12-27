@@ -18,7 +18,6 @@ LIMIT, STRAIGHT, SPREAD, REACH, ENOUGH = 2., 4., 6., 15., (25., 5)              
 UPPER, FORE = 30., 25.5                                                           # cm, a person of 1.75: only the directions of an arm are compared, never its length
 unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 TASK = re.compile(r'violin|piano|drum|driv|putting on|wash|window|clean|paint|saw|screw|sew|chop|slic|mixing|dough|batter|coffee$|chalk|picture|shav|brush|comb|deod|rake|vacuum|broom|plant|fish|basket|box|suitcase|carry|pick|heavy|reach|range of motion|typing|palm pilot|umbrella|swatting|stool, threatens|shoulder rub|baby|moving a|setting glass|flashlight|ready stance|swing$|unknown|no movie|dont match|lost marker', re.I)      # what these people do is dictated by a thing or a job, or nobody knows what they do: they do not say how somebody with free hands holds an arm. In the 26 moments that hold the elbow like that people play the violin 23 times
-EXCEPT = {}                                                                       # (name of the picture, who, side): the reason why this one is meant
 
 
 def plugin(name):
@@ -131,28 +130,29 @@ def seen(c, J, side):
 
 
 def check(id, used, painted=None):
-    """id: the name of the picture. used: body.USED, the pose files of it. painted: {(who, side)} of the arms that were painted: only those are asked.
-    -> {'pass', 'asked', 'not asked', 'limit', 'found': [...], 'near': [...], 'meant': [...]}"""
-    worst, n, no = {}, 0, 0
+    """id: the name of the picture. used: body.USED, the pose files of it. painted: {(who, side)} of the arms that were painted and of which elbow and wrist are on the finished picture: only those are asked. None: every arm that the camera of the pose sees.
+    -> {'pass', 'asked', 'of', 'straight', 'limit', 'found': [...], 'near': [...]}. straight: arms without an elbow that could point anywhere. near, blind: the hand is where nobody was recorded"""
+    worst, n, of, straight, dumb = {}, 0, set(), set(), {}
     for f in used:
         if not os.path.exists(f): continue
         d = json.load(open(f))
         for k, D in sorted(d['drawings'].items(), key=lambda x: float(x[0])):
             for who, e in D['people'].items():
                 for side, (E, W) in arms(e).items():
-                    if painted is not None and (who, side) not in painted or not seen(d['camera'], e['J'], side): continue
+                    if (who, side) not in painted if painted is not None else not seen(d['camera'], e['J'], side): continue
                     a = ask(E, W)
-                    if a is None: no += 1; continue
-                    n += 1
+                    if a is None and turn(E, W)[1][0] < STRAIGHT: straight.add((who, side)); continue
+                    if a is None: dumb.setdefault((who, side), round(float(k))); continue
+                    n += 1; of.add((who, side))
                     if a['cm'] <= .05: continue
                     w = worst.setdefault((who, side), dict(who=who, side=side, picture=round(float(k)), pictures=0, cm=0.)); w['pictures'] += a['cm'] > LIMIT
                     if a['cm'] > w['cm']: w.update(picture=round(float(k)), cm=round(a['cm'], 2), what=words(side, a), real='', turn=round(a['turn']), people=[round(a[x]) for x in ('low', 'middle', 'high')], moments=round(a['n']), elbow=[round(float(x)) for x in E], wrist=[round(float(x)) for x in W])
-    L = sorted(worst.values(), key=lambda w: -w['cm']); far = [w for w in L if w['cm'] > LIMIT]; meant = [dict(w, why=EXCEPT[id, w['who'], w['side']]) for w in far if (id, w['who'], w['side']) in EXCEPT]; found = [w for w in far if (id, w['who'], w['side']) not in EXCEPT]
-    return {'pass': (not found) if n else None, 'asked': n, 'not asked': no, 'limit': LIMIT, 'found': found, 'near': [w for w in L if w['cm'] <= LIMIT], 'meant': meant}
+    L = sorted(worst.values(), key=lambda w: -w['cm']); found = [w for w in L if w['cm'] > LIMIT]; blind = [dict(who=who, what=f'{side}: painted, and this question could not measure it: nobody was ever recorded with the hand there', real='', picture=k, side=side, blind=True) for (who, side), k in dumb.items() if (who, side) not in of]
+    return {'pass': (not found) if n or straight else None, 'asked': n, 'of': sorted(of), 'straight': sorted(straight), 'limit': LIMIT, 'found': found, 'near': [w for w in L if w['cm'] <= LIMIT] + blind}
 
 
 # name, elbow, wrist (cm forwards, outwards, up from the shoulder), passes? None: nobody to ask
-PLANTED = [('the arm that was refused at a glance: elbow before the body, forearm back out', (11.6, -.1, -27.7), (22.4, 14.2, -9.5), False), ('the same hand, the elbow back at his side', (1, 15, -26), (20, 30, -10), True), ('a scarecrow: upper arm level, forearm hanging', (12, 27, -4), (23, 23, -29), False), ('a fencer whose left arm hangs like washing (213)', (-7.6, 27.0, -10.7), (7.3, 38.1, -28.1), False),
+PLANTED = [('the arm that was refused at a glance: elbow before the body, forearm back out', (11.6, -.1, -27.7), (22.4, 14.2, -9.5), False), ('the same hand, the elbow back at his side', (1, 15, -26), (20, 30, -10), True), ('a scarecrow: upper arm level, forearm hanging', (12, 27, -4), (23, 23, -29), False), ('a fencer whose left arm hangs like washing', (-7.6, 27.0, -10.7), (7.3, 38.1, -28.1), False),
            ('an arm that hangs', (-3, 4, -29.5), (4, 6, -54), True), ('a hand on the belly, elbow at the side', (2, 9, -28.5), (21, -5, -28), True), ('a hand before the breast, elbow low', (9, 12, -26), (24, -4, -9), True), ('a fan held up beside the face', (12, 14, -23.5), (24, 11, -1.5), True)]
 
 
