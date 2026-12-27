@@ -1,0 +1,209 @@
+{
+ "fingers": {
+  "holds a thin thing": {
+   "low": 0.859,
+   "mid": 1.245,
+   "high": 1.496,
+   "n": 5,
+   "limit": [
+    0.759,
+    1.596
+   ]
+  },
+  "holds another hand": {
+   "low": 0.908,
+   "mid": 1.01,
+   "high": 1.206,
+   "n": 5,
+   "limit": [
+    0.779,
+    1.306
+   ]
+  },
+  "lies flat": {
+   "low": 0.972,
+   "mid": 1.223,
+   "high": 1.249,
+   "n": 5,
+   "limit": [
+    0.872,
+    1.485
+   ]
+  },
+  "lies on somebody": {
+   "low": 0.767,
+   "mid": 1.109,
+   "high": 1.437,
+   "n": 5,
+   "limit": [
+    0.308,
+    1.68
+   ]
+  },
+  "open and relaxed": {
+   "low": 0.58,
+   "mid": 1.101,
+   "high": 1.594,
+   "n": 6,
+   "limit": [
+    0.48,
+    1.694
+   ]
+  },
+  "rests on an edge": {
+   "low": 1.076,
+   "mid": 1.627,
+   "high": 3.779,
+   "n": 6,
+   "limit": [
+    0.823,
+    null
+   ]
+  },
+  "all": {
+   "low": 0.58,
+   "mid": 1.15,
+   "high": 1.594,
+   "n": 30,
+   "limit": [
+    0.48,
+    1.731
+   ]
+  }
+ },
+ "thumb": {
+  "all": {
+   "low": 0.577,
+   "mid": 0.8,
+   "high": 1.08,
+   "n": 16,
+   "limit": [
+    null,
+    1.524
+   ]
+  }
+ },
+ "narrow": {
+  "all": {
+   "low": 0.234,
+   "mid": 0.528,
+   "high": 0.877,
+   "n": 45,
+   "limit": [
+    null,
+    0.936
+   ]
+  }
+ },
+ "fan": {
+  "all": {
+   "low": 1.066,
+   "mid": 16.069,
+   "high": 55.111,
+   "n": 38,
+   "limit": [
+    0.0,
+    null
+   ]
+  }
+ },
+ "even": {
+  "all": {
+   "low": 0.042,
+   "mid": 0.158,
+   "high": 0.502,
+   "n": 32,
+   "limit": [
+    0.017,
+    null
+   ]
+  }
+ },
+ "twist": {
+  "all": {
+   "low": 0.0,
+   "mid": 0.0,
+   "high": 7.066,
+   "n": 49,
+   "limit": [
+    null,
+    8.066
+   ]
+  }
+ },
+ "shine": {
+  "all": {
+   "low": 0.0,
+   "mid": 0.0,
+   "high": 0.0,
+   "n": 56,
+   "limit": [
+    null,
+    0.0
+   ],
+   "most": 0.0
+  }
+ },
+ "strokes": {
+  "all": {
+   "low": 0.0,
+   "mid": 0.0,
+   "high": 3.0,
+   "n": 35,
+   "limit": [
+    null,
+    3.0
+   ],
+   "most": 2.6
+  }
+ },
+ "arcs": {
+  "all": {
+   "low": 0.0,
+   "mid": 0.0,
+   "high": 3.0,
+   "n": 35,
+   "limit": [
+    null,
+    3.0
+   ],
+   "most": 0.0
+  }
+ },
+ "touch": {
+  "all": {
+   "low": 2.486,
+   "mid": 6.927,
+   "high": 17.044,
+   "n": 11,
+   "limit": [
+    2.186,
+    null
+   ]
+  }
+ },
+ "round": {
+  "all": {
+   "low": 54.976,
+   "mid": 255.072,
+   "high": 309.595,
+   "n": 11,
+   "limit": [
+    39.976,
+    null
+   ]
+  }
+ },
+ "_": {
+  "unit": "fingers: longest finger, knuckle to tip, against the back of the hand (wrist to the middle of the knuckles). thumb: against that finger. narrow: width half way from the last joint to the tip against the middle joint, the narrowest finger. fan and twist and round in degrees. even: how unequal the gaps are. shine, strokes: how many. touch: in finger widths",
+  "low, high": "what the stills do",
+  "limit": "where the gate closes: [least, most]: 1.5 times the middle half beyond its ends, or the farthest still, and the reading error on top",
+  "hands": 57,
+  "works": "20 television series, calm scenes",
+  "shine": "looked for by eye in all of them, large: none",
+  "error": "the same joint read twice lies .02 of the hand apart (ten hands, 178 joints), fingers comes out .09 apart",
+  "asked of the others": "each still against the ranges of the rest: 5 of 57 would be refused",
+  "cannot": "thumb on the wrong side, a joint that is a curve, whether the drawing is beautiful",
+  "arcs": "knuckles drawn as a line across the finger; most: what nine of ten stills do not go beyond, more gets a remark"
+ }
+}

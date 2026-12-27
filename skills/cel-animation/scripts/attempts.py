@@ -580,12 +580,12 @@ def turned_with_the_cut(b, h):
 
 
 # -------------------------------------------------------------------- drawn by code of the film
-def guest(b, h, arms=()):
-    """Somebody whom the stage does not know. arms: (name, shoulder, elbow, wrist, are they told?)"""
+def guest(b, h, arms=(), more=""):
+    """Somebody whom the stage does not know. arms: (name, shoulder, elbow, wrist, are they told?). more: further lines of the drawing"""
     (h / "people").mkdir(exist_ok=True)
     say = lambda a: ", ".join(str(q) for q in a)
     rows = [(f'with c.arm("{n}", {say(p)}): ' if told else "") + f"limb(c, {say(p)})" for n, *p, told in arms]
-    (h / "people/guest.py").write_text(GUEST + "".join(f"    {r}\n" for r in rows), encoding="utf-8")
+    (h / "people/guest.py").write_text(GUEST + "".join(f"    {r}\n" for r in rows) + more, encoding="utf-8")
     (h / "cast/guest.json").write_text('{"body": {"who": "man"}}', encoding="utf-8")
     b["setups"]["A"]["people"].append({"who": "guest", "at": [3300, 700]})
     b["setups"]["A"]["heads"]["guest"] = .1
@@ -630,3 +630,75 @@ def own_drawing(b, h):
 @allowed("arm count", "a creature with four arms, each with its name")
 def own_creature(b, h):
     guest(b, h, [(*LEFT, True), (*RIGHT, True), ("third", (170, 420), (300, 560), (420, 700), True), ("fourth", (-170, 420), (-300, 560), (-420, 700), True)])
+
+
+# -------------------------------------------------------------------- a hand of one's own drawing, in a film whose style knows hands
+def own_hand(b, h, kind="lies flat", told=True, **how):
+    """The guest with a left hand drawn line by line (stylekit/handproof.py) that says what it is, and a style that says what hands of this style are like."""
+    from night import gate
+    from stylekit import handproof as H
+    S, wrist, J = H.hand(**how)
+    at = lambda p: [round(330 - .85 * float(p[0]), 1), round(655 - .85 * float(p[1]), 1)]
+    colour = {255: "0xd49b74", 200: "0xa9775a", 120: "0x2b2027", 60: "0xfffaf0", 30: "0x3f6a9c"}
+    shapes = [f"        c.drawPath(sk.Path.Polygon({[tuple(at(p)) for p in P]}, True), P({colour[w]}))\n" for w, P in S]
+    says = f'c.hand("left", "back", (0, 1), (1, .2), kind={kind!r}, wrist={tuple(at(wrist))}, joints={ {f: [tuple(at(p)) for p in P] for f, P in J.items()} })' if told else 'c.hand("left", "back", (0, 1), (1, .2))'
+    guest(b, h, [(*LEFT, True)], f"    c.arm('right')\n    {'with ' + says + ':' if told else says + chr(10) + '    if True:'}\n" + "".join(shapes))
+    (h / "look").mkdir(exist_ok=True)
+    (h / "look" / "hands.json").write_text(json.dumps(H.RANGES), encoding="utf-8")
+    about = json.loads((h / "about.json").read_text(encoding="utf-8"))
+    (h / "about.json").write_text(json.dumps({**about, "style": "look"}), encoding="utf-8")
+    gate.answer(h, "guest", True, "it is what the attempt is about")
+
+
+@fault("hand size", "an own drawing: the fingers are nearly twice as long as the back of the hand, close but alien", by="handform")
+def own_hand_long_fingers(b, h):
+    own_hand(b, h, "holds another hand", long=1.9)
+
+
+@fault("hand size", "an own drawing: four sausages, no finger gets narrower", by="handform")
+def own_hand_sausages(b, h):
+    own_hand(b, h, narrow=1.)
+
+
+@fault("hand size", "an own drawing: the fingers hang side by side like a comb", by="handform")
+def own_hand_comb(b, h):
+    own_hand(b, h, "rests on an edge", comb=True)
+
+
+@allowed("hand size", "the same hand with fingers as long as its back, one of them apart")
+def own_hand_right(b, h):
+    own_hand(b, h)
+
+
+@allowed("hand size", "a creature with fingers twice as long, and the shot says why")
+def own_hand_of_a_ghost(b, h):
+    own_hand(b, h, long=1.9)
+    b["shots"][3].setdefault("meant", {})["hand guest"] = "she is a ghost, and her fingers are the first thing one sees"
+    b["shots"][0].setdefault("meant", {})["hand guest"] = "she is a ghost, and her fingers are the first thing one sees"
+
+
+@fault("hand look", "an own drawing: white patches of light on the knuckles", by="handform")
+def own_hand_shines(b, h):
+    own_hand(b, h, shine=4)
+
+
+@allowed("hand look", "an own drawing: three short lines on the back of the hand")
+def own_hand_lines(b, h):
+    own_hand(b, h, sinews=3)
+
+
+@fault("hand touch", "an own drawing: the hand is said to hold a cup, and the cup hangs beside it in the air", by="handform")
+def own_hand_holds_nothing(b, h):
+    from stylekit import handproof as H
+    own_hand(b, h, "holds a thin thing", thing=H.CUP(115, -120))
+
+
+@allowed("hand touch", "an own drawing: the cup lies between its fingers")
+def own_hand_holds(b, h):
+    from stylekit import handproof as H
+    own_hand(b, h, "holds a thin thing", thing=H.CUP(2, -165))
+
+
+@fault("hand size", "an own drawing names its hand and draws nothing under that name: nobody can measure it", by="handform")
+def own_hand_undrawn(b, h):
+    own_hand(b, h, told=False)

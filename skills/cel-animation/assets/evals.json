@@ -395,6 +395,60 @@
    "how": "through",
    "gate": "",
    "allowed": true
+  },
+  "own-hand-long-fingers": {
+   "cell": "hand size",
+   "how": "stopped",
+   "gate": "handform"
+  },
+  "own-hand-sausages": {
+   "cell": "hand size",
+   "how": "stopped",
+   "gate": "handform"
+  },
+  "own-hand-comb": {
+   "cell": "hand size",
+   "how": "stopped",
+   "gate": "handform"
+  },
+  "own-hand-right": {
+   "cell": "hand size",
+   "how": "through",
+   "gate": "",
+   "allowed": true
+  },
+  "own-hand-of-a-ghost": {
+   "cell": "hand size",
+   "how": "through",
+   "gate": "",
+   "allowed": true
+  },
+  "own-hand-shines": {
+   "cell": "hand look",
+   "how": "stopped",
+   "gate": "handform"
+  },
+  "own-hand-lines": {
+   "cell": "hand look",
+   "how": "through",
+   "gate": "",
+   "allowed": true
+  },
+  "own-hand-holds-nothing": {
+   "cell": "hand touch",
+   "how": "stopped",
+   "gate": "handform"
+  },
+  "own-hand-holds": {
+   "cell": "hand touch",
+   "how": "through",
+   "gate": "",
+   "allowed": true
+  },
+  "own-hand-undrawn": {
+   "cell": "hand size",
+   "how": "stopped",
+   "gate": "handform"
   }
  }
 }

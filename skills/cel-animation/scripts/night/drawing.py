@@ -15,6 +15,7 @@ What the canvas knows beyond skia:
     with c.part("face"): ...       what this belongs to. PARTS below says what each part does
     with c.arm("left", (150, 365), (240, 480), (300, 610)): ...      an arm, and where it begins, bends and ends. Draw it however you like: only so do the checks know it is there. c.arm("right") alone: one does not see it
     c.hand(arm, side, fingers, thumb)      for the gate: whose hand is it, does the thumb sit on the right side?
+    with c.hand("left", "back", (0, 1), (1, .2), kind="rests on an edge", wrist=(x, y), joints={"index": [(x, y), ...], ...}): ...      and what is drawn under it is this hand: then a ruler can say whether anybody has such a hand
     c.feet((x, y), ...)            where the feet stand. A person without feet must be cut by the frame or hidden by a table
     c.grip(x, y)                   where a hand holds this thing, or where this person's hand holds something
     c.zoom                         points of the picture for one unit of the drawing. For lines that stay equally thin: 3 / c.zoom ** .6
@@ -118,15 +119,19 @@ class Canvas:
         return self._limb(str(side))
 
     @contextmanager
-    def _limb(self, side):
-        with self.part("front" if self._part == "front" else {"left": "armL", "right": "armR"}.get(side, "body")):      # an arm that lies on a table stays in front of it
+    def _limb(self, side, of=None):
+        with self.part("front" if self._part == "front" else {"left": "armL", "right": "armR"}.get(of or side, "body")):      # an arm that lies on a table stays in front of it
             self.places.setdefault("drawn", {})[side] = self._block      # which strokes are this arm
             yield self
 
-    def hand(self, arm, side, fingers, thumb, at=None):
-        """arm: 'left' or 'right', of the person. side: do we see the 'back' or the 'palm'? fingers, thumb: directions (x, y), y goes down."""
+    def hand(self, arm, side, fingers, thumb, at=None, kind=None, wrist=None, joints=None):
+        """arm: 'left' or 'right', of the person. side: do we see the 'back' or the 'palm'? fingers, thumb: directions (x, y), y goes down.
+        kind: what it does: rests on an edge, lies flat, lies on somebody, holds another hand, holds a thin thing, holds a thick thing, open and relaxed, points, fist. wrist: its middle. joints: of each finger that one sees knuckle, middle
+        joint, last joint and tip, the thumb is called "thumb"; None for a point that is hidden. What is drawn under `with` belongs to the hand: its skin, its shade, its lines, what it holds."""
         o = self._spot((0, 0))
-        self.places.setdefault("hands", []).append(dict(arm=arm, side=side, fingers=self._spot(fingers) - o, thumb=self._spot(thumb) - o, at=None if at is None else self._spot(at)))
+        spots = {f: [None if p is None else self._spot(p) for p in P] for f, P in (joints or {}).items()}
+        self.places.setdefault("hands", []).append(dict(arm=arm, side=side, fingers=self._spot(fingers) - o, thumb=self._spot(thumb) - o, at=None if at is None else self._spot(at), kind=kind, wrist=None if wrist is None else self._spot(wrist), joints=spots))
+        return self._limb(f"{arm} hand", arm)
 
     def feet(self, *spots):
         self.places["feet"] = [self._spot(p) for p in spots]

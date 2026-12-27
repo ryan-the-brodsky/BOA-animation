@@ -60,7 +60,7 @@ def alone(folder, calls):
 
 lonely = [f for f in sorted({Path(n).parts[0] for n in names if len(Path(n).parts) > 1}) if alone(f, {**code, **O})]
 ok("no folder of programs lives for itself: somebody outside names it", not lonely, lonely)
-ok("  and one that nobody names is found", alone("stylekit", {m: t for m, t in {**code, **O}.items() if m != "SKILL.md"}))
+ok("  and one that nobody names is found", alone("newfolder", {**code, **O}))
 ok("a new tool that only a reference page names is an orphan", orphans(["newtool.py"], {**code, **O}) == ["newtool.py"])
 ok("  and it is none as soon as the line knows it", orphans(["newtool.py"], {**code, **O, "assets/stations/99.json": '{"id": "newtool", "station": "motion"}'}) == [])
 print("ALL GOOD" if not bad else f"WRONG: {len(bad)}: " + "; ".join(bad))

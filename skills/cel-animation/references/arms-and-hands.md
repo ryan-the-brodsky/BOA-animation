@@ -2,9 +2,9 @@
 
 The fault that viewers name first is an arm that sticks up from nowhere. This page is about never drawing one, and about finding the ones that are already there.
 
-This is how arms and hands are built. For a single fault ask the library, it has more than forty cards on hands and arms, some with a picture: `python scripts/faults.py before "she picks up the phone"` before you draw, `find "looks like a paw"` when something looks odd, `ask hands arms` for the questions to a reader.
+This is how arms and hands are built. For a single fault ask the library: `python scripts/faults.py before "she picks up the phone"` before you draw, `find "looks like a paw"` when something looks odd, `ask hands arms` for the questions to a reader.
 
-Contents: [the way of every hand](#the-way-of-every-hand) · [the test](#the-test) · [thumbs](#thumbs) · [palm or back](#palm-or-back) · [arm, shoulder and chest are one body](#arm-shoulder-and-chest-are-one-body) · [building the limb](#building-the-limb) · [which way an elbow bends](#which-way-an-elbow-bends) · [the scooping hand](#the-scooping-hand) · [the neck](#the-neck) · [two people who look awkward together](#two-people-who-look-awkward-together) · [moving it](#moving-it) · [tentacles, tails, ropes](#tentacles-tails-ropes) · [holding, passing, touching](#holding-passing-touching) · [edges of the picture](#edges-of-the-picture) · [finding bad arms by measuring](#finding-bad-arms-by-measuring) · [blind readers](#blind-readers)
+Contents: [the way of every hand](#the-way-of-every-hand) · [the test](#the-test) · [thumbs](#thumbs) · [palm or back](#palm-or-back) · [arm, shoulder and chest are one body](#arm-shoulder-and-chest-are-one-body) · [building the limb](#building-the-limb) · [hands, measured](#hands-measured) · [which way an elbow bends](#which-way-an-elbow-bends) · [the scooping hand](#the-scooping-hand) · [the neck](#the-neck) · [two people who look awkward together](#two-people-who-look-awkward-together) · [moving it](#moving-it) · [tentacles, tails, ropes](#tentacles-tails-ropes) · [holding, passing, touching](#holding-passing-touching) · [edges of the picture](#edges-of-the-picture) · [finding bad arms by measuring](#finding-bad-arms-by-measuring) · [blind readers](#blind-readers)
 
 ## The way of every hand
 
@@ -29,7 +29,7 @@ These fail:
 
 An elbow outside the picture is fine only when its path is obvious: the upper arm runs down out of the picture and the forearm comes back in, both the right width, both pointing at the same place.
 
-You drew it, so you know whose it is, so you will not see the fault. Ask somebody who does not know.
+You drew it, so you will not see the fault. Ask somebody else.
 
 ## Thumbs
 
@@ -57,9 +57,7 @@ The arm on the viewer's left of a person who faces us is their RIGHT arm. When t
 
 A mirrored drawing of a hand is the other hand. If a hand drawing has to be flipped to fit, it belongs to the other arm, or it needs the other side (palm or back).
 
-**Thumb and hand are one outline.** The line comes up the wrist, over the ball of the thumb, round its tip and down into the web beside the first finger. If the thumb is a shape of its own, a dark line crosses its root, and it looks glued on. In a shared hand library every hand then has that line, and so nobody notices it, except the client.
-
-Use the table, not your memory: an example sheet with one wrong thumb was copied by twelve artists before a stranger noticed.
+**Thumb and hand are one outline.** The line comes up the wrist, over the ball of the thumb, round its tip and down into the web beside the first finger. If the thumb is a shape of its own, a dark line crosses its root, and it looks glued on.
 
 ## Palm or back
 
@@ -68,12 +66,11 @@ Use the table, not your memory: an example sheet with one wrong thumb was copied
 - A hand that offers, asks, stops or refuses shows its **palm**.
 - A hand that holds a glass or a phone towards its owner shows **fingers and thumb round the thing**, not a flat palm behind it.
 - A handshake seen from the side: right hand in right hand, both thumbs on top. The person on the viewer's left shows the **back** of the hand. Of the other one we see the fingers that come round it.
-
-The best test is to name the gesture and to do it yourself, step by step. 
+- The best test: name the gesture and do it yourself, step by step.
 
 ## Arm, shoulder and chest are one body
 
-The commonest fault of one whole hand-in: in ten of 34 strips of drawings the sleeve began at the ribs or at the lapel, as if somebody had pushed an arm into the jacket from the front (`faults.py show arm-out-of-chest`). It happens when the trunk is finished first and the arm is laid on top.
+The commonest fault: in ten of 34 strips of drawings the sleeve began at the ribs or at the lapel, as if somebody had pushed an arm into the jacket from the front (`faults.py show arm-out-of-chest`). It happens when the trunk is finished first and the arm is laid on top.
 
 - **One surface, one outline.** It runs from the collar over the shoulder and down the outside of the sleeve, and comes back along the underside into the side of the chest. No line from the shoulder to the armpit, not even as a seam: the cloth goes on there, and a line says that it ends.
 - **The armpit is a curve,** where the underside of the sleeve turns into the side of the chest. A corner is the mark of a cut-out.
@@ -96,7 +93,7 @@ For everything seen at an angle, and for two people together, pose the body in 3
 
 ## Building the limb
 
-One function draws the whole limb. In the kit it is `limbs.arm(...)`. If your engine has none, write it first, before any acting. One repair there once cured 26 shots.
+One function draws the whole limb. In the kit it is `limbs.arm(...)`. If your engine has none, write it first, before any acting.
 
 What it has to do:
 
@@ -111,13 +108,27 @@ What it has to do:
 9. **Contact.** A resting elbow or hand has a small hard shadow, and the flesh or cloth flattens a little.
 10. **Write down every arm** that is drawn: owner, side, shoulder, elbow, wrist, in the picture or not. That list makes arms measurable, see below.
 
-**Hands.** Seven are enough for a film: open, flat, point, fist, pinch, hold, relaxed, each as palm and back where both make sense. Fingers have three different lengths and stay together in twos. A fist is a thumb across the fingers, not beside them. Look at each one at a third of the picture's height before you use it. A hand that is larger than a coin on the screen and holds something is posed on a 3D hand first (`bodies-in-3d.md`).
-From the back a fist is one block with a row of knuckles, and the fingers bend away from us. Four round stubs with gaps between them are a paw.
-The relaxed one is the default: fingers a little bent and close together. Spread fingers mean fright or joy, so keep them for that. A hand is as long as the face from the chin to the hairline, not longer. The programs give it to every body by themselves, measured on that body. Only a class of your own made from `Outfit` in `scripts/stage/wardrobe.py` must say `calm = True` to get it.
+## Hands, measured
+
+57 hands of calm television anime, read joint by joint. The back of the hand, from the wrist to the middle of the knuckles, is 1. For another style: `stylekit/handforms.py ranges KIT`. The gate `handform` asks this of every hand that a drawing names (`with c.hand(...)`).
+
+| | usually | seen |
+|---|---|---|
+| longest finger, knuckle to tip | 1.15 | .6 to 1.6; holding a hand .9 to 1.2; over an edge 1.1 and more |
+| thumb against that finger | .8 | .6 to 1.1 |
+| width half way to the tip, against the middle joint | .55 | .25 to .9 |
+| first to last finger | 16 degrees | 1 to 55 |
+
+- **Order:** the thing or the edge; the back as one shape out of the cuff; each finger straight to a joint, a corner, straight on, a narrow end; the gaps last, each a V at a height of its own. Two fingers touch (in 46 of 56), one stands off.
+- **Knuckles** are nothing (21 of 48) or one to three short lines that come from the wrist, never light. Nails on the ends one sees (37 of 55). Two shapes of shade with a hard edge: under the cuff, and on the sides away from the light.
+- **Over an edge** the back is as wide as long. The fingers part as far as the middle joint, bend there and come together at the tips. Of the thumb one sees the ball.
+- **Holding a hand:** his fingers, hers, his thumb ON hers, and her tips vanish under it. No air between. The held hand hangs from its wrist.
+- **A thin thing** lies between thumb and first finger, the others follow in steps. **A thick one** is held from two sides.
+- **Glasses come off** with one hand from the side and below: thumb behind the hinge, first finger on the front corner, the rest folded in steps, never before the eye. The eyes shut, the head bows. From the drawing in which the frame leaves the nose they belong to the hand, and the face is bare. They sink past the mouth and hang by the hinge. **Pushed up:** one or two straight fingers from below on the bridge.
+- **A fist** is one block with four steps, the thumb across. Four stubs with gaps are a paw.
+- **At rest** fingers are a little bent and close together; spread means fright or joy. A hand is as long as the face from the chin to the hairline. The programs do that by themselves; only a class of your own made from `Outfit` in `scripts/stage/wardrobe.py` must say `calm = True`.
 
 ## Which way an elbow bends
-
-Our checks all asked *is there an arm?* None asked *can an arm do that?* The client saw at a glance what every reader had passed, and called it the inverted elbow.
 
 What an arm can do, seen from the front:
 
@@ -130,10 +141,10 @@ What an arm can do, seen from the front:
 
 `assets/kit/elbows.py` judges this from three points and the side of the body: is there a position in space, for a body that stands about like this one, that looks like this drawing? It says natural, strange or impossible, and why.
 
-- A film drawn with the kit: `python elbows.py read all sheet=out.jpg`. The worst arms come first, and the sheet shows them with the arm drawn over the picture. `gate.py` asks the same question for every shot it tests.
+- A film drawn with the kit: `python elbows.py read all sheet=out.jpg`. The worst arms come first, and the sheet shows them with the arm drawn over the picture.
 - Any other engine: write shoulder, elbow and wrist of every arm into a table, then `python elbows.py table joints.csv`. Without further words, `python elbows.py` explains the table.
 
-On a film of 21 minutes it called 2 of 36,215 arm positions impossible and 21 strange. It knows nothing about beauty, thumbs or meaning, and "strange" is a place to look at, not a verdict.
+"Strange" is a place to look at, not a verdict.
 
 ## The scooping hand
 
@@ -149,7 +160,7 @@ One column from under the jaw and behind the ear into the collar, one form with 
 
 ## Two people who look awkward together
 
-Two men at one keyboard were redrawn several times and stayed wrong, because each of them was drawn for himself.
+Each drawn for himself, two people stay wrong however often one redraws them.
 
 1. Decide whose hand does what. Four hands, four jobs.
 2. Pose both in one 3D scene, with the camera of the shot, and draw over the points: `bodies-in-3d.md`.
@@ -157,9 +168,7 @@ Two men at one keyboard were redrawn several times and stayed wrong, because eac
 
 ## Moving it
 
-- **The cuff comes first.** Look at the first and the last three drawings of every gesture. We had a held pose that was right, and on the way in the fingers pushed up over the lower edge for four drawings before there was a sleeve. Let the gesture already be going on at the cut, or raise the hand close in front of the chest, or stand a tenth further back.
-- After every repair look at the whole gesture again. The fingers above came from repairing the wrist.
-
+- **The cuff comes first.** Look at the first and the last three drawings of every gesture: once the fingers came over the lower edge four drawings before the sleeve. Let the gesture already be going on at the cut, or raise the hand close in front of the chest, or stand a tenth further back.
 - Turn angles at shoulder and elbow. If you slide the wrist along a line, the arm grows and shrinks.
 - The elbow leads, the hand follows, and the fingers arrive last.
 - **The shoulder takes part.** Arm up: the shoulder rises and the folds pull from the armpit. Far reach: the shoulder comes forward and the chest turns with it. An arm that turns alone on a still body is a paper arm on a pin.
@@ -176,7 +185,7 @@ They have no elbow, so two things go wrong. If you slide their points from one p
 - Let the turn run **from the root to the tip:** the root starts, the tip arrives last. That alone makes it look alive.
 - If the way is still too wide, give it a compact pose of your own in the middle (curled at the cheek between lap and eye), and go there first.
 
-`unroll(t, a, b)` in the kit's `timing.py` does the first two for any two lists of points. `assets/kit/tails.png` shows the same limb three ways: turned from the root, turned all at once, and slid.
+`unroll(t, a, b)` in the kit's `timing.py` does the first two for any two lists of points. `assets/kit/tails.png` shows it.
 
 ## Holding, passing, touching
 
@@ -187,7 +196,7 @@ They have no elbow, so two things go wrong. If you slide their points from one p
 - A thing that is hidden in a fist or behind a hand still has a place. Decide where it is.
 - A hand on somebody else's shoulder lies on top of the cloth, fingers bent over the edge, and the shoulder gives way a little.
 - The hand takes the form of what it touches, and it does what a hand would do: a pat bends the wrist and lifts off, a finger that presses gives a little and the others curl into the palm, fingers land one after the other.
-- A finger is short on paper because it points down, never because it has shrunk. The next drawing differs because a joint has turned, never because the hand was moved as one piece. When a finger presses, its tip stays on the key and the wrist follows.
+- A finger is short on paper because it points down, never because it has shrunk: between two drawings a joint turns. When it presses, its tip stays on the key and the wrist follows.
 - From one drawing to the next a hand goes less far than it is long. Before it shows its other side, we see it from its edge (`faults.py show hand-swapped`).
 - Whoever is touched notices it: the cloth first, then the shoulder, then a look.
 - Decide once which hand wears the ring, which wrist the watch, which nails are painted, and store it with the character.
@@ -202,16 +211,7 @@ They have no elbow, so two things go wrong. If you slide their points from one p
 
 ## Finding bad arms by measuring
 
-If every arm goes through one function, a short program can read them all. Go through the film at every fourth frame, draw small, collect the list of arms, and print each one where:
-
-- the hand is in the picture and the elbow is not,
-- the forearm is shorter than half its normal length,
-- an arm is there on one drawing and not on the drawings before and after,
-- a body is drawn with its hanging sleeve and an arm on the same side.
-
-Look at each one. On a 21-minute film it named 22 of 3,401 arms. Four shots were worth redoing, though readers had passed some. The kit's gate does this for its own shots.
-
-A pass here says nothing about beauty, thumbs or meaning.
+The gates `limbs`, `body` and `elbows.py` read every arm that is named: elbow outside while the hand is inside, a forearm shorter than half, an arm on one drawing only, two arms on one side. It says nothing about beauty, thumbs or meaning.
 
 ## Blind readers
 

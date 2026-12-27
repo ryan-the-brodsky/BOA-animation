@@ -194,7 +194,7 @@ def draw(c, state):
 - `with c.part("front"):` for arms that lie on a table in front of the person.
 - `c.grip(x, y)` where a hand holds things. `c.feet((x, y), (x, y))` for somebody who is seen down to the floor.
 - `with c.arm("left", (150, 365), (240, 480), (300, 610)):` and then draw the arm: shoulder, elbow, wrist. Only so do the checks know it. (The people of the kit say it by themselves, `p.arm`.) An arm one does not see: `c.arm("right")`. More than two get names: `c.arm("third", ...)`.
-- `c.hand("left", "back", fingers, thumb)`: whose hand, which side we see, two directions. Then the gate finds a thumb on the wrong side.
+- `with c.hand("left", "back", fingers, thumb, kind="lies flat", wrist=(x, y), joints={"index": [knuckle, middle joint, last joint, tip], ...}):` and then draw the hand: whose it is, which side we see, two directions, what it does. The gates find a thumb on the wrong side and a hand that nobody has (`references/arms-and-hands.md`).
 - `c.zoom` tells how large the drawing will be seen, so lines can stay thin in a close-up.
 - **Only for somebody whom the chart cannot draw:** an animal, a puppet, a very odd figure. A cartoon figure of your own, with two arms and two legs, is not among them: it moves on the body of the stage (`scripts/toon/Toon.md`). People come from `cast/NAME.json` and a chart of the kind `pose` (`systems/3-body.md`). Bodies built from curves by hand look like tubes with handles.
 

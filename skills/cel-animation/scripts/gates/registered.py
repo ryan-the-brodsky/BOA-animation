@@ -253,13 +253,14 @@ def limbs(M, P):
             r = next((r for r in register.rows(M, name) if r["kind"] == "person" and r["id"] == who), None)
             if r is None or M.made and not str(r["by"]).startswith("people/") or r.get("take") or _meant(M.shot(name), r, "arms"):
                 continue
-            if r["parts"] is None:
+            arms = {n: a for n, a in (r["parts"] or {}).items() if not n.endswith(" hand")}      # the hands are asked by handform.py
+            if r["parts"] is None or not arms and len(r["parts"]):
                 bad.append((2, name, f"Nobody knows where the arms of {who} are, so no check can look at them. " + (f"In {r['by']}: " if M.made else "The register can say it (\"parts\"); in the drawing kit it is ") + "with c.arm(\"left\", (x, y) of the shoulder, the elbow, the wrist): and then draw the arm, however you like. An arm that one does not see: c.arm(\"left\"). "
                             "More than two get names: c.arm(\"third\", ...)."))
                 break
             for n in r.get("undrawn", ()):
                 bad.append((2, name, f"{r['by']} says where the {n} arm of {who} is, and draws nothing under it. The lines that draw the arm stand indented under `with c.arm(\"{n}\", ...):`. Else they belong to the trunk, and nobody can tell them apart."))
-            for n, a in r["parts"].items():
+            for n, a in arms.items():
                 if not a or not n.startswith(("left", "right")):
                     continue
                 q = (r.get("trunk") or {}).get(n)

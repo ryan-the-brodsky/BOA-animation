@@ -8,7 +8,7 @@
  "what": {
   "person": {"is": "somebody: a human, an animal, a robot, a creature of your own", "says": "who; take (a chart) or drawing; stands. In \"states\": posture, both hands, wears", "drawn by": "cast/NAME.json and a chart (the stage), or people/NAME.py, as free as you like"},
   "arm": {"is": "an arm or a leg", "of": "person", "joined to": "the trunk, at the shoulder or the hip", "says": "the stage and the people of the kit say it by themselves. In a drawing of your own: with c.arm(\"left\", shoulder, elbow, wrist): and then draw it. More than two get names: c.arm(\"third\", ...)"},
-  "hand": {"is": "a hand", "of": "arm", "joined to": "the wrist", "says": "what it holds: \"hand\" or \"held\" in the row of the thing, and in \"states\". In a drawing of your own c.hand and c.grip"},
+  "hand": {"is": "a hand", "of": "arm", "joined to": "the wrist", "says": "what it holds: \"hand\" or \"held\" in the row of the thing, and in \"states\". In a drawing of your own c.grip, and with c.hand(\"left\", \"back\", ..., kind=\"rests on an edge\", wrist=, joints=): and then draw it"},
   "face": {"is": "head, eyes, mouth", "of": "person", "says": "c.head; \"face\" and \"changes\": mood, lids, mouth. \"look\": \"ben\": the machine works out where Ben is"},
   "clothes": {"is": "clothes, hair, what somebody wears", "of": "person", "says": "cast/NAME.json, and \"wears\" in \"states\""},
   "thing": {"is": "everything that can be moved: cup, letter, car", "says": "\"lies\" at the top of the storyboard: \"on\" what and its \"spot\" in metres, once for all shots. A shot says what changes: \"held\", \"worn\" on a head, a \"path\", \"state\"; \"because\", if it moves or changes by itself", "drawn by": "things/NAME.py or .png, one file for one thing"},
@@ -44,7 +44,7 @@
   "thing touch": {"real": 71, "impossible": "a thing in a hand lies in the line of the fist that is closed round it: fingers before it, palm behind it, and it turns with the hand", "measured by": ["asked", "goeson", "things_seen"], "asked in": ["meal", "joined"]},
   "thing changed": {"real": 59, "impossible": "what lies somewhere is written down once (\"lies\", in metres), and it is in every shot that shows the spot", "measured by": ["goeson", "world", "itself", "board"], "asked in": ["cut", "stillthere"]},
   "person size": {"real": 56, "measured by": ["asked", "board", "body", "natural"], "asked in": ["space", "shelf"]},
-  "hand size": {"real": 38, "impossible": "the hands of the stage are cut out of a solid, twenty with names", "measured by": ["body"], "asked in": ["swarm"]},
+  "hand size": {"real": 38, "impossible": "the hands of the stage are cut out of a solid, twenty with names", "measured by": ["body", "handform"], "asked in": ["swarm"]},
   "hand read": {"real": 31, "measured by": ["asked"], "asked in": ["doing", "doinggrey", "deed"]},
   "thing cause": {"real": 31, "measured by": ["itself"], "asked in": ["why", "whatisthis"]},
   "person still": {"real": 28, "measured by": ["alive", "stands", "asked"], "asked in": ["staging"]},
@@ -98,7 +98,8 @@
   "thing moves": {"real": 1, "measured by": ["itself", "slide"], "asked in": ["pops", "moves"]},
   "shot aim": {"real": 1, "measured by": [], "asked in": ["retell"]},
   "person touch": {"real": 0, "in another film": "somebody floats above their own shadow", "measured by": ["asked", "body", "swing"], "asked in": ["space"]},
-  "hand touch": {"real": 0, "in another film": "the fist closes on nothing, and the thing in it looks glued on", "impossible": "a hand with \"hold\" closes until its skin touches, as measured people do (stage/holds.py)", "measured by": ["things_seen", "asked"], "asked in": ["joined", "swarm"]},
+  "hand touch": {"real": 0, "in another film": "the fist closes on nothing, and the thing in it looks glued on", "impossible": "a hand with \"hold\" closes until its skin touches, as measured people do (stage/holds.py)", "measured by": ["things_seen", "asked", "handform"], "asked in": ["joined", "swarm"]},
+  "hand look": {"real": 0, "in another film": "white ovals on the knuckles, four sinews, each finger with a stripe of its own", "measured by": ["handform"], "asked in": []},
   "face covered": {"real": 0, "in another film": "a hand or a sleeve hides for seconds the face that the shot is about", "measured by": ["asked", "chance"], "asked in": []},
   "clothes moves": {"real": 0, "in another film": "hair and cloth hang like wire on a body that turns", "measured by": [], "asked in": []}
  },

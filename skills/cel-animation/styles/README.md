@@ -30,7 +30,7 @@ The same numbers are the guardrail afterwards. A range that was read off real wo
 | How is the time spent: body, face, camera, nothing? | `bodyshare.py` |
 | How do mouths speak? | `mouth.py` |
 | How is a head built? | `heads.py` |
-| How do neck and arm run? | `outlines.py` |
+| How do neck, arm and hand run? | `outlines.py`, `handforms.py` |
 | Which pen, which print, which colours? | `stills.py` |
 | Do strangers believe it? | `blind.py` |
 | What does the client want? | `votes.py` |
@@ -54,8 +54,8 @@ The same numbers are the guardrail afterwards. A range that was read off real wo
 4. **Lock ONE sub-style.** Many hands live inside one style. Write one into `locked` and into the hard rules of `STYLE.md`. *Lesson:* a woman's calm eye was open twice as far in one sub-style as in the next. A film that has both has neither.
 5. **Take the human process apart.** Read many step by step lessons by people who draw this for a living: what they do, in which order and why. *Lesson:* two heads drawn from memory failed, the second with more polish on the same wrong drawing. The first head after 26 lessons was recognised at once.
 6. **Measure line, print and colour:** `stylekit.py measure KIT`. *Lesson:* the contour in real frames has one width, however large the head. Ours grew with it. One law for the pen cured that everywhere.
-7. **Measure the heads:** `heads.py grid`, `store`, `ranges`, `check`. Twelve at least, three of them read twice, so that you know the error of your own eye. *Lesson:* critics looked 24 times and did not mention a forehead that one person saw at a glance. A grid over **all** heads shows what one face hides. Average only what does not change when a head turns.
-8. **Measure necks and arms:** `outlines.py`, on real frames and on every arm that your program paints.
+7. **Measure the heads:** `heads.py grid`, `store`, `ranges`, `check`. Twelve at least, three of them read twice, so you know the error of your eye. *Lesson:* critics looked 24 times and did not mention a forehead that one person saw at a glance. A grid over **all** heads shows what one face hides. Average only what does not change when a head turns.
+8. **Measure necks, arms and hands:** `outlines.py` and `handforms.py`, on real frames and on everything your program paints.
 9. **Measure the time, in ORDINARY scenes.** Three works or more, a hundred seconds or more, people who talk in rooms, in `bench/clips/WORK/`. Look at a contact sheet of what you are about to measure. *Lesson:* clips from an archive of admirers are the liveliest seconds of each series, and rules made from them are wrong for the rest. A cut from the middle of a cartoon held titles, water and machines.
 10. **Measure the mouths:** `mouth.py` on ten talking shots. *Lesson:* mouths that follow the loudness of the voice close on a quarter of all m, b and p; mouths that follow the sounds of the words on nearly all.
 11. **Teach the drawing kit.** Your own code in `kit/`: one pen, one construction for all heads, then hair, mouths, front and side, neck, clothes. A new person is a new list of numbers. Bodies come from the posed figure of this skill (`scripts/stage`), and what it says about joints is a barrier.

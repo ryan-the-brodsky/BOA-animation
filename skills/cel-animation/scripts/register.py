@@ -18,8 +18,10 @@ sees, how large and for how long. The checks take their list from here and do no
     writing   of a thing with letters on it: how high they are, against the height of the picture
     patches   of a person: something see-through with a hard edge lies on them: a beam, a veil, a shadow that does not bend over a body. [{"what", "long" (the edge, in heads), "at" picture}]
     parts     what a drawing says about its arms: {"left arm": {"begins", "bends", "ends"} or None if one does not see it, ...} in pixels of a picture 1920 wide, at the best moment. {}: known, but not to be seen here. None: nobody has said it
+              and about its hands: {"left hand": {"box": in a picture 1920 wide, "mask": a small grey picture of the hand alone in which each value is a word (skin, shade, drawn line, nail, shine, what it holds: stylekit/handforms.py),
+              "kind": what it does, "seen": "back" or "palm", "wrist" and "joints" in points of the mask, as far as they are known}}. The people of the stage say nothing about theirs: those are cut out of a solid
 
-A film with a machine of its own writes these rows itself: FILM/register/SHOT.json, a list with the same fields. As soon as there is a folder FILM/register, the gates visible, world, itself, chance, patches and limbs run on it.
+A film with a machine of its own writes these rows itself: FILM/register/SHOT.json, a list with the same fields, the masks beside it. As soon as there is a folder FILM/register, the gates visible, world, itself, chance, patches, limbs and handform run on it.
 No floor plan: lay the shots of a room on one another by the parts of it that two of them show. The row of the place then says "where": {"place", "flat": true, "frame": [x0, y0, x1, y1]}, what this shot shows of that one flat picture,
 in metres, and everybody has "at" in it. So the gate world still knows who has gone and what has moved.
 "id" and "kind" are needed; what else it leaves out is not checked: without "where": {"place", "at"} nobody knows whether somebody jumps, without "parts" nobody knows an arm (and that is said)."""
@@ -44,6 +46,7 @@ TOUCH = .002, .10                                              # so much of a fa
 THIN = {"smoke", "steam", "flame", "fire", "dust", "rain", "snow", "splash", "sparks", "bits", "leaves", "gust", "iris"}      # one sees through these by nature, and they have edges
 PATCH = .5                                                     # heads: so long an edge across somebody is seen
 TIMES = 9                                                      # moments of a shot, besides those at which something comes, goes or changes
+FINE = 420                                                     # points: so large is the small picture of a hand
 
 
 def _name(q):
@@ -78,6 +81,50 @@ def _inside(d):
     H, W = deep.shape
     at = lambda v: deep[int(np.clip((v[1] - b.top()) * k + 4, 0, H - 1)), int(np.clip((v[0] - b.left()) * k + 4, 0, W - 1))]
     return {f"{n} arm": round(float(at(a["shoulder"])), 2) for n, a in d.places["arms"].items() if a}
+
+
+def _hands(d, spot, k, file):
+    """The hands of a drawing of your own that were drawn under `with c.hand(...)`: {"left hand": {...}}. Every shape of it becomes a word by its colour: the large one on which the wrist and the knuckles lie is the skin, a much darker one a line, a darker one shade, a lighter one
+    shine or, if it is redder, a nail; any other colour is what the hand holds. spot: a point of the drawing -> the picture 1920 wide, k: how large one unit is there."""
+    import skia as sk
+    from night import drawing
+    out = {}
+    for h in d.places.get("hands", ()):
+        key = f"{h['arm']} hand"
+        mine = [o for o in [*d.ops, *d.front] if o.block == d.places.get("drawn", {}).get(key) and o.kind == "fill" and o.path is not None]
+        if not mine:                                           # named, and nothing is drawn under that name
+            out[key] = {"box": None, "mask": None, "kind": h.get("kind"), "seen": h["side"], "wrist": None, "joints": {}, "painted": any(o.kind == "image" for o in d.ops)}
+            continue
+        area = lambda o: sum(abs(float(np.dot(q[:, 0], np.roll(q[:, 1], 1)) - np.dot(q[:, 1], np.roll(q[:, 0], 1)))) / 2 for q in drawing.outlines(o.path, 40.))
+        lab = lambda o: cv2.cvtColor(np.float32([[[(o.paint.getColor() >> n & 255) / 255 for n in (16, 8, 0)]]]), cv2.COLOR_RGB2Lab)[0, 0]
+        known = [p for p in (h.get("wrist"), *(P[0] for P in (h.get("joints") or {}).values() if P)) if p is not None]
+        on_it = [o for o in mine if sum(o.path.contains(float(p[0]), float(p[1])) for p in known) > len(known) / 2]      # a thing in the hand may be larger than the hand
+        large = max(map(area, on_it or mine))
+        skin = lab([o for o in on_it or mine if area(o) > .5 * large][-1])      # the uppermost of the large ones: under it may lie the same shape in the colour of the line
+        boxes = [o.path.computeTightBounds() for o in mine]
+        x0, y0, x1, y1 = min(b.left() for b in boxes), min(b.top() for b in boxes), max(b.right() for b in boxes), max(b.bottom() for b in boxes)
+        z = FINE / max(1e-6, x1 - x0, y1 - y0)
+        im = sk.Surface(int((x1 - x0) * z) + 12, int((y1 - y0) * z) + 12)
+        c = im.getCanvas()
+        c.translate(6 - x0 * z, 6 - y0 * z)
+        c.scale(z, z)
+        for o in mine:
+            v = lab(o) - skin
+            hue = float(np.hypot(v[1], v[2]))
+            word = 255 if abs(v[0]) < 3 and hue < 6 else 120 if v[0] < -34 else 30 if hue > 34 else 200 if v[0] < 0 and v[1] - v[2] < 30 else 90 if v[1] > 5 else 60
+            n = c.save()
+            drawing.cut(c, o.clips)
+            c.drawPath(o.path, sk.Paint(Color=sk.ColorSetRGB(word, word, word)))
+            c.restoreToCount(n)
+        a = im.toarray()
+        file.parent.mkdir(parents=True, exist_ok=True)
+        mask = file.with_name(f"{file.name} {key}.png".replace(" ", "-"))
+        cv2.imwrite(str(mask), np.where(a[..., 3] > 127, a[..., 0], 0).astype(np.uint8))
+        on = lambda p: None if p is None else [round(float((p[0] - x0) * z + 6), 1), round(float((p[1] - y0) * z + 6), 1)]
+        C = [spot(q) for q in ((x0, y0), (x1, y0), (x0, y1), (x1, y1))]
+        out[key] = {"box": [round(min(q[0] for q in C)), round(min(q[1] for q in C)), round(max(q[0] for q in C)), round(max(q[1] for q in C))], "mask": str(mask), "kind": h.get("kind"), "seen": h["side"], "wrist": on(h.get("wrist")),
+                    "joints": {f: [on(p) for p in P] for f, P in (h.get("joints") or {}).items()}, "large": round(max(x1 - x0, y1 - y0) * k, 1)}
+    return out
 
 
 def _rows(M, name):
@@ -235,6 +282,11 @@ def _rows(M, name):
             J[f] = J.get(f) or M.people(name, f)
             q = J[f].get(k[1])
             e["parts"] = {f"{n} arm": a and dict(begins=a["shoulder"], bends=a["elbow"], ends=a["wrist"]) for n, a in {**{n: q["joints"].get(n) for n in ("left", "right")}, **q.get("others", {})}.items()} if q else {} if e.get("take") else None      # of a take they are known, only too small here or outside
+            for p in s.persons:                                # a drawing of your own may name its hands, too
+                if p.who == k[1] and not isinstance(p, film.Taken) and p.there(f) and p.first[0].places.get("hands"):
+                    d, m, on, w = p.first[0], s.camera.matrix(p.away, s.camera.u(f)), p.matrix(p.first[0]), 1920 / M.machine.w
+                    spot = lambda v: (lambda a: (lambda b: (b.x() * w, b.y() * w))(m.mapXY(a.x(), a.y())))(on.mapXY(float(v[0]), float(v[1])))
+                    e["parts"] = {**(e["parts"] or {}), **_hands(d, spot, float(np.hypot(*np.subtract(spot((1, 0)), spot((0, 0))))), M.out / "register" / f"{name} {k[1]}")}
             e["wears"] = (q or {}).get("wears")
             e["touches"], e["patches"] = [q for (w, _), q in touch.items() if w == k[1]], [q for (w, _), q in patch.items() if w == k[1]]
         e.pop("spans")

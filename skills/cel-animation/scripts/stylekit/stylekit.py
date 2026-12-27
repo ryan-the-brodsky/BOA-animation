@@ -215,7 +215,7 @@ def still(kit, names):
         if len(v) >= 8 and not m["low"] <= np.median(v) <= m["high"]:
             lean += 1
             print(f"LOOK: all {len(v)} together: {m['what']} {number(float(np.median(v)))}, the middle of a set should lie between {number(m['low'])} and {number(m['high'])}")
-    print(("LOOK: " if bad or lean else "OK: ") + f"{len(files)} pictures, {bad} outside. Heads, necks and arms are asked by heads.py and outlines.py")
+    print(("LOOK: " if bad or lean else "OK: ") + f"{len(files)} pictures, {bad} outside. Heads, necks, arms and hands are asked by heads.py, outlines.py and handforms.py")
     return 1 if bad or lean else 0
 
 
@@ -413,7 +413,7 @@ def where(kit):
              ("Take the human process apart", "## How people draw it" in text and not say(text.split("## How people draw it")[-1].split("\n## ")[0]), "'How people draw it' in STYLE.md, from many step by step lessons, with their addresses"),
              ("Measure line, print and colour", ranged("line.width", "print.edge", "colour.mid"), "stylekit.py measure KIT"),
              ("Measure the heads", H.get("_", {}).get("heads", 0) >= 12 and H["_"].get("read_twice", 0) >= 3, "12 heads, 3 of them read twice; heads.py grid, store, ranges"),
-             ("Measure necks and arms", bool(set(O) - {"_"}), "outlines.py ranges KIT, from bench/outlines.json"),
+             ("Measure necks and arms", bool(set(O) - {"_"}), "outlines.py ranges KIT, from bench/outlines.json. Hands: handforms.py ranges KIT, from bench/hands.json"),
              ("Measure the time, in ORDINARY scenes", ranged("film.body", "film.nothing", "shot.body"), f"clips of three works and 100 seconds in bench/clips/WORK/ (now {len(clip)} works); stylekit.py measure KIT"),
              ("Measure the mouths", ranged("mouth.shut", "mouth.changes"), "mouth.py on ten talking shots; mouth.shut and mouth.changes in profile.json"),
              ("Teach the drawing kit", bool(kits), "your drawing code in kit/, one construction for all heads, one law for the line"),
