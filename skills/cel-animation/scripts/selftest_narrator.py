@@ -2,8 +2,11 @@
 """The question about a narrator: who is one, over which shots a text runs, what a checker gets to see, and that nobody is asked twice. No checker is asked: what the question finds stands in its form (assets/forms/coversentence.json). Half a minute."""
 if __name__ == "__main__":
     import right_python; right_python.go()
+import contextlib
 import gzip
+import io
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -14,7 +17,9 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE / "gates")]
 import cards
 import coversentence as C
-from material import Material
+import line
+import swarm
+from material import Material, read
 
 bad = 0
 
@@ -30,7 +35,7 @@ film = work / "film"
 shutil.copytree(HERE.parent / "assets" / "example-film", film, ignore=shutil.ignore_patterns("*.mp4", "strips"))
 first = json.loads((film / "boards" / "1-stop.json").read_text())
 board = lambda *lines, **more: (film / "boards" / "1-stop.json").write_text(json.dumps({**first, "lines": [*first["lines"], *lines], **more}))
-line = lambda who, a, z, text, **more: {"who": who, "first": a, "stop": z, "text": text, **more}
+text_ = lambda who, a, z, text, **more: {"who": who, "first": a, "stop": z, "text": text, **more}
 seen, real = [], C.sheet
 
 
@@ -42,7 +47,7 @@ def sheet(file, rows, words):                                  # what a checker 
 C.sheet = sheet
 try:
     ok("a film without a narrator: there is nothing to ask", not Material(film).pieces("narrated"))
-    board(line("teller", 150, 200, "He looked at his watch. It was a present from his mother."), line("mother", 210, 230, "Ben?", off="on the telephone"), line("radio", 240, 260, "Rain tomorrow."), line("old Tom", 480, 520, "The last stop."), line("narrator", 500, 620, "She stood up, and she went home."))
+    board(text_("teller", 150, 200, "He looked at his watch. It was a present from his mother."), text_("mother", 210, 230, "Ben?", off="on the telephone"), text_("radio", 240, 260, "Rain tomorrow."), text_("old Tom", 480, 520, "The last stop."), text_("narrator", 500, 620, "She stood up, and she went home."))
     M = Material(film)
     P = {p.about["who"]: p for p in M.pieces("narrated")}
     ok("a narrator is called so, or speaks, is never seen and has no cast file. A voice from off the picture is none, a radio is none, and Ann is none", set(P) == {"teller", "narrator", "old Tom"}, P)
@@ -64,8 +69,38 @@ try:
     now = lambda: {p.about["who"]: p.print for p in Material(film).pieces("narrated")}
     ok("a new drawing asks nothing again", now() == before)
     shots = [{**s, "alive": [[a, "he hides the watch" if w == "the watch" else w] for a, w in s["alive"]]} for s in first["shots"]]
-    board(line("teller", 150, 200, "He looked at his watch. It was a present from his mother."), line("narrator", 500, 620, "She stood up."), shots=shots)
+    board(text_("teller", 150, 200, "He looked at his watch. It was a present from his mother."), text_("narrator", 500, 620, "She stood up."), shots=shots)
     ok("another event in the shot, or other words, do", now()["teller"] != before["teller"] and now()["narrator"] != before["narrator"], (now(), before))
+
+    print("Through the line, with checkers that are played")
+    board(text_("narrator", 150, 200, "He looked at his watch."), text_("teller", 500, 560, "It was the last bus of her life."))
+    P = {p.about["who"]: p for p in Material(film).pieces("narrated")}
+    asked, one = [], P["narrator"].key
+
+    def checker(d, s):
+        """Would take out what the narrator says, and keep the teller. The judge agrees."""
+        book = read(d / "book.json")["coversentence"]
+        for f in sorted((d / "tasks").glob("*.md")):
+            if not (a := d / "answers" / f"{f.stem}.json").exists():
+                here = [c for c in book.values() if f"- {c['id']}: " in f.read_text(encoding="utf-8")]
+                asked.append((f.stem.split("-")[0], [c["key"] for c in here]))
+                a.write_text(json.dumps({c["id"]: ["I looked", "A" if f.stem.startswith("claims-") or c["key"] != one else "E"] for c in here}))
+        return 0
+    swarm.run = checker
+    with contextlib.redirect_stdout(io.StringIO()):
+        M = Material(film)
+        G = {"coversentence": line.table()[1]["coversentence"]}
+        line.questions(M, G, [], ["light"])
+    R = read(film / "out/line/gates/coversentence.json")
+    ok("one checker names it, a second one too, then a judge: a fault for the planner. The other sentence has passed", R[one]["weight"] == 2 and R[one]["back"] == "plan" and "reads the picture aloud" in R[one]["say"] and R[P["teller"].key]["weight"] == 0 and not R[P["teller"].key]["open"], (R, asked))
+    ok("and nobody has read more than that", [k for k, _ in asked] == ["coversentence", "coversentence", "claims"] and one in asked[1][1] and asked[2][1] == [one], asked)
+    asked.clear()
+    with contextlib.redirect_stdout(io.StringIO()):
+        line.questions(Material(film), G, [], ["light"])
+        line.orders(Material(film), line.table()[0], G)
+    page = film / "out/line/orders/plan-1-stop.md"
+    ok("a second round asks nothing again, and the planner's page has the sentence for the repair", not asked and page.exists() and "Take the sentence out, keep the shot as long as it is" in page.read_text(encoding="utf-8"), (asked, page.exists()))
+    print("A film from elsewhere")
 
     own = work / "own"
     own.mkdir()
