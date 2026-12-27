@@ -565,7 +565,7 @@ def place_line(M, c, room, short=False):
     return [f"- The light in {room}: {said(q.get('light', ''))}. In the dark: {said(q.get('dark', ''))}." + ("" if short else (f" What stands there: {', '.join(map(str, q.get('stands') or ()))}, and nothing else that one would notice." if q.get("stands") else "") + (f" The floor is free here: {said(q['free'])}." if q.get("free") else ""))]
 
 
-def lines(M, st, unit, mine):
+def lines(M, st, unit, u, mine):
     """The part of an order that the storyboard has written: for whoever draws a person, a pose, a movement or a place. Nothing for the planner, whose words they are."""
     if st["who"] != "drawer" or not M.made or unit == "film":
         return []
@@ -583,7 +583,7 @@ def lines(M, st, unit, mine):
             continue
         W += crowd_lines(M, c, i, known)
         F = c.states(c.shots[i]["first"] + 2)
-        for who in sorted(c.seen(i)):
+        for who in sorted(c.seen(i)) if unit != "person" else [u]:
             neck, model = (F.get(who) or {}).get("neck") or told(M, c, "neck").get(who), told(M, c, "model").get(who)
             if neck:
                 N.append(f"- The neck of {who}: {said(neck)}. ({NECKS.get(first(neck), 'as the storyboard has it')})")

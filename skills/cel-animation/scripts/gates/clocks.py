@@ -21,14 +21,15 @@ def times(L):
 
 
 def rows(c, i):
-    """[(what it is, its row)] of a shot, before "then" has become rows of its own"""
-    u, s = c.setup(i), c.shots[i]
-    out = []
+    """[(what it is, its row)] of a shot, the set-up completed by the shot as in board.rows_of, but before "then" has become rows of its own"""
+    u, s, out = c.setup(i), c.shots[i], []
     for kind, name in ("people", "who"), ("things", "thing"), ("effects", "effect"):
-        mine = {q.get("name", q.get(name)) for q in s.get(kind) or () if isinstance(q, dict)}
-        out += [(q.get("name", q.get(name)), q) for q in [*(u.get(kind) or ()), *(s.get(kind) or ())] if isinstance(q, dict)]
-        out = [(n, {**next((o for m, o in out if m == n and o is not q), {}), **q} if n in mine else q) for n, q in out]
-    return list({id(q): (n, q) for n, q in out}.values())
+        called, some = lambda q: q.get("name", q.get(name)), lambda v: [q for q in v.get(kind) or () if isinstance(q, dict)]
+        old = {called(q): q for q in some(u)}
+        mine = {called(q) for q in some(s)}
+        out += [(called(q), q) for q in some(u) if called(q) not in mine]
+        out += [(called(q), {**old.pop(called(q), {}), **q}) for q in some(s)]      # a second row of the shot for the same thing is one of its own
+    return [(n, q) for n, q in out if not q.get("out")]
 
 
 def shot(c, i):
@@ -43,7 +44,7 @@ def shot(c, i):
             what = f"\"{k}\" of {name}"
             if any(b < a for a, b in zip(T, T[1:])):
                 say(what, f"the pictures run backwards ({', '.join(f'{t:g}' for t in T[:8])})")
-            elif max(T) < 0 or k == "path" and len(T) > 1 and max(T) <= 0:
+            elif max(T) < 0 and k != "changes" or k == "path" and len(T) > 1 and max(T) <= 0:
                 say(what, "all of it is over before the shot begins, so nobody sees it. Pictures count from the beginning of the shot")
             elif min(T) >= n:
                 say(what, f"it begins on picture {min(T):g}, and the shot has {n}")
