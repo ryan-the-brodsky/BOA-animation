@@ -90,7 +90,7 @@ So a style is kept as measured numbers: how the time is spent, how mouths speak,
 
 [A style of your own](skills/cel-animation/styles/README.md) walks the whole way in 14 steps: collect, let the client pick, take apart how people draw it, measure, teach the drawing kit, let strangers judge it blind, close the gate, and pack it as a skill in a plugin of your own.
 
-**It is a scaffold.** It brings rulers, empty forms and gates; you still have to teach it to draw in the style you want. The worked example is a plugin of its own in the same marketplace, [`anime-elegant`](kits/anime-elegant) (`claude plugin install anime-elegant@boa-animation`): the numbers, what won and what lost, code that draws posed people in ink, and rulers that refuse. It draws stills, not yet films, it holds no picture or clip of others, and strangers still tell its drawings from real ones.
+**It is a scaffold.** It brings rulers, empty forms and gates; you still have to teach it to draw in the style you want. The worked example is a plugin of its own in the same marketplace, [`anime-elegant`](kits/anime-elegant) (`claude plugin install anime-elegant@boa-animation`): the numbers, what won and what lost, code that draws posed people in ink, a film machine that makes films in this style, and rulers that refuse. It holds no picture or clip of others, and strangers still tell its drawings from real ones.
 
 ## What was built for it
 

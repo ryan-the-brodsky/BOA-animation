@@ -2,7 +2,7 @@
 
 Elegant adult drama in the manner of Japanese television anime: a thin red-brown line, one hard shadow, soft rooms in one hue, people who hold a pose and let their eyes, their mouths and the camera do the talking.
 
-This page says in words what `profile.json`, `heads.json` and `outlines.json` say in numbers; `profile.json` also says what each number was read from. Clothes, haircuts and rooms are examples, not the style. **The kit draws stills:** what stands here about time is measured, but nobody can make a film with this kit yet. The other seven sub-styles in `sub-styles.json` were read off real heads as well, but we have never drawn them: they are a beginning, not kits.
+This page says in words what `profile.json`, `heads.json` and `outlines.json` say in numbers; `profile.json` also says what each number was read from. Clothes, haircuts and rooms are examples, not the style. The other seven sub-styles in `sub-styles.json` were read off real heads as well, but we have never drawn them: they are a beginning, not kits.
 
 ## Hard rules: the same in the whole film
 
@@ -68,7 +68,7 @@ Take the trick, never a character, a pose, a logo or a lettering.
 - **Hands:** the side of the hand that is drawn is the side that the arm shows.
 - **Gestures:** somebody real has held an arm like that. **Faces:** no arm lies across somebody else's mouth.
 - **Seams:** a line across a limb, a step, a gap between line and paint, a hole.
-- **Movement** is asked of a film, not of a picture: `scripts/stylekit/stylekit.py film` of the main plugin. Only one of its numbers can refuse: a body moves for more than 42 % of the time.
+- **Movement** is asked of a film, not of a picture: of every shot while it is filmed, and of the whole film by `film/manner.py`. A body that moves for more than 42 % of the film is refused, and so are loud moments that come too often. The [film machine](film/README.md) asks more than the rulers here.
 - Each writes JSON, each refuses, and each says what it did not ask.
 
 ## What we do not know yet

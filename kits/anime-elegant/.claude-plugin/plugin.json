@@ -1,7 +1,7 @@
 {
   "name": "anime-elegant",
   "displayName": "Anime, elegant",
-  "description": "A style kit for BOA Animation: stills in the manner of elegant adult television anime. A pen, heads with speaking mouths, posed people with necks, hands and two sets of clothes, the measured numbers of the style, and rulers that refuse a drawing that falls out of it. It draws stills, no films yet. Needs the plugin boa-animation from the same marketplace.",
+  "description": "A style kit for BOA Animation: films and stills in the manner of elegant adult television anime. A film machine that turns a table of shots into a film with sound, heads with speaking mouths, posed people with necks, hands and two sets of clothes, the measured numbers of the style, and a gate that refuses what falls out of it. Needs the plugin boa-animation from the same marketplace.",
   "author": { "name": "ryan-the-brodsky", "url": "https://github.com/ryan-the-brodsky" },
   "homepage": "https://github.com/ryan-the-brodsky/BOA-animation/tree/main/kits/anime-elegant",
   "repository": "https://github.com/ryan-the-brodsky/BOA-animation",

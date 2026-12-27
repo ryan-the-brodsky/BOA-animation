@@ -1,19 +1,36 @@
 ---
 name: anime-elegant
-description: Draws and checks stills in the manner of elegant adult television anime, with thin red-brown line, one hard shadow, calm narrow eyes and soft rooms in one hue. It has the measured numbers of the style, heads with speaking mouths, posed people in two sets of clothes, and rulers that refuse. Use it when a portrait, a posed person, a board or the look of a film shall be serious adult drama anime that is played straight. It draws stills only, it cannot make a film yet.
+description: Makes films and stills in the manner of elegant adult television anime, with thin red-brown line, one hard shadow, calm narrow eyes and soft rooms in one hue. It has a film machine that turns a table of shots into a film with speaking mouths and sound, posed people in two sets of clothes, the measured numbers of the style, and a gate that refuses what no real drawing and no real movement of this style looks like. Use it when an animated scene, short or episode, a portrait, a posed person, a board or the look of a film shall be serious adult drama anime that is played straight.
 ---
 
 # anime-elegant
 
-This skill is a style kit for the `cel-animation` skill of the BOA Animation plugin. **It draws stills.** Its people cannot be loaded into the film machine of that skill yet. If somebody asks for a film in this style, say so before you begin, and offer portraits, boards and the numbers.
+This skill is a style kit for the `cel-animation` skill of the BOA Animation plugin. It makes films and stills. KIT is the folder of this file, SKILLS the folder `scripts/stylekit` of the `cel-animation` skill.
 
-SKILLS is the folder `scripts/stylekit` of the `cel-animation` skill, KIT is the folder of this file.
+Before the first drawing read `STYLE.md`, then `python3 SKILLS/stylekit.py show KIT`.
 
-1. Before the first drawing read `STYLE.md`, then `python3 SKILLS/stylekit.py show KIT`.
-2. Draw with the code in `kit/`; its [README](kit/README.md) has the first lines to copy. A new person is a new list of numbers, never a new construction. `python3 KIT/kit/demo_people.py OUT.png` shows what it can do, `python3 KIT/kit/demo.py OUT.png` its heads. `python3 KIT/selftest.py` says whether everything is whole on this computer.
-3. After every sheet: `python3 KIT/rulers/look.py FILE.py` for everybody who is drawn with this kit ([what it asks](rulers/README.md)), `python3 SKILLS/stylekit.py still KIT PICTURES`, and `python3 SKILLS/heads.py check KIT` for a new head. `still` is for a finished picture with a painted ground: before an empty wall it always finds too much flat paint. Hands lie in `hands.json`, from 57 real ones: a film with `"style": "anime-elegant"` in its `about.json` has every hand that a drawing names held against them. Then look at it yourself, large: necks, shoulders, hands.
-4. When a person sees a fault that no program had found, build what measures it before you repair it: `styles/README.md` of the `cel-animation` skill has the steps. Look into `profile.json` first, what this style wants is probably measured already.
+## A film
 
-**If this style ever moves, the time comes first.** The `cel-animation` skill asks for 12 new drawings a second from whoever moves, for 16 to 20 over the whole picture (8 in calm talk), and for a preparation and an aftermath of every gesture. In this style that is wrong: a body moves for about a third of the time, with four drawings to a movement, and rests as long. Take the numbers of `profile.json` wherever the two disagree. `python3 SKILLS/stylekit.py film KIT MOVIE` lays a finished film beside them.
+1. `python3 KIT/film/start.py FILM "Title"` lays out a film of six shots that already runs. **Copy its form and change it until nothing of it is left.** From then on stand in that folder: `./cel` starts every program. [The page of the film machine](film/README.md) has a shot, a person, a place, the voices and every file of the folder.
+2. Write first, draw later: the lines in `script.md`, why each of them is said in `context.json`, then the table of shots with what one sees in each. `./cel cut proof all` and `./cel reel proof out/film.mp4` show the whole film from the first day, with grey figures for whoever is not drawn and a mumble for whoever is not recorded. Is it told well? Then draw.
+3. `./cel cut look 102` while you draw, `./cel cut proof 102` when you think it is right. The gate looks on while a shot is filmed and says in words what it refuses. There is no switch. Repair the cause in the drawing. If the ruler is wrong, plant its mistake in `film/test_film.py`, then repair the ruler.
+4. `./cel gate film` asks the film as a whole, `./cel hand_over` puts it on the production line of the `cel-animation` skill, and `./cel line round .` lets small checkers look who have not drawn it. `./cel line_state` says at any time what is still open and what comes next.
+5. `./cel reel make out/last.mp4` joins the finished film, and only when nothing is open.
 
-**What it can draw today:** heads in three views with speaking mouths and hair, and posed people from head to foot in two sets of clothes of about 1800. **What it cannot:** films, any other clothes, children, crowds, rooms. Strangers still tell our pictures from real frames: in the last blind round they lay under the weakest tenth. Read `decisions.md` before you try to improve that, most ideas in it lost.
+**The time is the style.** The `cel-animation` skill asks for 12 new drawings a second from whoever moves and for a preparation and an aftermath of every gesture. Here that is wrong: a body moves for about a third of the time, with four drawings to a movement, and rests as long. Where the two disagree, `profile.json` wins.
+
+## A still
+
+1. Draw with the code in `kit/`; its [page](kit/README.md) has the first lines to copy. A new person is a new list of numbers, never a new construction. `python3 KIT/kit/demo_people.py OUT.png` shows what it can do, `python3 KIT/kit/demo.py OUT.png` its heads.
+2. `python3 KIT/rulers/look.py FILE.py` for everybody who is drawn with this kit ([what it asks](rulers/README.md)), `python3 SKILLS/stylekit.py still KIT PICTURES` for finished pictures with a painted ground, `python3 SKILLS/heads.py check KIT` for a new head.
+3. Then look at it yourself, large: necks, shoulders, hands.
+
+## When a person sees what no program saw
+
+Build what measures it before you repair it; `styles/README.md` of the `cel-animation` skill has the steps. Look into `profile.json` first: what this style wants is probably measured already.
+
+## What it can draw, and what not
+
+**It can:** heads in three views with speaking mouths and hair, posed people from head to foot in two sets of clothes of about 1800, one painted room as an example. **It cannot, until you teach it:** other clothes, children, crowds, animals. Rooms you paint yourself. Strangers still tell our pictures from real frames: in the last blind round they lay under the weakest tenth. Read `decisions.md` before you try to improve that, most ideas in it lost.
+
+`python3 KIT/selftest.py` says whether the drawing code is whole on this computer, `python3 KIT/film/test_film.py` whether the gate still refuses.

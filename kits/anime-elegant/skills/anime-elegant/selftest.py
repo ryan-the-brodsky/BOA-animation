@@ -111,7 +111,7 @@ def hands():
 
 
 def movement():
-    """living.py, the time sheet of this style. Only its numbers are asked: this kit draws stills, and nobody has made a film with it yet."""
+    """living.py, the time sheet of this style. Only its numbers are asked here; film/test_film.py asks whole films."""
     print('movement'); import living, demo_people as D
     rest = {**D.STAND, **D.hangs_('left', .22, .84), **D.hangs_('right', .22, .84)}; up = {**rest, 'left hand': D.POSES['lady, long gloves and a fan'][1]['left hand']}
     T = living.alive({1: rest, 20: up, 60: rest}, 84).times; still = living.alive({1: rest}, 48).times; hold = max(b - a for a, b in zip(T, T[1:]))

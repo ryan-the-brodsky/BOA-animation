@@ -1,6 +1,6 @@
 # The drawing kit of anime-elegant
 
-Code that draws people in ink: heads in three views with speaking mouths, and posed people from head to foot, with necks, hands and two sets of clothes of about 1800. **It draws stills.** No picture of anybody is in here, and no 3D picture is ever shown: the posable figure of the main plugin (`scripts/stage` of its `cel-animation` skill) only says where things are, the pen draws over it.
+Code that draws people in ink: heads in three views with speaking mouths, and posed people from head to foot, with necks, hands and two sets of clothes of about 1800. Stills are drawn with it as shown here; the [film machine](../film/README.md) calls the same code for every shot. No picture of anybody is in here, and no 3D picture is ever shown: the posable figure of the main plugin (`scripts/stage` of its `cel-animation` skill) only says where things are, the pen draws over it.
 
 ```
 python3 demo.py heads.png             heads: a gentleman and a lady, three more mouths, and bare heads on one ruler
@@ -52,8 +52,10 @@ The words of a pose are those of `Stage.md` in the main skill. `human.py` cures 
 | `face34.py`, `facefront.py`, `faceside.py`, `mouths.py` | the head in three views, the speaking mouths as one set |
 | `up.py` | hair, pinned up or combed: one mass, wedges of shadow along the comb, a broken shine |
 | `ladies.py`, `gentlemen.py` | a lady and a gentleman with nobody's face: the middle numbers, as examples of people made from the same heads |
-| `people.py`, `stand.py`, `human.py`, `living.py` | bodies; the figure poses and this measures; no pose that a person cannot take. `living.py` is the time sheet of this style, few drawings, then rest: the self test asks its numbers, no still needs it |
+| `people.py`, `stand.py`, `human.py`, `living.py` | bodies; the figure poses and this measures; no pose that a person cannot take. `living.py` is the time sheet of this style: few drawings, then rest. Only a film needs it |
 | `body.py` | one person in one picture: joints, rings, shadows, where the head sits |
+| `shade.py` | the light of a shot as one shape with a hard edge, on the wall and on the people. In a still: `with on_people(c, light, (0, 0), [b]):` round the figures |
+| `labels.py` | every colour has a name, so a drawing can say itself what is skin, hair or cloth in it. The rulers for portraits and the gate of a film read this |
 | `tube.py`, `throat.py` | the bare neck, on posed bodies and in portraits. Do not change it without `rulers/neckcheck.py` |
 | `wear.py`, `sewn.py`, `dress.py` | gowns, bare and gloved arms, puffed sleeves that are sewn on, a skirt on somebody who sits |
 | `coats.py`, `cravat.py` | a tail coat with waistcoat and breeches, and the neckcloth at its throat |

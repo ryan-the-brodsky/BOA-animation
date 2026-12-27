@@ -21,7 +21,7 @@ What it knows (clean-up.md of the main skill, checks 1, 2, 6 and 7), always at a
   hole     along the middle of the arm skin or glove stops and begins again, and no line says that something lies in front
   through  one looks through somebody: nothing is painted along the armhole of a sleeve, a finger's breadth to either side of it, or along the bones of an arm that has a sleeve (the door shone between lapel and arm)
 What it cannot see: heads, necks (neckcheck.py), legs, things on tables, a joint that nobody drew with the shared functions; a joint in the wrong place (limbcheck.py, scripts/stage/limits.py of the main skill); a hook that other folds cross. A figure from head to foot hides small faults: ask it nearer, too (nearer()).
-It asks pictures, not a shot while it is filmed."""
+Here it asks pictures. In a film film/seamfilm.py asks it about every pose that stands, while the shot is filmed."""
 import math
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [p for p in (HERE, os.path.join(os.path.dirname(HERE), 'kit')) if p not in sys.path]; sys.dont_write_bytecode = True
