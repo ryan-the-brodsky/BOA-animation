@@ -256,6 +256,9 @@ try:
     write(plain, second, "2-road")
     write(plain, BOARD)
     ok("what was said once holds for the next scene", not any(ask(g, plain) for g in GATES), {g: ask(g, plain) for g in GATES})
+    empty = {"start": {"ann": {"posture": "stands", "neck": "", "model": "plain"}}}
+    ok("  also where the field of the empty form has stayed empty, and two ways to say it want a reason", board.ledger({"states": empty, "setups": {}}, {"ann": {"posture": "stands", "neck": "shut: high, two hooks"}})[0] == []
+       and len(board.ledger({"states": {"start": {"ann": {"neck": "open: two corners, no tie"}}}, "setups": {}}, {"ann": {"neck": "shut: high, two hooks"}})[0]) == 1)
     b = copy.deepcopy(BOARD)
     start(b, "ben").pop("model")
     b.pop("places")

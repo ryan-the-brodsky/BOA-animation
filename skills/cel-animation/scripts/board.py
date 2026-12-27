@@ -544,7 +544,7 @@ def ledger(b, before=None):
         return bad, lambda f: {}
     for w, v in (before or {}).items():
         for k in v:
-            if w in now and k in now[w] and now[w][k] != v[k] and not str(q.get('meanwhile', '')).strip(): bad.append(f'{w}, {k}: "{v[k]}" at the end of the scene before, "{now[w][k]}" here. Say in "meanwhile" what happened, or repair one of them')
+            if w in now and k in now[w] and now[w][k] != v[k] and not (k in TOLD and '' in (v[k], now[w][k])) and not str(q.get('meanwhile', '')).strip(): bad.append(f'{w}, {k}: "{v[k]}" at the end of the scene before, "{now[w][k]}" here. Say in "meanwhile" what happened, or repair one of them')
     def hands(f):
         held = {}
         for w, v in now.items():
@@ -993,7 +993,7 @@ def turned_away(home):
 
 
 def plan(path):
-    b = load(path); shape(b, path); fps = b.get('fps', 24); print(f"{b['scene']}: {b['sentence']}"); at = ledger(b)[1]; tell = lambda f: '; '.join(f"{w}: " + ', '.join(v if k in ('posture', 'where') else f'{k} {v}' for k, v in q.items()) for w, q in at(f).items())
+    b = load(path); shape(b, path); fps = b.get('fps', 24); print(f"{b['scene']}: {b['sentence']}"); at = ledger(b)[1]; tell = lambda f: '; '.join(f"{w}: " + ', '.join(v if k in ('posture', 'where') else f'{k} {v}' for k, v in q.items() if k not in TOLD) for w, q in at(f).items())
     holds = marks_at(path, b)
     for i, s in enumerate(b['shots'], 1):
         u = b['setups'][s['setup']]; print(f"{i:>3}  {(s['stop'] - s['first']) / fps:4.1f} s  {s['setup']:<3} {u.get('what', '')}\n        {s['reason']}: {s['because']}" + ''.join(f"\n        {q['who']}: {q['text']}" for q in b.get('lines', ()) if s['first'] <= q['first'] < s['stop']) + f"\n        at the end: {tell(s['stop'] - 1)}" + (f"\n        must be seen: {'; '.join(map(said_of, holds[i - 1]))}" if holds[i - 1] else ''))
