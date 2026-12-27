@@ -87,8 +87,8 @@ A line that stands only in `script.md` has a guessed length and is mumbled, so a
 | `movement` | a body that moves for more than half of a shot |
 | `traced` | a body that moves like somebody who was filmed: no pose stands, every step is as long as the one before. And a whole figure that acts and has no posed body under the drawing |
 | `cut` | a cut that jumps; a bust that goes up like a lift |
-| `speaks` | somebody who speaks, and one sees no mouth move |
-| `holes` | the room shows through somebody: a sleeve that does not meet its shoulder, a skirt that begins below its cape, a head that floats above its collar. And a lock of hair that lies on a hat. A hole under 400 points is a hint |
+| `speaks` | somebody who speaks, and one sees no mouth move; an open mouth that stands for longer than 14 pictures while the voice goes on |
+| `holes` | bare skin where a dress should be, down from the neck over the breast. The room shows through somebody: a sleeve that does not meet its shoulder, a skirt that begins below its cape, a head that floats above its collar. And a lock of hair that lies on a hat. A hole under 400 points is a hint |
 | `twice` | a drawing that is another one when it is drawn a second time. It remembers something, and the person jumps whenever a state comes back |
 | `collars` | a collar that stands off round like a pillow, or farther than any real one. Asked of **every head in the finished picture**, whoever drew it, also of two people at a table in one drawing |
 | `facelight` | a face like a mask: a hard edge of shadow runs down from the temple before the ear. Asked of the finished picture, of every head and in every light. A villain who is staged may have it: `stark='he threatens them all, alone before the fire'` |

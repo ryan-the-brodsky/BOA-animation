@@ -9,6 +9,7 @@
              named is only a hole that lies where a posed body has flesh (arms, shoulders, neck, trunk, all a little slimmer than they are painted) or inside the face of a portrait. What is framed by hair is a gap, for hair hangs free
   two pieces a gap right through the trunk or the neck of a posed body, with something painted above it and below it: a cape, and a skirt that begins below it; a head that floats above its collar. It is open at both sides, so it is no hole. However small somebody stands, it is a fault
   a head by itself      the same without a posed body, out of the drawing alone: a piece with hair or eyes and no cloth, and under it, not joined to it, a body. In the crowds of one film some twenty heads floated like that, and only a person had seen it. A head that touches its neighbour is no piece by itself: that one only the posed body knows
+  bare skin  that goes down from the neck over the breast towards the hips: a gown without its front, seen from the side, had passed twenty questions. A deep neckline ends at a quarter of the way from the shoulders to the hips. Arms, hands and heads before the breast do not count
   a lock     hair that lies ON a hat or a bonnet: an island of hair above the face, with cloth all round it. A loose lock that is drawn last lies on whatever she wears that day
 
 Of a drawing without a posed body nobody knows where its flesh is, and its holes are not asked about: `traced` asks why there is no body. coverage.py paints the moments of a shot in names anyway, and this looks at the same pictures.
@@ -21,7 +22,8 @@ FILM = where.film()
 import cv2, numpy as np
 import labels as L
 REFUSE = 400                                                      # points of a picture 1920 wide: from here on it is a fault. All shots of three films were asked: the fault that everybody saw had 936, a slit in a ribbon 784, one behind an ear 648; the largest place that was no fault had 296
-RULER = 2                                                         # goes up whenever this file sees or refuses more than before: gate.py then asks every shot again that a duller one has passed. 2: it refuses, and knows two pieces, heads by themselves and a lock on a hat
+RULER = 3                                                         # goes up whenever this file sees or refuses more than before: gate.py then asks every shot again that a duller one has passed. 3: bare skin where a dress should be. 2: it refuses, and knows two pieces, heads by themselves and a lock on a hat
+LOW, BARE = .22, .34                                              # how far down bare skin may go, as a share of the way from the shoulders to the hips: from LOW on a hint, from BARE on a fault. Gowns that an artist had drawn too low reached .29, repaired .13 to .17; the lady of this kit has at most .14 from six sides, and .74 and more without the front of her gown
 SMALL, LARGE = 40, 9000                                           # a smaller hole nobody sees in a moving picture, a larger one is the space between two things and no slip of a line
 INSIDE, HAIR = .5, .25                                            # so much of a hole has to lie in the flesh; from this share of hair in its frame on it is a gap in the hair
 
@@ -81,6 +83,39 @@ def parted(w, before, F, k=2.):
     return out
 
 
+def palms(cam, Q, src, A, t, got):
+    """Where the hands of the posed bodies are: [(who, points in the small picture)]"""
+    import coverage as V; out = []; to = V.onto(cam, Q, src, A, t)
+    for b, m in got:
+        f = V.through(A, m) if m is not None else lambda p, b=b: to((1920 - p[0] if b.mirror else p[0]) - 960, p[1] - 540)
+        for side in ('left', 'right'):
+            P = [np.asarray(f(q), float) for n, q in getattr(b, 'J', {}).items() if n.startswith(side + ' ') and n.split()[1] in ('wrist', 'hand', 'index', 'middle', 'ring', 'little', 'pinky', 'thumb')]
+            if len(P) > 2: out.append((b.who, np.array(P)))
+    return out
+
+
+def bare(w, before, F, hands=()):
+    """How far down does the bare skin of neck and breast go? -> [(who, share of the way from the shoulders (0) to the hips (1), its lowest place)]. F: flesh(); hands: palms()"""
+    out = []; cut = lambda p: tuple(int(np.clip(round(float(v)), -4000, 4000)) for v in p); arr = lambda p: np.array(p, float); trunks = {who: arr(P) for who, part, P, _ in F if part == 'trunk'}; other = np.zeros(w.shape, np.uint8)
+    middle = lambda P: ((P[0] + P[5]) / 2, (P[2] + P[3]) / 2)       # between the shoulders, between the hips
+    for who, part, P, r in F:                                      # what may lie before a breast without being one: arms, wrists, heads
+        if part.endswith('arm'):
+            a, z = arr(P[0]), arr(P[1]); cv2.line(other, cut(a + (z - a) * (.18 if part.endswith('upper arm') else 0)), cut(z), 1, max(2, int(round(2.7 * r))))
+            if part.endswith('forearm'): cv2.circle(other, cut(z + (z - a) * .30), max(3, int(round(4.6 * r))), 1, -1)
+        elif part == 'neck' and who in trunks:
+            a, z = arr(P[0]), arr(P[1]); long, size = float(np.hypot(*(z - a))), float(np.hypot(*np.subtract(*middle(trunks[who]))))
+            if long > .5: cv2.circle(other, cut(z + (z - a) / long * .20 * size), max(3, int(.30 * size)), 1, -1)
+    for _, P in hands: C = np.int32(np.clip(cv2.convexHull(P.astype(np.float32)), -4000, 4000)); cv2.fillPoly(other, [C], 1); cv2.polylines(other, [C], True, 1, 2 * max(3, int(.16 * np.ptp(P, 0).max())))
+    for who, P in trunks.items():
+        S, E = middle(P); long = float(np.hypot(*(E - S)))
+        if long < 24: continue
+        u = (E - S) / long; beside = np.zeros(w.shape, np.uint8); [cv2.fillPoly(beside, [np.array([cut(p) for p in q], np.int32)], 1) for n, q in trunks.items() if n != who]; Y, X = np.nonzero((w == L.N['skin']) & ~before & (other == 0) & (beside == 0))
+        down = lambda X, Y: ((X - S[0]) * u[0] + (Y - S[1]) * u[1]) / long; on = (down(X, Y) > -.1) & (down(X, Y) < .95) & (np.abs((Y - S[1]) * u[0] - (X - S[0]) * u[1]) < .5 * long); m = np.zeros(w.shape, np.uint8); m[Y[on], X[on]] = 1; m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((max(3, int(.04 * long)),) * 2, np.uint8))      # a chain or a trim does not part it
+        m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((max(3, int(.045 * long)),) * 2, np.uint8)); n, lab = cv2.connectedComponents(m, connectivity=8); Y, X = np.nonzero(m); top = np.full(n, 9.); np.minimum.at(top, lab[Y, X], down(X, Y)); keep = top[lab[Y, X]] < .10; Y, X = Y[keep], X[keep]      # a mere rim of an arm goes away, and only what begins at the neck counts
+        if len(Y): s = down(X, Y); k = float(np.quantile(s, .985)); q = np.abs(s - k) < 2 / long; out.append((who, round(k, 3), (float(X[q].mean()), float(Y[q].mean())) if q.any() else tuple(S)))
+    return out
+
+
 def severed(w, before, k=2.):
     """Heads by themselves -> [(points of the gap, middle)]: a piece of the drawing with hair or eyes and hardly any cloth, that touches neither the edge of the picture nor somebody who stands before it, and under it, not joined to it, a body: a shoulder or a collar as wide as half the head.
     It goes by the drawing and asks no posed body: so it finds the guests in a crowd that is drawn line by line, too, and it is right where the drawing lies elsewhere than its body"""
@@ -128,6 +163,8 @@ def see(cam, t, best):
         alone = {}
         for a, at in severed(w, over, k): who = min((q for q in heads if V.far(q[1], at) < q[2]), key=lambda q: V.far(q[1], at), default=(Q['who'] if isinstance(Q['who'], str) else name,))[0]; alone[who] = 1; put(who, f'head {int(at[0] / 12)}', a, at, 'the head floats by itself above the body, and the room shows between them', True)      # a crowd has many
         if not F and p is None: continue
+        for who, down, at in bare(w, over, F, palms(cam, Q, src, A, t, got)):
+            if down >= LOW: put(who, 'bare', int(1000 * down), at, f'bare skin goes down to {down:.2f} of the way from the shoulders to the hips, real necklines up to .29. Is the dress there from this side? Its lowest place', down >= BARE, 'at')
         best['asked'] += 1; two = [q for q in parted(w, over, F, k) if q[2][1] == 'trunk' or q[2][0] not in alone]; [put(*q, a, at, ('in two pieces, and the room shows between them' if q[1] == 'trunk' else 'the head floats above the body, and the room shows between them') if sure else 'the clothes end above the edge of the picture, and below them one sees the room', sure) for a, at, q, sure in two]
         for a, at, q in judge(w, over, solid(w.shape, F) if F else p[0].astype(np.uint8), [f[:2] for f in F] or [(Q['who'], 'face')], k): q in [z[2] for z in two] or put(*q, a, at, f'the room shows through ({q[1]})')
 
@@ -135,6 +172,31 @@ def see(cam, t, best):
 def check(id, T=None, used=None, path=None, eyes=None):
     import coverage; B = coverage.noted(id, 'holes', RULER) or {}; F, H = ([d for a, d, sure in B.get('at', {}).values() if fault(a, sure) == no] for no in (True, False)); B or F.append(dict(who='this shot', what='nobody could look for holes', real='', picture=1, pictures=1))
     return {'pass': (not F) if F or H or B['asked'] else None, 'limit': REFUSE, 'asked': B.get('asked', 0), 'found': F, 'near': H}
+
+
+def no_front(c, b, B, P, **k):
+    """In place of figures.gown: nobody has painted the front of her dress, and one sees her body from the shoulders to the waist"""
+    import skia; from parts import rgb; ring = np.concatenate([b.at(b.ring('trunk', t, .012)[0]) for t in np.linspace(.96, .42, 9)]); hull = cv2.convexHull(ring.astype(np.float32))[:, 0]
+    p = skia.Path(); p.addPoly([skia.Point(*map(float, q)) for q in hull], True); c.drawPath(p, skia.Paint(AntiAlias=True, Color=skia.ColorSetRGB(*rgb(P['skin']))))
+
+
+SIDES = (-85, -55, -25, 5, 35, 65)                                # to where she faces, in degrees: 0 towards us, less to the left of the picture
+def dressed(c, light='room', bodice=True, **k):
+    """The lady of this kit from six sides, in one picture. bodice=False: the front of her gown is not there, one sees skin"""
+    import posed, figures as F; from body import Body, mirrored, poses; import contextlib; N = [f'lady {i}' for i in range(len(SIDES))]; was = F.gown; import people, tube; [(people.PEOPLE.setdefault(n, people.PEOPLE['lady']), tube.MODEL.setdefault(n, F.ladies.M)) for n in N]
+    res = poses(dict(people=[{'who': n, 'at': (1.05 * (i - 2.5), 0), 'pose': 'contrapposto', 'side': 'left', 'face': a, **posed.hangs('left', .24, .84), **posed.hangs('right', .24, .84)} for i, (n, a) in enumerate(zip(N, SIDES))], camera=dict(at=(0, -9.5, 1.2), to=(0, 0, 1.1), lens=50), light=posed.LIGHT, fingers=True))
+    F.gown = was if bodice else no_front; c.save(); c.translate(-960, -540)
+    try:
+        for n, a in zip(N, SIDES):
+            b = Body(res, n, 1, mirror=a > 5)
+            with mirrored(c) if b.mirror else contextlib.nullcontext(): F.lady(c, b, F.Pal(F.ladies.LADY, light))
+    finally: F.gown = was; c.restore()
+
+
+def necklines(bodice):
+    """How far down the bare skin of each of them goes"""
+    import coverage as V, cut as M; T = M.Table(dict(id='999', n=6, lines=[])); T.figure(dressed, at=(960, 540), scale=1., blink=None, rim=False, bodice=bodice)
+    with V.Watch() as w_, L.named(): cam = V.camera(T, w_); K, own, D = cam.names(0); i, Q, src, A, got, _, w = D[0]; return {who: k for who, k, _ in bare(w, own > i, flesh(cam, Q, src, A, 0, got), palms(cam, Q, src, A, 0, got))}
 
 
 def proof():
@@ -146,6 +208,7 @@ def proof():
     for name, got, want in (('a hole in the trunk', J(b), 1), ('no hole', J(a), 0), ('the hole, and somebody stands before it', J(b, over=~none), 0), ('the hole, framed by hair', J(hair), 0), ('the hole beside the body: air', J(b, arm), 0),
                             ('a cape, and a skirt that begins below it', P(two), [True]), ('the same, and a table stands before it', P(two, ~none), []), ('one piece', P(a), []), ('the air between two legs', P(legs), []), ('a bust', P(bust), []), ('a cape, and nothing down to the edge of the picture: a hint', P(two, h=110), [False]), ('the head of a small guest floats above its collar', (P(off, F=small), len(severed(off, none))), ([True], 1)), ('it sits on its neck', (P(guest, F=small), len(severed(guest, none))), ([], 0)), ('it floats, and somebody stands before its neck', len(severed(off, front)), 0),
                             ('a lock on a hat', [q[2] for q in on_hat(lock, none)], [None]), ('a lock on a cap that hides her hair: a hint', [q[2] for q in on_hat(cap, none, face=8000)], [False]), ('the hat alone', len(on_hat(hat, none)), 0), ('a moustache', len(on_hat(lip, none)), 0), ('a thin line of hair under the ribbon', len(on_hat(thin, none)), 0)): ok &= got == want; print(('  ' if got == want else '  WRONG ') + f'{name}: {got}')
+    on, off = necklines(True), necklines(False); a, z = (sorted(round(D.get(f'lady {i}', 0), 2) for i in range(len(SIDES))) for D in (on, off)); good = a[-1] < LOW and sum(v >= BARE for v in z) >= len(SIDES) - 1; ok &= good; print(('  ' if good else '  WRONG ') + f'the lady from six sides, bare skin down to {a}; without the front of her gown {z}')      # one may hide behind her own arm: a shot shows her at more than one moment
     print('PROOF OK' if ok else 'PROOF FAILED'); return 0 if ok else 1
 
 
