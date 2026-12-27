@@ -32,6 +32,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -739,6 +740,67 @@ def report(argv):
     never = [v for v in VIEWS if v not in {j["view"] for j in P["jobs"]} | {g["view"] for g in P["gaps"]}]
     return fc.tell(look, f"{len(F)} findings of {len({f['critic'] for f in F})} critic(s) are {len(keep) + len(out)} different ones: {len(keep)} for the artist ({D / 'artist.csv'}), {len(out)} refuted ({D / 'refuted.csv'}).", look + rows,
                    (f"Not in this budget: {', '.join(never)}. " if never else "") + MEASURE)
+
+
+# ------------------------------------------------------------------ the judges
+class Judges:
+    """Strangers who give marks to stills or choose between them. One place for all who ask such a thing: stylekit/blind.py (among real frames) and rank.py (two by two). They are the critics of critics.json that are on and are started by a command,
+    in the order of "judge" in its "who". When the allowance of one is used up nobody asks him on, and the next one takes over. Two judges have two scales: whoever compares answers asks one judge for all of them (blind.Round.look)."""
+
+    def __init__(s, given=None, name=None):
+        S, s.settings = settings(given)
+        first = S.get("who", {}).get("judge", [])
+        s.all = sorted((c for c in S["critics"] if c["how"] == "command" and (c["name"] == name if name else c["on"])), key=lambda c: first.index(c["name"]) if c["name"] in first else len(first))
+        s.out, s.lock = {}, threading.Lock()                   # {name: why he is asked nothing more}
+
+    def now(s):
+        """Whose turn is it? None: nobody is left"""
+        with s.lock:
+            return next((c for c in s.all if c["name"] not in s.out and not refused(c) and there(c)[0]), None)
+
+    def leave(s, c, why):
+        with s.lock:
+            s.out.setdefault(c["name"], why)
+
+    def ask(s, c, folder, text, files):
+        """One question to one of them -> (his answer as a dictionary or None, what went wrong; "no quota": ask the next one). The page and what he said stay in the folder"""
+        folder = Path(folder)
+        if c["name"] in s.out:
+            return None, "no quota" if "quota" in s.out[c["name"]] else s.out[c["name"]]
+        if c.get("sheet") and len(files) > 1:                  # every picture that he opens costs him a step
+            sheet(files, folder / "pictures.jpg")
+            files, names = [folder / "pictures.jpg"], f"The pictures are the numbered frames of ONE file, {folder / 'pictures.jpg'}: {len(files)} frames, two in a row, the number of each stands above it at the left. Look closely at every frame."
+        else:
+            names = "The pictures in order: " + ", ".join(Path(f).name for f in files) + "."
+        (folder / "page.txt").write_text(f"{names} {c.get('say', '')}\n{text}\n", encoding="utf-8")
+        said, why = call(c, folder / "page.txt", files, folder, folder / "answer.txt", 60 * c.get("minutes", 8))
+        try:
+            return json.loads(said[said.index("{"):said.rindex("}") + 1]), ""
+        except ValueError:
+            pass
+        if REFUSED.search(why + said[-3000:]):                 # an empty quota looks like a bad answer if nobody says it. We once went on asking for an hour
+            t, sure = reset_time(why + said[-3000:])
+            with s.lock:
+                if c["name"] not in s.out:
+                    s.out[c["name"]] = f"The quota of {c['name']} is empty until {t:%Y-%m-%d %H:%M}" + ("" if sure else " (it did not say when; an hour is my guess)")
+                    note(s.settings, {c["name"]: dict(no_quota_until=f"{t:%Y-%m-%d %H:%M}")})
+            return None, "no quota"
+        return None, why or "no JSON in the answer"
+
+
+def sheet(files, to, each=960):
+    """All pictures in two columns, each with its number above it"""
+    T, h = [], round(each * 9 / 16) + 46
+    for n, f in enumerate(files, 1):
+        im, t = rd.cv2.imread(str(f)), np.full((h, each, 3), 24, np.uint8)
+        k = min(each / im.shape[1], (h - 46) / im.shape[0])
+        q = rd.cv2.resize(im, None, fx=k, fy=k, interpolation=rd.cv2.INTER_AREA if k < 1 else rd.cv2.INTER_CUBIC)[:h - 46, :each]
+        x = (each - q.shape[1]) // 2
+        t[46:46 + q.shape[0], x:x + q.shape[1]] = q
+        rd.cv2.putText(t, str(n), (10, 36), 0, 1.15, (255, 255, 255), 2, 16)
+        T.append(t)
+    T += [np.full_like(T[0], 24)] * (len(T) % 2)
+    rd.cv2.imwrite(str(to), np.vstack([np.hstack(T[i:i + 2]) for i in range(0, len(T), 2)]), [rd.cv2.IMWRITE_JPEG_QUALITY, 90])
 
 
 # ------------------------------------------------------------------ the exam of the skill

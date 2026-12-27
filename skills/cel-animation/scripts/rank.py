@@ -4,7 +4,8 @@ shot that loses against all others. Whoever looks for faults in people walks pas
 
     rank.py FILM                 the last ranking, weakest first
     rank.py make FILM [again]    takes the pictures out of the print, makes the pairs and the pages, says how many tokens that will be. again: also if there is a ranking already
-    rank.py run  FILM [WORDS]    starts the lookers and works out the order. No Claude Code? It prints the pages for helpers of your own. WORDS: rank_model=opus rank_effort=low at_once=5, or in about.json, "checkers"
+    rank.py run  FILM [WORDS]    starts the lookers and works out the order. WORDS: rank_model=opus rank_effort=low at_once=5, or in about.json, "checkers". rank_by=judges, or the name of one: the judges of critics.json look instead (critics.Judges, any maker, the
+                                 next one takes over when an allowance is used up); so do they by themselves where there is no Claude Code. Neither? It prints the pages for helpers of your own
 
 The measure: the best few shots of an earlier film lie among the pairs, and nobody is told so. It is found by itself in the folder beside this one, or named in about.json (or once for a series in the line.json above): "measure": "../first-film"; "no, and why" there: none.
 A film that has a ranking keeps its best shots for the next one: FILM/out/line/rank/best. No picture of anybody else is ever needed.
@@ -253,9 +254,48 @@ def run(M, W=()):
     L = [f.stem for f in (d / "tasks").glob("*.md")]
     if not L:
         raise Wrong(f"there is no page yet: rank.py make {M.home}")
+    if judges(M, d, L, s):
+        return take(M)
     s = {**s, "readers": {n: {"model": s["rank_model"], "effort": s["rank_effort"]} for n in L}}
     swarm.run(d, s)
     return take(M)
+
+
+def judges(M, d, pages, s):
+    """The same pages for the judges of critics.json, if the film says so or there is nobody else. A choice between two pictures has no scale, so several of them may share the pages. False: the swarm looks"""
+    f = next((q / "critics.json" for q in (M.home, *M.home.parents) if (q / "critics.json").is_file()), None)
+    if s["rank_by"] == "swarm" and (shutil.which("claude") or f is None):
+        return False
+    if f is None:
+        raise Wrong("rank_by wants the judges of a critics.json, and there is none in this folder or above it: reading.py critics init")
+    from concurrent.futures import ThreadPoolExecutor
+
+    import critics
+    J = critics.Judges(f, None if s["rank_by"] in ("swarm", "judges") else s["rank_by"])
+
+    def one(n):
+        if read(d / "answers" / f"{n}.json") is not None:
+            return True
+        t = (d / "tasks" / f"{n}.md").read_text(encoding="utf-8")
+        cards_, at = re.findall(r"^- \d+: (\S.*\.jpg)$", t, re.M), d / "asked" / n
+        t = re.sub(r"Open all cards in one single turn\. Then write this one JSON object .*?, one entry for each card:", "Card 1 is the first picture, card 2 the second, and so on. Answer with this one JSON object and nothing else, one entry for each card:", t.partition("## The cards")[0], flags=re.S)
+        while c := J.now():
+            (at / c["name"]).mkdir(parents=True, exist_ok=True)
+            a, why = J.ask(c, at / c["name"], t.replace("Then reply with one line: how many cards.", ""), cards_)
+            if a is not None:
+                write(d / "answers" / f"{n}.json", a, indent=0)
+                return True
+            if why != "no quota":
+                print(f"   {n}: NO ANSWER. {why[:200]}", flush=True)
+                return False
+        return False
+    c = J.now()
+    print(f"   {len(pages)} pages go to {c['name']} ({c['maker']})" if c else "   nobody of critics.json can be asked", flush=True)
+    with ThreadPoolExecutor(max(1, (c or {}).get("at_once", 2))) as pool:
+        list(pool.map(one, pages))
+    for w in J.out.values():
+        print("   " + w)
+    return True
 
 
 def in_a_round(M, W, left):

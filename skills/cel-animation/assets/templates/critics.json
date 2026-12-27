@@ -7,7 +7,7 @@
   "command: a list of words. Places to fill: {prompt} {page} {output} {folder} {seconds} {pictures}. A list inside the list is repeated for each picture: [\"-i\", \"{picture}\"]. stdin: what the program reads. It answers in {output} or on its screen.",
   "price: 1 cheap, 2 middle, 3 dear. scenes, clips: how many in one call. at_once: calls at the same time. minutes: then the call is stopped.",
   "if_refuses: what happens when the quota is empty. 'next' = the next critic in 'who' takes over, for the same kind of picture. 'leave' = it stays open, and the report says so. no_quota_until is written by the tool: before that time nobody asks this critic again. Empty it if you have bought more.",
-  "who: for each kind of picture the critics in the order in which I would ask them. budgets: change them, or fill in 'own'. second_look: from which grade on a finding is tested by a critic of another maker (3 = only the worst, 0 = never)."
+  "who: for each kind of picture the critics in the order in which I would ask them; judge: who gives marks to stills among real frames (blind.py) and in pairs (rank.py). sheet: he gets all pictures of a question as one file, because each one he opens costs him a step. budgets: change them, or fill in 'own'. second_look: from which grade on a finding is tested by a critic of another maker (3 = only the worst, 0 = never)."
  ],
  "budget": "medium",
  "critics": [
@@ -19,6 +19,9 @@
    "command": ["agy", "-p", "{prompt}", "--model", "gemini-4-hydrogen-high", "--sandbox", "--print-timeout", "{seconds}s"],
    "say": "The pictures lie in the folder you are in. Open each one with your read_file tool, and a clip as a VIDEO with a frame rate of 12 frames per second (VideoOptions with FPS 12 and ContentLayers ['frames', 'audio'], so that you hear it as well).",
    "views": ["clip", "cuts", "strip", "large", "extremes"], "price": 2, "scenes": 8, "clips": 4, "at_once": 3, "minutes": 10, "seconds_per_scene": 42, "if_refuses": "next", "no_quota_until": ""},
+  {"name": "claude", "maker": "Anthropic", "on": false, "how": "command",
+   "command": ["claude", "-p", "{prompt}", "--tools", "Read", "--allowedTools", "Read", "--permission-mode", "dontAsk", "--model", "opus", "--effort", "low", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence"],
+   "sheet": true, "say": "Open the file, then answer.", "views": [], "price": 3, "at_once": 4, "minutes": 5, "if_refuses": "next", "no_quota_until": ""},
   {"name": "claude-large", "maker": "Anthropic", "on": false, "how": "sub-agent", "model": "opus",
    "views": ["strip", "large", "extremes", "cuts"], "price": 3, "scenes": 5, "at_once": 2, "minutes": 40, "seconds_per_scene": 200, "if_refuses": "next", "no_quota_until": ""},
   {"name": "claude-middle", "maker": "Anthropic", "on": false, "how": "sub-agent", "model": "sonnet",
@@ -36,7 +39,8 @@
   "cuts": ["codex", "gemini", "claude-large", "claude-middle", "claude-small"],
   "strip": ["claude-large", "codex", "gemini", "claude-middle", "claude-small"],
   "extremes": ["codex", "claude-large", "gemini", "claude-middle"],
-  "second_look": ["codex", "gemini", "claude-large", "claude-middle"]
+  "second_look": ["codex", "gemini", "claude-large", "claude-middle"],
+  "judge": ["claude", "codex", "gemini"]
  },
  "budgets": {
   "small": {"views": ["large", "clip"], "one_critic": true, "second_look": 0},

@@ -3,6 +3,7 @@
 Then planted faults, and every one must be named: a thick pen, a figure that never rests, a low nose, a swollen neck, an arm with a step, a picture inside a kit, a critic without quota. About a minute."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()
+import collections
 import contextlib
 import io
 import json
@@ -194,16 +195,25 @@ def arm(rng, step=0.):
 CRITIC = '''import json, re, sys
 import cv2
 from pathlib import Path
-page, output, mode = sys.argv[1:4]
-if mode == "empty":
+import numpy as np
+page, output, mode, log = sys.argv[1:5]; at = Path(log); at.write_text((at.read_text() if at.exists() else "") + mode[0])
+if mode == "empty" or mode == "short" and at.read_text().count("s") > 31:
     sys.stderr.write("You have hit your usage limit. Try again in 3 hours."); sys.exit(1)
-F = sorted(Path(page).parent.glob("*.jpg"), key=lambda f: int(f.stem)); white = [float((cv2.imread(str(f)).min(2) > 235).mean()) for f in F]
+F = sorted(Path(page).parent.glob("*.jpg"), key=lambda f: int(f.stem)); I = [cv2.imread(str(f)) for f in F]; white = [float((i.min(2) > 235).mean()) for i in I]
+def eye(i):                                                    # how dark, which hue, how straight
+    g = cv2.cvtColor(i, cv2.COLOR_BGR2GRAY).astype(int); e = np.abs(np.diff(g, axis=1)) > 40; return [(g < 70).mean() * 100, float(np.median(cv2.cvtColor(i, cv2.COLOR_BGR2HSV)[..., 0])), (e[3:] & e[:-3]).sum() / max(1, e.sum()) * 100]
+E = np.array([eye(i) for i in I], float); odd = np.abs(E - np.median(E, 0)) / (.6, 5., 1.5); white = [w + .025 * float(np.clip(o - 2.5, 0, 6).max()) for w, o in zip(white, odd)]
+if mode == "guess": white = list(np.random.default_rng(len(at.read_text())).uniform(0, .2, len(F)))
 text = Path(page).read_text(encoding="utf-8"); order = sorted(range(1, len(F) + 1), key=lambda i: white[i - 1])
 if "Rank all" in text: a = dict(quality_order=order, style_order=order, pictures=[dict(n=i, quality=80 - 300 * white[i - 1] + i % 3, style=80 - 300 * white[i - 1], fault="white patch" if white[i - 1] > .02 else "none") for i in order])
 elif "point at the imitation" in text: a = dict(imitation=order[-1], certainty=90, first="a white patch", kind="other", smallest_change="paint it over")
 else: a = dict(better=6 if white[5] < white[6] else 7, sure=90, why="no patch", worse_in="nothing")
 Path(output).write_text("Here is my answer: " + json.dumps(a), encoding="utf-8")
 '''
+
+
+def read_(f):
+    return json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
 
 
 def main():
@@ -314,10 +324,10 @@ def main():
         print("strangers")
         (d / "critic.py").write_text(CRITIC, encoding="utf-8")
 
-        def critics(mode):
-            f = d / f"{mode}.json"
-            c = dict(name="stranger", maker="nobody", on=True, how="command", command=[sys.executable, str(d / "critic.py"), "{page}", "{output}", mode], views=["large"], price=1, scenes=1, at_once=4, minutes=1, no_quota_until="")
-            f.write_text(json.dumps(dict(critics=[c])), encoding="utf-8")
+        def critics(mode, *more):
+            f = d / f"{mode.replace(':', '-')}.json"
+            c = [dict(name=n, maker="nobody", on=True, how="command", command=[sys.executable, str(d / "critic.py"), "{page}", "{output}", m, str(d / f"{n}.log")], views=["large"], price=1, scenes=1, at_once=4, minutes=1, no_quota_until="") for n, m in ((n if ":" not in n else n.split(":")[0], n.split(":")[-1]) for n in [("stranger:" if ":" not in mode else "") + mode] + list(more))]
+            f.write_text(json.dumps(dict(critics=c, who=dict(judge=[q["name"] for q in c]))), encoding="utf-8")
             return f
 
         for v in ("old", "new"):                               # the old version has a white patch, and the stranger dislikes white
@@ -336,7 +346,27 @@ def main():
         code, text = ask("pair", "three", d / "old/close/her.png", d / "new/close/her.png", "--shot", "close")
         say(code == 0 and "better in 12 of 12" in text and "Decided." in text, "without the patch it wins, whichever of the two lies first", text)
         code, text = ask("ab", "four", d / "old", d / "new", "--looks", 4)
-        say(code == 0 and "BETTER" in text, "before and after in one round: better", text)
+        keys = [json.loads(f.read_text(encoding="utf-8")) for f in sorted((kit / "bench/rounds/four").glob("*/key.json"))]
+        sets, mine = collections.Counter(tuple(sorted(n for k, n in q["set"] if k == "real")) for q in keys), read_(kit / "bench/known/known.json")
+        say(code == 0 and "BETTER" in text and set(sets.values()) == {2} and all(len(set(s)) == 7 for s in sets), "before and after in one round: better, and both stood among the same seven real frames in every look", (text, sets))
+        say(len(mine) == 1 and next(iter(mine.values()))["quality"] > 5 and "First his exam" not in text and read_(kit / "bench/judges.json")["stranger"]["passed"], "who has passed his exam sits it once; and what he has decided is a question in the exam of the next one", (mine, text))
+        shutil.copytree(d / "new", d / "third")
+        real = sorted((kit / "bench/stills/close").glob("*.jpg"))
+        cv2.imwrite(str(d / "third" / "close" / "her.png"), cv2.imread(str(real[3])))
+        code, text = run(blind, "ab", kit, "versions", d / "old", d / "new", d / "third", "--looks", 5, "--settings", critics("fine"))
+        keys = [json.loads(f.read_text(encoding="utf-8")) for f in (kit / "bench/rounds/versions").glob("*/key.json")]
+        say(code == 0 and text.count("BETTER") == 2 and "third" in text and not any(real[3].stem in [n for k, n in q["set"] if k == "real"] for q in keys), "three versions at once; and a picture that is one of the real frames itself never lies beside its twin", text)
+        code, text = run(blind, "ab", kit, "guesses", d / "old", d / "new", "--looks", 4, "--settings", critics("guesser:guess"))
+        say(code == 2 and "does not count for this kit" in text, "PLANTED: a judge who guesses fails his exam, and nothing is said about the pictures", text)
+        code, text = run(blind, "ab", kit, "after the guesser", d / "old", d / "new", "--looks", 4, "--settings", critics("guesser:guess", "second:fine"))
+        say(code == 0 and "BETTER" in text and read_(kit / "bench/judges.json")["second"]["passed"], "and the next one takes his place, after his own exam", text)
+        two = critics("short:short", "stranger:fine")
+        code, text = run(blind, "ab", kit, "handed over", d / "old", d / "new", "--looks", 12, "--settings", two)
+        by = collections.defaultdict(set)
+        for f in (kit / "bench/rounds/handed over").glob("*/key.json"):
+            q = json.loads(f.read_text(encoding="utf-8"))
+            by[tuple(sorted(n for k, n in q["set"] if k == "real"))].add(q["judge"])
+        say(code == 0 and "BETTER" in text and "Judged by" in text and "quota of short is empty" in text and "12 looks" in text and all("stranger" in v or v == {"short"} for v in by.values()), "PLANTED: the allowance ends in the middle of a round: the next one takes over, and asks both versions of that look himself", (text, by))
         code, text = ask("place", "one", d / "old")
         say(code == 2 and "never mixed" in text, "a round is never mixed with an older one", text)
         code, text = run(blind, "place", kit, "dry", d / "old", "--dry", "--looks", 1)

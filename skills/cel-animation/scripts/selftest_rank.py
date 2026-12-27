@@ -121,6 +121,26 @@ try:
     (third / "about.json").write_text(json.dumps({"title": "third", "movie": "film.mp4", "measure": "no, they are drawn in another style"}))
     ok("  unless the film says no", rank.measure(Material(third)) == ([], ""))
 
+    print("By the judges of critics.json, whatever maker")
+    (work / "judge.py").write_text('''import json, sys
+from pathlib import Path
+import cv2, numpy as np
+page, output, name, *files = sys.argv[1:]; log = Path(output).parents[2] / name; log.write_text((log.read_text() if log.exists() else "") + "1")
+if name == "short" and len(log.read_text()) > 1: sys.exit(sys.stderr.write("You have hit your usage limit. Try again in 3 hours.") and 1)
+assert "Write tool" not in Path(page).read_text() and "Which of the two is the better picture?" in Path(page).read_text()
+A = [cv2.imread(f, 0) for f in files]; L = [["B", "A"][float(np.median(a[60:-20, 60:a.shape[1] // 2 - 60])) > float(np.median(a[60:-20, a.shape[1] // 2 + 60:-60]))] for a in A]
+Path(output).write_text(json.dumps({str(i): [q, 3, "place", "a grey card"] for i, q in enumerate(L, 1)}))
+''', encoding="utf-8")
+    J = [dict(name=n, maker="nobody", on=True, how="command", command=[sys.executable, str(work / "judge.py"), "{page}", "{output}", n, "{pictures}"], views=[], at_once=1, minutes=1, no_quota_until="") for n in ("short", "long")]
+    (work / "films" / "critics.json").write_text(json.dumps({"critics": J, "who": {"judge": ["short", "long"]}}), encoding="utf-8")
+    fourth = movie(work / "films" / "fourth", LIGHT)
+    n = len(asked)
+    quiet(rank.make, Material(fourth))
+    code, said = quiet(rank.main, ["run", str(fourth), "rank_by=judges"])
+    B, logs = read(fourth / "out/line/rank/book.json"), [len((fourth / "out/line/rank/asked" / q).read_text()) for q in ("short", "long")]
+    ok("they rank the same pages; when the allowance of the first one ends the next one takes over, and the swarm is not asked", len(asked) == n and {"002", "004", "006", "008"} <= {q[0] for q in B["order"][:5]} and logs[0] == 2 and logs[1] >= 1 and "quota of short is empty" in said, (said, logs, B.get("order")))
+    (work / "films" / "critics.json").unlink()
+
     print("In the round of the line")
     programs, line.programs = line.programs, lambda *a, **k: []
     line.checkers = line.questions = lambda *a, **k: None
