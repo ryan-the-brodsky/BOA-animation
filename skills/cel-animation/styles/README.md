@@ -59,20 +59,11 @@ The same numbers are the guardrail afterwards. A range that was read off real wo
 9. **Measure the time, in ORDINARY scenes.** Three works or more, a hundred seconds or more, people who talk in rooms, in `bench/clips/WORK/`. Look at a contact sheet of what you are about to measure. *Lesson:* clips from an archive of admirers are the liveliest seconds of each series, and rules made from them are wrong for the rest.
 10. **Measure the mouths:** `mouth.py` on ten talking shots. *Lesson:* mouths that follow the loudness of the voice close on a quarter of all m, b and p; mouths that follow the sounds of the words on nearly all.
 11. **Teach the drawing kit.** Your own code in `kit/`: one pen, one construction for all heads, then hair, mouths, front and side, neck, clothes. A new person is a new list of numbers. Bodies come from the posed figure of this skill (`scripts/stage`), and what it says about joints is a barrier.
-12. **Blind rounds.** Yours among real frames, in random order: `blind.py cue` (what gives the imitation away?), `place` (place and marks among six), `ab` (before and after ONE change). It stops when the quota is gone. Write every result into `decisions.md`, the lost ones first.
+12. **Blind rounds.** Yours among real frames, in random order: `blind.py cue` (what gives the imitation away?), `place` (place and marks among six), `ab` (what is ONE change worth? all versions before the same real frames). A judge who is new to this kit sits an exam first; when the allowance of one is used up the next one takes over. How a picture is taken apart like that, and what 6,000 questions taught: [study-a-picture.md](study-a-picture.md).
 13. **Close the gate.** `about.json`, `"style": "NAME"`: from now on the line asks hands, still time and drawings by this kit. At least one measure gets the rule `refuse` and a limit with its reason; then `stylekit.py film KIT MOVIE --json REPORT.json` in front of every export, by the guard of your film: the line `measure` in [guard.md](../references/guard.md). It ends with 1 if a number that refuses lies outside, or more than half of all numbers. Is the film meant so? `--meant ID "why"`, and the reason stands in the report.
 14. **Make it a skill of your own.** Fill in `skill/SKILL.md`; `stylekit.py check KIT` refuses pictures, private paths and numbers without a source; `stylekit.py pack KIT ../my-styles` puts the kit without its workbench into a plugin of your own and prints how to install it.
 
-What some 4,300 blind questions taught:
-
-- **One's own favourites lose.** Whoever has drawn it no longer sees it.
-- **What has won is not improved by hand.** A winning nose, trimmed by taste, fell from 10 of 10 to 12 of 20.
-- **A critic sees where it hurts, not what cures it.** Hands drawn exactly as the critics advised were judged worse.
-- **Only a comparison inside one round counts,** and fewer than twelve looks at each version decide nothing. One look swings by ten marks.
-- **Marks show the way, places do not.** Last stays last, however much better it got.
-- **The largest gain was not a face** but the staging: people in depth, one of them dark and cut by the frame.
-
-## How a study is done
+## How a fault is studied
 
 A study begins when somebody sees a fault that no program had found, and it ends with a program that refuses. Build what measures it before you repair it.
 

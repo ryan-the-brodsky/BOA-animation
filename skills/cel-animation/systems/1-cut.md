@@ -10,7 +10,7 @@ The commonest fault: to cut because a picture has stood long. A picture that is 
 2. A floor plan: who stands left, who right, on which side the camera stays (the line).
 3. The **key picture**, the one that tells the scene. Then play the scene in the wide picture, in your head, and cut only where it fails.
 4. Two people, up to two minutes: 3 to 5 **set-ups**. Three people: 4 to 6. Each has a letter and comes back as the same picture.
-5. Fill in the form, run `board.py check`, repair, and read `board.py plan` aloud. What the drawers need of you (hands, key poses, necks, light, the people of a crowd) the line asks for, with its form.
+5. Fill in the form, run `board.py check`, repair, and read `board.py plan` aloud. What the drawers need of you (hands, what every body does, what covers a lap, who stands with whom, necks, light) the line asks for, with its form. People stand in knots that overlap, never in a row, and in two planes: a shoulder or the back of a head at the edge.
 
 ![The four shots of the example: three set-ups, the first one comes back](pictures/1-four-shots.jpg)
 
@@ -50,7 +50,7 @@ It says the number and what to do. Before you plan it is good to know:
 |---|---|
 | Scene | `scene`, `sentence`, `from the bible` (if there is one: `tone`, `drawing`, `unlike`), `kind` (talk, quarrel, comedy, action), `heat` (quiet, talk, tense, wild: how still may it be), `people` (how many), `key`, `line`, `beats` [{first, name}], `states` (page 2), `lines` [{who, first, stop, text, file, off, over}], `sounds` [{sound, how, at, for, loud, pan}], `music` [{music, from, to, hits, leave, how, loud}] (page 6); `places`, `crowds`; `meant` {words of one message: why this scene is an exception} |
 | `setups`, by letter | `place`, `painting` (its painted side, a file in `places/`; without it the place itself), `what`, `angle` on the floor plan (0 to 180 is our side of the line), `heads` {who: height of the head as a share of the picture}, `camera` [x, y, width] in the painting; `master` (whole place), `close`, `aside` (cutaway), `favours`; the rows `people`, `things`, `light`, `effects` of the film machine; `hands`, `crowd` for all its shots |
-| `shots` | `first`, `stop`, `setup`, `reason`, `because`, `alive` [[picture, what one sees]], `on`, `move`; `people` and `things`: only what differs from the set-up; `hands`, `poses`, `crowd`, `fluid` |
+| `shots` | `first`, `stop`, `setup`, `reason`, `because`, `alive` [[picture, what one sees]], `on`, `move`; `people` and `things`: only what differs from the set-up; `hands`, `poses`, `crowd`, `fluid` (all but the last also in a set-up) |
 
 Pictures count from the start of the scene, inside rows of `people` and `things` from the start of the shot.
 

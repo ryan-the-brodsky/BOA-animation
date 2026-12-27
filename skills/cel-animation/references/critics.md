@@ -80,8 +80,8 @@ From the same measurement, with the pages of this skill:
 | Gemini Hydrogen | clips: stiff bodies, dead listeners | one or two remarks on every clean clip; its quota ends suddenly |
 | Gemini Neon | about the same as Hydrogen | the same |
 | Claude Opus | nine drawings, cuts | slow if it opens pictures one by one |
-| smaller Claude models | not measured yet | |
 
 **Sound, and a viewer who knows nothing:** `references/outside-viewer.md`.
 
-**Try yours.** `assets/critics-exam/` has 15 of our teaching pictures, 12 with one planted fault and 3 clean. `critics exam FOLDER`, `critics run FOLDER`, `critics mark FOLDER`. The answers of each model, as it gave them, will stand in its folder `answers`; no model has taken it yet.
+**Who gives marks, or says which of two pictures is better,** is somebody else's question: `"judge"` in the settings names them in their order, and `blind.py` and `rank.py` ask them. Before the marks of a new one count he sits an exam on pairs whose answer is known. In ours Claude Opus had 18 of 18 right and swung by 4 to 5 marks, half of what Codex did, so five looks of his are worth twelve; Claude Sonnet and Gemini had 14 of 18, and Gemini swung by 14 to 17. He is harder on us than Codex: compare one judge only with himself.
+**Try yours** as finders of faults: `assets/critics-exam/` has 15 of our teaching pictures, 12 with one planted fault and 3 clean. `critics exam FOLDER`, `critics run FOLDER`, `critics mark FOLDER`.

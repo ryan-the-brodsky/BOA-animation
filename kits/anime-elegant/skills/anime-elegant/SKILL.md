@@ -31,6 +31,6 @@ Build what measures it before you repair it; `styles/README.md` of the `cel-anim
 
 ## What it can draw, and what not
 
-**It can:** heads in three views with speaking mouths and hair, posed people from head to foot in two sets of clothes of about 1800, one painted room as an example. **It cannot, until you teach it:** other clothes, children, crowds, animals. Rooms you paint yourself. Strangers still tell our pictures from real frames: in the last blind round they lay under the weakest tenth. Read `decisions.md` before you try to improve that, most ideas in it lost.
+**It can:** heads in three views with speaking mouths and hair, posed people from head to foot in two sets of clothes of about 1800, one painted room as an example. **It cannot, until you teach it:** other clothes, children, crowds, animals. Rooms you paint yourself. Strangers still tell our pictures from real frames: in the last blind round they lay under the weakest tenth. Read `decisions.md` before you try to improve that, most ideas in it lost, and for whoever is seen to the waist or farther [what each step was worth](kit/standing.md).
 
 `python3 KIT/selftest.py` says whether the drawing code is whole on this computer, `python3 KIT/film/test_film.py` whether the gate still refuses.

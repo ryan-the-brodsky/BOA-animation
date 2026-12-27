@@ -41,7 +41,7 @@ b, P = Body(res, 'lady'), Pal(ladies.LADY, 'room')
 still([lambda c: lady(c, b, P, mouth='half')], 'her.png')
 ```
 
-The words of a pose are those of `Stage.md` in the main skill. `human.py` cures a pose that no person can take, or nobody takes, before anything is drawn. `human.LEFT` says what it could not cure.
+**[A whole person in the picture](standing.md)** says what each step was worth. The words of a pose are those of `Stage.md` in the main skill. `human.py` cures a pose that no person can take, or nobody takes, before anything is drawn. `human.LEFT` says what it could not cure.
 
 ## Clothes lie in layers
 

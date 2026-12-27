@@ -728,6 +728,18 @@ def pose_unsaid(b, h):
     b["shots"][3].pop("poses")
 
 
+@fault("person moves", "she sits there, seen from head to foot, and nobody has said what covers her lap", by="keyposes")
+def lap_unsaid(b, h):
+    undrawn(h, "ann-turns")
+    b["shots"][0]["poses"]["ann"][0].pop("lap")
+
+
+@fault("person moves", "he stands there, seen from head to foot, and nobody has said what his body does", by="keyposes")
+def stander_unsaid(b, h):
+    undrawn(h, "ben-waits")
+    b["setups"]["A"].pop("poses")
+
+
 @fault("clothes look", "his shirt has a collar, and nobody has said whether it stands open or is shut", by="necklines")
 def neck_unsaid(b, h):
     undrawn(h, "ben-waits")
