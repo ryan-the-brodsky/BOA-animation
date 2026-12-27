@@ -31,7 +31,7 @@ def line_next():
 
 
 def state():
-    import cut as M
+    import cut as M, gate
     if not M.CUTS: M.load()
     L = FILM
     if not os.path.exists(L + '/shots.csv'): return dict(film=['the film does not stand on the line yet, so nothing has been asked: cel hand_over, then cel line round . free'], shots={})
@@ -45,6 +45,7 @@ def state():
         g = rd(f'{FILM}/out/gate/{i}.json')
         if g is None: add(i, 'open', 'has not been before the gate')
         elif not g.get('pass'): [add(i, 'open', 'the gate: ' + w) for w in g.get('why') or ['refused']]
+        elif young := gate.unasked(g): add(i, 'open', 'was never asked: ' + ', '.join(young))
     q = line_next(); of = lambda f: f.get('shots') or []; many = len(order)
     for f in q['faults']:
         if len(of(f)) == many or not of(f): out['film'].append(f"{f['say']} [{f['gate']}]")
@@ -67,7 +68,7 @@ def state():
 
 
 # ---- in words ------------------------------------------------------------------------------------------------------------------------
-GROUPS = [('drawn anew and not filmed', 'film them: cel cut proof {s}'), ('has not been before the gate', 'film them: cel cut proof {s}'), ('the gate: not looked at yet', 'cel hand_over, cel line round . (this one costs tokens), then cel cut proof {s}'), ('the gate:', 'repair the cause, then film them: cel cut proof {s}'), ('filmed anew', 'cel hand_over, cel line round . free {s}'),
+GROUPS = [('drawn anew and not filmed', 'film them: cel cut proof {s}'), ('has not been before the gate', 'film them: cel cut proof {s}'), ('was never asked', 'it is asked by itself, and nothing is filmed for it: cel cut proof {s}'), ('the gate: not looked at yet', 'cel hand_over, cel line round . (this one costs tokens), then cel cut proof {s}'), ('the gate:', 'repair the cause, then film them: cel cut proof {s}'), ('filmed anew', 'cel hand_over, cel line round . free {s}'),
           ('not measured', 'cel line round . free {s}'), ('was claimed', 'somebody who did not draw them has to look again'), ('one checker', 'look at them large and decide'), ('nobody', 'cel line round . (this one costs tokens)')]
 
 

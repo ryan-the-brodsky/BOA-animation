@@ -23,6 +23,7 @@ SMALL = 60                                                        # points of 19
 GOES, STRAIGHT, FAST, ONES = .3, .9, 2.5, 18                     # somebody who walks or runs: metres a second through the room; the straight way through the way really gone (a dancer turns round and comes back); so fast it is a run on any way; so many drawings a second are "on ones"
 TALL, BELOW, WAIST, DOWN = .25, 1.5, 3.3, 3.6                    # share of the height of the picture; heights of a face (hairline to chin) below its middle: from there on one sees a chest, a waist; a hand that is lower hangs, higher up it does something
 HAND, BODY, BARE = .17, .75, .10                                 # where no face is in the picture: metres of a hand; so many metres of a body one has to see; share of skin in it: less body and more skin is a hand with its sleeve, taken near
+RULER = 1                                                         # goes up whenever this file refuses more than before (gate.py)
 R = where.general('gates/rotoscope')
 
 
@@ -130,14 +131,12 @@ def flat(F):
 # ---- the question ----------------------------------------------------------------------------------------------------------------------
 def check(id, T=None, used=None, path=None, eyes=None):
     """asked: bodies that move for longer than a gesture, and every whole figure with an arm. eyes: gate.Eyes, whose `bodies` were noted while the shot was filmed"""
-    import cut as M, coverage; T = T or M.table(id); F, H, asked, of = [], [], 0, set(); f = f'{FILM}/out/gate/parts/{id}-coverage.json'; seen = lambda: (json.load(open(f)) if os.path.exists(f) else {}).get('figures')
+    import cut as M, coverage; T = T or M.table(id); F, H, asked, of = [], [], 0, set()
     for who, D in (eyes.bodies if eyes is not None else of_table(T)).items():
         t, X, yaw, place, size = new(D); of.add(who); asked += 1
         if size < SMALL or len(t) < R.DRAWINGS: continue
         w, o = judge(t, X, T.n, yaw, place); w and (F if w == 2 else H).append(dict(who=who, what=words(o), real=f'at most {R.RUN} pictures without a pose that stands, or steps of .24 to .63', picture=int(t[o['first']]) + 1, pictures=int(o['run'])))
-    if seen() is None: coverage.check(id)                       # an answer from before this question
-    G = seen()
-    if G is None: F.append(dict(who='?', what='nobody could look whether a posed body lies under the figures', real='', picture=1, pictures=T.n)); G = []
+    if (G := coverage.noted(id, 'figures', RULER)) is None: F.append(dict(who='?', what='nobody could look whether a posed body lies under the figures', real='', picture=1, pictures=T.n)); G = []
     for d, no in flat(G): (F if no else H).append(dict(who=d['who'], what=f"{'acts' if d['drawings'] >= 3 or d['busy'] else 'stands there'} as a whole figure ({100 * d['tall']:.0f} % of the height of the picture), and no posed body lies under the drawing {d['drawing']}. Pose the key poses (posed.py) and let the kit dress them", real='', picture=d['picture'], pictures=int(24 * d['seconds'])))
     return {'pass': (not F) if asked or G or F else None, 'limit': [R.RUN, R.EVEN, TALL], 'asked': asked + len(G), 'of': sorted(of), 'found': F, 'near': H}
 

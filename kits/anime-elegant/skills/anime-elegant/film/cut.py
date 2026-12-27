@@ -561,7 +561,7 @@ def spared(id, kind):
     if any(k in OWN or 'SHOTS[' in k for k in w): return None
     try: a = same(id, kind) if w else f'{id} stands as it was filmed'; g = None if 'differs' in a or 'cannot' in a else gate.later(id, kind)
     except Exception as e: a, g = f'{id} could not be compared ({type(e).__name__}: {str(e)[:120]})', None
-    if g is None or not g['pass'] and any('film it again' in x for x in g['why']): print(a, flush=True); return None
+    if g is None or not g['pass'] and any('film it again' in x for x in g['why']) or gate.unasked(g): print(a + ('' if g is None else ', but the gate wants to look on once more while it is filmed'), flush=True); return None
     return f'{a}{" (" + ", ".join(w[:3]) + " is new)" if w else ""}, nothing is filmed, {time.time() - t0:.0f} s, gate: ' + ('passes' if g['pass'] else 'REFUSED ' + '; '.join(g['why'][:3]))
 
 

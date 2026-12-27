@@ -4,7 +4,7 @@
   gate.py SHOT ... | 1 2 (whole scenes) | all [--kind proof]     checks the pieces of film and writes FILM/out/gate/SHOT.json for each; ends with 1 if one is refused
   gate.py film [--kind proof]                                    puts the JSON files together: FILM/out/gate/film.json, with the limits that hold for the whole film
   gate.py hints                                                  what lies near the end of a real range and has no answer yet: FILM/out/gate/hints.json, one place each
-  gate.py later SHOT ... | all                                   a question is younger than the answer of a shot: it is put now, from the poses, and nothing is filmed for it. Until then the shot is refused
+  gate.py later SHOT ... | all                                   a question is younger than the answer of a shot, or its ruler has become sharper since: it is put now, from the poses, and nothing is filmed for it. Until then the shot is refused. cel cut proof all does it by itself
   gate.py answer SHOT "what was seen"                            somebody has looked at these places of exactly this piece of film, large; filmed anew it is open again
   gate.py eye SHOT "lady left arm" "what was seen"               the same for a part that no question can measure ("seams": for all arms that no program can ask). Whoever drew it does not say this. Then: gate.py later SHOT
   test_film.py                                                   the gate against itself: one planted fault for each question must be refused, one right shot must pass
@@ -30,7 +30,8 @@ SHOT.json: {"cut", "kind", "pass", "piece": fingerprint of the film file, "why":
   speaks    speaks.py: whoever speaks and is in the picture has a mouth that one sees move
   traced    traced.py: nobody moves like somebody who was filmed, and a posed body lies under every whole figure that acts
   holes     holes.py: the room does not show through somebody (a sleeve that does not meet its shoulder, a skirt that begins below its cape), and no lock of hair lies on a hat
-MORE holds further questions: a module with check(id, T, used, path, eyes) that answers like these, and a planted fault in test_film.py.
+MORE holds further questions: a module with check(id, T, used, path, eyes) that answers like these, a planted fault in test_film.py and a row in reel.py, PLAIN.
+A ruler that sees or refuses more than before counts up RULER in its file (FILE says which one). Each answer keeps the number of the ruler that gave it: what a duller one has passed counts as never asked, and is asked once more. Without that every improvement would reach only the shots that are filmed after it.
 film.json also asks manner.py: is the film as a whole still in this style, in time, print and loud moments? context.py: does every spoken line have a prompt and an answer or a consequence, and is everybody introduced by the time he is meant? company.py: is somebody who stood here a moment ago gone, or suddenly there, and does left stay left? heard.py: can one hear every noise that lies in the mix? And asked.py: in how many shots was each question really put?"""
 import hashlib, importlib, json, os, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'kit')); sys.dont_write_bytecode = True
@@ -48,6 +49,7 @@ ONE = 14                                                                # pictur
 MOST = 14                                                               # so many drawings of a shot are looked at when it has to be drawn again for the rulers
 WATCHED = ('joints', 'necks', 'neckform', 'limbs', 'hands', 'shoulders')      # these are asked of every drawing while a shot is filmed
 MORE = dict(speaks='speaks', traced='traced', holes='holes')                           # {name: module}: further questions
+FILE = {**dict.fromkeys(('joints', 'movement', 'drawn'), 'gate'), **dict.fromkeys(('necks', 'neckform'), 'neckcheck'), 'limbs': 'limbcheck', 'hands': 'handside', 'shoulders': 'shouldercheck', 'gestures': 'would', 'faces': 'facefree', 'cards': 'cardfree', 'portraits': 'neckfit', 'cut': 'cutfit', 'seams': 'seamcheck', 'coverage': 'coverage', 'handform': 'handform', **MORE}      # the file that asks a question
 ASKED = ('joints', 'movement', 'necks', 'neckform', 'limbs', 'hands', 'shoulders', 'gestures', 'faces', 'cards', 'portraits', 'coverage', 'drawn', 'cut', 'handform', 'seams', *MORE)      # the questions a shot has to have been asked. In one film 71 shots counted as passed whose answers were older than the last two
 
 
@@ -63,6 +65,10 @@ def let_through(id, c):
         for L in (c[k]['found'], c[k]['near']) if whole else (c[k]['found'],):
             for w in [w for w in L if whole or str(w['who']) == who and all(x in said(w) for x in W)]: L.remove(w); c[k].setdefault('meant', []).append(dict(w, why=why)); c[k]['pass'] = not c[k]['found']
     return c
+
+
+def sharp(k): return getattr(importlib.import_module(FILE[k]), 'RULER', 1)                  # how sharp the ruler of this question is by now
+def dull(k, c): return c.get('ruler', 1) < sharp(k) and (k != 'seams' or bool(c.get('asked')))      # was this answer given by a duller one? What an eye has signed, because no program can ask these arms, stays signed
 
 
 def folder():
@@ -172,7 +178,8 @@ def rulers(T, pics):
 def seams(id, piece):
     """seamfilm.py leaves FILM/out/gate/parts/SHOT-seams.json while a shot is filmed. No file, or one that is older than the piece of film: nobody has looked."""
     f = f'{folder()}/parts/{id}-seams.json'; d = json.load(open(f)) if os.path.exists(f) and not (piece and os.path.exists(piece) and os.path.getmtime(f) < os.path.getmtime(piece) - 5) else {'pass': None, 'missing': 'NOT CHECKED: film it again', 'found': []}
-    return {k: d[k] for k in ('pass', 'missing', 'limit', 'found', 'near', 'asked', 'how', 'nobody') if k in d}
+    if dull('seams', d): d = {'pass': None, 'missing': 'NOT CHECKED with the sharper ruler: film it again', 'found': []}
+    return {k: d[k] for k in ('pass', 'missing', 'limit', 'found', 'near', 'asked', 'how', 'nobody', 'ruler') if k in d}
 
 
 # ---- one shot -----------------------------------------------------------------------------------------------------------------
@@ -263,7 +270,7 @@ def check(id, kind='proof', eyes=None):
     import cut as M, body, company
     path = f'{M.OUT}/{"cuts" if kind == "make" else kind}/{id}.mp4'; there = drawn(id, path, eyes); eyes or body.USED.clear(); T = M.table(id); at, whole = sheets(T.laid); at = at and sorted({T.later(t) for t in at}); whole &= bool(T.laid) or not any('pic' in L['state'] for L in T.layers if L['kind'] == 'figure')
     if eyes and eyes.seams: eyes.seams.write(id)
-    c = eyes.result() if eyes else rulers(T, looked(T, at)); c = dict(joints=joints(body.USED), movement=movement(id, path, at, T, whole), **c, **{k: f() for k, f in asks(id, T, path, eyes).items()}, drawn=there, seams=seams(id, path)); c = unmeasured(id, let_through(id, {k: c[k] for k in ASKED}), T, eyes)
+    c = eyes.result() if eyes else rulers(T, looked(T, at)); c = {k: dict(v, ruler=sharp(k)) for k, v in dict(joints=joints(body.USED), movement=movement(id, path, at, T, whole), **c, **{k: f() for k, f in asks(id, T, path, eyes).items()}, drawn=there).items()}; c['seams'] = seams(id, path); c = unmeasured(id, let_through(id, {k: c[k] for k in ASKED}), T, eyes)
     g = f'{folder()}/{id}.json'; was = json.load(open(g)) if eyes is None and os.path.exists(g) else None; c = stricter(c, was, mark(path))
     if eyes is not None: write(f'{folder()}/parts/{id}-arms.json', dict(cut=id, kind=kind, piece=mark(path), arms=eyes.arms))
     ok = all(v['pass'] is not False for v in c.values()) and not c['seams'].get('missing') and os.path.exists(path); W = words(c) + ([] if os.path.exists(path) else ['not filmed yet'])
@@ -271,13 +278,15 @@ def check(id, kind='proof', eyes=None):
 
 
 def later(id, kind='proof'):
-    """The questions that are younger than the answer of this shot. They need the poses only: the telling pictures (moments.py), as small as a stamp, work out which of them it uses. Which arms were painted, the eyes have noted while it was filmed."""
+    """The questions that are younger than the answer of this shot, or whose ruler has become sharper since. They need the poses only: the telling pictures (moments.py), as small as a stamp, work out which of them it uses. Which arms were painted, the eyes have noted while it was filmed.
+    What is asked while a shot is filmed is asked of the poses that stand, all of it once more (check). If a question finds nothing to ask in them, its old answer stays, and with it the duller ruler: then cut.py films the shot."""
     import cut as M, body, moments
-    f = f'{folder()}/{id}.json'; d = json.load(open(f)); path = f'{M.OUT}/{"cuts" if kind == "make" else kind}/{id}.mp4'; new = set(ASKED) - set(d['checks'])
+    f = f'{folder()}/{id}.json'; d = json.load(open(f)); path = f'{M.OUT}/{"cuts" if kind == "make" else kind}/{id}.mp4'; never = set(ASKED) - set(d['checks']); new = never | {k for k in d['checks'] if k in FILE and dull(k, d['checks'][k])}
     if not new and d['pass']: return d
-    assert d['piece'] == mark(path) and not new & set(WATCHED), f'{id}: filmed again, or never asked at all: gate.py {id}'
-    T = M.table(id); body.USED.clear(); C = M.Camera(T, 1 / 16); [C.shot(k) for k in moments.of(T, way=False)]; Q = asks(id, T, path); c = dict(d['checks'], drawn=drawn(id, path), seams=seams(id, path))
-    c.update({k: q() for k, q in Q.items() if not new or k in new}); c = unmeasured(id, let_through(id, {k: c[k] for k in ASKED}), T, None); return write(f, dict(d, checks=c, why=words(c), **{'pass': all(v['pass'] is not False for v in c.values()) and not c['seams'].get('missing')}))      # a question that has an answer is not asked again; if all have one and the shot is refused, all are
+    assert d['piece'] == mark(path) and not never & set(WATCHED), f'{id}: filmed again, or never asked at all: gate.py {id}'
+    if new & {'movement', *WATCHED}: return check(id, kind)
+    T = M.table(id); body.USED.clear(); C = M.Camera(T, 1 / 16); [C.shot(k) for k in moments.of(T, way=False)]; Q = asks(id, T, path); c = dict(d['checks'], drawn=dict(drawn(id, path), ruler=sharp('drawn')), seams=seams(id, path))
+    c.update({k: dict(q(), ruler=sharp(k)) for k, q in Q.items() if not new or k in new}); c = unmeasured(id, let_through(id, {k: c[k] for k in ASKED}), T, None); return write(f, dict(d, checks=c, why=words(c), **{'pass': all(v['pass'] is not False for v in c.values()) and not c['seams'].get('missing')}))      # a question that has an answer is not asked again; if all have one and the shot is refused, all are
 
 
 def hints(kind='proof'):
@@ -301,7 +310,7 @@ def eye(id, what, said):
     f = FILM + '/looked.json'; L = json.load(open(f, encoding='utf-8')) if os.path.exists(f) else {}; L.setdefault(id, {})[what] = [V.stamp(id), said, time.strftime('%Y-%m-%d %H:%M')]; return write(f, L)
 
 
-def unasked(d): return [k for k in ASKED if k not in d['checks']]
+def unasked(d): return [k for k in ASKED if k not in d['checks']] + [f'{k}, with the sharper ruler' for k in ASKED if k in d['checks'] and dull(k, d['checks'][k])]
 
 
 def released(id, kind='proof'):

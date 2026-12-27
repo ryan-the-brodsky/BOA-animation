@@ -98,6 +98,8 @@ A line that stands only in `script.md` has a guessed length and is mumbled, so a
 
 `python3 film/test_film.py` examines the gate itself, in two to three minutes: one planted fault for each question must be refused. Found a fault that it let through? Plant it there first, then repair the ruler.
 
+**A sharper ruler asks again.** Whoever teaches a ruler to see more counts up `RULER` in its file. What the duller one has passed counts as never asked from then on, and `cel cut proof all` puts this one question again, by itself. Hardly anything is filmed for it.
+
 ## The line, and handing over
 
 ```

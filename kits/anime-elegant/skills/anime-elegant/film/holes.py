@@ -94,7 +94,7 @@ def on_hat(w, before, k=2., face=0):
 
 
 def see(cam, t, best):
-    """Every figure of picture t, for coverage.py. best: {'ruler': RULER, 'asked': so many, 'at': {who, part and drawing: [points, in words, sure?]}}"""
+    """Every figure of picture t, for coverage.py. best: {'asked': so many, 'at': {who, part and drawing: [points, in words, sure?]}}"""
     import coverage as V, cut as M; K, own, D = cam.names(t); k = 1920 / cam.w
     for i, Q, src, A, got, _, w in D:
         if Q['kind'] != 'figure' or w is None or (w > 0).sum() < 400: continue
@@ -110,9 +110,7 @@ def see(cam, t, best):
 
 
 def check(id, T=None, used=None, path=None, eyes=None):
-    import coverage; f = f'{FILM}/out/gate/parts/{id}-coverage.json'; read = lambda: (json.load(open(f)) if os.path.exists(f) else {}).get('holes') or {}
-    if read().get('ruler', 1) < RULER: coverage.check(id)          # nobody has asked this yet, or a duller ruler has
-    B = read(); F, H = ([d for a, d, sure in B.get('at', {}).values() if (sure and a >= REFUSE) == no] for no in (True, False)); B or F.append(dict(who='this shot', what='nobody could look for holes', real='', picture=1, pictures=1))
+    import coverage; B = coverage.noted(id, 'holes', RULER) or {}; F, H = ([d for a, d, sure in B.get('at', {}).values() if (sure and a >= REFUSE) == no] for no in (True, False)); B or F.append(dict(who='this shot', what='nobody could look for holes', real='', picture=1, pictures=1))
     return {'pass': (not F) if F or H or B['asked'] else None, 'limit': REFUSE, 'asked': B.get('asked', 0), 'found': F, 'near': H}
 
 
