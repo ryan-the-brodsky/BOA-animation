@@ -38,7 +38,7 @@
   "cut off": "cut off by the frame"
  },
  "cells": {
-  "person moves": {"real": 221, "impossible": "a row of a person has no path: whoever goes, goes in a chart", "measured by": ["timing", "movement", "path", "swing", "jump", "living", "natural", "busy", "slide", "pushed", "fidget"], "asked in": ["deed", "row", "whatmoves", "moves", "cutout", "pops"]},
+  "person moves": {"real": 221, "impossible": "a row of a person has no path: whoever goes, goes in a chart", "measured by": ["timing", "movement", "path", "rotoscope", "swing", "jump", "living", "natural", "busy", "slide", "pushed", "fidget"], "asked in": ["deed", "row", "whatmoves", "filmed", "moves", "cutout", "pops"]},
   "room changed": {"real": 119, "impossible": "all views come from one floor plan", "measured by": ["world", "itself", "goeson"], "asked in": ["view", "stillthere"]},
   "person changed": {"real": 91, "measured by": ["world", "goeson", "posture_cut", "sides", "arrive", "board"], "asked in": ["cut", "whyseen", "stillthere"]},
   "arm size": {"real": 73, "impossible": "the bones of the stage keep their length and stop where a joint stops", "measured by": ["body", "limbs", "natural"], "asked in": ["wholearms", "armsseen", "swarm"]},
