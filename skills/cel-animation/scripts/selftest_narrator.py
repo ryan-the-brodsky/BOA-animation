@@ -114,6 +114,14 @@ try:
     C.cards(M, P, work)
     ok("  and what one sees comes out of the film and its list", [(m, t) for m, t, p in seen[0][0] if p] == [("the shot before", 'A door. Tom says: "Good evening."'), ("shot 1", "Rain on a window."), ("shot 2", 'The street. Tom says: "Who is there?"')], seen)
 
+    (own / "shots.csv").write_text("shot,first,stop,scene,who,says,what\n1,0,24,a,,narrator: The street was empty...,a street\n2,24,48,a,,narrator: ...and so was the shop.,\"\"\"...and so was the shop.\"\" A shop without anybody\"\n3,48,72,a,,narrator: While they danced...,a ball\n"
+                                   "4,72,96,a,,,shoes\n5,96,120,a,,\"narrator: ...the house burned.\",smoke\n6,120,144,a,,narrator: ...as if nothing had happened.,morning\n")
+    P = Material(own).pieces("narrated")
+    ok("  and so is one that stands there in pieces, with three dots at the cut, also after a pause", [(p.shots, p.about["says"]) for p in P] == [(["1", "2"], "The street was empty ... and so was the shop."), (["3", "4", "5"], "While they danced ... the house burned."), (["6"], "...as if nothing had happened.")], [(p.shots, p.about["says"]) for p in P])
+    seen.clear()
+    C.cards(Material(own), P[:1], work)
+    ok("  and what the list quotes of a piece is taken out too", seen[0][0][1][1] == "[...] A shop without anybody.", seen[0][0])
+
     T = C.planted(work)
     ok("the exam has as many needless sentences as good ones, and every card is a picture", sum(t == {"missing": [4]} for _, t in T) == sum(not t for _, t in T) == 10 and all(Path(c["file"]).stat().st_size > 1000 for c, _ in T), len(T))
 finally:

@@ -177,14 +177,17 @@ def first_page(home):
 
 def parts(M):
     """{scene: {"tone", "drawing", "unlike"}} out of the plan, in the order of the film; {} for a scene that says nothing. A storyboard says it at its top, "from the bible". A film with a machine of its own names the page of its plan in about.json,
-    "plan": "script.md", and there it is a table, ## From the bible, with the columns Scene, Tone, What drawing does here, Unlike the scene before."""
+    "plan": "script.md", and there it is a table, ## From the bible, with the columns Scene, Tone, What drawing does here, Unlike the scene before. A scene is called there by its name or by its number."""
     if M.made:
         return {f.stem: q if isinstance(q := b.get(PART) if isinstance(b, dict) else None, dict) else {} for f, b in M.boards()}
     f = M.home / str(M.about.get("plan") or "script.md")
     m = re.search(rf"^#+ *{PART}[^\n]*\n(.*?)(?=^#|\Z)", f.read_text(encoding="utf-8"), re.M | re.S | re.I) if os.path.isfile(f) else None
     rows = [[c.strip() for c in x.strip().strip("|").split("|")] for x in (m[1] if m else "").splitlines() if x.strip().startswith("|")]
-    said = {plain(r[0]): dict(zip(ASKS, r[1:])) for r in rows if len(r) > 1}
-    return {s: said.get(plain(s), {}) for s in dict.fromkeys(s["scene"] for s in M.shots())}
+    number, said = lambda t, i="": (re.match(r"\d+", t) or [str(i)])[0], {}
+    for r in rows:
+        if len(r) > 1:
+            said.update({k: dict(zip(ASKS, r[1:])) for k in (plain(r[0]), number(plain(r[0]).removeprefix("scene-"))) if k and k not in said})
+    return {s: next((said[k] for k in (plain(s), number(plain(s), i)) if k in said), {}) for i, s in enumerate(dict.fromkeys(s["scene"] for s in M.shots()), 1)}
 
 
 def where(M, scene):

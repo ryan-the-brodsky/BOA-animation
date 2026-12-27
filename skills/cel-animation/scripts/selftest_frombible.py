@@ -141,8 +141,12 @@ try:
     ok("its plan is a page that about.json names, with one row for each scene", there and set(R) == {"2"} and "## From the bible" in R["2"], R)
     (own / "script.md").write_text(table + "| 2 | the long evening | the sky goes round once while he waits | the ground is gone |\n\n## Scene 1\n")
     ok("  and with all rows it passes", asked(own) == (True, {}), asked(own))
+    (own / "shots.csv").write_text("shot,first,stop,scene\n1,0,48,1-the-door\n2,48,96,2-the-hall\n")
+    for a, b in ("1", "2"), ("1-the-door", "2-the-hall"), ("Scene 1", "2 The hall"):
+        (own / "script.md").write_text((table + "| 2 | the long evening | the sky goes round once while he waits | the ground is gone |\n").replace("| 1 |", f"| {a} |").replace("| 2 |", f"| {b} |"))
+        ok(f"  a scene is called there by its name or its number: {a}, {b}", asked(own) == (True, {}), asked(own))
     (own / "script.md").unlink()
-    ok("  and without the page nothing has been said", set(asked(own)[1]) == {"1", "2"}, asked(own))
+    ok("  and without the page nothing has been said", set(asked(own)[1]) == {"1-the-door", "2-the-hall"}, asked(own))
 
     start = lambda folder: subprocess.run([sys.executable, "-B", str(HERE / "start.py"), "film", str(folder), "New"], capture_output=True, text=True).stdout
     alone, again = start(work / "others" / "a"), start(work / "others" / "b")

@@ -25,6 +25,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 TELLER = {"narrator", "voice", "teller", "storyteller", "commentator"}      # who tells the film and is never in the picture
+PAUSE = 4                                                      # so many shots later a text of the narrator may go on after three dots
 SAME = 3.6                                                     # grey levels of 255 in one of 9 x 16 fields. Measured on two prints of a film of 202 shots: coded anew, a shot differs by at most 3.0; repaired, by at least 4.5. Six moments of a shot missed 20 of 48 repairs
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
@@ -267,13 +268,17 @@ class Material:
             for q in sorted(filter(tells, b.get("lines", ())), key=lambda q: q["first"]):
                 if over := [i for i, a, z in mine if a < q["stop"] and z > q["first"]]:
                     out.append((over[0], over[-1], q["who"], q["text"]))
-        for i, s in enumerate(S):                              # a table without storyboards; in the list of a film from elsewhere a text that runs on over a cut stands in both rows
+        dots = ("...", "\u2026")
+        for i, s in enumerate(S):                              # a table without storyboards, and the list of a film from elsewhere. There a text that runs on over a cut stands in both rows, or in pieces: "The door..." and "...was open."
             for q in filter(tells, s["says"] if s["scene"] not in B else ()):
-                k = next((k for k in range(len(out) - 1, -1, -1) if out[k][1] == i - 1 and out[k][2:] == (q["who"], q["says"])), None)
-                if k is None:
-                    out.append((i, i, q["who"], q["says"]))
+                k = next((k for k in range(len(out) - 1, -1, -1) if out[k][2] == q["who"]), None)
+                a, z, who, said = out[k] if k is not None else (0, -9, "", "")
+                if z == i - 1 and said == q["says"]:
+                    out[k] = a, i, who, said
+                elif i - z <= PAUSE and said.rstrip().endswith(dots) and q["says"].lstrip().startswith(dots):
+                    out[k] = a, i, who, f"{said.rstrip(' .\u2026')} ... {q['says'].lstrip(' .\u2026')}"
                 else:
-                    out[k] = (out[k][0], i, *out[k][2:])
+                    out.append((i, i, q["who"], q["says"]))
         return sorted(out)
 
     # ---------------------------------------------------------------- fingerprints
