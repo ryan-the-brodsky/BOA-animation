@@ -3,11 +3,12 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from material import TELLER as TELLERS
 from plans import scenes, told
 
 OVER = 6                                                       # pictures: a quarter of a second. The pause of a quick answer is shorter than that, and nobody hears it as interrupting
 SHARE = .5                                                     # so much of a line may lie over somebody else's picture, whatever the reason of the cut
-TELLER = {"narrator", "voice", "teller", "radio"}                # never in the picture
+TELLER = TELLERS | {"radio"}                                    # never in the picture
 LISTEN = ("REACT", "LOOK", "SEE", "ACTION", "WHERE")           # cuts away from a speaker that have a reason of their own
 
 

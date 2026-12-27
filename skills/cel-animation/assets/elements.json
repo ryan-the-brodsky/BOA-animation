@@ -95,6 +95,7 @@
   "face size": {"real": 1, "measured by": [], "asked in": ["swarm"]},
   "hand loose": {"real": 1, "measured by": [], "asked in": ["whatisthis", "joined"]},
   "person look": {"real": 1, "measured by": ["tracedlook"], "asked in": ["seam"]},
+  "sound again": {"real": 0, "in another film": "the narrator read the picture aloud: a reader could have done without 26 of 35 texts, because they had just seen it", "measured by": [], "asked in": ["coversentence"]},
   "sound cause": {"real": 1, "measured by": ["speakers", "voice", "words"], "asked in": ["speaks", "wants"]},
   "thing moves": {"real": 1, "measured by": ["itself", "slide"], "asked in": ["pops", "moves"]},
   "shot aim": {"real": 1, "measured by": [], "asked in": ["retell"]},
