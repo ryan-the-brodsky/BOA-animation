@@ -8,8 +8,9 @@
 2. every file of the kit can be read, holds no private path, and finds what it imports; no program lies here that nobody starts
 3. every ruler refuses its planted faults and accepts the right drawings; four faults that were really drawn once, drawn again with the code of that day, are refused
 4. every way to draw a hand draws, with only the drawing code loaded, and a closed fan held from the back has a whole outline
-5. the time sheet gives a gesture few drawings and then rest
-6. the demo sheets are drawn in a small size, the pictures are no blanks, and the rulers say OK to every figure on them
+5. cloth: a ribbon behind somebody who runs keeps its length, arrives last and turns over; the line of a coat from behind lies on the edge of its paint
+6. the time sheet gives a gesture few drawings and then rest
+7. the demo sheets are drawn in a small size, the pictures are no blanks, and the rulers say OK to every figure on them
 Ends with 1 if one of these is not true."""
 import ast, contextlib, io, json, os, re, subprocess, sys, tempfile, time
 from pathlib import Path
@@ -110,6 +111,21 @@ def hands():
     q = look.ask('fan', functools.partial(D.draw, 'fan'), ('hands', 'seams'))[0]; say(all(r['pass'] is True for r in q.values()), 'a closed fan held from the back: right side of the hand, whole outline', q)
 
 
+def cloth():
+    print('cloth')
+    import numpy as np, skia, pen, whole, behind as BH, streamer as SM, demo_people as D, ladies; from parts import Pal
+    b = D.body_of('lady, three-quarter view'); hip = b.J3['left hip']; way = SM.along({1: hip - (2.3, 0, 0), 25: hip, 28: hip + (.04, 0, 0), 60: hip + (.04, 0, 0)}); P = Pal({**ladies.LADY, 'ribbon': ['#b8324a', '#701a36', '#470f24', '#270812']}, 'room'); W = dict(to=(0, .05, -.6), swing=.03)      # she runs to the right and stops in picture 25; there is no wind
+    L = {t: SM.line(b, way, t, **W) for t in range(4, 56)}; long = [float(np.linalg.norm(np.diff(l, axis=0), axis=1).sum()) for l in L.values()]; behind = lambda t: float((L[t][0] - L[t][-1])[0]); tones = set()
+    say(max(long) - min(long) < .01 and behind(20) > .10 and behind(26) > .04 > abs(np.mean([behind(t) for t in range(32, 56)])), f'a ribbon behind somebody who runs: {long[0]:.2f} m long in every picture, its end hangs {100 * behind(20):.0f} cm behind, arrives after her and then hangs down', [round(behind(t), 2) for t in L])
+    for t in range(4, 28, 2):
+        s = skia.Surface(1920, 1080); c = s.getCanvas(); c.clear(0); SM.flies(c, b, way, t, P, **W); a = s.toarray(colorType=skia.kRGBA_8888_ColorType); on = a[..., 3] > 250; tones |= {k for k in ('ribbon', 'ribbon2') if (np.abs(a[on][:, :3].astype(int) - [int(P[k][i:i + 2], 16) for i in (1, 3, 5)]).max(1) < 3).sum() > 60}
+    say(tones == {'ribbon', 'ribbon2'}, 'it is painted, and one sees its light and its dark side', tones)
+    A, C, area, con = [], [], BH.area, BH.con; BH.area = lambda c, K, *a, **k: (A.append(K), area(c, K, *a, **k))[1]; BH.con = lambda c, K, *a, **k: (k.get('closed') or C.append(K), con(c, K, *a, **k))[1]
+    try: D.draw('gentleman, from behind', skia.Surface(1920, 1080).getCanvas())
+    finally: BH.area, BH.con = area, con
+    R = [np.concatenate(r) for r in (whole.rings(BH.path(BH.R0(K)), .5) for K in A) if r]; far = max(min(float(np.sqrt(((np.asarray(pen.line(BH.R0(K), step=1.))[:, None, :2] - r[None]) ** 2).sum(2)).min(1).max()) for r in R) for K in C); say(len(C) > 8 and far < 1.2, f'a coat from behind: its {len(C)} contours lie on the edge of their paint, at most {far:.1f} points beside it', far)
+
+
 def movement():
     """living.py, the time sheet of this style. Only its numbers are asked here; film/test_film.py asks whole films."""
     print('movement'); import living, demo_people as D
@@ -133,5 +149,5 @@ def demo():
 
 if __name__ == '__main__':
     if sys.argv[1:] not in ([], ['--quick']): print(__doc__); sys.exit(2)
-    t0 = time.time(); files(); rulers(); '--quick' in sys.argv or hands(); movement(); demo()
+    t0 = time.time(); files(); rulers(); '--quick' in sys.argv or hands(); cloth(); movement(); demo()
     print(f"\n{'BAD: ' + str(len(bad)) + ' of these are not true' if bad else 'OK: all true'}, {time.time() - t0:.0f} s"); sys.exit(1 if bad else 0)

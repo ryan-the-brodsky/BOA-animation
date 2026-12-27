@@ -60,6 +60,7 @@ The words of a pose are those of `Stage.md` in the main skill. `human.py` cures 
 | `wear.py`, `sewn.py`, `dress.py` | gowns, bare and gloved arms, puffed sleeves that are sewn on, a skirt on somebody who sits |
 | `coats.py`, `cravat.py` | a tail coat with waistcoat and breeches, and the neckcloth at its throat |
 | `behind.py`, `seat.py` | people from behind, against the light; a chair |
+| `streamer.py` | cloth that streams behind a run or in the wind: the ends of a sash, a hair ribbon, a sword knot, a pennant |
 | `give.py`, `inked.py`, `handwork.py`, `grasp.py`, `grown.py`, `hands.py`, `fan.py` | how a hand gets to the end of an arm, and six ways to draw one |
 | `figures.py` | whole people in the order in which their parts have to be painted. Begin here |
 

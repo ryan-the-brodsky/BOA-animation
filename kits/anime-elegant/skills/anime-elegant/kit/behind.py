@@ -62,6 +62,11 @@ def tapered(b, t):
     S = [b.J[s + ' shoulder'] for s in ('left', 'right')]; ws = abs(float((S[0] - S[1]) @ b.rt)) + .11 * b.m1; e = b.ends('trunk', t, .012); return min(1., float(np.interp(t, *TAPER)) * ws / max(1., float((e[1] - e[0]) @ b.rt)))
 
 
+def edge_of(K, i, j):
+    """The outline of area(c, K) from its point i to its point j, for the pen. A line through these points alone begins and ends in another direction than the closed shape goes there: down the tails of a coat it lay up to 3.5 points beside its paint."""
+    Q = pen.line(R0(K), True, 1.); a, z = (int(np.hypot(*(Q - np.array(K[n][:2], float)).T).argmin()) for n in (i, j)); return [(*p, 0) for p in whole.even(Q[a:z + 1], 8.)]
+
+
 STRIP = (1.5, .45)                                                                                                      # the strip of light along a coat from behind: its breadth in cm, and how far it also comes from above
 
 
@@ -103,7 +108,7 @@ def coat_behind(c, b, P, edge=1, m='coat', collar='collar', x0=14, tails=True, h
         with inside(c, T_): area(c, [(*v, 1), (*((v + e) / 2 - b.rt * edge * 3.4 * cm), 0), (*(e - b.rt * edge * 6 * cm), 1), (*(e - b.rt * edge * 60 * cm), 1), (*(v - b.rt * edge * 50 * cm), 1)], sh)
         edge_light(c, T_, P[m + '+'], edge, 1.5 * cm, .1); fork = np.array(K[7][:2]); inn(c, [w0, (*((v + fork) / 2 + b.rt * .3 * cm), 0), (*fork, 0)], ln, INN * 1.2, .02, .02)      # the seam of the back ends where the two tails part; it ran on through the air between the legs (seamcheck.py)
         for x, d in ((-9, -3), (8, 4)): inn(c, [(*(v + b.rt * x * cm), 0), (*(v * .6 + e * .4 + b.rt * (x + d * .5) * cm), 0), (*(v * .25 + e * .75 + b.rt * (x + d) * cm), 0)], ln, INN, .03, .8)
-        con(c, K[1:6], ln, CON, .05, .02); con(c, K[-6:-1], ln, CON, .02, .05); con(c, K[5:10], ln, CON, .02, .02)
+        con(c, edge_of(K, 1, 5), ln, CON, .05, .02); con(c, edge_of(K, len(K) - 6, len(K) - 2), ln, CON, .02, .05); con(c, K[5:10], ln, CON, .02, .02)
     c.drawPath(G, paint(lit)) if laid else area(c, K_, lit); o = -edge                                    # o: the side in the shadow
     with inside(c, G):
         area(c, [on(.97, o * 30, 1), on(.88, o * 34), on(.80, o * 22, 1), on(.74, o * 40), on(.62, o * 30), on(.52, o * 14, 1), on(low, o * 34, 1), (*(np.array(on(low, o * 60)[:2]) + b.rt * o * 40 * cm), 1), (*(np.array(on(.95, o * 60)[:2]) + b.rt * o * 40 * cm), 1)], sh)
