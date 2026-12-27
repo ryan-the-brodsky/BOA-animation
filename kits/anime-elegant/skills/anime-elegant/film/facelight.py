@@ -5,7 +5,7 @@ The client had refused it three times. Twice it had been taken out of the progra
   facelight.py ID ... | all           every head of these shots with its number
   facelight.py sheet OUT.jpg ID ...   every head, upright, as it was filmed, with a frame round the place that is asked
   check(id, ...)                      the gate's question `facelight`
-  facelight.py proof                  the heads of this kit from three sides by candle light, and light painted on them: the mask is refused
+  facelight.py proof                  the heads of this kit from three sides in every light, and light painted on them: the mask is refused
 
 upright.py finds the heads and says which points of them are skin; the light comes out of the piece of film. Two places are compared, only their skin: the cheek under the near eye, and the strip between the outer corner of that eye and the ear, from the height of the eyes to under the nose.
 Its number: how much of the height of this strip is darker than the cheek in one piece. A hat darkens it from above, hair before the ear from below, and light lies between them: neither is a mask. A face that lies in the shade as a whole is dark in both places and passes.
@@ -113,9 +113,12 @@ U_BOX = (-260, -190, 330, 420)
 def proof():
     ok = True
     def say(good, what): nonlocal ok; ok &= good; print(('  ' if good else '  WRONG ') + what)
+    from parts import LIGHTS2                                     # a decision about light is tried on every head, from every side and in every light, before anybody says that it is done: twice it had held for one of them only
     for name in HEADS:
-        for stark in (False, True):
-            n, g, h = drawn(name, stark=stark); v = of_head(h.cut(n), h.cut(g, how=cv2.INTER_LINEAR), h.view); say(v is not None and (v > MOST) == stark and h.view == HEADS[name][0], f"{name}, by candle light{', lit like a villain' if stark else ''}: {'not asked' if v is None else f'{v:.2f}'}")
+        V = {}
+        for light in LIGHTS2:
+            for stark in (False, True): n, g, h = drawn(name, light, stark); v = of_head(h.cut(n), h.cut(g, how=cv2.INTER_LINEAR), h.view); V.setdefault(stark, []).append(-1 if v is None or h.view != HEADS[name][0] else v)
+        say(0 <= min(V[False]) and max(V[False]) <= MOST < min(V[True]), f"{name}, in {len(LIGHTS2)} lights: up to {max(V[False]):.2f}; lit like a villain from {min(V[True]):.2f} on")
     n, g, h = drawn('the gentleman', 'room'); n = h.cut(n); y, x = np.mgrid[:U.HIGH, :U.WIDE]; e, d = (x - U.MIDDLE[0]) / PX, (y - U.MIDDLE[1]) / PX
     for what, dark, right in (('a mask painted on him', e > .44, False), ('the shade of a hat', d < .12, True), ('the shade under the jaw and the ear', d > .20, True), ('a face in the shade as a whole', e > -9, True), ('a lock of hair and its shade', (e > .44) & (d < .06) | (e > .5) & (d > .24), True)):
         v = of_head(n, np.where(dark, 130., 220.), '34'); say(v is not None and (v <= MOST) == right, f"{what}: {'not asked' if v is None else f'{v:.2f}'}")

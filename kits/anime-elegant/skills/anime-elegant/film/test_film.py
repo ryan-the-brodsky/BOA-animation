@@ -3,7 +3,7 @@
 
   test_film.py                  all of it: two programs side by side, two to three minutes; the first time more, because the figures have to be posed
   test_film.py fault [NAME ...]    only the planted faults, or one of them
-  test_film.py quick            what needs no piece of film: ten seconds
+  test_film.py quick            what needs no piece of film: half a minute
   test_film.py right            only the example film: laid out by start.py, filmed, joined, handed over to the line of the main plugin, asked by its programs; and which change makes which of its shots old
 
 A fault that the gate lets through is a hole in the gate and not in the film. Whoever finds one in a film plants it here first, then repairs the ruler."""
@@ -222,7 +222,9 @@ def quiet(f):
 
 
 def quick(M, gate):
-    """What needs no piece of film: ten seconds"""
+    """What needs no piece of film: half a minute"""
+    for m, what in (('coverage', 'a hand on a chair is refused, posed bodies and portraits are asked'), ('collars', 'the gentleman of this kit in five collars, and two people in one drawing'), ('facelight', 'six heads from three sides in every light of the kit, each also lit like a villain')):      # in programs of their own: they exchange the palettes
+        p = subprocess.run([sys.executable, '-B', f'{HERE}/{m}.py', 'proof'], capture_output=True, text=True); say(p.returncode == 0 and 'PROOF OK' in p.stdout, f'{m}.py: {what}', p.stdout + p.stderr)
     from itertools import groupby; T = M.Table(dict(id='999', n=99, lines=[('A9', 0.)])); M.LINES['A9'].update(guess=True); word = [(3 * i, 3, k, 1) for i, k in enumerate(('open', 'round', 'half', 'open') * 7)] + [(84, 3, 'shut', 0)]; run = lambda v: max(len(list(g)) for k, g in groupby(v(t) for t in range(84)) if k != 'pout')
     with swap(M, 'guessed', lambda _: lambda id: word), swap(M, 'place_of', lambda _: lambda *a: (0, 0)): small, few = T.lips('A9', loudest='half', shut='pout'), T.lips('A9', few=True, shut='pout')
     say(run(small) <= 9 and run(few) <= 9 and small(84) == few(84) == 'pout' and {few(t) for t in range(84)} == {'half', 'open'}, 'a small mouth and one of three shapes: neither stands for longer than nine pictures, and the mouth in rest stays as it is', ([small(t) for t in range(87)], [few(t) for t in range(87)]))

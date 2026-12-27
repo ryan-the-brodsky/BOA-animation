@@ -370,15 +370,15 @@ def proof():
         for who, at, scale, st in F: t.figure(who, '34', at=at, scale=scale, blink=None, **st)
         return t
     ask = lambda T_, **k: shot('999', [min(40, T_.n - 1)], T=T_, **k); chair, him = T((on_a_chair, (960, 540), 2.4, {})), T(('gentlemen', (1100, 420), 2.6, {}))
-    r = ask(chair); J += [('a hand on the back of a chair that nobody has named', r['pass'], False), ('and it is said to be a hand', [f['part'] for f in r['found']], ['a hand']), ('a drawing that is not in the table is unknown, not skipped', [f['state'] for f in r['found']], ['unknown'])]
+    r = ask(chair); J += [('a hand on the back of a chair that nobody has named', r['pass'], False), ('and it is said to be a hand, and beside it the skin of its wrist', [f['part'] for f in r['found']], ['a hand', 'a piece of skin']), ('a drawing that is not in the table is unknown, not skipped', {f['state'] for f in r['found']}, {'unknown'})]
     keep = globals()['table']; globals()['table'] = lambda: {'on_a_chair': {'gentleman': ['right hand']}}
     try: r = ask(chair); J.append(('named by its author: still nobody has looked', [(f['who'], f['state']) for f in r['found']], [('gentleman', 'named')]))
     finally: globals()['table'] = keep
     r = ask(T(('ladies', (960, 400), 2.6, {})), neckfit=False); J += [('a bare neck as long as nobody measures it', [f['who'] + ' ' + f['part'] for f in r['found']], ['ladies neck'])]
     J += [('the same portrait with the neck ruler', ask(T(('ladies', (960, 400), 2.6, {})))['pass'], True), ('the gentleman', ask(him)['pass'], True), ('an empty picture', ask(T())['pass'], None)]
     import demo_people as D
-    t = T((lambda c, light='room', **k: (c.translate(-960, -540), D.draw('lady, three-quarter view', c, light)), (960, 540), 1., {})); r = ask(t); J += [('a posed body', r['pass'], True), ('and it was really asked', r['asked'] > 3, True)]
-    for name, got, want in J: good = got == want; ok &= good; print(('  ' if good else '  WRONG ') + name + ':', {True: 'passes', False: 'refused', None: 'nothing to ask'}.get(got, got) if not isinstance(got, list) else got)
+    t = T((lambda c, light='room', **k: (c.translate(-960, -540), D.draw('lady, three-quarter view', c, light)), (960, 540), 1., {})); r = ask(t); J += [('a posed body', r['pass'], True), ('and it was really asked: face, arm and hand', r['asked'] > 2, True)]
+    for name, got, want in J: good = got == want; ok &= good; print(('  ' if good else '  WRONG ') + name + ':', {True: 'passes', False: 'refused', None: 'nothing to ask'}.get(got, got) if not isinstance(got, (list, set)) else got)
     print('PROOF OK' if ok else 'PROOF FAILED'); return 0 if ok else 1
 
 
