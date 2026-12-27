@@ -39,6 +39,7 @@ def give(c, b, P, side, limb, dark, what, size=None, turn=0, **k):
     if what == 'grown': what = 'palm'
     k.pop('grow', None)
     s, t = b.u * (size or 1.12), b.hand_turn(side) + NATURAL.get(what, 0) + turn; at = tuple(b.J[side + ' wrist']) if what != 'fan_open' else HA.on('fan_open', 'wrist', b.J[side + ' wrist'], s, t)
+    where.USES.add(f'hands.py:{what}')
     with armed(limb, dark): getattr(HA, what)(c, P, at=at, size=s, turn=t, **k)
 
 

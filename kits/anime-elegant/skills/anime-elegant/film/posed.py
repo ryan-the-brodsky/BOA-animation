@@ -16,7 +16,7 @@ A state that begins with a name goes to that head: lady_mouth, gentleman_open ..
 cast/NAME.py has draw() for the portrait and posed(c, b, P, **k) for the whole figure, and BASE, the colours of both."""
 import importlib
 from body import *
-import shade, lively, timesheet
+import shade, lively, timesheet, where
 from living import alive
 from shade import on_wall
 
@@ -39,8 +39,8 @@ def draw(c, light='room', shot='', pic=1, **states):
     with shade.on_people(c, d.get('light'), people=[B[w] for w in d['order']]):
         c.save(); c.translate(-960, -540)
         for w in d['order']:
-            m = importlib.import_module(w); k = {a: v(pic) if callable(v) else v for a, v in d.get(w, {}).items() if a != 'mirror'}; k.update({a[len(w) + 1:]: v for a, v in states.items() if a.startswith(w + '_') and v is not None}); b = B[w]
-            with mirrored(c) if b.mirror else contextlib.nullcontext(): getattr(m, k.pop('draw', 'posed'))(c, b, Pal(m.BASE, light), **k)
+            m = importlib.import_module(w); k = {a: v(pic) if callable(v) else v for a, v in d.get(w, {}).items() if a != 'mirror'}; k.update({a[len(w) + 1:]: v for a, v in states.items() if a.startswith(w + '_') and v is not None}); b = B[w]; f = k.pop('draw', 'posed'); where.USES.update((f'{w}.py:{f}', f'{w}.py:BASE'))
+            with mirrored(c) if b.mirror else contextlib.nullcontext(): getattr(m, f)(c, b, Pal(m.BASE, light), **k)
         c.restore()
 
 
@@ -51,4 +51,4 @@ def shoot(C, shot, **states):
     if d.get('sheet'): timesheet.HAND['posed', shot] = d['sheet']
     if d.get('theatre'): timesheet.THEATRE.add(('posed', shot))
     if any(isinstance(p.get('moves'), dict) for p in d['people']): lively.enliven('posed', {shot: d})
-    K.USES.update(('posed.py', 'living.py', 'lively.py', *(f'{w}.py' for w in d['order']))); C.figure(draw, at=(960, 540), scale=1.0, blink=None, rim=False, hold=1, shot=shot, pic=lively.beat(SHOTS, shot) or 1, **states)
+    K.USES.add(f'posed.py:SHOTS[{shot}]'); C.figure(draw, at=(960, 540), scale=1.0, blink=None, rim=False, hold=1, shot=shot, pic=lively.beat(SHOTS, shot) or 1, **states)

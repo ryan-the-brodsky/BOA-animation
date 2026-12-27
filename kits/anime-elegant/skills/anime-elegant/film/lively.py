@@ -8,7 +8,7 @@ import living as V, timesheet as TS
 from living import joint, read, together
 
 ACTS, _KEPT = {}, {}
-LAID = []                                                                                                               # the living shots that a shot has asked for: gate.py reads their time sheets here
+LAID = []                                                                                                               # the living shots that a shot has asked for: cut.table() hands them over with the table, and gate.py reads their time sheets
 
 
 def stance(base, hips=None, spine=None, head=None, shrug=None, side=None, along=True, **k):

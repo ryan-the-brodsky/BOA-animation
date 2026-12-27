@@ -7,11 +7,13 @@ It turns a table of shots into a film with sound, in the style of this kit, and 
 ```
 python3 film/start.py MYFILM "The title"      a new film: six shots with the lady and the gentleman, to be changed until nothing of them is left
 MYFILM/cel cut look 102                       one shot on a sheet, in seconds
-MYFILM/cel cut proof all                      films all shots; the gate looks on
+MYFILM/cel cut proof all                      films every shot that is new or has changed; the gate looks on
 MYFILM/cel reel proof out/film.mp4            joins them with their sound
 ```
 
 `cel NAME` starts every program of this kit and of the main plugin with the right Python. `cel cut list` shows the shots and their times, `cel wants lady` everything that the film asks of one drawing.
+
+**What is old.** A shot is filmed again only when something has changed on which it really stands: its own lines, a function that its people are drawn with, its words, its light (`cel cut stale proof -v` says what, `depends.py` how that is known). If only a program has become another one, a few pictures are compared first, and what still looks the same is not filmed. `cel cut proof 104 anew` films it in any case.
 
 ## A shot
 
@@ -44,7 +46,7 @@ Name, seconds, the lines with the second at which each begins, and what one sees
 ## People, places, effects
 
 - **A person:** copy `kit/ladies.py` or `kit/gentlemen.py` to `cast/NAME.py` and change numbers and colours. `draw()` is the portrait, `M` its measures, `BASE` its colours, `posed(c, b, P)` the whole figure. Without `M` no ruler can ask its neck, and the gate says so.
-- **A place:** `places/NAME.py` with a function `NAME(view, blur)` that returns a picture (BGR, 0 to 1). It is painted once and kept until the file changes. Until somebody has painted it a grey stand-in is shown.
+- **A place:** `places/NAME.py` with a function `NAME(view, blur)` that returns a picture (BGR, 0 to 1). It is painted once and kept until something changes on which it stands. Until somebody has painted it a grey stand-in is shown.
 - **A world that moves, an effect:** a function `NAME(t, w, h, ...)` in a module that `style.json` names under "worlds" or "graphic".
 - **Something the kit draws otherwise:** `own.py` is loaded before everything else.
 

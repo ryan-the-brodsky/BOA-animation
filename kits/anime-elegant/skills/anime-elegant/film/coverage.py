@@ -27,7 +27,6 @@ import cv2, numpy as np, skia
 import labels as L
 SMALL = 50 * 50                                                 # points of a picture 1920 wide: a smaller piece of skin is a thumbnail in the film as well
 SIZE = .5                                                       # the pictures are drawn in half size: such a piece still has 25 x 25 points
-MOMENTS = (.06, .30, .52, .74, .97)                             # of the length of a shot
 GROW = 1.35                                                     # so much thicker than the bones say a limb may be painted, with its glove and its line
 SUFFIX = {'34': '', 'front': '_front', 'side': '_side', 'back': '_back'}
 LIGHTS = {'candle', 'fade', 'flat', 'lettering', 'G'}             # what lies on top and is light, sparks, letters: nobody's skin
@@ -274,15 +273,15 @@ def looked(id):
 
 
 def stamp(id):
-    """A fingerprint of everything a shot is drawn with, as cut.py signs its pieces"""
-    import cut as M, hashlib; M.USES.clear(); M.table(id); u = sorted(M.USES | {source(Q)[0] + '.py' for Q in M.table(id).layers if isinstance(Q.get('who'), str)}); return hashlib.md5(json.dumps([M.code(id), M.staged(id), {x: M.sign(x) for x in u}]).encode()).hexdigest()[:12]
+    """The number of the drawing that this shot shows now (cut.drawing)"""
+    import cut as M; return M.drawing(id)
 
 
 def shot(id, pics=None, neckfit=True, T=None):
     """-> the answer of this question for one shot. Only in a process that never films."""
-    import cut as M; worst, asked, small, sure, T_, seen = {}, 0, {}, {}, table(), looked(id) if T is None else set()
+    import cut as M, gate; worst, asked, small, sure, T_, seen = {}, 0, {}, {}, table(), looked(id) if T is None else set()
     with Watch() as w, L.named():
-        T = T or M.table(id); pics = pics or sorted({min(T.n - 1, int(round(f * (T.n - 1)))) for f in MOMENTS}); cam = camera(T, w)
+        T = T or M.table(id); pics = pics or gate.moments(T); cam = camera(T, w)
         for t in pics:
             for p in pieces(cam, t, neckfit, T_)[0]:
                 k = p['drawing'], p['who'], p['part']

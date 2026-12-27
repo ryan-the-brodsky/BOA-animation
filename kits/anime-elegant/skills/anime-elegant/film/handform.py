@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""handform.py: has anybody such a hand? Every hand of a shot that is longer than 60 points in the finished picture, at three moments, measured against 57 hands of finished films. (In one film three hands were circled by whoever watched: strange, close to a hand and not one. Their fingers were nearly twice as long as the
+"""handform.py: has anybody such a hand? Every hand of a shot that is longer than 60 points in the finished picture, in every pose that stands, measured against 57 hands of finished films. (In one film three hands were circled by whoever watched: strange, close to a hand and not one. Their fingers were nearly twice as long as the
 back of the hand; real ones are usually 1.15 times as long, at most 1.6. Every other question had passed them.) The ruler is that of the main plugin (scripts/stylekit/handforms.py), its ranges stand in ../hands.json; handmap.py cuts the hands out.
 
   handform.py 104:60 ...      what it says about every hand of these pictures; PICS=FOLDER writes the small maps, too
@@ -25,9 +25,9 @@ def ask(d):
 
 
 def look(id):
-    """Three moments of a shot -> what the gate wants to know. of: whose hands were measured; small: those that are too small or out of focus for it"""
-    import cut as M, handmap as HM; T = M.table(id); n = T.n; F = where.general('stylekit/handforms'); B, asked, of, small, dumb = {}, 0, set(), set(), {}
-    for p in sorted({n // 6, n // 2, n - 1 - n // 6}):
+    """Every pose that stands in a shot -> what the gate wants to know. of: whose hands were measured; small: those that are too small or out of focus for it"""
+    import cut as M, gate, handmap as HM; T = M.table(id); n = T.n; F = where.general('stylekit/handforms'); B, asked, of, small, dumb = {}, 0, set(), set(), {}
+    for p in gate.moments(T, way=False):
         for d in HM.maps(T, p):
             who, side = str(d.get('person') or d['figure']), str((d.get('told') or {}).get('name') or d['side']).split(' ')[0]
             if d['long'] < SMALL or d['blur'] >= 3: small.add((who, side)); continue

@@ -3,7 +3,7 @@
 
   test_film.py                  all of it: two programs side by side, two to three minutes; the first time more, because the figures have to be posed
   test_film.py fault [NAME ...]    only the planted faults, or one of them
-  test_film.py right            only the example film: laid out by start.py, filmed, joined, handed over to the line of the main plugin, asked by its programs
+  test_film.py right            only the example film: laid out by start.py, filmed, joined, handed over to the line of the main plugin, asked by its programs; and which change makes which of its shots old
 
 A fault that the gate lets through is a hole in the gate and not in the film. Whoever finds one in a film plants it here first, then repairs the ruler."""
 import contextlib, json, os, re, shutil, subprocess, sys, tempfile, time
@@ -135,15 +135,41 @@ def whole(d, M):
     finally: M.ORDER[:] = order
 
 
+CHANGES = (      # what is changed, in which file, how, and which shots of the example are old then
+    ('a drawing of the kit that this film does not use', 'hands', 'def fan_point(c, P, at=(0, 0), size=1.0', 'def fan_point(c, P, at=(0, 0), size=1.1', ''), ('the words that tell people what one sees', 'scene1', 'He has nothing to say.', 'He says nothing.', ''),
+    ('how wide the arm of a lady is', 'wear', 'def arm_scale(b, kind, slim=(1., 1., 1.))', 'def arm_scale(b, kind, slim=(1., 1., .9))', '104'), ('where he stands', 'scene1', "'at': (-.22, .0)", "'at': (-.24, .0)", '104'),
+    ('when he shuts his eyes', 'scene1', 'blink=[13, 36]', 'blink=[13, 40]', '106'), ('the walls of the room', 'salon', 'def shell(c, seed):', 'def shell(c, seed, high=1):', '101 102 104 105 106'))
+
+
+def old(d):
+    """A shot is old when something it stands on has changed, and only then. No file is touched: the program is told that another text stands in it"""
+    os.environ['FILM'] = d; where.film(); import cut as M, depends as D, io, ladies; M.load(); out = io.StringIO()
+    with contextlib.redirect_stdout(out): bad = D.proof()
+    say(not bad, 'depends.py: thirteen changes, and for each those who stand on it', out.getvalue()); say(not M.stale('proof'), 'right after it was filmed no shot is old', M.stale('proof'))
+    @contextlib.contextmanager
+    def told(file, a, b):
+        p = where.source(file); was = D.text(p); assert a in was, f'{file}.py no longer says {a}'; D.TEXTS[p] = was.replace(a, b, 1); M.SIGNS.clear(); D.forget()
+        try: yield
+        finally: D.TEXTS[p] = was; M.SIGNS.clear(); D.forget()
+    for what, file, a, b, want in CHANGES:
+        with told(file, a, b): r = M.stale('proof'); say(' '.join(r) == want, f"changed: {what}. Old: {' '.join(r) or 'nothing'}", r)
+    j = M.piece('102', 'proof')[1]
+    with told('ladies', 'LADY = ', 'LADY = LADIES = '): t = M.spared('102', 'proof') or ''; say('nothing is filmed' in t and M.piece('102', 'proof')[1]['drawing'] == j['drawing'], 'a new program that draws the same: compared, signed, not filmed again', t)
+    was = ladies.LADY['hair']; ladies.LADY['hair'] = ['#4a6f9a', '#2f4f7a', '#1f355a', '#0f1a30']
+    with told('ladies', 'LADY = ', 'LADY = ALL = '), contextlib.redirect_stdout(io.StringIO()): t = M.spared('102', 'proof')
+    say(t is None, 'a new program that draws something else: it wants to be filmed', t)
+    ladies.LADY['hair'] = was; j.pop('id'); M.note('102', 'proof', **j)
+
+
 def right():
     """The whole way of a film, as somebody goes it who has only read the page"""
     d = tempfile.mkdtemp(prefix='film-') + '/ten'; ok, text = new(d); say(ok, 'start.py lays out a film', text); env = {**os.environ, 'BOA_SKILL': str(where.skill())}
     def cel(*a, **k): p = subprocess.run([d + '/cel', *a], cwd=d, capture_output=True, text=True, env={**env, **k}); return p.returncode, (p.stdout + p.stderr).strip()
-    c, t = cel('cut', 'proof', 'all', 'at_once=2'); say(c == 0 and '6 of 6 pass' in t, 'its six shots are filmed and pass the gate', t); c, t = cel('gate', 'film'); say(c == 0, 'the film as a whole passes: ' + t.splitlines()[0], t)
+    c, t = cel('cut', 'proof', 'all', 'at_once=2'); say(c == 0 and '6 of 6 pass' in t, 'its six shots are filmed and pass the gate', t); c, t = cel('cut', 'proof', 'all'); say(c == 0 and '6 stand as they were filmed' in t, 'asked for once more, nothing is filmed twice', t); old(d); c, t = cel('gate', 'film'); say(c == 0, 'the film as a whole passes: ' + t.splitlines()[0], t)
     c, t = cel('reel', 'proof', 'out/film.mp4'); q = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', d + '/out/film.mp4'], capture_output=True, text=True).stdout.split(); say(c == 0 and q == ['video', 'audio'], 'they are joined with their sound', t)
     c, t = cel('hand_over'); say(c == 0, 'the film is handed over to the line of the main plugin', t); c, t = cel('line', 'round', '.', 'free'); m = re.search(r'(\d+) of 6 shots have passed everything. (\d+) faults, (\d+) to look at', t); say(bool(m) and m[2] == '0' and 'CANNOT RUN' not in t, f"its programs run, and find no fault{', ' + m[3] + ' places to look at' if m else ''}", t)
     c, t = cel('line_state'); say(c == 1 and 'nobody has been asked' in t, 'what no checker has been asked yet is open and not passed', t); c, t = cel('reel', 'make', 'out/last.mp4'); say(c != 0 and not os.path.exists(d + '/out/last.mp4'), 'so the film is not released', t)
-    s = open(d + '/scene1.py').read(); open(d + '/scene1.py', 'w').write(s.replace('He has nothing to say.', 'He says nothing.')); c, t = cel('line_state', 'hook', CEL_EVENT='end', CEL_CHANGED='scene1.py'); say(c == 1 and '106' in t and 'not filmed' in t, 'a shot that is changed and not filmed is named at the end of the turn', t); shutil.rmtree(os.path.dirname(d), ignore_errors=True)
+    s = open(d + '/scene1.py').read(); open(d + '/scene1.py', 'w').write(s.replace('blink=[13, 36]', 'blink=[13, 40]')); c, t = cel('line_state', 'hook', CEL_EVENT='end', CEL_CHANGED='scene1.py'); say(c == 1 and '106' in t and 'not filmed' in t, 'a shot that is changed and not filmed is named at the end of the turn', t); shutil.rmtree(os.path.dirname(d), ignore_errors=True)
 
 
 def main(A):

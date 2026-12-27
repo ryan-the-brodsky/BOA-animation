@@ -1,13 +1,13 @@
 """stage.py: what the scenes take their material from: `from stage import *`. Everything has a stand-in, so the film can be watched from the first day; the gate says which shots still have one (question `drawn`).
 
-    C.ground(place('salon', 'window', blur=4))      a painted view: the function salon(view, ...) in FILM/places/salon.py -> a picture (1920 x 1080, BGR). It is painted once and kept in FILM/out/places until its file changes
+    C.ground(place('salon', 'window', blur=4))      a painted view: the function salon(view, ...) in FILM/places/salon.py -> a picture (1920 x 1080, BGR). It is painted once and kept in FILM/out/places until something changes on which it stands
     C.ground(G('burst', at=(1100, 420)), hold=2)    an abstract ground of graphic.py as a function of time
     C.ground(V('river', wind=keys(...)))            a painted world that moves: river(t, w, h, ...) in a module that style.json names, "worlds": ["worlds"]. Every state may be a function of the picture, counted from the beginning of the shot
     C.figure(hand('fist', of='lady'), at=..., scale=3)      a hand or a thing of kit/hands.py, large, in the colours of a person
     C.over(card('Miss Hale', 'the new teacher'), hold=2, at=keys(...))      a name card that finds a place where it covers no face
     C.over(lettering('LONDON', 200, at=(960, 900)), alpha=appear(12))"""
 from cut import *
-import cut as K, importlib
+import cut as K, glob, importlib
 
 BGDIR = OUT + '/places'
 
@@ -26,11 +26,12 @@ def label(a, text): a = (a * 255).astype(np.uint8).copy(); cv2.putText(a, text, 
 
 def _place(module, fn, view, colours, **k):
     """A painted view, kept as a file; or a plain stand-in as long as nobody has painted it."""
-    K.USES.add(module + '.py'); standin_ = lambda why: (K.MISSING.add(why), label(fade(*colours, w=k.get('w', W) + k.get('pan', 0), h=k.get('h', H)), f'{fn}: {view}'))[1]
+    K.USES.add(f'{module}.py:{fn}'); standin_ = lambda why: (K.MISSING.add(why), label(fade(*colours, w=k.get('w', W) + k.get('pan', 0), h=k.get('h', H)), f'{fn}: {view}'))[1]
     try: m = importlib.import_module(module); f = getattr(m, fn)
     except (ModuleNotFoundError, AttributeError): return standin_(f'{fn} {view}')
-    p = f"{BGDIR}/{'_'.join([fn, view] + [f'{a}{b}' for a, b in sorted(k.items())]).replace('.', '-')}.png"; os.makedirs(BGDIR, exist_ok=True)
-    if os.path.exists(p) and os.path.getmtime(p) > (m.STAMP() if hasattr(m, 'STAMP') else os.path.getmtime(m.__file__)): return cv2.imread(p, cv2.IMREAD_UNCHANGED)                      # with its transparency, if it has one
+    name = '_'.join([fn, view] + [f'{a}{b}' for a, b in sorted(k.items())]).replace('.', '-'); p = f"{BGDIR}/{name}-{K.sign(f'{module}.py:{fn}')}.png"; os.makedirs(BGDIR, exist_ok=True)
+    if os.path.exists(p): return cv2.imread(p, cv2.IMREAD_UNCHANGED)                                                 # with its transparency, if it has one
+    [os.remove(q) for q in glob.glob(f'{BGDIR}/{glob.escape(name)}-??????????.png') if time.time() - os.path.getmtime(q) > 900]      # how it was painted before; somebody may still be reading a fresh one
     try: a = f(view, **k)
     except (KeyError, ValueError, NotImplementedError, TypeError, AttributeError) as e: return standin_(f'{fn} {view}: {e}')
     a = u8(a); cv2.imwrite(p, a); return a
@@ -82,7 +83,7 @@ def V(name, /, start=0, **k):
 def hand(name, of, **fixed):
     """A hand or a thing from hands.py as a figure: C.figure(hand('fan_point', of='lady'), at=..., scale=..., out=keys(...))"""
     def draw(c, light='room', open=None, **st):
-        import hands; K.USES.add('hands.py:' + name)
+        import hands; K.USES.update((f'hands.py:{name}', f'{of}.py:BASE'))
         if open is not None: st['open'] = open
         getattr(hands, name)(c, Pal(importlib.import_module(of).BASE, light), **{**fixed, **st})
     draw.__name__ = name; return draw

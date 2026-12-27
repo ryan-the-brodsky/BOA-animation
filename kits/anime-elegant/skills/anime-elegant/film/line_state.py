@@ -91,7 +91,7 @@ def brief(st, ids):
     for head, do in GROUPS:
         mine = [i for i in left if any(w.startswith(head) for w in S[i]['open'])]; left = [i for i in left if i not in mine]
         if mine:
-            W = list(dict.fromkeys(re.sub(r' \(picture \d+\)$', '', w) for i in mine for w in S[i]['open'] if w.startswith(head))); say = W[0] if len(W) == 1 or head in ('the gate:', 'nobody', 'one checker', 'was claimed', 'not measured') else head + (' (' + ', '.join(dict.fromkeys(x for w in W for x in w.partition('(')[2].rstrip(')').split() if '/' in x)) + ')' if '(' in W[0] else '')
+            W = list(dict.fromkeys(re.sub(r' \(picture \d+\)$', '', w) for i in mine for w in S[i]['open'] if w.startswith(head))); say = W[0] if len(W) == 1 or head in ('the gate:', 'nobody', 'one checker', 'was claimed', 'not measured') else head + (' (' + ', '.join(list(dict.fromkeys(x for w in W for x in w.partition('(')[2].rstrip(')').split(', ')))[:6]) + ')' if '(' in W[0] else '')
             out.append(f"  {len(mine)} shot{'s' * (len(mine) > 1)}: {' '.join(mine[:9])}{' ...' if len(mine) > 9 else ''}: {say[:110]}{' ...' if len(say) > 110 else ''}{f' (and {len(W) - 1} other things)' if len(W) > 1 and say == W[0] else ''}. Next: {do.format(s=' '.join(mine[:9]) + (' ...' if len(mine) > 9 else ''))[:150]}")
     open_ = [i for i in ids if S[i]['faults'] or S[i]['open']]
     if not S: return True, st['film']

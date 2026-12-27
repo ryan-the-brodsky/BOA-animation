@@ -37,6 +37,7 @@ FILM = where.film()
 import numpy as np
 import look
 LIMIT = dict(joint=3., body=.50, theatre=.75, walk=1., stage=.24, walks=.05)      # degrees beyond the range of a person; share of the time in which a body moves: in a shot, in a shot of open theatre, in a shot of walkers; how much of the film may be such theatre, or walking. The film as a whole: manner.py
+STANDS = 6                                                              # pictures: a drawing that stays so long can be looked at
 ONE = 14                                                                # pictures: one movement is always allowed, however short the shot is (ordinary anime: 12 pictures a movement)
 # Where the shares come from: 44 real shots of ordinary talk, 161 s. 76 % of the time lies in shots in which a body moves for at most half of it, 95 % in shots of at most .75. Of 4,000 episodes of ten minutes cut together at random from these shots 95 in 100 stay under .36 (half of them under .31).
 # Theatre and walks: meant.json. Walkers and machines cannot stand still: together at most `walks` of the film, 5 % of the time in ordinary anime lies in shots that move for more than .75. A battle must not be refused because it moves more than a talk:
@@ -107,7 +108,7 @@ def joints(used):
 
 # ---- the time sheet -----------------------------------------------------------------------------------------------------------
 def sheets(laid):
-    """laid: lively.LAID, the posed shots of this shot -> (pictures with a new drawing of a body, counted from 0; is everybody who moves on a sheet)"""
+    """laid: T.laid, the posed shots of this shot -> (pictures with a new drawing of a body, counted from 0; is everybody who moves on a sheet)"""
     at, seen, whole = set(), False, True
     for SHOTS, shot in laid:
         seen = True
@@ -130,6 +131,18 @@ def layers(T):
             if was is not None and now != was: at.add(t)
             was = now
     return at
+
+
+def moments(T, most=8, way=True):
+    """The pictures at which a shot is worth a look: near its beginning, its middle and its end, for the camera may have moved; and one in every stretch in which nobody comes, goes or is drawn anew, the longest first. A tenth, the middle and nine tenths alone had missed a hand that was in the picture for one second.
+    Whoever is there at any time has a picture, however many stretches are longer. Drawings on the way from one pose to the next follow each other quickly: of them one picture for each second. way=False leaves them out: what is measured against drawings that stand would find a hand strange that turns towards us for two pictures."""
+    n = T.n; at = {T.later(t) for t in sheets(T.laid)[0] or ()} | layers(T) | {q for L in T.layers for q in (L['start'], L['end'])}; at = sorted({0, *(t for t in at if 0 < t < n)}); S, W = [], []
+    for a, b in zip(at, at[1:] + [n]):
+        if b - a >= STANDS: S.append((a, b))
+        elif W and W[-1][1] == a and b - W[-1][0] <= 24: W[-1] = (W[-1][0], b)
+        else: W.append((a, b))
+    S = sorted(S + (W if way or not S else []), key=lambda s: s[0] - s[1]); must = [s for L in T.layers if (s := next((s for s in S if s[0] < L['end'] and s[1] > L['start']), None))]
+    return sorted({*(p for p in (n // 16, (n - 1) // 2, n - 1 - n // 16) if any(a <= p < b for a, b in S)), *((a + b - 1) // 2 for a, b in list(dict.fromkeys(must + S))[:max(most, len(set(must)))])})
 
 
 def limit(id, n):
@@ -277,8 +290,8 @@ def asks(id, T, path, eyes=None):
 
 def check(id, kind='proof', eyes=None):
     """All checks of one shot; the file it writes is what reel.py reads. eyes: what the rulers saw while it was filmed."""
-    import cut as M, body, lively, company
-    path = f'{M.OUT}/{"cuts" if kind == "make" else kind}/{id}.mp4'; there = drawn(id, path, eyes); lively.LAID.clear(); eyes or body.USED.clear(); T = M.table(id); at, whole = sheets(lively.LAID); at = at and sorted({T.later(t) for t in at}); whole &= bool(lively.LAID) or not any('pic' in L['state'] for L in T.layers if L['kind'] == 'figure')
+    import cut as M, body, company
+    path = f'{M.OUT}/{"cuts" if kind == "make" else kind}/{id}.mp4'; there = drawn(id, path, eyes); eyes or body.USED.clear(); T = M.table(id); at, whole = sheets(T.laid); at = at and sorted({T.later(t) for t in at}); whole &= bool(T.laid) or not any('pic' in L['state'] for L in T.layers if L['kind'] == 'figure')
     if eyes and eyes.seams: eyes.seams.write(id)
     c = eyes.result() if eyes else rulers(T, looked(T, at)); c = dict(joints=joints(body.USED), movement=movement(id, path, at, T, whole), **c, **{k: f() for k, f in asks(id, T, path, eyes).items()}, drawn=there, seams=seams(id, path)); c = unmeasured(id, let_through(id, {k: c[k] for k in ASKED}), T, eyes)
     g = f'{folder()}/{id}.json'; was = json.load(open(g)) if eyes is None and os.path.exists(g) else None; c = stricter(c, was, mark(path))
@@ -289,11 +302,11 @@ def check(id, kind='proof', eyes=None):
 
 def later(id, kind='proof'):
     """The questions that are younger than the answer of this shot. They need the poses only: three pictures as small as a stamp work out which of them it uses. Which arms were painted, the eyes have noted while it was filmed."""
-    import cut as M, body, lively
+    import cut as M, body
     f = f'{folder()}/{id}.json'; d = json.load(open(f)); path = f'{M.OUT}/{"cuts" if kind == "make" else kind}/{id}.mp4'; new = set(ASKED) - set(d['checks'])
     if not new and d['pass']: return d
     assert d['piece'] == mark(path) and not new & set(WATCHED), f'{id}: filmed again, or never asked at all: gate.py {id}'
-    T = M.table(id); lively.LAID.clear(); body.USED.clear(); C = M.Camera(T, 1 / 16); [C.shot(k) for k in sorted({0, T.n // 2, T.n - 1})]; Q = asks(id, T, path); c = dict(d['checks'], drawn=drawn(id, path), seams=seams(id, path))
+    T = M.table(id); body.USED.clear(); C = M.Camera(T, 1 / 16); [C.shot(k) for k in sorted({0, T.n // 2, T.n - 1})]; Q = asks(id, T, path); c = dict(d['checks'], drawn=drawn(id, path), seams=seams(id, path))
     c.update({k: q() for k, q in Q.items() if not new or k in new}); c = unmeasured(id, let_through(id, {k: c[k] for k in ASKED}), T, None); return write(f, dict(d, checks=c, why=words(c), **{'pass': all(v['pass'] is not False for v in c.values()) and not c['seams'].get('missing')}))      # a question that has an answer is not asked again; if all have one and the shot is refused, all are
 
 

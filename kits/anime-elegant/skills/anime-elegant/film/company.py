@@ -27,8 +27,8 @@ class Enough(Exception): pass
 
 def look(id):
     """The people of a cut in its first, middle and last picture: their places in the metres of the stage, on the finished picture, the camera; head: turned how far to the left of the picture, and how large, in units of a portrait."""
-    import cut as M, body, lively, shade, stage; SAME = M.STYLE.get('same', {})
-    kept = dict(body.USED), list(lively.LAID); seen, walls, room, on, start = [], [], stage._place, shade.on_people, body.Body.__init__
+    import cut as M, body, shade, stage; SAME = M.STYLE.get('same', {})
+    kept = dict(body.USED); seen, walls, room, on, start = [], [], stage._place, shade.on_people, body.Body.__init__
     def init(s, *a, **k): start(s, *a, **k); seen.append(s)
     def stop(*a, **k): raise Enough()
     def wall(m, f, v, *a, **k): walls.append(f'{f} {v}'); return room(m, f, v, *a, **k)
@@ -38,7 +38,7 @@ def look(id):
         T = M.table(id); n = T.n; F = [L for L in T.layers if L['kind'] == 'figure']; names = sorted({SAME.get(v, v) for L in F for v in (L.get('src'), L.get('who')) if isinstance(v, str)}); rows = []
         plain = not walls and not any(L['kind'] == 'ground' and hasattr(L.get('src'), 'shape') for L in T.layers)                  # no painted room and no painted sky: an idea
         for p in sorted({0, n // 2, n - 1}):
-            seen.clear(); body.USED.clear(); lively.LAID.clear(); C = M.Camera(T, .1)
+            seen.clear(); body.USED.clear(); C = M.Camera(T, .1)
             try: C.shot(p, grain=False)
             except Enough: pass
             z, x, y, r = C.cam(p); m = C.matrix(z, x, y, r, 1.); W = {}
@@ -49,7 +49,7 @@ def look(id):
                 W[who] = dict(pic=float(b.pic), neck=[round(float(v), 3) for v in b.J3['neck']], shoulders=[[round(float(v), 3) for v in b.J3[s + ' shoulder']] for s in ('left', 'right')], px=[round(q.x() / C.s), round(q.y() / C.s)],
                               metre=round(float(b.metre(b.J3['neck'])) * z, 1), head=[round(-float(b.d['head']['right'])), round(float(b.u * z), 2)], cam={k: (np.round(v, 4).tolist() if isinstance(v, np.ndarray) else v) for k, v in b.c.items()})
             rows.append(dict(p=p, zoom=round(float(z), 4), people=W))
-    finally: body.Body.__init__ = start; [setattr(m, a, f) for m, a, f in changed]; body.USED.clear(); body.USED.update(kept[0]); lively.LAID[:] = kept[1]
+    finally: body.Body.__init__ = start; [setattr(m, a, f) for m, a, f in changed]; body.USED.clear(); body.USED.update(kept)
     return dict(cut=id, n=n, wall=walls[0] if walls else None, idea=bool(plain), names=names, rows=rows)
 
 

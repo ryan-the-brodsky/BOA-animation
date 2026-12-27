@@ -14,6 +14,7 @@
                  what lies in FILM, FILM/cast, FILM/places and in the folders that style.json names under "folders", all of them after the programs of this kit. FILM/own.py is loaded before everything else
   source(name)   the file of a drawing or a program by its bare name, looked for in the same order
   python()       this program goes on with the Python that has the packages, found as the main plugin finds it. Every program of this kit that one starts by hand calls it first
+  USES           what a drawing has fetched by a name while it was drawn, 'hands.py:cup': film/cut.py signs a piece of film with it (film/depends.py)
   kept(name)     a folder for finished poses, so that nobody waits for the same one twice: KIT_WORK in the environment, else among the temporary files. It may be deleted at any time.
                  Poses are kept under a mark of the figure's own programs: after an update of the main plugin every pose is made anew"""
 import functools, hashlib, importlib, importlib.util, json, os, sys, tempfile
@@ -85,6 +86,7 @@ def ruler(name):
     d = str(KIT.parent / "rulers"); d in sys.path or sys.path.append(d); return importlib.import_module(name)
 
 
+USES = set()
 FOLDERS = []                                                                                                      # where the drawings and programs of this film lie, in the order in which they are looked for
 
 

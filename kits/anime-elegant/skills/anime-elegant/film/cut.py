@@ -14,16 +14,16 @@
   cut.py proof 105 | all          1280 x 720, and the gate looks on (gate.py)      -> FILM/out/proof/
   cut.py make 105 | all           the real thing, 1920 x 1080. A shot in a pose that no person can take is not filmed
                                   Several shots are filmed side by side, each in a program of its own: at_once=3
-  cut.py stale proof [-v]         shots whose drawings, grounds or lines have changed since they were filmed
-  cut.py same 105 ...             only a program has changed, not the picture? compares, and signs the old draft"""
-import sys, os, re, ast, bisect, json, math, time, hashlib, importlib, inspect, random, subprocess, wave
+  cut.py stale proof [-v]         shots that are not filmed as they stand in the table now; -v: what has changed (depends.py)
+proof and make film only what is old: a shot is old when something it stands on has changed, line by line. If only a program has changed, a few pictures are drawn and compared first, and what still shows the same is not filmed again. `proof 105 anew` films it in any case"""
+import sys, os, re, bisect, json, math, time, hashlib, importlib, inspect, random, subprocess, wave
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'kit')); sys.dont_write_bytecode = True
 import where
 if __name__ == '__main__': where.python()
 FILM = where.film()
 import cv2, numpy as np
 from parts import *
-import speech, pen
+import speech, pen, depends
 
 W, H, FPS = 1920, 1080, 24
 SMALL = 1.0                                                        # grounds and effects are computed this much smaller in a draft
@@ -56,11 +56,14 @@ def sounds():
 
 guess(); SOUNDS = sounds()
 CUTS, ORDER = {}, []
-USES, SIGNS = set(), {}                                            # what the shot on the table is drawn with: 'lady.py', 'salon.py', 'graphic.py:burst'
+USES, SIGNS = where.USES, {}                                       # what the shot on the table has fetched by its name: 'lady.py:draw', 'salon.py:salon', 'graphic.py:burst', 'line A1'; and the fingerprints of all that
 
 
 def cut(id, secs, lines=(), words='', **k):
-    def put(f): CUTS[id] = dict(id=id, n=round(secs * FPS), lines=list(lines), words=words, f=f, **k); ORDER.append(id); return f
+    s = sys._getframe(1)
+    while s.f_back and s.f_code.co_name != '<module>': s = s.f_back
+    at = s.f_code.co_filename, s.f_lineno                          # which statement of which file has put this shot on the table
+    def put(f): CUTS[id] = dict(id=id, n=round(secs * FPS), lines=list(lines), words=words, f=f, at=at, **k); ORDER.append(id); return f
     return put
 
 
@@ -85,16 +88,20 @@ def keys(*K, ease='io'):
 
 def loud(id, step=3):
     """Loudness of a spoken line in windows of three pictures, 0 to 1."""
+    USES.add(f'line {id}')
     with wave.open(f'{VOICE}/{id}.wav') as f: r, c, w = f.getframerate(), f.getnchannels(), f.getsampwidth(); a = np.frombuffer(f.readframes(f.getnframes()), {2: np.int16, 4: np.int32}[w]).reshape(-1, c).mean(1) / float(2 ** (8 * w - 1))
     k = int(r * step / FPS); a = a[:len(a) // k * k].reshape(-1, k); e = np.sqrt((a ** 2).mean(1)); return e / (np.percentile(e, 95) + 1e-9)
 
 
-def sec(id): return LINES[id]['seconds']                            # how long a line is
+def sec(id): USES.add(f'line {id}'); return LINES[id]['seconds']      # how long a line is
 
 
 def said(id, word, n=1, end=False):
     """Second of a line in which a word begins (or ends): lengths of cuts that follow the voice by themselves."""
-    c = lambda x: ''.join(k for k in x.lower() if k.isalnum()); return [b if end else a for x, a, b in LINES[id]['words'] if c(x) == c(word)][n - 1]
+    USES.add(f'line {id}'); c = lambda x: ''.join(k for k in x.lower() if k.isalnum()); return [b if end else a for x, a, b in LINES[id]['words'] if c(x) == c(word)][n - 1]
+
+
+def place_of(line, id): S, _ = starts(); return next((S[c['id']] + int(round(s * FPS)) for c in CUTS.values() for l, s in c['lines'] if l == line), None), S.get(id)      # a line and a shot, in pictures of the film
 
 
 class Table:
@@ -102,7 +109,9 @@ class Table:
     def __init__(self, d): self.d, self.n, self.id = d, d['n'], d['id']; self.layers, self.cam, self.shakes, self.light = [], [(0, 1, W / 2, H / 2, 0)], [], {}; self.cam_ease = 'io'; self.after = []; self.marks = set(); self.waits = []; self.seed = sum(map(ord, self.id))
 
     def at(self, id):                                                                                                 # picture in which a line begins, also when it began in an earlier cut
-        S, _ = starts(); return next(S[c['id']] + int(round(s * FPS)) for c in CUTS.values() for l, s in c['lines'] if l == id) - S[self.id]
+        USES.add(f'line {id}'); a, b = place_of(id, self.id)
+        if all(l != id for l, _ in self.d['lines']): USES.add(f'where {id} falls')      # a word of another shot: a longer shot in between moves it
+        return a - b
 
     def word(self, id, w, n=1):                                                                                       # picture in which a word is said (for the n-th time): C.word('A4', 'NEVER')
         c = lambda x: ''.join(k for k in x.lower() if k.isalnum()); return self.at(id) + int([a for x, a, b in LINES[id]['words'] if c(x) == c(w)][n - 1] * FPS)
@@ -111,7 +120,7 @@ class Table:
     def lips(self, *ids, loudest='open', shut='shut', calm='half', few=False):
         """Mouths from the sheet of the line (speech.py): sounds, not loudness. Three drawings on threes, lips together on m, b, p and in pauses.
         loudest: the largest mouth this speaker makes here; shut: the mouth in rest (a smile, bored); calm: another drawing for the half open mouth; few: small figures get shut, half, open only."""
-        S = []; USES.add('speech.py')
+        S = []
         for id in ids:
             a = self.at(id)
             for t, l, k, _ in (guessed(id) if LINES[id].get('guess') or id not in SOUNDS else speech.sheet(id)): S.append((a + t, k))
@@ -156,7 +165,7 @@ class Table:
     def accents(self, who, view, lines, state, act):
         """Overacting (acting.py): on the stressed words the head, the shoulders, the brows and the eyes strike a pose, each person in their own way. Nothing moves in between."""
         import acting
-        USES.add('acting.py'); par = inspect.signature(_drawer(who, view)).parameters; f = acting.act(who, lines, self.n, act); state = dict(state)
+        USES.update(('acting.py:act', f'temper {who}')); par = inspect.signature(_drawer(who, view)).parameters; f = acting.act(who, lines, self.n, act); state = dict(state)
         for k in ('tilt', 'dx', 'dy', 'lean'):
             if k in par: b = state.get(k, par[k].default); b = -3 if b is None else b; state[k] = (lambda k, b: lambda t: _v(b, t) + f(t)[k])(k, b)
         if 'brow' in state or 'brow' in acting.temper(who):
@@ -197,6 +206,22 @@ class Table:
         for at, n in self.waits: t = t + n if t > at else t
         return t
 
+    def state(self, L, t):
+        """The states of a figure as it is drawn in picture t, the light on it, and how much it is out of focus. Mouths keep their own time, everything else changes with the drawing"""
+        q = L['start'] + (t - L['start']) // L['hold'] * L['hold']; st = {k: _v(v, t if getattr(v, 'exact', False) else q) for k, v in L['state'].items()}; b = _v(L['blink'], t // 2 * 2) if L['blink'] else 1.0
+        if b < 1: st['open'] = st.get('open', .8) * b
+        light = _v(L['light'], q) or 'room'; return {k: (round(v, 3) if isinstance(v, float) else tuple(round(float(x), 2) for x in v) if isinstance(v, (tuple, list)) and v and isinstance(v[0], (int, float)) else v) for k, v in st.items()}, getattr(self, 'figure_light', light) if light == 'room' else light, round(float(_v(L['blur'], q)), 1)
+
+    def told(self):
+        """A fingerprint of what this table says, picture by picture: who stands where in which state, the camera, the light. Two tables that say the same show the same as long as the drawings are the same"""
+        R = [self.n, self.cam, self.cam_ease, self.shakes, sorted(self.light.items(), key=str), len(self.after)]
+        for L in self.layers:
+            was = None; R.append([L['kind'], L['start'], L['end'], L['hold'], L['depth'], getattr(L.get('who', L.get('src')), '__qualname__', L.get('who')), L.get('view'), L.get('flip'), L.get('mode'), L.get('size')])
+            for t in range(L['start'], min(L['end'], self.n)):
+                now = [_v(L.get(k), t) for k in ('at', 'move', 'scale', 'alpha')] + ([sorted(self.state(L, t)[0].items()), *self.state(L, t)[1:]] if L['kind'] == 'figure' else [])
+                if (now := re.sub(r' at 0x[0-9a-f]+', '', str(now))) != was: R.append([t, now]); was = now
+        return hashlib.md5(str(R).encode()).hexdigest()[:12]
+
     # -- camera and light
     def camera(self, *K, ease='io'):
         """(picture, zoom, x, y, turn): x, y = point of the layout in the middle of the frame."""
@@ -212,70 +237,67 @@ class Table:
 def _v(x, t): return x(t) if callable(x) else x
 
 
-SNAP = {}
+# ---- what a shot stands on -------------------------------------------------------------------------------------------------------------
+def heard(id):
+    """What the mouths of a line come from: its words with their times, its sounds, its recording, and the program that writes the mouths"""
+    f = f'{VOICE}/{id}.wav'; return [LINES.get(id), speech.phones().get(id) if id in SOUNDS else None, hashlib.md5(open(f, 'rb').read()).hexdigest() if os.path.exists(f) else None, depends.sign('speech.py:sheet' if id in SOUNDS else 'cut.py:guessed')]
 
 
-def _text(path):
-    """A source file as it was when this program started. A piece of film is signed with what drew it, not with what lies on the disk when it is finished."""
-    if path not in SNAP: SNAP[path] = open(path, encoding='utf-8').read()
-    return SNAP[path]
+def sign(use, id=None):
+    """The fingerprint of one thing that a shot is drawn with: a function (depends.py), or a value by its name"""
+    k = use, id if use.startswith('where ') else None
+    if k not in SIGNS:
+        what, _, name = use.partition(' '); v = heard(name) if what == 'line' else STYLE.get('temper', {}).get(name) if what == 'temper' else np.subtract(*place_of(name.split()[0], id)).item() if what == 'where' else None
+        SIGNS[k] = depends.sign(use) if not name else hashlib.md5(json.dumps(v).encode()).hexdigest()[:10]
+    return SIGNS[k]
 
 
-def sign(use):
-    """Short fingerprint of a drawing program and everything of ours it imports; for 'file.py:name' only of that function and what it calls."""
-    if use in SIGNS: return SIGNS[use]
-    file, _, name = use.partition(':'); path = where.source(os.path.basename(file)[:-3])
-    if not path: SIGNS[use] = 'none'; return 'none'
-    src = _text(path); bits = []
-    if name:
-        top = {}
-        for n in ast.parse(src).body:
-            for x in ([n.name] if isinstance(n, (ast.FunctionDef, ast.ClassDef)) else [t.id for a in getattr(n, 'targets', ()) for t in ast.walk(a) if isinstance(t, ast.Name)]): top[x] = n
-        todo, seen = [name], set()
-        while todo:
-            x = todo.pop()
-            if x in seen or x not in top: continue
-            seen.add(x); bits.append(ast.get_source_segment(src, top[x])); todo += [n.id for n in ast.walk(top[x]) if isinstance(n, ast.Name)]
-        bits.sort()
-    else:
-        todo, seen = [path], set()
-        while todo:
-            f = todo.pop()
-            if f in seen: continue
-            seen.add(f); t = _text(f); bits.append(t); todo += [g for m in re.findall(r'^\s*(?:from|import)\s+(\w+)', t, re.M) if m != 'cut' and (g := where.source(m))]
-    SIGNS[use] = hashlib.md5('\n'.join(bits).encode()).hexdigest()[:10]; return SIGNS[use]
+OWN = 'its lines', 'its length', 'style.json'                      # the shot itself: whoever has changed this gets it filmed
 
 
 def code(id):
-    return hashlib.md5((inspect.getsource(CUTS[id]['f']) + str(starts()[0][id])).encode()).hexdigest()[:10]
+    """The fingerprints of what every shot stands on: its own lines in the film's files, how long it is, what style.json says about it, and the camera and the table of this kit. Not its place in the film: a longer first shot makes none of the others old"""
+    if ('code', id) not in SIGNS:
+        own, kit = depends.shot(id, {i: c['at'] for i, c in CUTS.items()}); m = mood_of(id); air = STYLE.get('air', {}); style = [m, air.get(m), air.get(f'{m}_back'), STYLE.get('back'), STYLE.get('acting', {}).get(id[0]), id in STYLE.get('plain', ())]
+        SIGNS['code', id] = dict(zip((*OWN, 'the film machine'), (own, str(CUTS[id]['n']), hashlib.md5(json.dumps(style).encode()).hexdigest()[:10], hashlib.md5(' '.join([kit, sign('cut.py:table'), sign('cut.py:Camera')]).encode()).hexdigest()[:10])))
+    return SIGNS['code', id]
 
 
-def staged(id):
-    """Fingerprint of the functions of stage.py that a cut calls (shards, thrust, hand ...), with everything these call in turn."""
-    f = CUTS[id]['f']; src = _text(where.source('stage')); top = {n.name: n for n in ast.parse(src).body if isinstance(n, ast.FunctionDef)}; todo = re.findall(r'\b([A-Za-z_]\w*)\(', inspect.getsource(f)); seen = {}
-    while todo:
-        x = todo.pop()
-        if x in top and x not in seen and x not in ('G', '_place', 'label', 'flat', 'fade'): seen[x] = ast.get_source_segment(src, top[x]); todo += [n.id for n in ast.walk(top[x]) if isinstance(n, ast.Name)]
-    return hashlib.md5('\n'.join(seen[k] for k in sorted(seen)).encode()).hexdigest()[:10]
+def why_old(id, d):
+    """What has changed since this piece was filmed or compared: names, [] if nothing. d: the JSON file beside the piece"""
+    c = d.get('code') if isinstance(d.get('code'), dict) else {}; return [k for k, x in code(id).items() if c.get(k) != x] + [u for u, x in d.get('uses', {}).items() if sign(u, id) != x]
+
+
+def piece(id, kind): f = f'{OUT}/{"cuts" if kind == "make" else kind}/{id}'; return f, json.load(open(f + '.json')) if os.path.exists(f + '.mp4') and os.path.exists(f + '.json') else None
 
 
 def stale(kind='draft'):
-    """Cuts that have to be made again, with the reason."""
+    """Shots that are not filmed as they stand in the table now, with the reason"""
     r = {}
     for i in ORDER:
-        f = f'{OUT}/{kind}/{i}'
-        if not os.path.exists(f + '.mp4') or not os.path.exists(f + '.json'): r[i] = 'not made'; continue
-        d = json.load(open(f + '.json'))
-        if 'uses' not in d: r[i] = 'unknown'; continue
-        w = [u for u, x in d['uses'].items() if sign(u) != x] + (['cut'] if d.get('code') != code(i) else []) + (['stage'] if 'staged' in d and d['staged'] != staged(i) else [])
-        if w: r[i] = ' '.join(w)
+        d = piece(i, kind)[1]; w = ['not made'] if d is None else why_old(i, d)
+        if w: r[i] = ', '.join(w)
     return r
+
+
+def signed(id): return dict(code=code(id), uses={u: sign(u, id) for u in sorted(USES)})
+
+
+def drawing(id):
+    """The number of a drawing: whoever has looked at it has looked at this one and no other. It stays as long as the pieces of film show the same picture, whatever has been improved in the programs meanwhile"""
+    for kind in ('proof', 'make'):
+        d = piece(id, kind)[1]
+        if d and d.get('drawing') and not why_old(id, d): return d['drawing']
+    USES.clear(); T = table(id); USES.update('{}.py:{}'.format(*drawn_by(L['who'], L['view'])) for L in T.layers if L['kind'] == 'figure' and isinstance(L['who'], str)); return hashlib.md5(json.dumps(signed(id), sort_keys=True).encode()).hexdigest()[:12]
+
+
+def drawn_by(who, view): return who + {'34': '', 'front': '_front', 'side': '_side', 'back': '_side'}.get(view, '_' + view), 'back' if view == 'back' else 'draw'
 
 
 def _drawer(who, view):
     if callable(who): return who
-    USES.add(who + {'34': '', 'front': '_front', 'side': '_side', 'back': '_side'}.get(view, '_' + view) + '.py')
-    try: m = importlib.import_module(who + {'34': '', 'front': '_front', 'side': '_side', 'back': '_side'}.get(view, '_' + view)); return m.back if view == 'back' else m.draw
+    m, f = drawn_by(who, view); USES.add(f'{m}.py:{f}')
+    try: return getattr(importlib.import_module(m), f)
     except (ModuleNotFoundError, AttributeError) as e: MISSING.add(f'{who} {view}'); return standin(who, view)
 
 
@@ -373,10 +395,7 @@ class Camera:
         return L['region']
 
     def figure(self, L, t):
-        f = L['hold']; q = L['start'] + (t - L['start']) // f * f; st = {k: _v(v, t if getattr(v, 'exact', False) else q) for k, v in L['state'].items()}; b = _v(L['blink'], t // 2 * 2) if L['blink'] else 1.0          # mouths keep their own time
-        if b < 1: st['open'] = st.get('open', .8) * b
-        st = {k: (round(v, 3) if isinstance(v, float) else tuple(round(float(x), 2) for x in v) if isinstance(v, (tuple, list)) and v and isinstance(v[0], (int, float)) else v) for k, v in st.items()}
-        light = _v(L['light'], q) or 'room'; light = getattr(self.T, 'figure_light', light) if light == 'room' else light; src = min(1.7, max(1.0, 1 + (self.zmax - 1) * L['depth'])) * self.s; bl = round(float(_v(L['blur'], q)), 1); key = (id(L), str(light) + str(bl), tuple(sorted((k, str(v)) for k, v in st.items())))
+        st, light, bl = self.T.state(L, t); src = min(1.7, max(1.0, 1 + (self.zmax - 1) * L['depth'])) * self.s; key = (id(L), str(light) + str(bl), tuple(sorted((k, str(v)) for k, v in st.items())))
         def make():
             x0, y0, x1, y1 = self.region(L); w, h = max(4, math.ceil((x1 - x0) * src)), max(4, math.ceil((y1 - y0) * src)); s = surface(w, h); c = s.getCanvas(); c.clear(0); c.scale(src, src); c.translate(L['at'][0] - x0, L['at'][1] - y0); big = self.grown(L, t)[0]; c.scale(-big if L['flip'] else big, big); pen.BASE, pen.PAPER = src, True
             try: paint_figure(c, _drawer(L['who'], L['view']), light, st)
@@ -453,9 +472,10 @@ def mood_of(id): m = STYLE.get('mood', {}); return m.get(id, m.get(id[0]))
 
 def table(id):
     global MOOD, VIEW
-    d = CUTS[id]; T = Table(d); MOOD, VIEW = mood_of(id), None
+    import lively; lively.LAID.clear(); d = CUTS[id]; T = Table(d); MOOD, VIEW = mood_of(id), None
     try: d['f'](T)
     finally: M_, V_, MOOD, VIEW = MOOD, VIEW, None, None
+    T.laid = list(lively.LAID)
     if M_ and V_:
         A = STYLE.get('air', {}); T.figure_light = M_ + '_back' if V_ in STYLE.get('back', ()) and M_ + '_back' in A else M_; T.air = A.get(T.figure_light, {})
         T.light = {**{k: v for k, v in T.air.items() if k not in ('rim', 'rim2')}, **T.light}
@@ -465,8 +485,7 @@ def table(id):
 def load():
     for f in sorted(os.listdir(FILM)):
         if f.startswith('scene') and f.endswith('.py'): importlib.import_module(f[:-3])
-    [_text(f'{d}/{f}') for d in where.FOLDERS for f in os.listdir(d) if f.endswith('.py')]
-    for i in CUTS: code(i)                                                                                              # inspect reads the scenes now, while they are still what was loaded
+    [depends.text(f'{d}/{f}') for d in where.FOLDERS for f in os.listdir(d) if f.endswith('.py')]                       # a piece is signed with what the files say now
 
 
 def starts():
@@ -491,56 +510,76 @@ KINDS = dict(draft=(1 / 3, .5, 3, 'veryfast', 24), proof=(2 / 3, 2 / 3, 1, 'medi
 
 
 def make(id, kind='make'):
-    import body, gate; body.USED.clear(); global SMALL; s, SMALL, every, speed, crf = KINDS[kind]; MISSING.clear(); USES.clear(); T = table(id); C = Camera(T, s); E = None if kind == 'draft' else gate.Eyes(C); d = f'{OUT}/{"cuts" if kind == "make" else kind}'; os.makedirs(d, exist_ok=True); f = f'{d}/{id}.mp4'; t0 = time.time(); p0 = time.process_time()
-    p = subprocess.Popen([FFMPEG, '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{C.w}x{C.h}', '-r', str(FPS), '-i', '-', '-threads', '2', '-c:v', 'libx264', '-preset', speed, '-crf', str(crf), '-pix_fmt', 'yuv420p', f + '.part.mp4'], stdin=subprocess.PIPE); o = None
+    import body, gate; global SMALL; was = piece(id, kind)[1]; why = why_old(id, was) if was else ['not made']; body.USED.clear(); MISSING.clear(); USES.clear(); s, SMALL, every, speed, crf = KINDS[kind]; T = table(id); told = T.told(); C = Camera(T, s); E = None if kind == 'draft' else gate.Eyes(C)
+    f = piece(id, kind)[0]; os.makedirs(os.path.dirname(f), exist_ok=True); part = f'{f}.{os.getpid()}.part.mp4'; t0 = time.time(); p0 = time.process_time()
+    p = subprocess.Popen([FFMPEG, '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{C.w}x{C.h}', '-r', str(FPS), '-i', '-', '-threads', '2', '-c:v', 'libx264', '-preset', speed, '-crf', str(crf), '-pix_fmt', 'yuv420p', part], stdin=subprocess.PIPE); o = None
     if E: E.__enter__()                                                                                                   # gate.py looks on while it is painted; there is no switch to film past it
     try:
         for t in range(T.n):
             if every == 1 or t % every == 0 or t in T.marks or o is None:
                 o = C.shot(t)
                 if E: E.look(t)
-            if t == 0 and kind == 'make' and (no := gate.before(id, kind)): p.stdin.close(); p.wait(); os.remove(f + '.part.mp4'); return f'{id} REFUSED, not filmed: ' + '; '.join(no['why'])
+            if t == 0 and kind == 'make' and (no := gate.before(id, kind)): p.stdin.close(); p.wait(); os.remove(part); return f'{id} REFUSED, not filmed: ' + '; '.join(no['why'])
             p.stdin.write(o.tobytes())
     finally:
         if E: E.__exit__()
-    drawn = {k for k in C.drawn if len(k) == 3}; p.stdin.close(); p.wait(); os.replace(f + '.part.mp4', f); cpu = time.process_time() - p0
-    json.dump(dict(id=id, n=T.n, drawings=len(drawn), seconds=round(time.time() - t0, 1), cpu=round(cpu, 1), missing=sorted(MISSING), code=code(id), staged=staged(id), uses={u: sign(u) for u in sorted(USES)}), open(f'{d}/{id}.json', 'w')); t1 = time.time(); g = gate.check(id, kind, E) if E else None
-    return f'{id} {T.n} pictures, {len(drawn)} drawings, {t1 - t0:.0f} s ({cpu:.0f} s of processor time)' + ('' if g is None else f', gate {time.time() - t1:.0f} s: ' + ('passes' if g['pass'] else 'REFUSED ' + '; '.join(g['why'][:3])))
+    drawn = {k for k in C.drawn if len(k) == 3}; p.stdin.close(); p.wait(); os.replace(part, f + '.mp4'); cpu = time.process_time() - p0
+    json.dump(dict(id=id, n=T.n, drawings=len(drawn), seconds=round(time.time() - t0, 1), cpu=round(cpu, 1), missing=sorted(MISSING), table=told, **signed(id)), open(f + '.json', 'w')); note(id, kind, drawing=drawing(id)); t1 = time.time(); g = gate.check(id, kind, E) if E else None
+    return f'{id} ({", ".join(why[:3]) or "anew"}) {T.n} pictures, {len(drawn)} drawings, {t1 - t0:.0f} s ({cpu:.0f} s of processor time)' + ('' if g is None else f', gate {time.time() - t1:.0f} s: ' + ('passes' if g['pass'] else 'REFUSED ' + '; '.join(g['why'][:3])))
 
 
-def same(id, kind='draft', limit=16.0):
-    """A drawing program has changed, but perhaps nothing that one sees in this cut: draws three pictures again and compares them with the film, field by field. Alike: the old film is signed as up to date.
+def note(id, kind, **k): f, j = piece(id, kind); j.update(k); json.dump(j, open(f + '.json.new', 'w')); os.replace(f + '.json.new', f + '.json')
+
+
+def same(id, kind='proof', limit=16.0):
+    """A program has changed, but perhaps nothing that one sees in this shot. Does the table still say the same, picture by picture? Then one picture of every drawing that stands is drawn again and compared with the film, field by field. All alike: the piece is signed as up to date.
     Measured: grain and compression alone give up to 11 in the worst field, a changed figure 140."""
-    global SMALL; f = f'{OUT}/{"cuts" if kind == "make" else kind}/{id}'; SMALL = KINDS[kind][1]; USES.clear(); T = table(id); C = Camera(T, KINDS[kind][0]); v = cv2.VideoCapture(f + '.mp4'); d = 0
-    for u in (.1, .45, .8):
-        t = int(T.n * u) // 3 * 3; v.set(cv2.CAP_PROP_POS_FRAMES, t); ok, a = v.read()
-        if not ok: return f'{id} cannot be read'
+    import gate; global SMALL; f, j = piece(id, kind); s, SMALL, every, *_ = KINDS[kind]; USES.clear(); MISSING.clear(); T = table(id); v = cv2.VideoCapture(f + '.mp4'); d = 0.
+    if j['n'] != T.n or int(v.get(cv2.CAP_PROP_FRAME_COUNT)) != T.n or j.get('table') != T.told(): return f'{id} differs: the table says something else. Film it again'
+    C = Camera(T, s); mouths = sorted(t for t in T.marks if 0 < t < T.n)
+    for t in sorted({t // every * every for t in (*gate.moments(T, 10), *mouths[::max(1, len(mouths) // 3)])}):
+        v.set(cv2.CAP_PROP_POS_FRAMES, t); ok, a = v.read()
+        if not ok: return f'{id} cannot be read. Film it again'
         b = np.asarray(C.shot(t))[:, :, :3]; d = max(d, float(cv2.resize(cv2.absdiff(a, b).astype(np.float32).mean(2), (C.w // 12, C.h // 12), interpolation=cv2.INTER_AREA).max()))
-    if d >= limit or json.load(open(f + '.json'))['n'] != T.n: return f'{id} differs ({d:.1f}): draw it again'
-    j = json.load(open(f + '.json')); j.update(code=code(id), staged=staged(id), uses={u: sign(u) for u in sorted(USES)}); json.dump(j, open(f + '.json', 'w')); return f'{id} is the same ({d:.1f}), signed'
+        if d >= limit or MISSING: return f'{id} differs in picture {t + 1}. Film it again'
+    USES.update(j['uses']); note(id, kind, same=round(d, 1), **signed(id)); return f'{id} still shows the same'
 
 
-def side_by_side(cmd, ids, k):
-    """Several shots at once, each in a program of its own; the queue of the main plugin lets in as many as this computer can bear (wait_turn.py)."""
-    from concurrent.futures import ThreadPoolExecutor
-    def one(i): p = subprocess.run([sys.executable, '-B', os.path.abspath(__file__), cmd, i], capture_output=True, text=True); s = p.stdout.strip().splitlines(); print(s[-1] if s and not p.returncode else f'{i} BROKE: ' + (p.stderr.strip().splitlines() or s or ['?'])[-1][:300], flush=True); return p.returncode or 'REFUSED' in (s or [''])[-1]
+def spared(id, kind):
+    """Before a shot is filmed: is there a piece that shows exactly this? Then nothing is filmed, and the gate asks only what it has not asked yet. Whoever has changed the shot itself, its poses or its words gets it filmed. -> the line for the log, or None"""
+    import gate; j = piece(id, kind)[1]
+    if j is None or j.get('missing') or 'uses' not in j: return None
+    w = why_old(id, j); t0 = time.time()
+    if any(k in OWN or 'SHOTS[' in k for k in w): return None
+    try: a = same(id, kind) if w else f'{id} stands as it was filmed'; g = None if 'differs' in a or 'cannot' in a else gate.later(id, kind)
+    except Exception as e: a, g = f'{id} could not be compared ({type(e).__name__}: {str(e)[:120]})', None
+    if g is None or not g['pass'] and any('film it again' in x for x in g['why']): print(a, flush=True); return None
+    return f'{a}{" (" + ", ".join(w[:3]) + " is new)" if w else ""}, nothing is filmed, {time.time() - t0:.0f} s, gate: ' + ('passes' if g['pass'] else 'REFUSED ' + '; '.join(g['why'][:3]))
+
+
+def side_by_side(cmd, ids, k, anew=()):
+    """Several shots at once, each in a program of its own; the queue of the main plugin lets in as many as this computer can bear (wait_turn.py). What stands as it was filmed, and has passed, waits in no queue."""
+    from concurrent.futures import ThreadPoolExecutor; import gate
+    old = stale(cmd); fresh = [i for i in ids if cmd != 'draft' and not anew and i not in old and gate.released(i, cmd)[0]]; ids, all_ = [i for i in ids if i not in fresh], len(ids)
+    if fresh: print(f"{len(fresh)} stand as they were filmed: {' '.join(fresh)}", flush=True)
+    def one(i): p = subprocess.run([sys.executable, '-B', os.path.abspath(__file__), cmd, i, *anew], capture_output=True, text=True); s = p.stdout.strip().splitlines(); print(s[-1] if s and not p.returncode else f'{i} BROKE: ' + (p.stderr.strip().splitlines() or s or ['?'])[-1][:300], flush=True); return p.returncode or 'REFUSED' in (s or [''])[-1]
     with ThreadPoolExecutor(k) as pool: bad = sum(map(bool, pool.map(one, ids)))
-    print(f'{len(ids) - bad} of {len(ids)} pass'); return int(bool(bad))
+    print(f'{all_ - bad} of {all_} pass'); return int(bool(bad))
 
 
 def main(A):
-    k = next((int(a[8:]) for a in A if a.startswith('at_once=')), 3); A = [a for a in A if not a.startswith('at_once=')]
-    if not A or A[0] not in ('list', 'look', 'still', 'draft', 'proof', 'make', 'stale', 'same'): print(__doc__); return 2
+    k = next((int(a[8:]) for a in A if a.startswith('at_once=')), 3); anew = ['anew'] * ('anew' in A); A = [a for a in A if not a.startswith('at_once=') and a != 'anew']
+    if not A or A[0] not in ('list', 'look', 'still', 'draft', 'proof', 'make', 'stale'): print(__doc__); return 2
     load(); cmd, *ids = A; ids = ORDER if ids == ['all'] else ids; wrong = [i for i in ids if i.split(':')[0] not in CUTS and cmd != 'stale']
     if wrong: print(f'CANNOT RUN: there is no shot {wrong[0]}. There are: {" ".join(ORDER)}'); return 2
     if cmd == 'list':
         S, n = starts()
         for i in ORDER: d = CUTS[i]; print(f"{i:5} {S[i] / 24:6.1f} {d['n'] / 24:5.1f}  {' '.join(l for l, _ in d['lines']):12} {d['words'][:90]}")
         print(f'{len(ORDER)} shots, {n / 24:.1f} seconds'); return 0
-    if cmd == 'stale': r = stale(*ids[:1]); print(' '.join(r) if '-v' not in ids else '\n'.join(f'{i} {w}' for i, w in r.items())); return 0
-    if cmd in KINDS and len(ids) > 1: return side_by_side(cmd, ids, k)
+    if cmd == 'stale': r = stale(*[i for i in ids if i in KINDS][:1]); print(' '.join(r) if '-v' not in ids else '\n'.join(f'{i} {w}' for i, w in r.items())); return 0
+    if cmd in KINDS and len(ids) > 1: return side_by_side(cmd, ids, k, anew)
     where.general('wait_turn').here('a place to draw')
-    for x in ids: print(still(*x.split(':')) if cmd == 'still' else same(x) if cmd == 'same' else look(x) if cmd == 'look' else make(x, cmd), flush=True)
+    for x in ids: print(still(*x.split(':')) if cmd == 'still' else look(x) if cmd == 'look' else cmd != 'draft' and not anew and spared(x, cmd) or make(x, cmd), flush=True)
     if MISSING: print('missing:', ', '.join(sorted(MISSING)))
     return 0
 
