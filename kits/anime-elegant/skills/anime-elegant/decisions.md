@@ -49,3 +49,8 @@ A person saw each of these at one glance, after critics and programs had passed 
 | seams at the joints | `rulers/seamcheck.py` |
 | a cape that floats above its skirt, heads that float above their collars, a lock of hair that lies on a bonnet | `film/holes.py` |
 | fingers far too long, a left hand on the right arm, thumbs thinner than the fingers | `film/handform.py`, `rulers/handside.py` |
+| a collar like a travel pillow, on somebody in a drawing of two; the gentleman of this kit had one as well | `film/collars.py`: every head of the finished picture |
+| a face like a mask, with a hard edge of shadow before the ear. Refused three times: the rule had been written into the programs that draw heads, and every drawing that lights its own head went past them | `film/facelight.py`: the finished picture |
+| a mouth that stands open while the voice goes on | `film/speaks.py` |
+| a gown without its front, seen from the side | `film/holes.py` |
+| a head that nods like a clock beside a deathbed | `film/gate.py`, `movement`; `film/acting.py` moves nobody any more who has not been asked for |

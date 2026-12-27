@@ -130,11 +130,25 @@ class Table:
             elif loudest == 'laugh' and speech.RANK[k] >= 2.6: k = 'laugh'
             elif speech.RANK[k] > top: k = ('pout' if top < 2.6 else 'round') if k == 'round' else loudest
             elif k == 'half' and calm not in ('half', 'small', 'shut'): k = calm
-            if few: k = dict(pout='half', small='half', round='open', wide='open').get(k, k)
+            if few and k != _v(shut, a): k = dict(pout='half', small='half', round='open', wide='open').get(k, k)      # the mouth in rest stays as it is: with shut='pout' it became a half open one, and somebody spoke a whole line with one shape
             if not out or out[-1][1] != k: out.append((a, k))
-        self.marks |= {a for a, _ in out if 0 <= a < self.n}; T = [a for a, _ in out]
+        out = self.lively(out, S, shut, few); self.marks |= {a for a, _ in out if 0 <= a < self.n}; T = [a for a, _ in out]
         def v(t): i = bisect.bisect_right(T, t) - 1; return out[i][1] if i >= 0 else _v(shut, t)
         v.exact = True; v.lines = [(id, self.at(id)) for id in ids]; return v
+
+    def lively(self, out, S, shut, few, most=9, vowel=14):
+        """No open mouth stands while the voice goes on. A sheet has a new shape every three pictures, but with a small `loudest`, or with three shapes only, several of them become the same one. A run that is longer than `most` pictures therefore closes for three of them, where the sound is least open.
+        One long vowel of the sheet itself may stand for `vowel`. The last shape of a line counts, too: it stands as long as the voice goes on. S: the sheet, [(picture, shape)]"""
+        rank = lambda k: speech.RANK.get(k, 2) if isinstance(k, str) else 2; new = []
+        for i, (a, k) in enumerate(out):
+            z = out[i + 1][0] if i + 1 < len(out) else S[-1][0] + 3; rest = _v(shut, a); new.append((a, k)); between = [(t, q) for t, q in S if a + 3 < t < z - 4]
+            if not isinstance(k, str) or k in (rest, 'shut', 'laugh') or z - a <= (most if between else vowel): continue
+            closed = rest if few or k in ('half', 'small', 'pout') else 'half'
+            while z - a > most:
+                t = min(((rank(q), abs(t - a - 7), t) for t, q in between if 4 <= t - a <= most + 3 and z - t > 5), default=(0, 0, a + 7))[2]
+                if z - t < 6: break
+                new += [(t, closed), (t + 3, k)]; a = t + 3
+        return new
 
     def blinks(self, *at, every=68, first=None, wide=1.0):
         """Eyelids: half two pictures, shut three, half two. Without numbers: every three seconds, a little uneven."""

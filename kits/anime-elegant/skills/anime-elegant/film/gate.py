@@ -27,7 +27,7 @@ SHOT.json: {"cut", "kind", "pass", "piece": fingerprint of the film file, "why":
   cut       cutfit.py: the cut into this shot does not jump, and nobody slides as one piece
   handform  handform.py: has anybody such a hand? Every hand over 60 points against the measured hands of finished films: how long, how uneven, how narrow at the end its fingers are, no light on its knuckles; its thumb on the side of its arm, and not thinner than the fingers
   seams     seamfilm.py: no line across a joint, no step in an outline where two parts meet
-  speaks    speaks.py: whoever speaks and is in the picture has a mouth that one sees move
+  speaks    speaks.py: whoever speaks and is in the picture has a mouth that one sees move, and no open mouth stands while the voice goes on
   traced    traced.py: nobody moves like somebody who was filmed, and a posed body lies under every whole figure that acts
   holes     holes.py: the room does not show through somebody (a sleeve that does not meet its shoulder, a skirt that begins below its cape, a head that floats above its collar), and no lock of hair lies on a hat
   twice     twice.py: a drawing is the same when it is drawn a second time; else somebody jumps whenever a state comes back
@@ -267,7 +267,7 @@ def on_picture(id, eyes=None, half=False):
 def asks(id, T, path, eyes=None):
     """The questions that need the poses and the table, not the pen: {name: function}"""
     import body, would, facefree, cardfree, neckfit, coverage, cutfit, handform; arms = on_picture(id, eyes)
-    return dict(gestures=lambda: would.check(id, body.USED, arms), faces=lambda: facefree.check(id, body.USED, T.n), cards=lambda: cardfree.check(T, body.USED), portraits=lambda: neckfit.check(T), coverage=lambda: coverage.check(id), cut=lambda: cutfit.check(id), handform=lambda: handform.check(id), **{k: (lambda m: lambda: importlib.import_module(m).check(id, T, body.USED, path, eyes))(m) for k, m in MORE.items()})
+    return dict(gestures=lambda: would.check(id, body.USED, arms), faces=lambda: facefree.check(id, body.USED, T.n), cards=lambda: cardfree.check(T, body.USED), portraits=lambda: neckfit.check(T), cut=lambda: cutfit.check(id), speaks=lambda: importlib.import_module('speaks').check(id, T, body.USED, path, eyes), coverage=lambda: coverage.check(id), handform=lambda: handform.check(id), **{k: (lambda m: lambda: importlib.import_module(m).check(id, T, body.USED, path, eyes))(m) for k, m in MORE.items() if k != 'speaks'})      # those that wait for another program (meanwhile.py) come last
 
 
 def check(id, kind='proof', eyes=None):

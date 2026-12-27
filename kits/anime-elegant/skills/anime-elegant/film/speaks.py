@@ -16,6 +16,8 @@ import cv2, numpy as np
 LEAST, SIZE = 50, .5                                              # points of a picture 960 wide that must change, and the size at which it is drawn. Of 36 lines in one film the four mouths that this viewer had called frozen changed 8, 19, 25 and 44 points; the next one, with 60, and all others had not disturbed him
 WIDE = dict(shut=0, thin=0, smile=.2, small=1, half=1.5, pout=1.5, round=2, open=3, laugh=3.2, wide=3.5)
 wide = lambda w: WIDE.get(w, 1.2) if isinstance(w, str) else 0
+OPEN, LONGEST = ('small', 'half', 'pout', 'round', 'open', 'wide'), 14      # so many pictures one of these mouths may stand while the voice goes on: the longest vowel of the sheets. In three films 28 lines had one that stood for 13 to 26, and a viewer called them frozen. A laugh may stand
+RULER = 2                                                         # goes up whenever this file refuses more than before (gate.py). 2: an open mouth that stands
 
 
 def faces(id):
@@ -35,6 +37,17 @@ def moves(T, C, line, a, z):
     return best if D else None
 
 
+def stands(T, line, a, z):
+    """(pictures, the first of them, which mouth): how long one and the same open mouth stands while this line is spoken"""
+    best = 0, a, ''
+    for L, k in [(L, k) for L in T.layers if L['kind'] == 'figure' for k, v in L['state'].items() if any(l == line for l, _ in getattr(v, 'lines', None) or ())]:
+        run, was = 0, None
+        for t in range(max(a, L['start']), min(z, L['end'], T.n)):
+            now = T.state(L, t)[0].get(k); run = run + 1 if now == was else 1; was = now
+            if now in OPEN and run > best[0]: best = run, t - run + 1, now
+    return best
+
+
 def check(id, T=None, used=None, path=None, eyes=None):
     import cut as M; T = T or M.table(id); C = M.Camera(T, SIZE); F, H, of, there = [], [], set(), faces(id); voices, same = M.STYLE.get('voices', {}), M.STYLE.get('same', {}); there |= {same.get(w, w) for w in there}
     for line, _ in M.CUTS[id]['lines']:
@@ -45,6 +58,7 @@ def check(id, T=None, used=None, path=None, eyes=None):
         of.add(who); q[0] < LEAST and F.append(dict(d, what=f'{say} is spoken, and one sees no mouth move: {q[0]} points change between shut and open, at least {LEAST}', picture=q[1] + 1))
     return {'pass': (not F) if of else None, 'limit': LEAST, 'asked': len(of), 'of': sorted(of), 'found': F, 'near': H}
 
+        long > LONGEST and F.append(dict(d, what=f'{say} is spoken on, and one open mouth ({shape}) stands for {long} pictures, at most {LONGEST}', picture=since + 1))
 
 if __name__ == '__main__':
     import cut as M; M.load(); bad = 0
