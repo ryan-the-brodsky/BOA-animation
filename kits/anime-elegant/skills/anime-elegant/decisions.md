@@ -32,6 +32,8 @@ Judged blind among real frames unless it says otherwise. "5 of 5" are looks at o
 | a long skirt with four quiet folds from the hip that carries, instead of pleats from the band to the hem | real skirts fall like that | a hall full of guests: +3 / +2 | yes, for whoever stands |
 | a dark contact and a soft shade under everybody who stands; on open ground the outline laid flat towards us | every judge named the missing shadow | in a room 0 / +1, not decided; on open ground +1 to +3 | yes |
 | a head drawn for small figures instead of the portrait made small | eyes too fine, lines that become dirt | +10 / +11 for the first woman, the largest single step in her picture; sixteen other heads together +1 / +1, not decided, none lost | yes, under 90 points |
+| portraits: a heavier dark lash line, a darker iris, one clear light in the eye | 14 of 14 judges asked for it | -3 / -3 | no |
+| the figure takes on the tone of the room | 29 of 30 judges asked for it | -1 / -1: nothing | no |
 | portraits: chin up, tired lids open, one quiet tone behind the head | named in most looks | each alone about +1, together +2.5 / +2.5. A dark room dimmed once more: -5 | yes, where the ground is light |
 
 Time and joints were judged by rulers and by a person:

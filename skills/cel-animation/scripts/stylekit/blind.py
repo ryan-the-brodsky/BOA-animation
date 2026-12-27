@@ -16,7 +16,7 @@ The judges are the critics of the plugin: references/critics.md and critics.json
 How to read it, learned in some 6,000 questions:
   The lot of the real frames moves a mark by ten. So all versions of a picture stand among the same ones, and only their difference counts, with its error. Compare inside one round, and inside one judge: they have different scales.
   gap = your marks minus the middle of the real frames in the same look. The weakest tenth of the real frames lies 7 below that middle, so -7 is the bottom of the professionals. Places bottom out: whoever is last stays last, however much better the drawing got.
-  A judge sees where it hurts, not what cures it. Advice that was followed word for word made our drawings worse. Change ONE thing, then `ab`. How a picture is studied: styles/study-a-picture.md.
+  What a judge names is an idea and no finding: 14 of 14 asked for the same change, and with it the picture lost 3 marks. Build it as a switch, change ONE thing, then `ab`, and believe the marks in pairs. How a picture is studied: styles/study-a-picture.md.
 """
 if __name__ == "__main__":                                     # the Python that has the packages
     import sys

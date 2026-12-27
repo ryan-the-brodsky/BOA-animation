@@ -511,8 +511,8 @@ _UP = (np.clip(DARK - np.arange(256, dtype=np.float32), 0, None) * LIFT).astype(
 
 
 def film_black(o):
-    """No tone of the finished picture is as dark as ink on a screen"""
-    d = _UP[cv2.cvtColor(o, cv2.COLOR_BGR2GRAY)]; return np.clip(o.astype(np.float32) + d[..., None], 0, 255).astype(np.uint8) if d.any() else o
+    """No tone of the finished picture is as dark as ink on a screen. A picture that fades to black does get there: the lift goes with its brightest tones"""
+    g = cv2.cvtColor(o, cv2.COLOR_BGR2GRAY); d = _UP[g] * min(1., max(0., (float(np.percentile(g[::8, ::8], 99)) - 40) / 80)); return np.clip(o.astype(np.float32) + d[..., None], 0, 255).astype(np.uint8) if d.any() else o
 
 
 def quieted(a, at):
