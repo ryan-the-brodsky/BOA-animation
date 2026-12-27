@@ -46,6 +46,7 @@ import bible
 import cards
 import mode
 import owed
+import rank
 import swarm
 import viewers
 import wait_turn
@@ -339,7 +340,7 @@ class Purse:
 
     def paid(s):
         import who
-        return sum(q.get("tokens", 0) for d in (s.M.home / "out" / "swarm", cards.folder(s.M.home), who.folder(s.M)) for q in (read(d / "spent.json") or {}).values())
+        return sum(q.get("tokens", 0) for d in (s.M.home / "out" / "swarm", cards.folder(s.M.home), who.folder(s.M), s.M.out / "rank") for q in (read(d / "spent.json") or {}).values())
 
     def used(s):
         return s.paid() - s.began
@@ -866,6 +867,8 @@ def round_(home, W):
         purse = Purse(M, rest)
         checkers(M, G, shots, rest, purse)
         questions(M, G, shots, rest, purse)
+        if not (shots or w["only"] or w["station"] or w["until"]) and rank.in_a_round(M, rest, purse.left()):      # the first print, or a third of it is new: which shots are the weakest? Before the orders are written
+            M, G = Material(home), wanted(M, table()[1], w)
         if purse.used():
             print(f"   this round has used {purse.used():,} tokens of {purse.most:,}")
     elif M.shots():
@@ -912,7 +915,7 @@ def done(home):
     for n, g in G.items():
         R = heard(M, n, g)
         T.append(f"| {g['station']} | {n} | {g['finds']} | {next((r['by'] for r in R.values()), 'nobody')} | {len(R)} | {sum(r['weight'] > 1 for r in R.values())} |")
-    T += ["", "## Somebody with fresh eyes, who had no list"] + [f"- {x}" for x in viewers.state(M) + (lent(M) or ["Nobody has decided whether a model of another maker may see or hear the film."])]
+    T += ["", "## Somebody with fresh eyes, who had no list"] + [f"- {x}" for x in viewers.state(M) + (lent(M) or ["Nobody has decided whether a model of another maker may see or hear the film."]) + rank.state(M)]
     T += ["", "## Let through by hand"] + ([f"- {k}: {v}" for k, v in {**waive, **off}.items()] or ["- nothing"])
     T += ["", "## Turned down by whoever looked at them large"] + ([f"- {v['gate']} {v['key']}: {v['claim'][:200]}" + (f". {v['why']}" if v["why"] else "") for v in {(v["gate"], v["key"]): v for v in cards.verdicts(M.home)}.values() if v["verdict"] == "no"] or ["- nothing"])
     T += ["", "## Questions that rest"] + ([f"- {say}" for n, (say, _) in cards.resting(M).items() if n in G] or ["- none"])
