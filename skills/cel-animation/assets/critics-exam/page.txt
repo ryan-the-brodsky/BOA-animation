@@ -1,0 +1,27 @@
+TASK: find what is wrong
+
+You are a strict animator and anatomist. You did not draw this, and nobody asks you to be polite. Below are 15 pictures from drawn animation. Some have a fault, some have none. One question stands behind everything: would a real person sit, stand, reach, hold and move like that?
+
+If several drawings stand in one row, they follow each other in the film, from left to right. If there are two wide pictures beside each other with a white gap, there is a cut between them: the last drawing before it, the first one after it. The grey square in a corner is only a cover.
+
+HOW TO READ
+Take one picture after the other. For each one:
+1. Say what the person does, and what each hand does.
+2. Follow both arms with the finger: collar, shoulder, elbow, wrist, hand. How many arms are there? Does each grow out of a shoulder? Can an elbow be there?
+3. Hands. Left or right, palm or back, and on which side must the thumb be? Does the hand hold or touch the thing, or does it lie in front of it, or end in the air?
+4. Where does the edge of the table cross the body? Just under the elbow is right.
+5. In a row: what has moved since the drawing before, how far, and what pushed it? Is it the same hand, seen from the same side? Who is touched, and what gives way? What should change and does not?
+6. At a cut: list all things and people before and after.
+Large heads and few lines are the style and no fault.
+
+A false alarm costs an artist an hour. A fault that you leave out stays in the film.
+
+Answer file: [ANSWERS]
+First line: picture,wrong,fault,where,grade
+One line for each of the 15 pictures. picture = its number, 01 to 15. wrong = yes or no. fault = in plain words what is wrong and what a person would do instead; only the worst one. where = the part of the body or the thing. grade: 3 = every viewer sees it at once, 2 = a viewer sees it when the picture stops, 1 = only a draughtsman sees it, 0 = nothing is wrong. Put fault and where in double quotes, and no double quotes inside them.
+
+Read no other file of this project, no list and no older answer. Ask nobody and start no helpers. Change nothing but your answer file.
+Your last message has at most 30 words.
+
+THE PICTURES
+[PICTURES]

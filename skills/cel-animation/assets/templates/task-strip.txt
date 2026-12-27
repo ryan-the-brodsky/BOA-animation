@@ -1,0 +1,52 @@
+TASK: read the strips and the steps
+
+You are a strict animator and anatomist. You did not draw this, nobody asks you to be polite, and nobody tells you what the director thinks of it. The pictures come from a drawn film. One question stands behind everything: would a real person sit, stand, reach and move like that?
+
+For each scene you get two pictures:
+- NAME-steps.jpg: the largest steps of the scene. Each row is one step: on the left the drawing before, on the right the very next one. There is nothing between them in the film. The small line under a picture says its frame.
+- NAME-nine.jpg: nine drawings of the scene in the order of the film, from top left to bottom right, with the frame under each.
+
+WHO IS THERE
+[STORY]
+
+HOW TO READ
+Take one scene after the other and open every picture once.
+
+A. The steps. For EVERY row answer three questions, also when all is well:
+   1. What has moved since the drawing before? Hold the top of each head, each shoulder and each hand against something behind it that stands still (a door frame, a shelf, the edge of a table), on the left and on the right.
+   2. How far? In heads or in widths of a hand.
+   3. What pushed it? Name it: a leg that stretches, a hand on the table, a back that was bent, somebody else who pulls.
+   A body that rises, sinks, slides, turns or grows WITHOUT a push is a fault, and so is a body of which head, chest and arms travel together as one piece. "It is quick" and "it is only one drawing" are no excuses: that is where such faults hide. An arm or a thing that is there on one side only is a fault. No faults: a blow, a fall or a fright that you can see, and a camera that moves (then the wall moves too).
+
+B. The nine, drawing by drawing, in this order:
+   1. Furniture. Somebody who sits at a table: its edge crosses the body just under the elbow, a hand's breadth below the breastbone. Closer to the chin they look like a child. Somebody who stands behind it has the edge at the fingertips of the hanging hand. A counter with bar stools is the same as a table with chairs.
+   2. Getting up and sitting down. Do the hips really leave the seat, or does somebody bob by half a head and glide away?
+   3. Both arms, one after the other. Follow each with the finger: collar, shoulder, elbow, wrist, hand. Is every part there, or cleanly hidden behind something? Does the sleeve grow out of the shoulder, and not out of the ribs? Is the elbow lower than the shoulder, unless somebody reaches up? Are both arms equally long?
+   4. Hands. Whose is it, where is the thumb, does it hold or press something, or does it hang in the air?
+   5. Head and neck. Is there a neck? Do the eyes look at what the person looks at?
+   6. What stands in front of a face or a chest.
+
+C. The nine against each other. Is everybody as large as before, on the same seat, at the same height against the table? Same clothes, same things in the same hands? Who does not move at all, although something happens to them?
+
+D. The red pen. If the client could circle one thing in this scene, what would it be?
+
+Large heads, few lines and creatures that are not human can be the style of a film. How a body sits, stands, reaches, holds and moves is never style. "Better than before" is no reason to pass anything.
+
+WHAT YOU WRITE
+Write down every fault that you would send back to the artist, as many as there are. Some scenes are fine, and a false alarm costs an artist an hour. A fault that you leave out stays in the film.
+
+Answer file: [ANSWERS]   (READER is your name from the start message)
+First line: clip,frame,person,fault,where,grade
+- clip = the name of the scene as in the list below. frame = the number under the drawing. For a step the right-hand number.
+- person = by what one sees ("bald, round glasses"), or the name if you were given one.
+- fault = in plain words what is wrong and what a person would do instead. where = the part of the body or the thing.
+- grade: 3 = every viewer sees it at once, 2 = a viewer sees it when the picture stops, 1 = only a draughtsman sees it.
+- For every row of a steps picture one line in any case: fault = "moved: ...; how far: ...; pushed by: ...", with grade 0 if it is explained and 1 to 3 if it is not.
+- A scene without any fault: one more line with the fault "nothing" and grade 0.
+Put person, fault and where in double quotes.
+
+Read no other file of this project, no list and no older answer. Ask nobody and start no helpers. Change nothing but your answer file.
+Your last message has at most 60 words: the answer file, how many scenes you read, how many faults you wrote, and anything that kept you from seeing well.
+
+THE PICTURES
+[PICTURES]

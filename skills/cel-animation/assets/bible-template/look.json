@@ -1,0 +1,7 @@
+{
+ "_": "The look in numbers, measured on pictures the client likes (lookcheck.py). Keys that begin with _ are hints. The first light is the one the colours of the people are written in.",
+ "_pen": {"width at 1920": [2.0, 2.5], "widest tenth at most": 3.5},
+ "_black at most": {"day": 3, "night": 20},
+ "_light": {"day": {"says": "from the left, high", "shadow times": "c8b8c0"}, "night": {"says": "one lamp", "all times": "5c7088", "shadow times": "b0a8b8"}},
+ "_colour may be off by": 7
+}

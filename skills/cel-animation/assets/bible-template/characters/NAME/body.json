@@ -1,0 +1,8 @@
+{
+ "_": "The locked body for the 3D stage. Proportions stand here and nowhere else. All lengths follow from these. Take the underscores away.",
+ "_sex": "m or f", "_age": 40, "_height": 1.75, "_kg": 70,
+ "_build": "-1.5 very slight to 1.5 very broad (shoulders and arms)", "_muscle": "0 to 1", "_weight": "0 to 1, soft belly",
+ "_film_head": "how many times higher the drawn head is than the true one: 1 as in life, 1.4 a cartoon",
+ "_drawn": {"shoulders in drawn heads, from the front": 1.45},
+ "_same as": "another person of this film with the same body"
+}

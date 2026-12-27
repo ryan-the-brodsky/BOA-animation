@@ -1,0 +1,70 @@
+# The drawing kit of anime-elegant
+
+Code that draws people in ink: heads in three views with speaking mouths, and posed people from head to foot, with necks, hands and two sets of clothes of about 1800. **It draws stills.** No picture of anybody is in here, and no 3D picture is ever shown: the posable figure of the main plugin (`scripts/stage` of its `cel-animation` skill) only says where things are, the pen draws over it.
+
+```
+python3 demo.py heads.png             heads: a gentleman and a lady, three more mouths, and bare heads on one ruler
+python3 demo_people.py people.png     a lady and a gentleman: three-quarter view, from behind, sitting, with a gesture; long gloves and a fan
+```
+
+`python3 ../rulers/look.py demo_people.py` asks the [rulers](../rulers/README.md) about any such file. Look at the two sheets before you read any code. The first pose of a person takes some seconds, afterwards it is remembered.
+
+## A head is a list of numbers
+
+A head is a set of places in thousandths of its height: 0 is the top of the hair, 1000 the chin. `axis()` puts eyes, nose, mouth and chin on one line that turns with the head.
+
+```python
+import skia
+import pen
+from parts import Pal
+from face34 import face34, axis, MAN
+import gentlemen
+
+person = axis(dict(MAN, mouth=(-58, 92, 858), fold=6.0), 'man', far=108)      # everybody else keeps the numbers of MAN
+s = skia.Surface.MakeRasterN32Premul(960, 960); c = s.getCanvas(); c.clear(pen.col('#cfc6bb'))
+c.translate(480, 440); c.scale(2, 2); pen.PAPER = True
+face34(c, Pal(gentlemen.GENTLEMAN, 'room'), person, open=.8, mouth='half', look=(.2, 0))
+```
+
+Start a new person from `gentlemen.py` or `ladies.py`: change the numbers, never the construction. Then ask `heads.py check` with twelve marks on your drawing, and look at it large.
+
+## A posed person is a pose, a palette and one call
+
+```python
+from figures import *
+
+pose = {'pose': 'contrapposto', 'side': 'left', 'face': -28, 'head': dict(turn=-6),
+        'left hand': dict(to=('own', .42, .16, 1.16), at='wrist', shape='relaxed', palm=(.05, -.62, .78), fingers=(.93, -.28, .22), elbow='down back'),
+        'right hand': dict(to=('own', -.22, .06, .84), at='wrist', shape='relaxed', palm='in', fingers='down', elbow='down back')}
+res = poses(dict(fingers=True, camera=dict(at=(0, -5.2, 1.0), to=(0, 0, .88), lens=50), light=dict(sun='left front', height=45), people=[dict(who='lady', **pose)]))
+b, P = Body(res, 'lady'), Pal(ladies.LADY, 'room')
+still([lambda c: lady(c, b, P, mouth='half')], 'her.png')
+```
+
+The words of a pose are those of `Stage.md` in the main skill. `human.py` cures a pose that no person can take, or nobody takes, before anything is drawn. `human.LEFT` says what it could not cure.
+
+## The files
+
+| File | What it holds |
+|---|---|
+| `where.py` | the only file that knows a path: finds the main plugin and says its version, keeps finished poses |
+| `pen.py`, `parts.py`, `whole.py` | the pen and its law for the line, with the measured cuts of the main plugin (`cutsafe.py`); units, palettes, eye, brow, nose; one skin is one shape |
+| `face34.py`, `facefront.py`, `faceside.py`, `mouths.py` | the head in three views, the speaking mouths as one set |
+| `up.py` | hair, pinned up or combed: one mass, wedges of shadow along the comb, a broken shine |
+| `ladies.py`, `gentlemen.py` | a lady and a gentleman with nobody's face: the middle numbers, as examples of people made from the same heads |
+| `people.py`, `stand.py`, `human.py`, `living.py` | bodies; the figure poses and this measures; no pose that a person cannot take. `living.py` is the time sheet of this style, few drawings, then rest: the self test asks its numbers, no still needs it |
+| `body.py` | one person in one picture: joints, rings, shadows, where the head sits |
+| `tube.py`, `throat.py` | the bare neck, on posed bodies and in portraits. Do not change it without `rulers/neckcheck.py` |
+| `wear.py`, `sewn.py`, `dress.py` | gowns, bare and gloved arms, puffed sleeves that are sewn on, a skirt on somebody who sits |
+| `coats.py`, `cravat.py` | a tail coat with waistcoat and breeches, and the neckcloth at its throat |
+| `behind.py`, `seat.py` | people from behind, against the light; a chair |
+| `give.py`, `inked.py`, `handwork.py`, `grasp.py`, `grown.py`, `hands.py`, `fan.py` | how a hand gets to the end of an arm, and six ways to draw one |
+| `figures.py` | whole people in the order in which their parts have to be painted. Begin here |
+
+## What you should know about this code
+
+- **It was written for a film and copied, not rewritten.** Lines are long, and the many comments say which fault a line cures.
+- **The drawn hands** (`handwork.py`, `grasp.py`): their proportions were read off fourteen hands in television anime under a grid; to be drawn anew before this is offered to others. The first choice is always `inked`, the hand of the posed body itself.
+- **The switches.** `BOA_LOOK=2` is the newest hand and the default. The names in `OLD` (`parts.py`) are parts that lost in blind rounds and stay off; `BOA_OLD=name,name` switches others off, to compare. We kept them, because a part that lost for one face may win for yours.
+- **Heads look left.** Whoever looks right is posed with `Body(..., mirror=True)` and drawn inside `with mirrored(c)`.
+- Front and side views are weaker than three-quarter: fewer stills to measure them on.

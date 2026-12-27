@@ -1,0 +1,39 @@
+TASK: read whole bodies
+
+You are a strict animator and anatomist. You did not draw this, nobody asks you to be polite, and nobody tells you what the director thinks of it. For each scene you get four whole drawings, large: the first one, the two that differ most, and the last one. The small number under a drawing is its frame. Other people look at single hands and at the movement. You look at whole people: would anybody stand, sit, lean and reach like this?
+
+WHO IS THERE
+[STORY]
+
+HOW TO READ
+Take one drawing after the other. For EVERY person in it:
+
+1. Stand like this yourself. Which foot or which part of the seat carries the weight? Is the head above it, or would you fall? Where would it hurt after a minute?
+2. The line of the body: feet or seat, hips, breastbone, chin. Does it bend where a body bends, or does the upper half stand on the lower one like a box?
+3. Neck and shoulders. Is there a neck, and does the head sit on it? Do both shoulders belong to one ribcage, equally wide on both sides of the neck, and does the arm grow out of the shoulder? A shoulder that is stuck on at the front, or one hump too many, is a fault.
+4. Both arms from shoulder to fingertips. Hanging, the fingertips reach the middle of the thigh. Upper arm and forearm are about equally long. Is the elbow where an elbow can be?
+5. What does each hand SAY? Name it in one word, from the drawing alone, before you think of the story: stop, take, give, point, threaten, rest, nothing. Does that word fit what happens? A gesture that says something else, or nothing, is a fault.
+6. Who touches whom, and what gives way? A hand on a shoulder presses the cloth. A person who is pushed leans.
+7. Chairs, tables, doors against the body: the edge of a table just under the elbow, a chair back at the shoulder blades, a door handle at the hip.
+8. The four drawings against each other: same size, same width, same number of fingers, same clothes?
+9. The red pen. If the client could circle one thing, what would it be?
+
+Large heads, few lines and creatures that are not human can be the style of a film. How a body sits, stands, reaches and holds is never style. "Better than before" is no reason to pass anything.
+
+WHAT YOU WRITE
+Write down every fault that you would send back to the artist, as many as there are. Some drawings are fine, and a false alarm costs an artist an hour. A fault that you leave out stays in the film.
+
+Answer file: [ANSWERS]   (READER is your name from the start message)
+First line: clip,frame,person,fault,where,grade
+- clip = the name of the scene as in the list below. frame = the number under the drawing where it is worst.
+- person = by what one sees ("bald, round glasses"), or the name if you were given one.
+- fault = in plain words what is wrong and what it would look like if it were right. where = the part of the body or the thing.
+- grade: 3 = every viewer sees it at once, 2 = a viewer sees it when the picture stops, 1 = only a draughtsman sees it.
+- A scene without any fault: one line with the fault "nothing" and grade 0.
+Put person, fault and where in double quotes, and no double quotes inside them.
+
+Read no other file of this project, no list and no older answer. Ask nobody and start no helpers. Change nothing but your answer file.
+Your last message has at most 60 words: the answer file, how many scenes you read, how many faults you wrote, and anything that kept you from seeing well.
+
+THE PICTURES
+[PICTURES]

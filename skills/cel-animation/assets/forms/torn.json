@@ -1,0 +1,110 @@
+{
+ "id": "torn",
+ "title": "Does somebody come apart when he leans?",
+ "station": "drawing",
+ "per": "person",
+ "class": "b",
+ "from": "normal",
+ "own films only": true,
+ "needs": [
+  "takes"
+ ],
+ "many": 12,
+ "finds": "a jacket, a tie, an arm or a thing in the hand that stays behind when the body leans, so that the room shows through",
+ "reader": {
+  "model": "opus",
+  "effort": "low"
+ },
+ "about": "Every card shows one person of a drawn film twice: 1 on the left, 2 on the right. The top row is the overview, the two rows below show two places of the same picture large, mostly the shoulders. Between 1 and 2 the person in the middle has leaned a little. That is wanted. A body leans in one piece: jacket, shirt, tie, sleeves and hands go along together. Look at the large rows first and compare 1 and 2 place by place: shoulder and sleeve, armpit, collar and lapels, tie, hands. At every place ask: which colour lies there in 1, and which in 2? Dark gaps on a dark ground count as well. Then use the overview to see which cloth belongs to whom. Other people may move too; only the one in the middle counts, and it is no fault if more or less of the room is seen beside him. A fault is something that somebody would see while the film runs: at least as wide as a finger of this person, or a colour that plainly does not belong there. A line end that sticks out by a hair or an edge that is off by a line's width is none. A gap between a bent arm and the body, or under a bent elbow, through which one sees the room is natural, if it is there in 1 and in 2 and the arm grows out of its shoulder.",
+ "ask": [
+  {
+   "id": "body",
+   "ask": "Is there a strip, a wedge or a hole in the clothes or between body and arm, in which one sees the wall, a bench, the night or another colour, although cloth lies there in the other picture?",
+   "answers": [
+    [
+     "no, in neither of the two",
+     0
+    ],
+    [
+     "yes, in picture 1",
+     1
+    ],
+    [
+     "yes, in picture 2",
+     1
+    ],
+    [
+     "yes, in both",
+     2,
+     "the body comes apart: the clothes have to go along with it"
+    ],
+    [
+     "I cannot tell",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "piece",
+   "ask": "Does a piece of clothing sit wrong, moved against the rest of the body: a lapel, a collar, a tie, the end of a sleeve, a stray line above the shoulder?",
+   "answers": [
+    [
+     "no, in neither of the two",
+     0
+    ],
+    [
+     "yes, in picture 1",
+     1
+    ],
+    [
+     "yes, in picture 2",
+     1
+    ],
+    [
+     "yes, in both",
+     2,
+     "a piece of the clothes has moved against the rest"
+    ],
+    [
+     "I cannot tell",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "held",
+   "ask": "A thing that this person holds: in which picture does it no longer lie in the fingers?",
+   "answers": [
+    [
+     "he holds nothing, or it lies in the fingers in both",
+     0
+    ],
+    [
+     "in picture 1",
+     1
+    ],
+    [
+     "in picture 2",
+     1
+    ],
+    [
+     "in both",
+     2,
+     "the thing does not lie in the hand"
+    ],
+    [
+     "I cannot tell",
+     0
+    ]
+   ]
+  }
+ ],
+ "measured": {
+  "found": "5 of 5 torn shoulders of a finished film",
+  "wolf": "0 of 94 repaired ones, if two have to see it",
+  "model": "opus low",
+  "on": "2026-12-25",
+  "planted": "6 of 6, 0 of 36",
+  "note": "real ones: people of a film of 22 minutes whose finished drawings were moved by a program, beside the same people as drawn. With the small picture alone four of five were found, and nobody saw the largest; with both shoulders large beside it every checker named all five. All 22 places that were torn by the moving were named in the moved picture, never in both: a gap in both is asked for by \"joined\""
+ }
+}

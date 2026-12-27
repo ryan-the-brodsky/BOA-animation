@@ -1,0 +1,26 @@
+{"scene": "The last stop", "sentence": "She waits for a bus that has gone, and decides to walk.", "kind": "talk", "people": 2, "key": "A",
+ "line": "Ann sits left, Ben stands right. The camera stays on the side of the road",
+ "beats": [{"first": 0, "name": "waiting"}, {"first": 168, "name": "bad news"}, {"first": 456, "name": "she decides"}],
+ "setups": {
+  "A": {"place": "stop", "painting": "stop_wide", "what": "both and the whole stop, with air over them", "master": true, "angle": 90, "heads": {"ann": 0.10, "ben": 0.10}, "camera": [1920, 1078, 3780],
+        "people": [{"who": "ann", "take": "ann-turns", "stands": [1207, 1905], "from": 9999}, {"who": "ben", "take": "ben-waits", "stands": [2633, 1905]}]},
+  "B": {"place": "stop", "painting": "stop_ann", "what": "Ann on the bench, to the elbows", "angle": 88, "heads": {"ann": 0.34}, "camera": [1650, 1112, 2400],
+        "people": [{"who": "ann", "take": "ann-stands-up", "stands": [1415, 3333], "from": 9999}]},
+  "C": {"place": "stop", "painting": "stop_ben", "what": "Ben, to the belt, and the road that runs out into the fields", "angle": 132, "heads": {"ben": 0.285}, "camera": [1790, 818, 2900],
+        "people": [{"who": "ben", "take": "ben-waits", "stands": [2425, 3802]}]}},
+ "states": {"start": {"ann": {"posture": "sits", "left hand": "empty", "right hand": "empty", "wears": "red jumper"}, "ben": {"posture": "stands", "left hand": "empty", "right hand": "empty", "wears": "green shirt, watch on the left wrist"}},
+            "changes": [{"at": 494, "who": "ann", "what": "posture", "from": "sits", "to": "stands", "because": "no bus will come, she walks"}]},
+ "lines": [
+  {"who": "ann", "first": 96, "stop": 140, "text": "Was that the last bus?"},
+  {"who": "ben", "first": 216, "stop": 262, "text": "The last bus was yesterday."},
+  {"who": "ann", "first": 380, "stop": 401, "text": "Then I walk."}],
+ "sounds": [{"sound": "bell", "at": 34, "loud": 0.6, "pan": 0.5}, {"sound": "cloth", "how": "coat", "at": 464, "loud": 0.7, "pan": -0.3}],
+ "shots": [
+  {"first": 0, "stop": 168, "setup": "A", "reason": "NEW", "because": "where we are: evening, two people, no bus", "alive": [[34, "a bell far away"], [52, "Ann turns to Ben"], [96, "she asks"]],
+   "people": [{"who": "ann", "from": 52, "changes": [[50, {"look": [1, 0]}], [66, {"look": [0, 0], "brow": "worried"}]]}]},
+  {"first": 168, "stop": 312, "setup": "C", "reason": "TURN", "because": "he looks at his watch, and his face says it before he does", "alive": [[176, "the watch"], [216, "he speaks"], [296, "he looks up"]],
+   "people": [{"who": "ben", "take": "ben-reads-watch", "from": 8, "changes": [[128, {"look": [-1, -0.4], "brow": "worried"}]]}]},
+  {"first": 312, "stop": 456, "setup": "B", "reason": "REACT", "on": "ann", "because": "what she does with this news matters more than he", "alive": [[336, "her head sinks"], [380, "she says it"], [444, "she begins to get up"]],
+   "people": [{"who": "ann", "then": [[20, "ann-takes-it-in"], [132, "ann-stands-up"]], "changes": [[24, {"lids": 0.5, "look": [0, 1]}], [62, {"lids": 0, "look": [0, 0], "brow": "angry"}]]}]},
+  {"first": 456, "stop": 640, "setup": "A", "reason": "ACTION", "move": [444, 494], "because": "she gets up, and for that we need the whole picture", "alive": [[494, "she stands"], [540, "he straightens and looks at her"], [606, "he begins to smile"]],
+   "people": [{"who": "ann", "take": "ann-stands-up", "from": -12}, {"who": "ben", "then": [[80, "ben-looks-up"]], "changes": [[84, {"look": [-0.6, -0.5], "brow": "surprised"}], [150, {"brow": "rest", "smile": 0.5}]]}]}]}

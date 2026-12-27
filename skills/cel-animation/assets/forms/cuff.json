@@ -1,0 +1,138 @@
+{
+ "id": "cuff",
+ "station": "drawing",
+ "per": "person",
+ "class": "c",
+ "from": "normal",
+ "needs": [
+  "takes"
+ ],
+ "many": 21,
+ "title": "Where the sleeve ends",
+ "finds": "a cuff like a sticker: closed all round by a dark line, wider than its sleeve, or flat and without shade; a gap between sleeve and hand",
+ "about": "Each picture shows up to three wrists out of a drawn film, cut out large and marked A, B and C. Look only at the last piece of the sleeve before the hand: the cuff, the ribbed end of a pullover, the hem of a coat sleeve. Compare its lines with the outline of the arm, the dark line along both sides of the sleeve.",
+ "ask": [
+  {
+   "id": "a",
+   "ask": "Wrist A: what goes across the arm where the cuff meets the rest of the sleeve, on the side away from the hand?",
+   "answers": [
+    [
+     "nothing, or a thin or pale line, clearly weaker than the outline of the arm. The sides of the sleeve run straight on to the hand",
+     0
+    ],
+    [
+     "a line as dark and as thick as the outline of the arm, from one side to the other: with it the cuff is closed all round, a box of its own",
+     2,
+     "the cuff is a closed box: let the outline of the sleeve run on to the hand, and draw only a thin fold where the cuff begins"
+    ],
+    [
+     "no strong line, but the cuff is wider or narrower than the sleeve: its corners stick out, or the side of the sleeve makes a step there",
+     2,
+     "the cuff stands out from the sleeve: its sides have to run on in the outline of the sleeve"
+    ],
+    [
+     "another cloth comes out of the sleeve, a white shirt under a dark jacket: its two sides run on in the line of the sleeve, and it has light and shade as the sleeve has",
+     0
+    ],
+    [
+     "another cloth comes out of the sleeve, and it is a box: one even colour without shade, a dark line all round, corners that stick out",
+     2,
+     "the shirt cuff is a box: its sides run on in the outline of the sleeve, it bends round the arm and takes the shade of the arm"
+    ],
+    [
+     "a gap, or the hand sits beside the end of the sleeve and does not come out of it",
+     2,
+     "hand and sleeve do not meet: the hand has to come out of the sleeve"
+    ],
+    [
+     "there is no sleeve here, it is hidden, or I cannot tell",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "b",
+   "ask": "Wrist B: what goes across the arm where the cuff meets the rest of the sleeve, on the side away from the hand?",
+   "answers": [
+    [
+     "nothing, or a thin or pale line, clearly weaker than the outline of the arm. The sides of the sleeve run straight on to the hand",
+     0
+    ],
+    [
+     "a line as dark and as thick as the outline of the arm, from one side to the other: with it the cuff is closed all round, a box of its own",
+     2,
+     "the cuff is a closed box: let the outline of the sleeve run on to the hand, and draw only a thin fold where the cuff begins"
+    ],
+    [
+     "no strong line, but the cuff is wider or narrower than the sleeve: its corners stick out, or the side of the sleeve makes a step there",
+     2,
+     "the cuff stands out from the sleeve: its sides have to run on in the outline of the sleeve"
+    ],
+    [
+     "another cloth comes out of the sleeve, a white shirt under a dark jacket: its two sides run on in the line of the sleeve, and it has light and shade as the sleeve has",
+     0
+    ],
+    [
+     "another cloth comes out of the sleeve, and it is a box: one even colour without shade, a dark line all round, corners that stick out",
+     2,
+     "the shirt cuff is a box: its sides run on in the outline of the sleeve, it bends round the arm and takes the shade of the arm"
+    ],
+    [
+     "a gap, or the hand sits beside the end of the sleeve and does not come out of it",
+     2,
+     "hand and sleeve do not meet: the hand has to come out of the sleeve"
+    ],
+    [
+     "there is no sleeve here, it is hidden, or I cannot tell",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "c",
+   "ask": "Wrist C: what goes across the arm where the cuff meets the rest of the sleeve, on the side away from the hand?",
+   "answers": [
+    [
+     "nothing, or a thin or pale line, clearly weaker than the outline of the arm. The sides of the sleeve run straight on to the hand",
+     0
+    ],
+    [
+     "a line as dark and as thick as the outline of the arm, from one side to the other: with it the cuff is closed all round, a box of its own",
+     2,
+     "the cuff is a closed box: let the outline of the sleeve run on to the hand, and draw only a thin fold where the cuff begins"
+    ],
+    [
+     "no strong line, but the cuff is wider or narrower than the sleeve: its corners stick out, or the side of the sleeve makes a step there",
+     2,
+     "the cuff stands out from the sleeve: its sides have to run on in the outline of the sleeve"
+    ],
+    [
+     "another cloth comes out of the sleeve, a white shirt under a dark jacket: its two sides run on in the line of the sleeve, and it has light and shade as the sleeve has",
+     0
+    ],
+    [
+     "another cloth comes out of the sleeve, and it is a box: one even colour without shade, a dark line all round, corners that stick out",
+     2,
+     "the shirt cuff is a box: its sides run on in the outline of the sleeve, it bends round the arm and takes the shade of the arm"
+    ],
+    [
+     "a gap, or the hand sits beside the end of the sleeve and does not come out of it",
+     2,
+     "hand and sleeve do not meet: the hand has to come out of the sleeve"
+    ],
+    [
+     "there is no sleeve here, it is hidden, or I cannot tell",
+     0
+    ]
+   ]
+  }
+ ],
+ "measured": {
+  "found": "52 of 62 real ones",
+  "wolf": "17 of 62 real ones after the repair",
+  "model": "sonnet medium",
+  "on": "2026-12-25",
+  "planted": "7 of 7, 0 of 8",
+  "note": "real ones: wrists of a finished film of 22 minutes whose client had asked twice for sleeves and cuffs that run into one another, cut out before and after the repair. Two checkers who did not know of each other named 45 and 9 of them both; 6 of the 9 are one drawing, a turned-back cuff seen from the front. The question before this one, whether the parts lie on one another like cut paper, found 2 of the same 62: it had only been tried on planted faults"
+ }
+}

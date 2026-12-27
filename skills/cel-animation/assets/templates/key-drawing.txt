@@ -1,0 +1,28 @@
+ORDER: key drawings, job [NUMBER]
+
+You draw [IDS] for [FILM, one sentence]. The whole film stands on [N] key drawings. Each of yours is held: it stands still on the screen for seconds, often large, while only the face acts and the camera moves. So each one must stand being looked at.
+
+READ
+- Your rows in [KEYS.CSV]: pose, hands, clothes and states, how far down, which shots.
+- The shots that use them in [SHOT LIST]: what is the moment?
+- The approved sheet and the look: [PATHS]
+- How a drawing must be built so that its face can act: [references/archive/key-drawings.md of the skill]
+
+HOW TO DRAW EACH
+1. Pose the 3D body first: weight, one line through the body, a clear shape. Fill it black and judge that.
+2. Draw over it. Head from the approved sheet of this person, turned with its planes. Hands from [3D HAND OR HAND SHEET]. Then long lines, then hard shadows that turn with the form. Light from [SIDE], unless the row says otherwise.
+3. Parts as functions, with whole forms under every overlap: head with face, hair, glasses, each arm with its hand and the thing in it. The face at rest: mouth shut, eyes open.
+4. States (torn, dirty, broken) are switches of the same drawing, not new drawings.
+One skin, one cloth, one outline: the hand grows out of the wrist and goes INTO the cuff, the thumb grows out of the hand, folds start at the outline or in the open and end thin, shadows run through across the parts.
+Hard things may be left out. If the story does not need a hand, let it rest, hang, or lie outside the picture.
+[A comic or an older film is no model for any drawing.]
+
+BEFORE YOU GO ON TO THE NEXT ONE
+Enlarge head and hands twice and look: neck between jaw and collar, eyes, line of the mouth, five fingers, thumb on the right side, cuff, shoulder. Turn the picture over and look again. Repair.
+
+DELIVER into [FOLDER], each one as soon as it is finished, because others use it at once:
+ID.py (the drawing, with its states and its places for the face), ID.png (the figure alone, transparent, [SIZE]), and at the end one sheet with all of yours, 700 high each, on a middle grey.
+
+If time gets short: fewer but good ones, in this order: [IDS].
+One program at a time, below [MEMORY]. Change nothing outside your folder.
+Report, at most 150 words: first what you are unsure of, then which are done and which are not.

@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""selftest.py : is this kit whole on this computer?
+
+  python3 selftest.py            one to two minutes; more the first time, because the figures have to be posed
+  python3 selftest.py --quick    without the slowest proofs and the ways to draw a hand; half a minute
+
+1. the main plugin is found, its version is said, and how to install it if it is not there
+2. every file of the kit can be read, holds no private path, and finds what it imports; no program lies here that nobody starts
+3. every ruler refuses its planted faults and accepts the right drawings; four faults that were really drawn once, drawn again with the code of that day, are refused
+4. every way to draw a hand draws, with only the drawing code loaded, and a closed fan held from the back has a whole outline
+5. the time sheet gives a gesture few drawings and then rest
+6. the demo sheets are drawn in a small size, the pictures are no blanks, and the rulers say OK to every figure on them
+Ends with 1 if one of these is not true."""
+import ast, contextlib, io, json, os, re, subprocess, sys, tempfile, time
+from pathlib import Path
+KIT = Path(__file__).resolve().parent; sys.path[:0] = [str(KIT / 'rulers'), str(KIT / 'kit')]; sys.dont_write_bytecode = True
+import where
+if __name__ == '__main__': where.python()
+bad = []
+
+
+def say(ok, what, more=''):
+    print(('  ok   ' if ok else '  BAD  ') + what, flush=True); ok or bad.append(what)
+    if not ok and more: print('       ' + str(more).strip().replace('\n', '\n       ')[-1500:])
+
+
+def run(*a): p = subprocess.run([sys.executable, '-B', *map(str, a)], capture_output=True, text=True, errors='replace'); return p.returncode, (p.stdout + p.stderr).strip()
+
+
+def quiet(f, *a):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        try: r = f(*a)
+        except SystemExit as e: r = e.code or 0
+        except Exception as e: r = repr(e); print(r)
+    return r, out.getvalue()
+
+
+def strangers():
+    """Imports that lead nowhere, also those inside functions. The drawing code may ask a ruler only through where.ruler(): whoever draws has not loaded the rulers."""
+    names = lambda d: {p.stem for p in (KIT / d).glob('*.py')}; packages = set(sys.stdlib_module_names) | {'numpy', 'skia', 'cv2', 'scipy'}; figure = {p.stem for p in Path(where.stage()).glob('*.py')}; out = []
+    for d, own in (('kit', names('kit')), ('rulers', names('kit') | names('rulers'))):
+        for p in (KIT / d).glob('*.py'):
+            for n in ast.walk(ast.parse(p.read_text(encoding='utf-8'))):
+                M = [a.name for a in n.names] if isinstance(n, ast.Import) else [n.module] if isinstance(n, ast.ImportFrom) and n.module else []
+                out += [f'{p.name}:{n.lineno} {m}' for m in M if m.split('.')[0] not in packages | own | (figure if p.stem in ('stand', 'human') else {'right_python'} if p.stem == 'where' else set())]
+    return out
+
+
+def orphans():
+    """Programs that no other program imports and that no page tells anybody to start."""
+    T = {p: p.read_text(encoding='utf-8') for p in KIT.rglob('*') if p.is_file() and p.suffix in ('.py', '.md')}; pages = ' '.join(t for p, t in T.items() if p.suffix == '.md'); out = []
+    for p in T:
+        if p.suffix != '.py' or p.name == 'selftest.py': continue
+        by = re.compile(rf"\b(import|from)\b[^#\n]*\b{p.stem}\b|ruler\('{p.stem}'\)"); out += [p.name] if not any(by.search(t) for q, t in T.items() if q != p and q.suffix == '.py') and not re.search(rf'python3 [^`\n]*{p.stem}\.py', pages) and p.name != 'stand.py' else []
+    return out      # stand.py is started by body.poses in the Python process of the figure
+
+
+def files():
+    print('files')
+    say((where.skill() / 'scripts/stage/stage.py').is_file(), 'the main plugin is there, ' + where.version().split(': ')[0])
+    env = {**os.environ, 'BOA_SKILL': '/nowhere'}; p = subprocess.run([sys.executable, '-B', str(KIT / 'kit/where.py')], capture_output=True, text=True, env=env); say(p.returncode != 0 and 'BOA_SKILL says /nowhere' in p.stderr, 'a wrong BOA_SKILL is said, not guessed around', p.stderr)
+    say('claude plugin install boa-animation@boa-animation' in where.MISSING, 'who has no main plugin is told what to install')
+    P = [f for f in KIT.rglob('*') if f.is_file() and f.suffix in ('.py', '.md', '.json') and '__pycache__' not in f.parts]; wrong = []
+    for f in P:
+        t = f.read_text(encoding='utf-8')
+        if f.suffix == '.py': compile(t, str(f), 'exec')
+        if f.suffix == '.json': json.loads(t)
+        if re.search(r'/(Users|private|home)/[a-z]', t): wrong.append(f.name)
+    say(not wrong, f'{len(P)} files can be read, none holds a path of one computer', wrong)
+    lost = strangers(); say(not lost, 'every import leads somewhere', lost)
+    others = [f.name for f in KIT.rglob('*') if f.is_file() and f.suffix.lower() in ('.png', '.jpg', '.jpeg', '.webp', '.gif', '.mp4', '.mov', '.wav', '.mp3', '.npz')]; say(not others, 'no picture, clip or sound of anybody', others)
+    alone = orphans(); say(not alone, 'every program is started by another one or by a page', alone)
+    lies = [f'{p.name}: {m}' for p in KIT.rglob('*.md') for m in re.findall(r'\]\((?!http|#)([^)#]+)', p.read_text(encoding='utf-8')) if not (p.parent / m).exists()]; say(not lies, 'every link in the pages leads somewhere', lies)
+
+
+def rulers():
+    print('rulers')
+    import look, neckcheck, limbcheck, shouldercheck, handside, would, facefree, seamcheck
+    for m in (neckcheck, limbcheck, shouldercheck, handside, would, facefree): r, text = quiet(m.proof); say(r == 0 and 'PROOF OK' in text, f'{m.__name__}: planted faults are refused, right ones pass', text)
+    r, text = quiet(neckcheck.men, False); say(r == 0, 'the neck of the gentleman stands under his ear', text)
+    r, text = quiet(look.bent); say(r == 0, 'joints: 84 degrees too far is refused, 2 degrees are not', text)
+    if '--quick' in sys.argv: print('  --   not asked with --quick: seamcheck, and the faults that were really drawn once'); return
+    r, text = quiet(seamcheck.proof); say(r == 0 and 'PROOF OK' in text, 'seamcheck: six faults put into clean drawings are found, the clean ones pass', text)
+    r, text = quiet(look.known); say(r == 0, 'the vase of a neck, the egg of a sleeve, the wrist in two parts, the bitten line: drawn again and refused; as they are drawn now: right', text)
+
+
+HANDS = '''import sys; sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1])
+import functools, json, math, skia, demo_people as D, handwork as HW, pen
+from figures import lady
+bad = []; W = ['inked', 'grown', 'palm', 'fan', 'fan_open', 'fan_point', 'baton', 'fist', 'point', 'cup', 'clasp', *HW.POSES, *HW.BLOCKS]
+def one(n, what, at): D.POSES[n] = ('lady', {**D.STAND, 'right hand': at, **D.hangs_('left', .22, .84)}, functools.partial(lady, gloves=True, hands=dict(right=dict(what=what)))); D.draw(n, skia.Surface(1920, 1080).getCanvas())
+held = dict(to=('own', -.26, .22, 1.14), hold=.03, along=(.35, -.10, .93), palm=(.10, -.98, .12), elbow='down back')
+for w in W:
+    try: one(w, w, held)
+    except Exception as e: bad.append(f'{w}: {e!r}')
+a = math.radians(120)
+try: one('from the back', 'fan_point', dict(to=('own', -.24, .24, 1.20), at='wrist', shape='fist', palm=(math.sin(a), -math.cos(a), .05), fingers=(.10, -.10, .95), elbow='down back'))
+except Exception as e: bad.append(f'from the back: {e!r}')
+print(json.dumps([len(W) + 1, bad, sorted(m for m in ('handside', 'look', 'seamcheck') if m in sys.modules)]))'''
+
+
+def hands():
+    print('hands')
+    code, text = run('-c', HANDS, KIT / 'kit'); n, wrong, _ = json.loads(text.splitlines()[-1]) if code == 0 else (0, [text], [])
+    say(n > 25 and not wrong, f'{n} ways to draw a hand draw, with only the drawing code loaded', '\n'.join(wrong))
+    import look, math, functools, demo_people as D; from figures import lady
+    a = math.radians(120); D.POSES['fan'] = ('lady', {**D.STAND, 'right hand': dict(to=('own', -.24, .24, 1.20), at='wrist', shape='fist', palm=(math.sin(a), -math.cos(a), .05), fingers=(.10, -.10, .95), elbow='down back'), **D.hangs_('left', .22, .84)}, functools.partial(lady, hands=dict(right=dict(what='fan_point'))))
+    q = look.ask('fan', functools.partial(D.draw, 'fan'), ('hands', 'seams'))[0]; say(all(r['pass'] is True for r in q.values()), 'a closed fan held from the back: right side of the hand, whole outline', q)
+
+
+def movement():
+    """living.py, the time sheet of this style. Only its numbers are asked: this kit draws stills, and nobody has made a film with it yet."""
+    print('movement'); import living, demo_people as D
+    rest = {**D.STAND, **D.hangs_('left', .22, .84), **D.hangs_('right', .22, .84)}; up = {**rest, 'left hand': D.POSES['lady, long gloves and a fan'][1]['left hand']}
+    T = living.alive({1: rest, 20: up, 60: rest}, 84).times; still = living.alive({1: rest}, 48).times; hold = max(b - a for a, b in zip(T, T[1:]))
+    say(len(T) <= 14 and hold >= 24 and len(still) == 1, f'a gesture and back again: {len(T)} drawings for 84 pictures, held for {hold} of them; somebody who does nothing: {len(still)} drawing', T)
+
+
+def demo():
+    print('demo')
+    import cv2, numpy as np
+    with tempfile.TemporaryDirectory() as d:
+        code, text = run(KIT / 'kit/demo.py', d + '/heads.png'); im = cv2.imread(d + '/heads.png'); say(code == 0 and im is not None and len(np.unique(im.reshape(-1, 3)[::97], axis=0)) > 60, 'heads', text)
+        for f in ('demo_people',):
+            code, text = run(KIT / f'kit/{f}.py', d + f'/{f}.png', '--small'); im = cv2.imread(d + f'/{f}.png')
+            if code or im is None: say(False, f, text); continue
+            h, w = im.shape[0] // 2, im.shape[1] // 4; cells = [im[y * h:(y + 1) * h, x * w:(x + 1) * w].astype(int) for y in (0, 1) for x in range(4)]; drawn = [float((np.abs(c - np.median(c[h // 8:h // 2, :w // 10].reshape(-1, 3), axis=0)).max(-1) > 40).mean()) for c in cells]      # how much of a cell is somebody and not wall
+            say(im.shape[1] == 960 and min(drawn) > .06, f'{f}: eight figures are drawn', [round(x, 3) for x in drawn])
+            code, text = run(KIT / 'rulers/look.py', KIT / f'kit/{f}.py', '--json', d + '/asked.json'); A = json.loads(Path(d + '/asked.json').read_text()) if code in (0, 1) else {}; n = sum(q['asked'] for r in A.get('pictures', {}).values() for q in r.values()); say(code == 0 and A.get('pass') is True and len(A['pictures']) == 8 and n > 40, f'{f}: the rulers say OK, {n} questions about 8 pictures', text)
+
+
+if __name__ == '__main__':
+    if sys.argv[1:] not in ([], ['--quick']): print(__doc__); sys.exit(2)
+    t0 = time.time(); files(); rulers(); '--quick' in sys.argv or hands(); movement(); demo()
+    print(f"\n{'BAD: ' + str(len(bad)) + ' of these are not true' if bad else 'OK: all true'}, {time.time() - t0:.0f} s"); sys.exit(1 if bad else 0)

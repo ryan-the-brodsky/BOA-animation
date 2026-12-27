@@ -1,0 +1,93 @@
+"""where.py: the only file of this kit that knows a path.
+
+  python3 where.py     says which copy of the main plugin this kit works with, and its version
+
+  skill()        the folder of the main skill, cel-animation. This kit is nothing without it: its posable figure, its recorded arms and its measuring programs are used, not copied. Asked in this order:
+                 BOA_SKILL in the environment; the repository or the plugin in which this kit lies; the copy that Claude Code has installed (its own list, installed_plugins.json, names folder and version);
+                 at last the newest copy that lies about, for Codex and others
+  version()      which one that is, in words
+  stage()        the programs of the posable figure          natural()      the recorded moments of real people
+  general(name)  a program of the main skill that this kit uses instead of a copy: 'cutsafe', 'stylekit/outlines'
+  ruler(name)    a program of ../rulers, for the drawing code that asks one before it draws
+  python()       this program goes on with the Python that has the packages, found as the main plugin finds it. Every program of this kit that one starts by hand calls it first
+  kept(name)     a folder for finished poses, so that nobody waits for the same one twice: KIT_WORK in the environment, else among the temporary files. It may be deleted at any time.
+                 Poses are kept under a mark of the figure's own programs: after an update of the main plugin every pose is made anew"""
+import functools, hashlib, importlib, importlib.util, json, os, sys, tempfile
+from pathlib import Path
+
+KIT = Path(__file__).resolve().parent
+MISSING = "This kit draws with the plugin boa-animation, and it is not on this computer: claude plugin marketplace add ryan-the-brodsky/BOA-animation && claude plugin install boa-animation@boa-animation (or put the path of its folder skills/cel-animation into BOA_SKILL)"
+
+
+def good(p): return (p / "scripts" / "stage" / "stage.py").is_file()
+
+
+def homes():
+    """The folders in which Claude Code keeps its plugins: the one that is in use first."""
+    own = os.environ.get("CLAUDE_CONFIG_DIR"); return list(dict.fromkeys(d / "plugins" for d in [*([Path(own)] if own else []), Path.home() / ".claude", *sorted(Path.home().glob(".claude*"))] if (d / "plugins").is_dir()))
+
+
+def installed():
+    """[(folder of the skill, version)] as Claude Code has written it down."""
+    out = []
+    for d in homes():
+        try: L = json.loads((d / "installed_plugins.json").read_text(encoding="utf-8")).get("plugins", {})
+        except (OSError, ValueError): continue
+        out += [(Path(q["installPath"]) / "skills" / "cel-animation", str(q.get("version", "?"))) for name, Q in L.items() if name.split("@")[0] == "boa-animation" for q in Q if q.get("installPath")]
+    return [(p, v) for p, v in out if good(p)]
+
+
+@functools.lru_cache(1)
+def found():
+    """(folder, its version and how it was found)"""
+    own = os.environ.get("BOA_SKILL")
+    if own:
+        if good(Path(own)): return Path(own).resolve(), os.environ.get("BOA_SKILL_IS") or "version unknown, named by BOA_SKILL"
+        raise SystemExit(f"BOA_SKILL says {own}, and there is no scripts/stage/stage.py in it.")
+    here = KIT.parents[4] / "skills" / "cel-animation"                                                           # kits/anime-elegant/skills/anime-elegant/kit -> the repository, or the main plugin that has this kit inside
+    if good(here): return here, f"the one in which this kit lies, {KIT.parents[4].name}"
+    for p, v in installed(): return p, f"version {v}, installed in Claude Code"
+    x = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex"); there = [p for d in (*homes(), x / "plugins") for p in d.glob("cache/*/*/*/skills/cel-animation") if good(p)] + [p for p in (x / "skills" / "cel-animation", Path.home() / ".agents" / "skills" / "cel-animation") if good(p)]
+    if not there: raise SystemExit(MISSING)
+    p = max(there, key=lambda p: (p / "scripts" / "stage" / "stage.py").stat().st_mtime); return p, f"version {p.parents[1].name}, the newest of {len(there)} copies, for nobody has written down which one is in use"
+
+
+@functools.lru_cache(1)
+def skill():
+    p, v = found(); os.environ["BOA_SKILL"], os.environ["BOA_SKILL_IS"] = str(p), v; return p                  # the programs started from here need not look again
+
+
+def version(): p, v = found(); return f"{v}: {p}"
+def stage(): return str(skill() / "scripts" / "stage")
+def natural(): return str(skill() / "assets" / "natural")
+
+
+def general(name):
+    stem = name.split("/")[-1]
+    if stem not in sys.modules:
+        f = skill() / "scripts" / f"{name}.py"
+        if not f.is_file(): raise SystemExit(f"The main plugin is older than this kit, it has no scripts/{name}.py: claude plugin update boa-animation@boa-animation. In use is {version()}")
+        s = importlib.util.spec_from_file_location(stem, f); m = importlib.util.module_from_spec(s); sys.modules[stem] = m; s.loader.exec_module(m)
+    return sys.modules[stem]
+
+
+def ruler(name):
+    d = str(KIT.parent / "rulers"); d in sys.path or sys.path.append(d); return importlib.import_module(name)
+
+
+def python():
+    general("right_python").go()                                                                                  # loaded by its file: with the folder of the main skill on the path, its living.py would be found before ours
+
+
+@functools.lru_cache(1)
+def mark():
+    h = hashlib.sha1()
+    for f in sorted(Path(stage()).glob("*.py")): h.update(f.read_bytes())
+    return h.hexdigest()[:8]
+
+
+def kept(name):
+    d = Path(os.environ.get("KIT_WORK") or Path(tempfile.gettempdir()) / "anime-elegant") / mark() / name; d.mkdir(parents=True, exist_ok=True); return str(d)
+
+
+if __name__ == "__main__": print("the main plugin:", version()); print("finished poses:", os.path.dirname(kept("poses")))

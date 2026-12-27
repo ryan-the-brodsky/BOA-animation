@@ -1,0 +1,49 @@
+# What was tried for anime-elegant
+
+Judged blind among real frames unless it says otherwise. "5 of 5" are looks at one pair, old against new. "Gap" is our mark minus the middle of the real frames in the same looks, quality / style; 0 would be the middle of the professionals, -7 their weakest tenth.
+
+| The change | Why we thought it would help | Result | Kept? |
+|---|---|---|---|
+| two heads from memory | to begin quickly | a person: not close | no |
+| the construction of 26 drawing lessons | people have solved this before us | read as manga at first sight | yes |
+| hair over the forehead instead of on top of the skull | a person saw it: a forehead like an egg. The kept stills have 1.15 from hair to eyes against eyes to chin, we had 1.47 | the eggs were gone | yes |
+| all features to the middle of their ranges at once | the middle must be right | 3 of 5 and 1 of 5. Heads at different angles have no common middle | no |
+| only the nose: tip higher, underside runs back at 45 degrees | too low in every head | 5 of 5 and 5 of 5 | yes |
+| that nose trimmed, brows moved | it looked finer to us | 12 of 20. With the winner back: 18 of 20 | no |
+| front view: a long line for the bridge | seen in stills | 1 of 5 | no |
+| front view: a bold shadow over half the face | our favourite | 1 of 5 | no |
+| front view: compact nose, a third narrower, two small nostrils | measured | 5 of 5 on two people | yes |
+| one pen for all sizes: stronger lines in groups | the line in real frames does not grow with the head | 5 of 5 | yes |
+| the same law, finer lines in close-ups | the same measurement | 2 of 5 and 2 of 5 | no |
+| thinner upper lids for men | measured: half as thick as ours | 5 of 5 in a close-up, 1 to 3 of 5 in medium shots | only in large faces |
+| new lids, brows and noses for everybody | we liked them better | lost 6 to 14. Jaw, chin, the shadow on the neck and under the hairline were liked | only those four |
+| hands drawn after real ones under a grid | the hand was named in 30 of 30 looks | place 6.9 to 6.3 of 7 | yes |
+| hands like mittens, one flat shadow | the critics' own advice, word for word | gap -18 / -23 became -23 / -27 | no |
+| calmer and sharper rooms, one hard edge of shade over wall and people, camera a third closer | real frames beside ours | gap -18 / -23 became -12 / -18 | yes |
+| skin in the colour of the room, small simple eyes, long hair shadow, shade bent over the bodies | all four were read off real frames; we called it our best step so far | gap -13 / -19 became -16 / -23. Each part alone lost as well | no |
+| hands inked from the finger joints of the posed body | a hand in ink has bones | gap -10 / -15 | yes |
+| the head of an old man, rebuilt | we were proud of it | lost 8 marks. Taken apart, two things in it were gains: drawn lines of age +5 / +5, a ring of grey hair +3 / +4 | those two |
+| women's eyes rebuilt after 34 real heads | the first thing that gave us away, 16 of 30 | no gain; the darker version lost 4 | no |
+| a side parting for a tidy man instead of a row of locks | a tidy man has tidy hair | +4, +10, +5 in quality in three shots | yes |
+| depth instead of a row: over a dark shoulder that the frame cuts | every real talk scene has it | +12 / +16, the largest step of all | yes |
+
+Time and joints were judged by rulers and by a person:
+
+| The change | Result | Kept? |
+|---|---|---|
+| the whole body takes part in every gesture, with aftermath | a body moved for 67 % of the time: too much for a style that is built on little movement | no |
+| a time sheet as in anime: one movement for one shot, drawings held | 42 %, then 38 %, and a person accepted it | yes |
+| what the posed body says about joints refuses the shot | 348 of 673 drawings had a joint more than 3 degrees beyond a person, afterwards none | yes |
+
+## What no critic saw
+
+A person saw each of these at one glance, after critics and programs had passed it. So each has become something that measures.
+
+| What a person saw | What measures it now |
+|---|---|
+| a massive forehead, heads like eggs | `heads.py`: hair to eyes against eyes to chin |
+| mouths that do not fit the words | `mouth.py`: lips on m, b and p, changes a second |
+| a hump at the back of every neck | `outlines.py`: bulge, and the course of the two lines |
+| people like puppets that hinge at the shoulders | first answered with more movement, which was wrong; then `bodyshare.py` |
+| more movement than this style has | `bodyshare.py`, and it refuses: `film.body` |
+| seams at the joints | `rulers/seamcheck.py` |

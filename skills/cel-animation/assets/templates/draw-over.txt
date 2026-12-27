@@ -1,0 +1,16 @@
+ORDER: draw over [PLACE], cameras [CAMERAS]
+
+The 3D model of this place is only the pencil construction under the drawing. Each camera that the film uses is now DRAWN, as a layout artist and a background painter do it: ink over the perspective, paint with a brush, and decisions about what to leave out. Nobody will ever see the bare model.
+
+READ: [references/drawn-over.md and references/places.md of the skill], the look: [PATH], one finished figure: [PICTURE]
+
+FROM THE MODEL take the position of the lines: borders of things, creases, borders of materials, the edge of the cast shadow, distance.
+INK: strokes, not a filter. Long lines pulled in one go, slightly bent, past the corner or short of it, open towards the light. Near things [2] px at [1920] wide, middle ones [1.4] and lighter, far ones thin in the colour of the air or no line. A dark tone of the thing, not black. Small things in groups with gaps.
+PAINT: two or three flat tones for each material with a decided hard edge. No gradients, no shine on edges, no soft dirt in corners. Pools of light have a drawn edge. Brush marks along the plane.
+BY HAND: nothing quite straight or parallel, no symmetry of repeated things. For each camera add things that only somebody who looks would add: wear, labels, stains, two strokes of reflection.
+Calm behind the heads: [WHERE]. Layers far, middle, near stay separate, for the camera.
+
+PROOF, first look after [12] minutes with one picture: the model on the left, the drawing on the right. Begin with the plainest, brightest view, because rich light hides a render. Then put the figure into the room: one drawing, one hand? Correct until it is.
+
+DELIVER into [FOLDER]: one file for each camera and layer, the proof, details at full size. Do not change the originals.
+One program at a time, below [MEMORY]. Report, at most 150 words: first what it cannot do, then how the next place uses it.

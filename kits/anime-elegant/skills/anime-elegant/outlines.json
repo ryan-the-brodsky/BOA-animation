@@ -1,0 +1,92 @@
+{
+ "necks": {
+  "34": {
+   "near": {"low": 0.536, "mid": 0.694, "high": 1.003, "n": 9},
+   "far": {"low": -0.232, "mid": 0.07, "high": 0.253, "n": 11},
+   "width": {"low": 0.521, "mid": 0.703, "high": 0.927, "n": 10},
+   "corner": {"low": 0.273, "mid": 0.404, "high": 0.539, "n": 4},
+   "bulge": {"low": 0.0, "mid": 0.0, "high": 0.015, "n": 11},
+   "slope": {"low": 11.054, "mid": 26.609, "high": 34.626, "n": 3},
+   "lobe": {"low": -0.327, "mid": -0.118, "high": 0.027, "n": 7},
+   "throat_first": {"low": -20.968, "mid": -6.592, "high": 6.637, "n": 11},
+   "throat_lean": {"low": -21.407, "mid": -4.121, "high": 10.878, "n": 11},
+   "throat_knee": {"low": 0.0, "mid": 0.007, "high": 0.043, "n": 11},
+   "nape_first": {"low": -9.987, "mid": 3.859, "high": 29.87, "n": 11},
+   "nape_lean": {"low": -8.27, "mid": 6.332, "high": 29.385, "n": 11},
+   "nape_knee": {"low": 0.0, "mid": 0.006, "high": 0.056, "n": 11},
+   "nape_waist": {"low": 0.0, "mid": 0.0, "high": 0.046, "n": 11},
+   "start": {"low": -0.233, "mid": 0.07, "high": 0.252, "n": 11}
+  },
+  "front": {
+   "near": {"low": 0.277, "mid": 0.387, "high": 0.547, "n": 6},
+   "far": {"low": -0.477, "mid": -0.322, "high": -0.242, "n": 6},
+   "width": {"low": 0.541, "mid": 0.726, "high": 0.937, "n": 6},
+   "corner": {"low": 0.181, "mid": 0.33, "high": 0.513, "n": 5},
+   "bulge": {"low": 0.0, "mid": 0.0, "high": 0.016, "n": 6},
+   "slope": {"low": 20.068, "mid": 26.302, "high": 51.964, "n": 5},
+   "throat_first": {"low": -16.119, "mid": -0.883, "high": 12.806, "n": 6},
+   "throat_lean": {"low": -15.202, "mid": 0.394, "high": 13.909, "n": 6},
+   "throat_knee": {"low": 0.0, "mid": 0.003, "high": 0.028, "n": 6},
+   "nape_first": {"low": -11.938, "mid": -1.266, "high": 7.459, "n": 6},
+   "nape_lean": {"low": -13.919, "mid": -1.537, "high": 11.33, "n": 6},
+   "nape_knee": {"low": 0.0, "mid": 0.008, "high": 0.032, "n": 6},
+   "nape_waist": {"low": 0.0, "mid": 0.017, "high": 0.059, "n": 6},
+   "start": {"low": -0.498, "mid": -0.324, "high": -0.28, "n": 6},
+   "lobe": {"low": -0.431, "mid": -0.225, "high": -0.169, "n": 3}
+  },
+  "man": {
+   "near": {"low": 0.54, "mid": 0.72, "high": 0.915, "n": 7}
+  }
+ },
+ "arms": {
+  "bare": {
+   "upper": {"low": 0.555, "mid": 0.667, "high": 0.805, "n": 4},
+   "elbow": {"low": 0.493, "mid": 0.566, "high": 0.678, "n": 3},
+   "fore": {"low": 0.411, "mid": 0.506, "high": 0.61, "n": 3},
+   "wrist": {"low": 0.26, "mid": 0.324, "high": 0.387, "n": 2},
+   "step": {"low": 0.0, "mid": 0.082, "high": 0.246, "n": 9},
+   "swell": {"low": 0.0, "mid": 0.025, "high": 0.164, "n": 9},
+   "wave": {"low": 0.0, "mid": 13.241, "high": 41.087, "n": 9},
+   "point": {"low": 0.467, "mid": 0.816, "high": null, "n": 3}
+  },
+  "sleeve": {
+   "step": {"low": 0.0, "mid": 0.082, "high": 0.246, "n": 9},
+   "swell": {"low": 0.0, "mid": 0.025, "high": 0.164, "n": 9},
+   "wave": {"low": 0.0, "mid": 13.241, "high": 41.087, "n": 9},
+   "point": {"low": 0.467, "mid": 0.816, "high": null, "n": 3},
+   "upper": {"low": 0.77, "mid": 0.844, "high": 1.18, "n": 6},
+   "elbow": {"low": 0.609, "mid": 0.773, "high": 0.842, "n": 3},
+   "fore": {"low": 0.5, "mid": 0.79, "high": 0.903, "n": 5},
+   "wrist": {"low": 0.31, "mid": 0.814, "high": 0.97, "n": 5}
+  },
+  "man": {
+   "step": {"low": 0.0, "mid": 0.082, "high": 0.246, "n": 9},
+   "swell": {"low": 0.0, "mid": 0.025, "high": 0.164, "n": 9},
+   "wave": {"low": 0.0, "mid": 13.241, "high": 41.087, "n": 9},
+   "point": {"low": 0.467, "mid": 0.816, "high": null, "n": 3},
+   "upper": {"low": 0.732, "mid": 0.782, "high": 0.832, "n": 1},
+   "fore": {"low": 0.652, "mid": 0.702, "high": 0.752, "n": 1},
+   "wrist": {"low": 0.502, "mid": 0.552, "high": 0.602, "n": 1}
+  }
+ },
+ "shoulders": {
+  "puff": {
+   "cover": {"low": 0.0, "mid": 0.0, "high": 0.06, "n": 9},
+   "dent": {"low": 0.0, "mid": 3.081, "high": 55.0, "n": 8},
+   "step": {"low": 0.0, "mid": 0.019, "high": 0.12, "n": 9},
+   "open": {"low": 0.0, "mid": null, "high": 0.34, "n": 0},
+   "broad": {"low": 1.6, "mid": 1.764, "high": 2.2, "n": 4}
+  },
+  "coat": {
+   "dent": {"low": 0.0, "mid": 4.653, "high": 12.0, "n": 19},
+   "corner": {"low": 20.0, "mid": 32.467, "high": 47.0, "n": 19},
+   "top": {"low": 0.0, "mid": 0.098, "high": 0.25, "n": 15},
+   "pen": {"low": 0.0, "mid": null, "high": 0.75, "n": 0}
+  }
+ },
+ "_": {
+  "unit": "E = middle of the eyes to the tip of the chin; widened by the reading error; slope, first, lean and wave in degrees",
+  "man": "seven men in three-quarter view, read by one number: how far the neck stands behind the tip of the chin",
+  "shoulders": "read by the kit's own ruler, rulers/shouldercheck.py: puffed sleeves and coats of arms that hang; n 0 = set by us, not read off a frame"
+ }
+}

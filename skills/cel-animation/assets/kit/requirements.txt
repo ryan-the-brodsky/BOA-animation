@@ -1,0 +1,5 @@
+# Python 3.12 or newer. Also needed: the program ffmpeg (with ffprobe).
+skia-python
+numpy
+opencv-python-headless
+scipy

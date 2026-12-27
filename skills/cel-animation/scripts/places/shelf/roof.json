@@ -1,0 +1,23 @@
+{
+ "name": "roof",
+ "about": "A flat roof high over the town, with chimneys and washing on a line.",
+ "kind": "open",
+ "box": [-6.5, -4.5, 6.5, 5.0],
+ "down": 14,
+ "hour": "sunset",
+ "light": "southwest",
+ "of": {"ground": "tar", "wall": "brick"},
+ "things": [
+    {"lowwall": [-6.5, 4.9], "to": [6.5, 4.9], "of": "brick", "high": 0.75}, {"lowwall": [6.4, -4.5], "to": [6.4, 5.0], "of": "brick", "high": 0.75, "name": "east wall"},
+    {"lowwall": [-6.4, -4.5], "to": [-6.4, 5.0], "of": "brick", "high": 0.75, "name": "west wall"}, {"rooftop": [-4.4, 2.6]}, {"chimneys": [3.6, 3.6], "size": [1.7, 0.7, 2.1]},
+    {"chimneys": [-1.2, 4.2], "size": [0.9, 0.6, 1.7], "name": "small chimney"}, {"skylight": [3.2, 0.6]}, {"watertank": [5.0, 2.4]}, {"washing": [-2.6, 2.6], "to": [2.0, 2.9]},
+    {"boxes": [-2.6, 1.2], "size": 0.9}, {"chair": [-3.1, -0.6], "turn": 215}, {"plant": [-5.9, 0.4], "size": 1.2}, {"planter": [-5.6, -1.6], "turn": 90}],
+ "people": {
+    "mia": {"at": [-0.9, 0.6], "faces": "leo"},
+    "leo": {"at": [0.7, 0.4], "faces": "mia"}},
+ "views": {
+    "wide": {"from": [0.3, -7.0], "to": [-0.1, 0.9], "wide": 8.2, "high": 1.6},
+    "mia": {"from": [1.6, -0.9], "to": "mia", "wide": 2.7},
+    "leo": {"from": [-1.26, -1.8], "to": "leo", "wide": 2.8},
+    "edge": {"from": [-5.2, -2.6], "to": [0.6, 1.2], "wide": 6.6, "high": 1.5}}
+}

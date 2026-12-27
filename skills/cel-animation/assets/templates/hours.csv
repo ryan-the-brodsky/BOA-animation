@@ -1,0 +1,4 @@
+name,where,hour,key_colour,key_from,shade_shape,shade_strength,tint_colour,tint_strength,shines
+kitchen_morning,kitchen,7:30,warm yellow,window left,wedge from the window,0.30,warm,0.05,window
+kitchen_late,kitchen,23:00,amber,lamp above the table,pool under the lamp,0.55,blue,0.12,lamp; phone
+street_morning,street,7:20,pale gold,behind the houses,house fronts in shade,0.35,gold,0.06,windows

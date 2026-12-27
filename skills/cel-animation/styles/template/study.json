@@ -1,0 +1,22 @@
+{
+ "id": "short-lower-case",
+ "title": "What it is about, in three words",
+ "question": "What do we want to know? One sentence with a question mark.",
+ "why": "The remark that started it, in the client's words, with its date. Which rulers had passed it.",
+ "sample": "How many real frames of how many works, which views, who read them. Which drawings of ours.",
+ "method": "What is read, between which points, in which unit. The unit grows with the head.",
+ "result": [
+  {"what": "one number", "value": null, "unit": "", "range": [null, null], "error": "the difference between two readings"}
+ ],
+ "rule": "What follows for drawing, so that somebody can do it without the program.",
+ "code": [{"file": "kit/FILE.py", "name": "the name that holds the numbers"}],
+ "also": [],
+ "film": [],
+ "ruler": null,
+ "command": null,
+ "proof": null,
+ "gate": null,
+ "cannot": "What the ruler does not ask. Say so if there is no proof.",
+ "state": "open",
+ "date": "2026-01-01"
+}

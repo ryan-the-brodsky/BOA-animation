@@ -1,0 +1,270 @@
+{
+ "name": "stop",
+ "about": "The last bus stop at the edge of a small town: a park, two houses, the empty road.",
+ "kind": "street",
+ "along": [
+  -16,
+  18.65
+ ],
+ "hour": "evening",
+ "style": {
+  "hours": {
+   "evening": {
+    "sunny": false,
+    "shade": "a79dbd",
+    "shade_strength": 1.0,
+    "sky": [
+     "38457c",
+     "6a5a94",
+     "bd7f98",
+     "ebab8c",
+     "f2b78c"
+    ]
+   }
+  }
+ },
+ "light": "west",
+ "line": false,
+ "north": [
+  {
+   "gap": 19.15,
+   "with": "lawn"
+  },
+  {
+   "house": "plaster",
+   "wide": 7.0,
+   "deep": 1.2,
+   "floors": 2,
+   "roof": "flat",
+   "corners": false,
+   "blind": [
+    0
+   ],
+   "door": 2,
+   "colour": "b9a58a"
+  },
+  {
+   "gap": 3.5,
+   "with": "trees"
+  },
+  {
+   "house": "brown",
+   "wide": 5,
+   "floors": 2,
+   "roof": "tiles",
+   "door": 1,
+   "blind": [
+    0
+   ]
+  }
+ ],
+ "south": [
+  {
+   "gap": 14,
+   "with": "trees"
+  },
+  {
+   "house": "plaster",
+   "wide": 8,
+   "floors": 2,
+   "roof": "tiles"
+  },
+  {
+   "gap": 6,
+   "with": "trees"
+  },
+  {
+   "house": "brick",
+   "wide": 6.65,
+   "floors": 2,
+   "roof": "tiles"
+  }
+ ],
+ "ends": {
+  "west": "trees",
+  "east": "fields"
+ },
+ "leaves": 0.35,
+ "things": [
+  {
+   "bench": [
+    0.25,
+    5.02
+   ],
+   "size": [
+    1.5,
+    0.42
+   ]
+  },
+  {
+   "stopsign": [
+    1.0,
+    4.67
+   ],
+   "turn": -60,
+   "size": 1.75
+  },
+  {
+   "lowwall": [
+    -16,
+    6.15
+   ],
+   "to": [
+    3.1,
+    6.15
+   ],
+   "high": 0.5,
+   "layer": "ground"
+  },
+  {
+   "tree": [
+    2.6,
+    12.6
+   ],
+   "size": 5.5
+  },
+  {
+   "tree": [
+    11,
+    26
+   ],
+   "size": 7
+  },
+  {
+   "tree": [
+    14.5,
+    31
+   ],
+   "size": 6
+  },
+  {
+   "tree": [
+    14,
+    38
+   ],
+   "size": 8
+  },
+  {
+   "tree": [
+    20,
+    44
+   ],
+   "size": 7
+  },
+  {
+   "bush": [
+    5.2,
+    17
+   ],
+   "size": 1.6
+  },
+  {
+   "hedge": [
+    90,
+    150
+   ],
+   "size": [
+    260,
+    3,
+    4.6
+   ],
+   "layer": "far"
+  },
+  {
+   "hedge": [
+    170,
+    0
+   ],
+   "size": [
+    90,
+    3,
+    4.5
+   ],
+   "turn": -90,
+   "layer": "far"
+  },
+  {
+   "lamppost": [
+    -3.2,
+    5.6
+   ]
+  },
+  {
+   "lamppost": [
+    7,
+    -3.7
+   ]
+  }
+ ],
+ "people": {
+  "ann": {
+   "at": [
+    0.0,
+    5.0
+   ],
+   "faces": "south",
+   "posture": "sits"
+  },
+  "ben": {
+   "at": [
+    1.112,
+    3.85
+   ],
+   "faces": "west"
+  }
+ },
+ "views": {
+  "wide": {
+   "from": [
+    -3.756,
+    0.253
+   ],
+   "to": [
+    0.556,
+    4.425
+   ],
+   "wide": 4.31,
+   "horizon": 0.325,
+   "hide": [
+    "bench",
+    "south gap 1",
+    "south gap 3",
+    "town 1"
+   ]
+  },
+  "ann": {
+   "from": [
+    -3.932,
+    0.461
+   ],
+   "to": [
+    0.182,
+    4.829
+   ],
+   "wide": 1.9,
+   "hide": [
+    "bench",
+    "south gap 1",
+    "south gap 3",
+    "town 1"
+   ]
+  },
+  "ben": {
+   "from": [
+    -4.893,
+    3.89
+   ],
+   "to": [
+    1.103,
+    4.1
+   ],
+   "wide": 1.9,
+   "hide": [
+    "bench",
+    "south gap 1",
+    "south gap 3",
+    "town 1"
+   ]
+  }
+ }
+}

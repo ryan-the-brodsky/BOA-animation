@@ -1,0 +1,26 @@
+{
+ "name": "square",
+ "about": "A small town square with a fountain and a market.",
+ "kind": "open",
+ "box": [-13, -9, 13, 10],
+ "hour": "morning",
+ "light": {"from": "southeast", "high": 38},
+ "of": {"ground": "cobbles"},
+ "beyond": {"north": "houses", "east": "houses", "west": "houses", "south": "houses"},
+ "leaves": 0.15,
+ "things": [
+    {"fountain": [-3.4, 3.4]}, {"stall": [2.6, 3.0], "sells": "fruit"}, {"stall": [5.8, 3.3], "sells": "flowers", "name": "flower stall", "turn": -6},
+    {"stall": [-7.6, -0.6], "sells": "books", "turn": 70, "name": "book stall"}, {"house": "plaster", "at": [-9.5, 9.5], "wide": 7, "floors": 3, "shop": "cup"},
+    {"house": "brick", "at": [-2.2, 9.5], "wide": 7.4, "floors": 3, "shop": "book"}, {"house": "stone", "at": [5.2, 9.5], "wide": 7.2, "floors": 3},
+    {"house": "yellow", "at": [12.4, 9.5], "wide": 7, "floors": 3, "shop": "bread"}, {"tree": [-7.0, 6.2], "size": 6}, {"tree": [8.8, 6.6], "size": 6},
+    {"lamppost": [-0.4, 5.6], "like": "old"}, {"lamppost": [9.6, -1.0], "like": "old"}, {"bench": [-5.9, 1.2], "turn": 90}, {"bicycle": [-1.5, 6.9]}, {"planter": [1.8, 7.6]},
+    {"crates": [4.5, 1.9], "size": 1.0, "turn": 10}, {"bin": [-1.2, 0.8]}],
+ "people": {
+    "nora": {"at": [1.2, 0.9], "faces": "ben"},
+    "ben": {"at": [2.6, 1.4], "faces": "nora"}},
+ "views": {
+    "wide": {"from": [-0.2, -7.5], "to": [0.4, 2.2], "wide": 9.5, "high": 1.6},
+    "nora": {"from": [3.5, 0.2], "to": "nora", "wide": 2.8},
+    "ben": {"from": [1.37, -1.27], "to": "ben", "wide": 2.7},
+    "fountain": {"from": [5.0, -2.2], "to": [-0.6, 2.6], "wide": 6.2, "high": 1.55}}
+}

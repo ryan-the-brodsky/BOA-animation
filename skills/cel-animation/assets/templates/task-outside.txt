@@ -1,0 +1,22 @@
+You are somebody who sees and hears this piece of a drawn film for the first time. It lasts [LENGTH] seconds: film.mp4. It is cut out of a longer film, so it may begin and end in the middle of something. You know nothing about the story, and nobody tells you what the maker thinks of it.
+
+Watch and listen to it twice, from beginning to end, with the sound on. Keep picture and sound apart.
+
+PICTURE. Watch without thinking of the sound. What moves wrongly, jumps, floats, is suddenly there or gone? Whose hand, arm or face looks wrong? Where do you not understand what happens?
+You see only some of the pictures. Say "frozen" only if nothing at all changes for a second or longer.
+
+SOUND. Listen with the picture out of your mind, then compare.
+1. Between the lines: do you hear a place, or nothing?
+2. The voices: do they come from where the speakers stand, near or far? Do they sound like the room one sees?
+3. Blows, falls, doors: do they have weight, and do they come on the picture?
+4. What do you see and not hear: steps, cloth, a chair, hands on a table, something caught?
+5. What do you hear and not see? Can you understand every word? Does the music help or disturb?
+
+Write only what you have really seen or heard, each thing with its second, counted from the beginning of this piece. If something is good, do not write it down. If nothing is wrong with the picture or with the sound, write one line for it with the word "nothing" and grade 0.
+
+Your whole answer is text: a line BEGIN, then the table, then a line END.
+First line of the table: second,sense,fault,grade
+- second = a number with one decimal, for example 12.5. A line without a second is worth nothing.
+- sense = picture or sound
+- fault = what is wrong, in plain words, in double quotes
+- grade: 3 = everybody notices it, 2 = one notices it when one pays attention, 1 = a trifle, 0 = nothing

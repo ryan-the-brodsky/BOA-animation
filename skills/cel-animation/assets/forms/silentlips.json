@@ -1,0 +1,12 @@
+{
+ "id": "silentlips", "title": "Does a mouth talk?", "station": "scene", "per": "said", "class": "m", "from": "normal", "back": "motion", "many": 10, "needs": ["print"], "foreign films only": true,
+ "finds": "somebody whose lips move as in talking in a shot for which the shot list has no words",
+ "about": "Every card shows twelve pictures of a drawn film, in their order from 1 to 12, within about two seconds. Look at the MOUTHS only. Take the faces one after the other, also small ones, people on a screen and animals, and follow each mouth from 1 to 12: closed, open, wide, round, closed again?",
+ "ask": [{"id": "lips", "ask": "What do the mouths do? If there are several people, take the one whose mouth changes most often.", "answers": [
+  ["no mouth is to be seen, or all are too small to tell", 0],
+  ["the mouths keep their shape, or one changes once or twice: a smile comes, a jaw drops, a sigh", 0],
+  ["a mouth moves for another reason that one sees: it eats, drinks, bites, blows, whistles, sings, kisses, laughs, cries or screams", 0],
+  ["a mouth opens and shuts again and again, with other shapes in between, as in talking", 2, "the lips talk and the shot list has no words here. Listen first: if somebody speaks, only the words are missing in shots.csv. If not, let the mouth rest closed, or give this person a line"],
+  ["cannot tell", 0]]}],
+ "measured": {"found": "21 of 22 shots in which somebody talks and the words were left out", "wolf": "1 of 36 shots", "model": "sonnet medium", "on": "2026-12-24", "planted": "9 of 10, 0 of 11", "note": "found and wolf: shots of a finished film of 22 minutes, judged by eye before anybody was asked, one reading each, about 3,300 tokens for a card. In none of its 38 shots without words did lips move without a voice: 20 times we had left the words out, twice the shot list had forgotten them, although a viewer who could not hear had called one of these a fault. So listen before you repair. Missed: a man who laughs while he moans his words. Wolf: a tiny man in a crowd who gasps once. haiku medium: 17 of 22, 0 of 36, planted 7 of 10, 1 of 11; it gives up on small faces and on faces from the side. planted: cards.py exam"}
+}

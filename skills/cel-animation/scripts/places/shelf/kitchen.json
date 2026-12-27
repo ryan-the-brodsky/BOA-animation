@@ -1,0 +1,26 @@
+{
+ "name": "kitchen",
+ "about": "A family kitchen with a table, a window over the sink and a garden behind it.",
+ "kind": "room",
+ "size": [5.0, 4.3, 2.7],
+ "hour": "morning",
+ "of": {"floor": "floortiles", "wall": "d8c79c"},
+ "outside": "garden",
+ "light": {"from": "northwest", "high": 34},
+ "things": [
+    {"window": "north", "at": 1.9, "size": [1.3, 1.1], "up": 1.15, "curtain": "c8574a"}, {"kitchen": "north", "at": 0.62, "size": [1.2, 0.6, 0.9], "with": ["jars", "kettle"]},
+    {"sink": "north", "at": 1.85, "size": [1.24, 0.6, 0.9]}, {"stove": "north", "at": 2.8},
+    {"kitchen": "north", "at": 3.55, "size": [0.9, 0.6, 0.9], "with": ["bowl", "bottles"]}, {"wallunit": "north", "at": 0.6, "size": [1.1, 0.34, 0.62]},
+    {"wallunit": "north", "at": 3.5, "size": [1.0, 0.34, 0.62]}, {"fridge": "north", "at": 4.45}, {"door": "east", "at": 1.6}, {"clock": "east", "at": 2.9},
+    {"wallshelf": "west", "at": 2.7, "size": [1.2, 0.24], "holds": ["plates", "jars", "cups"]}, {"radiator": "west", "at": 1.0}, {"picture": "west", "at": 1.0},
+    {"table": [2.5, 1.9], "size": [1.5, 0.85, 0.75], "with": ["fruit", "cup", "plate", "cup"]}, {"chair": [1.95, 1.25], "turn": 180}, {"chair": [3.05, 1.25], "turn": 175},
+    {"chair": [3.6, 1.95], "turn": -90}, {"chair": [1.45, 1.9], "turn": 90}, {"rug": [2.5, 1.8], "size": [2.4, 1.7]}, {"lamp": [2.5, 1.9], "up": 1.75}, {"bin": [4.7, 3.3]}],
+ "people": {
+    "mia": {"at": [1.45, 1.9], "faces": "east", "posture": "sits"},
+    "tom": {"at": [2.75, 3.05], "faces": "mia"}},
+ "views": {
+    "wide": {"from": [2.6, -2.4], "to": [2.5, 2.4], "wide": 5.0, "high": 1.45},
+    "table": {"from": [4.9, 0.3], "to": [2.2, 2.3], "wide": 3.7},
+    "mia": {"from": [3.2, 1.45], "to": "mia", "wide": 1.9, "high": 1.2},
+    "tom": {"from": [1.2, 1.2], "to": "tom", "wide": 2.5}}
+}

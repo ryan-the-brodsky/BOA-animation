@@ -1,0 +1,31 @@
+{
+ "name": "office",
+ "about": "An old office with two desks, folders to the ceiling and blinds.",
+ "kind": "room",
+ "size": [7.0, 5.4, 3.0],
+ "hour": "afternoon",
+ "of": {"floor": "lino", "wall": "a9a88c"},
+ "outside": "town",
+ "walls": {
+    "north": {"low": "7d7a62", "low_high": 1.0},
+    "south": {"low": "7d7a62", "low_high": 1.0},
+    "east": {"low": "7d7a62", "low_high": 1.0},
+    "west": {"low": "7d7a62", "low_high": 1.0}},
+ "things": [
+    {"window": "west", "at": 3.7, "size": [1.5, 1.7], "blind": 0.75}, {"window": "west", "at": 1.5, "size": [1.5, 1.7], "blind": 0.6},
+    {"shelf": "north", "at": 1.0, "size": [1.6, 0.36, 2.5], "holds": ["folders", "folders", "carton", "folders"]},
+    {"shelf": "north", "at": 5.0, "size": [1.5, 0.36, 2.5], "holds": ["folders", "carton", "books", "folders"]}, {"door": "north", "at": 6.35, "glass": true},
+    {"clock": "north", "at": 3.0, "up": 2.35}, {"noticeboard": "east", "at": 3.2}, {"radiator": "west", "at": 3.7},
+    {"desk": [2.4, 2.9], "turn": 180, "with": ["typewriter", "papers", "desklamp", "phone"]}, {"chair": [2.4, 3.6]},
+    {"desk": [5.2, 2.1], "turn": 90, "with": ["papers", "desklamp", "pile", "cup"]}, {"chair": [5.95, 2.1], "turn": -90}, {"chair": [2.2, 2.05], "turn": 170},
+    {"cupboard": "east", "at": 4.4, "size": [0.9, 0.45, 1.3], "of": "tin"}, {"coatstand": [0.55, 4.8]}, {"bin": [3.4, 3.4]}, {"plant": [0.5, 0.6], "size": 1.3},
+    {"lamp": [2.4, 2.9], "like": "globe", "up": 2.3}, {"lamp": [5.2, 2.1], "like": "globe", "up": 2.3}],
+ "people": {
+    "eva": {"at": [2.4, 3.6], "faces": "south", "posture": "sits"},
+    "max": {"at": [3.45, 2.0], "faces": "eva"}},
+ "views": {
+    "wide": {"from": [3.7, -2.6], "to": [3.4, 3.0], "wide": 6.6, "high": 1.5},
+    "eva": {"from": [1.38, 1.7], "to": "eva", "wide": 2.4, "high": 1.2},
+    "max": {"from": [1.5, 4.3], "to": "max", "wide": 2.7},
+    "corner": {"from": [0.4, 0.4], "to": [3.6, 3.2], "wide": 5.4, "high": 1.7}}
+}

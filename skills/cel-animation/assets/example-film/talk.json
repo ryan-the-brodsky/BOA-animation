@@ -1,0 +1,12 @@
+{"scene": "Two who talk", "sentence": "She wants to know when the bus comes, and he has to tell her.", "kind": "talk", "people": 2, "key": "A",
+ "note": "An example that is no part of the film: one talks, one listens, both only stand. To see it, put it alone into the boards of a copy of this folder: board.py film, night.py alive, night.py print. filmstats.py measured 14 to 15 new drawings a second; without the word lives the same shot has 3",
+ "line": "Ann stands left, Ben right. The camera stays on the side of the road",
+ "beats": [{"first": 0, "name": "she asks"}],
+ "setups": {
+  "A": {"place": "stop", "painting": "stop_wide", "what": "both, from the hips up", "master": true, "angle": 90, "heads": {"ann": 0.19, "ben": 0.19}, "camera": [1880, 805, 1900],
+        "people": [{"who": "ann", "take": "ann-stands-up", "stands": [1390, 1905], "from": -9999, "lives": {"mood": "eager"}}, {"who": "ben", "take": "ben-waits", "stands": [2350, 1905], "lives": {"mood": "tired"}}]}},
+ "states": {"start": {"ann": {"posture": "stands", "left hand": "empty", "right hand": "empty", "wears": "red jumper"}, "ben": {"posture": "stands", "left hand": "empty", "right hand": "empty", "wears": "green shirt"}}, "changes": []},
+ "lines": [{"who": "ann", "first": 14, "stop": 58, "text": "You have been here since noon."}, {"who": "ann", "first": 74, "stop": 118, "text": "Did you see a bus, any bus?"}],
+ "shots": [
+  {"first": 0, "stop": 144, "setup": "A", "reason": "NEW", "because": "she talks, he listens, and one sees what it does to him", "alive": [[14, "she asks"], [66, "he looks away"], [96, "he swallows"]],
+   "people": [{"who": "ben", "changes": [[66, {"look": [-0.7, 0.6]}], [104, {"look": [0, 0], "brow": "worried"}]]}]}]}

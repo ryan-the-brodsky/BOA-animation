@@ -1,0 +1,6 @@
+{"id": "camera", "title": "Four views of one place", "station": "shot", "per": "scene", "class": "g", "back": "shot", "needs": ["takes", "table"], "many": 24,
+ "finds": "a shot in which the room leans although it does not in the other shots",
+ "about": "Each file shows four pictures from one scene of a drawn film. Look at what is level or upright in reality: the floor, door frames, corners of walls, table tops, posts. Lines that run away from us into the depth may go up or down, that is right.",
+ "ask": [
+  {"id": "leans", "ask": "In which picture does the place itself lean, as if somebody had held the camera at a slant or the floor were a slope?", "choices": true}],
+ "measured": {"found": "8 of 8", "wolf": "0 of 10", "model": "sonnet medium", "real film": "0 of 1 complaints of its kind, 0 of 30 other shots. The program gate slant finds it", "on": "2026-12-23"}}

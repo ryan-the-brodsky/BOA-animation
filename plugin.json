@@ -1,0 +1,28 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "boa-animation",
+  "version": "1.0.0",
+  "description": "Hand-drawn 2D cel animation, drawn in code: from the storyboard to the finished film with sound.",
+  "author": { "name": "ryan-the-brodsky", "url": "https://github.com/ryan-the-brodsky" },
+  "homepage": "https://github.com/ryan-the-brodsky/BOA-animation",
+  "repository": "https://github.com/ryan-the-brodsky/BOA-animation",
+  "keywords": ["animation", "cel-animation", "2d", "storyboard", "cartoon", "film", "skia"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "BOA Animation",
+        "shortDescription": "Hand-drawn 2D cel animation, drawn in code",
+        "longDescription": "Storyboards and timing charts that refuse weak cuts and stiff movement, posable people with clothes and correct hands, painted places, faces that speak, sound, and checks for any film file.",
+        "developerName": "ryan-the-brodsky",
+        "category": "Creativity",
+        "capabilities": ["Read", "Write"],
+        "websiteURL": "https://github.com/ryan-the-brodsky/BOA-animation",
+        "defaultPrompt": [
+          "Make a 30 second cel animation: two people at a bus stop, and one of them decides to walk.",
+          "Here is my storyboard. Check the cuts before we draw anything.",
+          "Look at this clip and tell me what gives it away as amateur work."
+        ]
+      }
+    }
+  }
+}

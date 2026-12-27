@@ -1,0 +1,1 @@
+One page for each thing that is special in this film: NAME.md, and NAME.jpg if a picture helps. First line `# NAME | in one sentence`, then lines `also:`, `what:`, `size:`, `held:`, `never:`. A telephone like any other needs none.

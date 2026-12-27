@@ -1,0 +1,10 @@
+{
+  "description": "Keeps the order of the work in a film of the cel-animation skill: draw, measure, let others look, repair, look again, then print. In every other project it ends after some milliseconds. Off for one film: FILM/line.json {\"guard\": false}.",
+  "hooks": {
+    "SessionStart": [{"hooks": [{"type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.sh\" start", "timeout": 60}]}],
+    "PreToolUse": [{"matcher": "Bash|Write|Edit|MultiEdit|Read", "hooks": [{"type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.sh\" before", "timeout": 120}]}],
+    "PostToolUse": [{"matcher": "Bash|Write|Edit|MultiEdit", "hooks": [{"type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.sh\" changed", "timeout": 30}]}],
+    "SubagentStop": [{"matcher": "^boa-animation:(drawer|planner|sound-maker)$", "hooks": [{"type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.sh\" handin", "timeout": 600, "statusMessage": "The gate of this page is run"}]}],
+    "Stop": [{"hooks": [{"type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.sh\" end", "timeout": 600, "statusMessage": "What has nobody looked at yet?"}]}]
+  }
+}

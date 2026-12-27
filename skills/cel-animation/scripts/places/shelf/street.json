@@ -1,0 +1,31 @@
+{
+ "name": "street",
+ "about": "A street in a town: shops, trees, a bench, parked cars.",
+ "kind": "street",
+ "along": [-22, 26],
+ "hour": "afternoon",
+ "light": "southwest",
+ "north": [
+    {"house": "brick", "wide": 7, "floors": 4}, {"house": "plaster", "wide": 6.5, "floors": 3, "shop": "book"},
+    {"house": "brown", "wide": 7.5, "floors": 3, "shop": "bread", "awning": "b8493c"}, {"house": "stone", "wide": 8, "floors": 3}, {"gap": 5, "with": "trees"},
+    {"house": "yellow", "wide": 7, "floors": 3, "shop": "cup"}, {"house": "brick", "wide": 7, "floors": 4}],
+ "south": [
+    {"house": "plaster", "wide": 8, "floors": 3}, {"house": "brick", "wide": 8, "floors": 3, "shop": "key"}, {"house": "boards", "wide": 6.5, "floors": 2, "roof": "tiles"},
+    {"house": "plaster", "wide": 7, "floors": 3, "shop": "flower"}, {"house": "brown", "wide": 9, "floors": 4}, {"house": "yellow", "wide": 9.5, "floors": 3}],
+ "ends": {"east": "bridge", "west": "town"},
+ "crossing": [8],
+ "leaves": 1,
+ "things": [
+    {"tree": [-9, 3.9]}, {"tree": [4.5, 3.9]}, {"tree": [13, 3.9]}, {"tree": [-4, -3.9]}, {"tree": [9.5, -3.9]}, {"lamppost": [2.0, 3.75]}, {"lamppost": [10, 3.7]},
+    {"lamppost": [2.5, -3.7]}, {"lamppost": [-12, -3.7]}, {"bench": [2.3, 5.2]}, {"crates": [-3.0, 5.55], "size": 1.8}, {"bicycle": [6.2, 5.6], "turn": 4},
+    {"postbox": [3.9, 5.2]}, {"bins": [-7.6, 5.6]}, {"car": [-9, 2.2]}, {"car": [16, 2.2]}, {"car": [5, -2.2], "turn": 180}, {"sandwichboard": [-6.2, 4.7], "turn": 70},
+    {"hydrant": [7, 3.6]}, {"planter": [-10.5, 5.4]}, {"wires": [-22, 5.6], "to": [-6, -5.6], "high": 6.5}, {"wires": [14, 5.8], "to": [20, -5.8], "high": 7}],
+ "people": {
+    "ann": {"at": [-1.0, 4.5], "faces": "ben"},
+    "ben": {"at": [0.6, 4.2], "faces": "ann"}},
+ "views": {
+    "along": {"from": [-7.6, 2.7], "to": [-0.2, 4.3], "wide": 7.4, "high": 1.5, "hide": ["car"]},
+    "across": {"from": [-0.1, -3.6], "to": [-0.2, 4.4], "wide": 5.6},
+    "ann": {"from": [-0.24, 1.51], "to": "ann", "wide": 2.7},
+    "ben": {"from": [-2.4, 3.5], "to": "ben", "wide": 2.9}}
+}

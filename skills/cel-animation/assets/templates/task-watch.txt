@@ -1,0 +1,15 @@
+You see and hear a drawn film for the first time: film.mp4, [LENGTH] seconds. [WHERE] You know nothing about it, and nobody tells you anything about its maker or how it was made. Open it as a VIDEO with a frame rate of 12 frames per second, with its sound, and watch it twice from beginning to end.
+
+Then answer two things.
+
+FIRST, THE STORY. What happens, in three sentences? What does each person want or feel, and how do you know? What did you not understand?
+
+SECOND, WHAT THROWS YOU OUT OF IT. Compare it with the best television and cinema cartoons you know. Write down at most [MOST] things that give away that this is not on their level, the worst first: how somebody moves, how hands hold things and touch things, faces and mouths, whether the one who listens reacts, light and shadow, what stands before what, what is different after a cut, what one sees and does not hear, what one hears and does not see. For each: from which second to which, counted from the beginning of this file, who or what, what exactly is wrong, and how a professional would draw it. Only what you have really seen or heard. A thing without a second is worth nothing. Do not be polite, and invent nothing: if only three things are wrong, write three.
+
+Your whole answer is one JSON object, nothing before it and nothing after it:
+
+{"story": "...", "unclear": "...",
+ "bothers": [{"from": 11.4, "to": 15.2, "sense": "picture", "seen": "who or what, and what is wrong", "why": "why it throws you out", "cure": "how a professional would draw it", "how_much": 3, "sure": 2}],
+ "one": "if only one thing could be repaired, which one?"}
+
+sense: picture or sound. how_much: 3 everybody notices it, 2 one notices it when one pays attention, 1 a trifle. sure: 3 I have looked twice, 2 I think so, 1 perhaps.

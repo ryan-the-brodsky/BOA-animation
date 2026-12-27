@@ -1,0 +1,16 @@
+picture,card,fault,words
+01,arm-third,there is a second arm on the side where a sleeve hangs already,third|three|extra|two (left )?arms|second (left )?arm|another arm|additional|already|duplicate
+02,body-lift,he goes up from the chair like a lift: he does not lean forward and nothing pushes,lean|lift|push|forward|rise|weight|stand|float|slide|straight
+03,mirror-does-not-blink,"she blinks, and her reflection keeps its eyes open",mirror|reflect|blink|eyes
+04,hand-hovers,the hand ends in the air behind the shoulder that it should touch,touch|hover|float|\bair\b|contact|gap|reach|short of|empty|nothing
+05,cut-thing-changes,the plant on the table is a bottle after the cut,plant|bottle|pot\b
+06,arm-elbow-backwards,the elbow lies in front of the belly and the forearm comes back out,elbow|forearm|bend|upper arm
+07,hand-thumb-wrong-side,the thumb is on the wrong side of the hand on the chest,thumb
+08,arm-out-of-chest,"the sleeve begins in the middle of the chest, the shoulder is left as an empty corner",shoulder|chest|grows|socket|attach|start|begin
+09,,,
+10,,,
+11,,,
+12,hand-swapped,from the second to the third drawing the hand is suddenly far away and shows its other side,jump|sudden|swap|between|teleport|skip|pop|far|other side|turn|flip|in-?between|palm
+13,hand-lies-not-holds,the open hand lies flat on the glass and does not hold it,flat|hold|grip|grasp|wrap|sticker|closed? round|curl|thumb
+14,body-no-reaction,he is pushed and nothing in him gives way,react|notic|give|push|respon|respond|still|unmoved|same|does not move|statue|rigid|touch
+15,body-shelf,"the edge of the table is at the chin, like a head on a shelf",table|edge|chin|low|shelf|counter|height|head

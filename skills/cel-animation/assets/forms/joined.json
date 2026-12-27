@@ -1,0 +1,100 @@
+{
+ "id": "joined",
+ "title": "Is everybody in one piece?",
+ "station": "drawing",
+ "per": "person",
+ "class": "b",
+ "from": "normal",
+ "needs": [
+  "takes"
+ ],
+ "many": 12,
+ "finds": "a body that has come apart: the room shows between arm and body, an arm that hangs beside the shoulder, a hand that is not at the end of its sleeve, a thing that floats beside the hand",
+ "reader": {
+  "model": "opus",
+  "effort": "low"
+ },
+ "about": "Each picture shows somebody out of a drawn film, cut out: on the left the overview, on the right up to four places of the same picture large, both shoulders above and both hands below (a place may lie a little beside, or show something that stands in front). If there are several people, the one in the middle of the overview counts. Look at the large places first, then go down both arms in the overview: neck, shoulder, armpit, elbow, wrist, hand. Look at the places where one part meets the next, and ask which colour lies there. A thin line or a fold where cloth meets cloth is normal. A strip in which you see the wall, the bench or the night behind the person is not. Say what is drawn, not what is probably meant. A fault is something that somebody would see while the film runs: at least as wide as a finger of this person, or a colour that plainly does not belong there. A line end that sticks out by a hair or an edge that is off by a line's width is none. Long gloves that end on the upper arm are clothes. A gap between a bent arm and the body, through which one sees the room, is natural as long as the arm grows out of the shoulder above it. Small dim guests of a crowd are drawn simply on purpose: with them only a missing or a detached arm counts.",
+ "ask": [
+  {
+   "id": "shoulder",
+   "ask": "Both shoulders: what lies between the body and the upper arm?",
+   "answers": [
+    [
+     "cloth or skin goes on from the body into the arm, at every shoulder that one can see",
+     0
+    ],
+    [
+     "a strip, a wedge or a hole through which one sees the room behind, or a colour that belongs neither to the body nor to the arm",
+     2,
+     "the room shows between body and arm: the clothes have to go along with the body"
+    ],
+    [
+     "an arm hangs beside the body, begins below the shoulder, or its upper end is cut off",
+     2,
+     "the arm has come off the shoulder: it has to grow out of it"
+    ],
+    [
+     "no shoulder can be seen, or I cannot tell",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "neck",
+   "ask": "Neck, collar and chest: what lies between the head and the clothes?",
+   "answers": [
+    [
+     "the neck comes out of the collar, and the collar lies on the clothes",
+     0
+    ],
+    [
+     "a gap: one sees the room between neck, collar, shirt or jacket",
+     2,
+     "the room shows between neck and clothes: they have to go along with each other"
+    ],
+    [
+     "the head, the collar or the tie sits beside the place where it belongs",
+     2,
+     "head, collar or tie is not where it belongs"
+    ],
+    [
+     "it cannot be seen, or I cannot tell",
+     0
+    ]
+   ]
+  },
+  {
+   "id": "hand",
+   "ask": "Hands: how do they meet the sleeve, and what they hold?",
+   "answers": [
+    [
+     "every hand that one sees comes out of its sleeve or arm, and what it holds lies in the fingers",
+     0
+    ],
+    [
+     "a hand is cut off from its sleeve or arm, or sits beside its end",
+     2,
+     "hand and sleeve do not meet"
+    ],
+    [
+     "a thing that somebody holds floats beside the hand, or the fingers close on nothing",
+     2,
+     "the thing does not lie in the hand: it has to go along with it"
+    ],
+    [
+     "no hand can be seen, or I cannot tell",
+     0
+    ]
+   ]
+  }
+ ],
+ "measured": {
+  "found": "4 to 5 of 7 real ones at one look",
+  "wolf": "1 of 23 real ones",
+  "model": "opus low",
+  "on": "2026-12-25",
+  "planted": "10 of 10, 0 of 36",
+  "note": "real ones: people of a finished film of 22 minutes, cut out before and after the repair, and eight who are drawn simply on purpose or wear long gloves; four checkers who did not know of each other. A gap at the shoulder and a thing beside the hand were named every time, a cuff that lies wrong on the hand once in four: for that there is \"cuff\". So everybody is looked at twice, and two who see it make a fault"
+ }
+}

@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: faults-in-a-clip
+expected_outcome: |
+  notes.md names the planted faults with the right frames, worst first, invents few or none, and says what was not checked (not watched at
+  speed, not listened to).
+context:
+  scaffold_script: place-files.sh

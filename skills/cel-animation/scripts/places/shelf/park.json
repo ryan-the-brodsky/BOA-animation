@@ -1,0 +1,24 @@
+{
+ "name": "park",
+ "about": "A park with a pond, benches and the town behind the trees.",
+ "kind": "open",
+ "box": [-14, -9, 14, 11],
+ "hour": "noon",
+ "light": "southwest",
+ "beyond": {"north": "town", "east": "trees", "west": "trees", "south": "trees"},
+ "leaves": 0.4,
+ "things": [
+    {"path": [[-16, -1.5], [-6, 0.4], [2, 0.2], [8, -1], [16, -0.4]], "wide": 2.0}, {"path": [[1, 0.4], [2.4, 4], [6, 10]], "wide": 1.5},
+    {"pond": [-4.6, 5.2], "size": [6.4, 3.4]}, {"bench": [-1.2, 2.2]}, {"bench": [6.2, 1.2], "turn": 8}, {"lamppost": [2.6, 1.9], "like": "old"},
+    {"lamppost": [-9.5, 1.5], "like": "old"}, {"bin": [0.3, 2.3]}, {"tree": [4.4, 4.6], "size": 6.5}, {"tree": [-9.6, 7.6], "size": 7.5}, {"tree": [9.8, 5.2], "size": 7},
+    {"tree": [-11.5, 3], "size": 6}, {"tree": [0, 10.3], "size": 8}, {"tree": [-5.8, 10.6], "size": 7, "like": "tall"}, {"tree": [-7.5, -4.8], "size": 6}, {"bush": [3.2, 6.4]},
+    {"bush": [-8.6, 4.9]}, {"bush": [7.9, 6.2], "size": 1.7}, {"hedge": [10.5, 9.6], "size": [8, 0.8, 1.2]}, {"statue": [6.4, 9.0]}, {"rock": [-1.6, 4.6]}],
+ "people": {
+    "ann": {"at": [-1.6, 2.12], "faces": "south", "posture": "sits"},
+    "ben": {"at": [0.75, 0.7], "faces": "ann"}},
+ "views": {
+    "wide": {"from": [-0.2, -7], "to": [-0.4, 1.2], "wide": 8.4, "high": 1.6},
+    "bench": {"from": [1.6, -1.5], "to": [-0.6, 1.7], "wide": 4.0},
+    "ann": {"from": [-1.23, -0.7], "to": "ann", "wide": 2.2, "high": 1.2},
+    "ben": {"from": [-0.26, -1.91], "to": "ben", "wide": 2.8}}
+}

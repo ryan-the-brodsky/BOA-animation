@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+"""The hooks of the plugin (hooks/hooks.json, hooks/guard.sh, scripts/guard.py): every way they can answer, with a line that this program plays, and once with the real one. About twenty seconds, costs nothing."""
+if __name__ == "__main__":
+    import right_python; right_python.go()
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+PLUGIN, EXAMPLE, bad = HERE.parents[2], HERE.parent / "assets" / "example-film", 0
+work = Path(tempfile.mkdtemp(prefix="guard-")).resolve()
+if not (PLUGIN / "hooks").is_dir():
+    sys.exit(print("the skill alone, without the plugin: there are no hooks here to test") or 0)
+
+# the plugin once more, with a line that says what the test wants: LINE.json beside the film {"next": {...}, "gate": [code, "text"]}
+fake = work / "plugin"
+(fake / "skills/cel-animation/scripts").mkdir(parents=True)
+shutil.copytree(PLUGIN / "hooks", fake / "hooks")
+shutil.copy(HERE / "guard.py", fake / "skills/cel-animation/scripts")
+(fake / "skills/cel-animation/scripts/line.py").write_text('''import json, sys
+from pathlib import Path
+what, home = sys.argv[1], Path(sys.argv[2])
+q = json.loads((home / "LINE.json").read_text())
+with open(home / "asked.txt", "a") as h: h.write(" ".join(sys.argv[1:]) + "\\n")
+if q.get("breaks"): raise SystemError("broken")
+if what == "next": print(json.dumps(q["next"]))
+if what == "gate":
+    print(q["gate"][1])
+    if "then" in q: (home / "LINE.json").write_text(json.dumps(q["then"]))
+    sys.exit(q["gate"][0])
+''', encoding="utf-8")
+
+
+def ok(what, yes, more=""):
+    global bad
+    bad += not yes
+    print(f"{'  good' if yes else '  BAD '}  {what}" + (f"   {str(more)[:900]}" if not yes else ""), flush=True)
+
+
+def film(name, **line):
+    h = work / name
+    for d in ("boards", "charts", "out/line/orders"):
+        (h / d).mkdir(parents=True)
+    (h / "cel").write_text("#!/bin/sh\n")
+    (h / "charts/ann.json").write_text("{}")
+    says(h, **line)
+    return h
+
+
+STEP = lambda step, **q: {"step": step, "why": "of a reason", "do": f"cel line {step}", "shots": ["101", "102"], "faults": [], "measure": [], "look": [], "passed": 0, "of": 2, **q}
+FAULT = [{"gate": "seam", "key": "102-ann", "say": "the cuff lies on the sleeve like a sticker"}]
+
+
+def says(h, **line):
+    (h / "LINE.json").write_text(json.dumps(line))
+
+
+def hook(event, plugin=fake, cwd="/", **j):
+    r = subprocess.run(["sh", str(plugin / "hooks/guard.sh"), event], input=json.dumps({"cwd": str(cwd), "session_id": "s", "prompt_id": "p1", **j}), capture_output=True, text=True, cwd="/", env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+    try:
+        return json.loads(r.stdout) if r.stdout.strip() else {}
+    except ValueError:
+        return {"not json": r.stdout + r.stderr}
+
+
+inside = lambda q, k: q.get("hookSpecificOutput", {}).get(k, "")
+asked = lambda h: (h / "asked.txt").read_text().splitlines() if (h / "asked.txt").exists() else []
+
+
+def near():
+    """Where is the film?"""
+    t = time.time()
+    q = [hook("before", cwd=Path.home(), tool_name="Bash", tool_input={"command": "git status && ls /usr/bin"}) for _ in range(3)]
+    s = (time.time() - t) / 3
+    h = film("a film with a space", next=STEP("repair", faults=FAULT))
+    deny = dict(tool_name="Write", tool_input={"file_path": str(h / "out/line/gates/seam.json")})
+    c = lambda say: dict(tool_name="Bash", tool_input={"command": say})
+    plain = film("near", next=STEP("repair", faults=FAULT))
+    ways = {"from the folder of the film": hook("before", cwd=plain, **c("./cel night print . --anyway 'the client is waiting here'")), "from outside, with the whole path": hook("before", **c(f"{plain}/cel night print {plain} --anyway 'the client is waiting here'")),
+            "from the folder above": hook("before", cwd=work, **c("near/cel night print near --anyway 'the client is waiting here'")), "by the file that is written": hook("before", **deny)}
+    return [("no film near: silent", not any(q), q), (f"and over in {s * 1000:.0f} thousandths of a second", s < .4, s)] + [(f"the film is found {k}", bool(inside(q, "permissionDecision")), q) for k, q in ways.items()]
+
+
+def marked():
+    h = film("marked", next=STEP("measure"))
+    e = dict(cwd=h, tool_name="Edit", tool_input={"file_path": str(h / "charts/ann.json")})
+    first = hook("before", **e)
+    (h / "charts/ann.json").write_text('{"a": 1}')
+    said = hook("changed", **e)
+    (h / "charts/ann.json").write_text('{"a": 22}')
+    again = hook("changed", **e)
+    (h / "readme.txt").write_text("no drawing")
+    return [("a drawing that changed is named, once", not first and "charts/ann.json" in inside(said, "additionalContext") and not again, (first, said, again)), ("no film was asked for that", not asked(h), asked(h))]
+
+
+def refused():
+    h = film("refused", next=STEP("repair", faults=FAULT))
+    drawer = dict(cwd=h, agent_type="boa-animation:drawer")
+    w = lambda f, **k: hook("before", **{"cwd": h, **k}, tool_name="Edit", tool_input={"file_path": str(h / f)})
+    b = lambda say, **k: hook("before", **{"cwd": h, **k}, tool_name="Bash", tool_input={"command": say})
+    out = [("nobody writes a result by hand", inside(w("out/line/gates/seam.json"), "permissionDecision") == "deny", ""), ("a helper changes no waiver", inside(w("line.json", **drawer), "permissionDecision") == "deny", ""), ("the conductor may", not w("line.json"), ""),
+           ("whoever drew it does not judge it", inside(b("./cel line verdict . seam 102-ann no 'it is fine'", **drawer), "permissionDecision") == "deny", ""), ("a chart may be written", not w("charts/ann.json", **drawer), "")]
+    q = b("./cel night print . --anyway 'the client is waiting here'")
+    out.append(("printing although a fault stands is the person's word", inside(q, "permissionDecision") == "ask" and "1 faults" in inside(q, "permissionDecisionReason"), q))
+    says(h, next=STEP("hand over"))
+    out.append(("nothing stands: nobody is asked", not b("./cel night print . --anyway 'the client is waiting here'"), ""))
+    own = work / "own machine"
+    (own / "shots").mkdir(parents=True)
+    (own / "line.json").write_text(json.dumps({"guard": {"watch": ["shots/*.py"], "locked": ["press.py print"], "measure": "test -f good || { echo '102: the arm jumps'; exit 1; }"}}))
+    q = hook("before", cwd=own, tool_name="Bash", tool_input={"command": "python3 press.py print all"})
+    (own / "good").write_text("")
+    return out + [("a film with a machine of its own locks its own print", inside(q, "permissionDecision") == "deny" and "the arm jumps" in inside(q, "permissionDecisionReason"), q), ("and opens it", not hook("before", cwd=own, tool_name="Bash", tool_input={"command": "python3 press.py print all"}), "")]
+
+
+def handed():
+    h = film("handed", gate=[1, "FAULT seam 102-ann: the cuff lies on the sleeve like a sticker\nLOOK: 9 pieces"])
+    (h / "out/line/orders/given.json").write_text(json.dumps({"drawing-102": {"shots": ["102"], "station": "drawing", "who": "drawer"}}))
+    page, t = h / "out/line/orders/drawing-102.md", h / "transcript.jsonl"
+    t.write_text(json.dumps({"message": {"content": f"Read {page} and do exactly what it says."}}) + "\n")
+    e = dict(cwd=h, agent_type="boa-animation:drawer", agent_transcript_path=str(t))
+    one, two, three = (hook("handin", **e) for _ in range(3))
+    before = asked(h)
+    hook("before", cwd=h, agent_type="boa-animation:drawer", agent_id="a7", tool_name="Read", tool_input={"file_path": str(page)})
+    opened = hook("handin", cwd=h, agent_type="boa-animation:drawer", agent_id="a7", agent_transcript_path="/nowhere")
+    says(h, gate=[0, "OK, passed"])
+    t.write_text(json.dumps({"message": {"content": "What colour has the sea?"}}) + "\n")
+    other = hook("handin", **e)
+    r = subprocess.run([sys.executable, "-B", str(HERE / "guard.py"), "log", str(h)], capture_output=True, text=True).stdout
+    return [("a fault goes back to the helper", one.get("decision") == "block" and "like a sticker" in one["reason"], one), ("twice, and the second time they hear that it is the last", two.get("decision") == "block" and "last time" in two["reason"], two), ("then the page goes to somebody else", not three, three),
+            ("the page is known from the moment the helper opens it", opened.get("decision") == "block", opened),
+            ("only their shots are measured, up to their station", before == [f"gate {h} 102 until=drawing"] * 3, before), ("a helper without a page is left alone", not other, other), ("it counts what became of it", "1 pages went back" in r and "0 of them passed" in r, r)]
+
+
+def ended():
+    h = film("ended", next=STEP("measure", measure=[["movement", "ann", ["101"]]]), gate=[1, "FAULT"], then={"next": STEP("repair", faults=FAULT), "gate": [1, "FAULT"]})
+    e, out = dict(cwd=h), []
+    out.append(("nothing was drawn: it may stop", not hook("end", **e) and not asked(h), asked(h)))
+    touch = lambda x, **k: ((h / "charts/ann.json").write_text(x), hook("changed", **{**e, **k}, tool_name="Edit", tool_input={"file_path": str(h / "charts/ann.json")}))
+    touch("{}"), touch('{"a": 1}')
+    out.append(("helpers are at work: it may stop and wait for them", not hook("end", **e, background_tasks=[{"id": 1}]), ""))
+    a = hook("end", **e)
+    out.append(("what changed is measured at the end of the turn, and the fault keeps it at work", a.get("decision") == "block" and "like a sticker" in a["reason"] and any(x.startswith("gate") for x in asked(h)), (a, asked(h))))
+    says(h, next=STEP("look", look=[["seam", "102-ann", ["102"]]]))
+    does = lambda: hook("before", **e, tool_name="Bash", tool_input={"command": "./cel line gate ."})
+    does()
+    b = hook("end", **e, stop_hook_active=True)
+    out.append(("no fault, but nobody has looked: that keeps it too, with the command", b.get("decision") == "block" and "looked at by anybody who did not draw" in b["reason"] and "cel line look" in b["reason"], b))
+    does()
+    c = hook("end", **e)
+    does()
+    d = hook("end", **e)
+    out.append(("three times in one turn, then it may stop, and the person reads what is open", c.get("decision") == "block" and "decision" not in d and "is not finished" in d.get("systemMessage", ""), (c, d)))
+    out.append(("after that it is quiet", not hook("end", **e), ""))
+    touch('{"a": 22}', prompt_id="p1b")
+    f, g = (hook("end", **{**e, "prompt_id": "p1b"}) for _ in range(2))
+    out.append(("it was told, did nothing and stops again: it has its reason, and is not told twice", f.get("decision") == "block" and "decision" not in g and "is not finished" in g.get("systemMessage", ""), (f, g)))
+    out.append(("only what was changed is asked about", asked(h)[-1] == f"next {h} json charts/ann.json", asked(h)[-1]))
+    touch('{"a": 333}', prompt_id="p2")
+    says(h, next=STEP("print"))
+    out.append(("everything has been looked at: it may stop", not hook("end", **{**e, "prompt_id": "p2"}), ""))
+    return out
+
+
+def broken():
+    h = film("broken", breaks=1)
+    (h / "charts/ann.json").write_text("{}")
+    e = dict(cwd=h, tool_name="Edit", tool_input={"file_path": str(h / "charts/ann.json")})
+    hook("changed", **e), (h / "charts/ann.json").write_text('{"a": 1}'), hook("changed", **e)
+    q = hook("end", cwd=h)
+    off = film("off", next=STEP("repair", faults=FAULT))
+    (off / "line.json").write_text('{"guard": false}')
+    return [("a guard that breaks holds up nobody and says why in its log", not q and "SystemError" in (h / "out/line/guard.log").read_text(), q), ("switched off it is silent", not hook("before", cwd=off, tool_name="Edit", tool_input={"file_path": str(off / "out/line/gates/seam.json")}), "")]
+
+
+def real():
+    """The line itself, on the example film."""
+    h = work / "example"
+    shutil.copytree(EXAMPLE, h)
+    q = json.loads(subprocess.run([sys.executable, "-B", str(HERE / "line.py"), "next", str(h), "json"], capture_output=True, text=True).stdout.splitlines()[-1])
+    out = [("the real line names one step, a reason and a command", q["step"] == "measure" and " gate " in q["do"] and q["of"] == 4 and q["first"] > 0, q)]
+    import line
+    import material
+    M = material.Material(h)
+    for file, want in (("charts/ann-turns.json", None), ("cast/ben.json", None), ("boards/1-stop.json", {"101", "102", "103", "104"}), ("sounds/x.wav", {"101", "102", "103", "104"})):
+        got = line.touched(M, [file])
+        out.append((f"{file} belongs to {', '.join(sorted(got))}", got == (want or {s["shot"] for s in M.shots() if Path(file).stem in [*s["people"], *(t for _, t in s["every"])]}) and got, got))
+    return out
+
+
+def table():
+    """What Claude Code reads."""
+    H, me = json.loads((PLUGIN / "hooks/hooks.json").read_text()), json.loads((PLUGIN / ".claude-plugin/plugin.json").read_text())["name"]
+    cmd = [h["command"] for E in H["hooks"].values() for m in E for h in m["hooks"]]
+    m = H["hooks"]["SubagentStop"][0]["matcher"]
+    there = {f.stem for f in (PLUGIN / "agents").glob("*.md")}
+    return [("every hook calls the guard, and with a word it knows", all(re.fullmatch(r'sh "\$\{CLAUDE_PLUGIN_ROOT\}/hooks/guard\.sh" (start|before|changed|handin|end)', c) for c in cmd) and len(cmd) == 5, cmd),
+            ("the helpers of the plugin are meant, by the name Claude Code gives them", all(re.search(m, f"{me}:{w}") for w in ("drawer", "planner", "sound-maker")) and not re.search(m, f"{me}:drawing-checker") and {"drawer", "planner", "sound-maker"} <= there, (m, there))]
+
+
+with ThreadPoolExecutor(4) as pool:
+    for title, rows in zip(("Where is the film?", "What changed", "What is refused", "Handing in", "The end of a turn", "When it breaks", "The real line", "The table"), pool.map(lambda f: f(), (near, marked, refused, handed, ended, broken, real, table))):
+        print(title)
+        for r in rows:
+            ok(*r)
+shutil.rmtree(work, ignore_errors=True)
+print("ALL GOOD" if not bad else f"{bad} BAD")
+sys.exit(bool(bad))
