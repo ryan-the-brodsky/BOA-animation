@@ -24,11 +24,11 @@ def styles(there, anchor, names):
         page = str(p.relative_to(SKILL if SKILL in p.parents else home))
         if not p.is_file() or "__pycache__" in page or p.name == ".DS_Store":
             continue
-        if p.suffix.lower() not in (".md", ".json", ".py", ".svg"):
+        if p.suffix.lower() not in (".md", ".json", ".py", ".swift", ".svg"):
             say(page, "neither text nor code. Pictures, clips and sounds of others never go into a kit")
             continue
         t = p.read_text(encoding="utf-8")
-        for w in [rf"(?i)\b{re.escape(w)}\b" for w in names] + [r"/Users/\w|/home/\w|[A-Z]:\\\w", r"[\w.]+@[\w-]+\.\w+"]:
+        for w in [rf"(?i)\b{re.escape(w)}\b" for w in names] + [r"/Users/\w|/home/\w|[A-Z]:\\\w+\\", r"[\w.]+@[\w-]+\.\w+"]:
             if re.search(w, t):
                 say(page, f"holds '{re.search(w, t).group(0)}': a private name, address or path")
         if p.suffix != ".md":
@@ -98,7 +98,7 @@ def main(names):
                 say("line.md", f"promises the question '{q}' for any film, but it is only for films of this skill")
     for p in [*pages, *old, *others]:
         t = p.read_text(encoding="utf-8", errors="ignore")
-        if p.suffix in (".md", ".txt") and re.search(r"/Users/\w|/home/\w|[A-Z]:\\\w", t):
+        if p.suffix in (".md", ".txt") and re.search(r"/Users/\w|/home/\w|[A-Z]:\\\w+\\", t):
             say(p.name, "a path of one computer")
         if p in pages and re.search("[\u2013\u2014]", t):
             say(p.name, "a long dash")

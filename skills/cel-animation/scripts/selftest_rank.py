@@ -88,6 +88,7 @@ try:
     part = read(film / "out/line/rank/book.json")["asked"]["prints"]
     ok("they reach for a part of the film: twice each, and those that stand longest first", code == 1 and 8 <= len(part) < 12 and f"OK {len(part)} of 12 shots" in said and "is seen 2 times" in said, said)
     quiet(rank.run, M)
+    ok("  the weakest of so few looks come with the word that a fifth of it is chance", "a fifth of such an order is chance" in " ".join(r["say"] for r in read(film / "out/line/gates/weakest.json").values()))
     code, said = quiet(rank.make, Material(film), 14000)
     ok("  the next time the others are among them", set(LIGHT_NAMES) <= set(part) | set(read(film / "out/line/rank/book.json")["asked"]["prints"]), said)
     shutil.rmtree(film / "out")

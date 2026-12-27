@@ -33,6 +33,7 @@ WIDE, PAIRS, BEST = 640, 12, 5                                 # points of a pic
 WHEN = .3, .8                                                  # the moment of a shot, by lot between these parts of it, and the same one in every ranking
 CHANGED = .33                                                  # so much of the film is new since the last ranking: then the line makes another one
 SHOWN, LOST = (3, 8), .6                                       # at least and at most so many are named, a tenth of the film; whoever has lost fewer of the pairs than this is not
+CHANCE = " It was seen fewer times than usual, and a fifth of such an order is chance: look at it beside two others before anybody spends an hour on it."
 SAME = 3, .6                                                   # so many shots of one place among the weakest quarter, and so much of all its shots: then the place is the cause
 KINDS = {"people": "drawing", "place": "place", "picture": "plan"}      # what costs the weaker one most, and the station at which that is repaired
 ASK = """# Two pictures, one question
@@ -241,7 +242,7 @@ def enter(M, B):
         W = B["why"].get(n, [])
         bad = i < named and lost >= LOST * seen
         kind = Counter(q[1] for q in W).most_common(1)[0][0] if W else "people"
-        rows[n] = row(int(bad), f"Shot {n} is number {i + 1} from the bottom of {N}: it lost {lost} of {seen} blind pairs. What cost it most: {'; '.join(dict.fromkeys(q[2] for q in W[:3]))}." if bad else "", [n], back=KINDS[kind], picture=B["stills"][n] if bad else "", numbers={"lost": lost, "of": seen})
+        rows[n] = row(int(bad), f"Shot {n} is number {i + 1} from the bottom of {N}: it lost {lost} of {seen} blind pairs. What cost it most: {'; '.join(dict.fromkeys(q[2] for q in W[:3]))}.{CHANCE if seen < LOOKS else ''}" if bad else "", [n], back=KINDS[kind], picture=B["stills"][n] if bad else "", numbers={"lost": lost, "of": seen})
     for r, low, mine in causes(M, B):
         rows[f"place-{r}"] = row(1, f"{len(low)} of the {len(mine)} shots that play in {r} are among the weakest quarter of the film ({', '.join(low)}): so look at the place first and not at the people. Paint it anew once, and all of them rise.", low, back="place", picture=str(folder(M) / "sheet.jpg"))
     old = read(M.out / "gates" / f"{GATE}.json") or {}         # of a long film that was ranked in parts

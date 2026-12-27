@@ -83,5 +83,5 @@ From the same measurement, with the pages of this skill:
 
 **Sound, and a viewer who knows nothing:** `references/outside-viewer.md`.
 
-**Who gives marks, or says which of two pictures is better,** is somebody else's question: `"judge"` in the settings names them in their order, and `blind.py` and `rank.py` ask them. Before the marks of a new one count he sits an exam on pairs whose answer is known. In ours Claude Opus had 18 of 18 right and swung by 4 to 5 marks, half of what Codex did, so five looks of his are worth twelve; Claude Sonnet and Gemini had 14 of 18, and Gemini swung by 14 to 17. He is harder on us than Codex: compare one judge only with himself.
+**Who gives marks, or says which of two pictures is better:** `"judge"` in the settings names them in order, `blind.py` and `rank.py` ask them. A new one first sits an exam on pairs whose answer is known. Claude Opus had 18 of 18 right and swung half as much as Codex; Sonnet and Gemini had 14.
 **Try yours** as finders of faults: `assets/critics-exam/` has 15 of our teaching pictures, 12 with one planted fault and 3 clean. `critics exam FOLDER`, `critics run FOLDER`, `critics mark FOLDER`.

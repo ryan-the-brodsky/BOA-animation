@@ -34,7 +34,7 @@ Name, seconds, the lines with the second at which each begins, and what one sees
 |---|---|
 | `C.ground(source)` | what lies behind: `place('salon', 'wall', blur=5)`, `G('burst')`, `V('river')`, `flat('#2a2030')` |
 | `C.figure(who, view, at, scale, ...)` | a portrait; view: `34`, `front`, `side`. States: `mouth`, `open` (lids), `brow`, `look`, `tilt`, `blink`, `stark` (the hard light of a villain, with its reason), and whatever the drawing knows |
-| `posed.shoot(C, 'door')` | posed people, written down in `posed.SHOTS`: camera, places, poses, moves (`posed.py`) |
+| `posed.shoot(C, 'door')` | posed people, written down in `posed.SHOTS`: camera, places, poses, moves (`posed.py`). The shade under their feet and the small head of whoever is far away come by themselves; `open=True` is open ground in the sun |
 | `C.over(sheet)` | on top: `card('Name', 'a line')`, `lettering('LONDON', 200)`; `from medallion import portrait`: `portrait('lady')`, a miniature. A card looks for a place where it covers no face |
 | `C.lips('A1')` | the mouth of that line: shut, half, open, each at least three pictures long |
 | `C.word('A1', 'ten')`, `C.at('A1')` | the picture in which a word, a line begins |
