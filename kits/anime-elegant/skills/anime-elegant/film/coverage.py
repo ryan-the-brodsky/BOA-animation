@@ -38,7 +38,7 @@ def table():
 
 
 def row(name, state=None, T=None, of=None):
-    """What its author says about a drawing: {who: [parts]}; None: it does not stand in the table. "still_people one=porter" holds for this state only, "wide_cab roll" as soon as the scene names this state at all. 'of': the person whom the scene names."""
+    """What its author says about a drawing: {who: [parts]}; None: it does not stand in the table. "a_crowd one=guest" holds for this state only, "a_carriage roll" as soon as the scene names this state at all. 'of': the person whom the scene names."""
     T = table() if T is None else T; st = [(k, v) for k, v in (state or {}).items() if v is not None]
     r = next((T[k] for k in (*[f'{name} {k}={v}' for k, v in st if isinstance(v, (str, int))], *[f'{name} {k}' for k, _ in st], name) if k in T), None)      # {} is an answer: nobody is in it
     return r if r is None or of is None else {(of if k == 'of' else k): v for k, v in r.items()}
@@ -90,7 +90,7 @@ def closure(f, deep=1):
 
 
 def source(Q):
-    """-> (name, state, of): which drawing is this layer? 'lady_front', "hand('fist')", "V('rules')", 'cup_down'"""
+    """-> (name, state, of): which drawing is this layer? 'lady_front', "hand('fist')", "V('letter')", 'cup_on_a_table'"""
     import cut as M; w = Q.get('who')
     if isinstance(w, str): return w + SUFFIX.get(Q['view'], '_' + Q['view']), {}, None
     f = w if w is not None else Q.get('src'); q = getattr(f, '__qualname__', '') or type(f).__name__; top = q.split('.<locals>')[0]; c = closure(f)

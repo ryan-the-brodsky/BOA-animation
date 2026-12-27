@@ -55,7 +55,7 @@ No file of a film may have the name of a program of this kit (`fan.py`, `hands.p
 ## What lies in a film's folder
 
 - **`style.json`**: how this film differs from others. "voices" (letter of a line -> who speaks), "temper" and "acting" (who overacts how, `acting.py`), "mood", "air" and "back" (light by scene), "limits" (a battle may move more than a talk).
-  Also "folders" (a cast that several films share), "same" (one person under two names), "looks" (what a checker is told about somebody), "portraits" (`"rakes": "several"`, `"mimi": "child"`), "broad", "plain", "stand_in".
+  Also "folders" (a cast that several films share), "same" (one person under two names), "looks" (what a checker is told about somebody), "portraits" (`"guests": "several"`, `"daughter": "child"`), "broad" (`"uncle": 1.12`: somebody stout may have arms and shoulders so much wider), "plain" (shots in which nobody overacts), "stand_in" (the colour of the figure that stands for somebody who is not drawn yet).
 - **`meant.json`**: what looks like a fault and is meant, with its reason. The gate lets it pass and writes the reason into its answer.
   `"105>106"` a cut that jumps, `"207"` somebody who slides, `"theatre 104"`, `"walks 301"`, `"faces 104 lady"` (also `cards`, `hands`, `handform`, `gestures`, `seams`, `speaks`, `traced`), `"gone 103>104 guest"`, `"crossed 105>106"`, `"style film.body"`, `"loud 101"`, `"asked handform"`.
 - **`cast/who_is_in.json`**: who is in a drawing that is neither a portrait nor a posed body: `{"a_crowd": {"guest": ["face", "left hand"]}}`.
