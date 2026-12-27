@@ -317,7 +317,11 @@ def limbs(M, P):
             r = lost[0][1]
             say = (f"Nobody knows where the arms of {who} are, so no check can look at them" + (f" (shots {_some([n for n, _ in lost], 12)})" if len(lost) > 1 else "") + ". " + (f"In {r['by']}: " if M.made else "The register can say it (\"parts\"); in the drawing kit it is ")
                    + "with c.arm(\"left\", (x, y) of the shoulder, the elbow, the wrist): and then draw the arm, however you like. An arm that one does not see: c.arm(\"left\"). More than two get names: c.arm(\"third\", ...).")
-            out[p.key] = {"weight": 2, "say": " ".join([say, *(q[2] for q in bad[:2])]), "shots": sorted({n for n, _ in lost} | {q[1] for q in bad}), "numbers": {"places": len(lost) + len(bad)}}
+            shots, places = sorted({n for n, _ in lost} | {q[1] for q in bad}), {"places": len(lost) + len(bad)}
+            if M.made:
+                out[p.key] = {"weight": 2, "say": " ".join([say, *(q[2] for q in bad[:2])]), "shots": shots, "numbers": places}
+            else:                                              # nobody can draw that better: whoever writes the register has to say it. It stays open, and no drawer gets a page for it
+                out[p.key] = {**(_out(bad, p.key, p.shots) if bad else {"weight": 0, "say": ""}), "open": say, "shots": shots, "numbers": places}
         elif bad:
             out[p.key] = _out(bad, p.key, p.shots)
     return out
@@ -333,7 +337,7 @@ def unfound(M, P):
     for p in P:
         lost = [r for r in register.rows(M, p.key) if r["kind"] == "person" and str(r["id"]).partition("+")[0] not in known.get(p.key, ()) and (r.get("seen") or {}).get("share", 1) >= LITTLE]
         if lost:
-            arms = [r for r in lost if r["parts"] is None or any(r["parts"].values())]      # with arms that one sees it is a fault; a shadow, or a back far away, is a question
-            out[p.key] = {"weight": 2 if arms else 1, "shots": p.shots, "numbers": {"people": len(lost)}, "say": f"Shot {p.key}: {_some([r['id'] for r in lost])} {'is' if len(lost) == 1 else 'are'} in the picture, and no question about arms, hands, necks and faces can find them: "
+            arms = [r for r in lost if r["parts"] is None or any(r["parts"].values())]      # with arms that one sees nobody has passed here; a shadow, or a back far away, is a question
+            out[p.key] = {"weight": 0 if arms else 1, "shots": p.shots, "numbers": {"people": len(lost)}, "open" if arms else "say": f"Shot {p.key}: {_some([r['id'] for r in lost])} {'is' if len(lost) == 1 else 'are'} in the picture, and no question about arms, hands, necks and faces can find them: "
                           "joints.json does not say where they are (\"box\", \"hair_top\", \"chin\", and the joints that are known). Nobody has looked at them."}
     return out

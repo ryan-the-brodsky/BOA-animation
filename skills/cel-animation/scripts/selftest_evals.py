@@ -90,10 +90,12 @@ try:
     ok("and whoever says where the arms are is left alone", not (read(d / "out/line/gates/limbs.json") or {}).get("tom", {}).get("weight"), read(d / "out/line/gates/limbs.json"))
     (d / "register" / "002.json").write_text(json.dumps([{**tom, "parts": None}, glass(.5)]), encoding="utf-8")
     quiet(line.main, ["gate", str(d)])
-    ok("a changed register opens the gates again: the glass is back, and now nobody knows an arm", not read(d / "out/line/gates/world.json")["one"]["weight"] and read(d / "out/line/gates/limbs.json")["tom"]["weight"] == 2, (read(d / "out/line/gates/world.json"), read(d / "out/line/gates/limbs.json")))
+    ok("a changed register opens the gates again: the glass is back, and now nobody knows an arm", not read(d / "out/line/gates/world.json")["one"]["weight"] and "Nobody knows where the arms of tom are" in read(d / "out/line/gates/limbs.json")["tom"].get("open", ""), (read(d / "out/line/gates/world.json"), read(d / "out/line/gates/limbs.json")))
     q = lambda n: read(d / "out/line/gates" / f"{n}.json") or {}
     ok("what the register does not say is open, not passed: touches, patches, how much one sees", all(str(q(n).get("001", {}).get("open", "")).startswith("the register does not say") for n in ("chance", "patches", "visible")), [q(n).get("001") for n in ("chance", "patches", "visible")])
-    ok("somebody who is in the picture and in no joints.json is shown to nobody, and that is a fault", q("unfound").get("002", {}).get("weight") == 2 and "tom" in q("unfound")["002"]["say"], q("unfound"))
+    ok("somebody who is in the picture and in no joints.json is shown to nobody, and so that shot is open", "tom" in q("unfound").get("002", {}).get("open", ""), q("unfound"))
+    quiet(line.main, ["orders", str(d), "only=limbs,unfound"])
+    ok("what nobody has said is no job for a drawer: there is no page for it", not list((d / "out/line/orders").glob("*.md")), list((d / "out/line/orders").glob("*.md")))
     said_all = {"touches": [], "patches": [], "seen": {"share": 1., "large": .5, "first": 0, "stop": 48}}
     whole = {**tom, **said_all, "parts": {"left arm": {"begins": "outside", "bends": [640, 520], "ends": [660, 640]}, "right arm": None}}
     for n in ("001", "002"):
