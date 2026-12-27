@@ -8,12 +8,12 @@ PIVOT = (28, 118)          # where the head turns on the neck
 
 def button(c, x, y, r_, P, m='gold'): c.drawPath(oval(x, y, r_ + .8, r_ + .8), paint(P[m + '_'])); c.drawPath(oval(x, y, r_, r_), paint(P[m + '2'])); c.drawPath(oval(x - r_ * .18, y - r_ * .18, r_ * .72, r_ * .72), paint(P[m]))
 
-COLLAR = "76,150! 81,128 89,108! 107,110 124,133 137,166 132,198 102,229 66,252! 44,224! 68,190 74,170"
+COLLAR = "76,150! 80,126 88,103! 98,105 104,120 110,146 117,176 128,204! 112,228 66,252! 44,224! 68,190 74,170"      # it stands close to the neckcloth and runs down to the shoulder in one slope. It was a round roll once, .64 E off the neck, like a travel pillow (film/collars.py)
 
 
 def collar(c, P):
     """The high velvet collar of the coat, from behind the neck; the hair falls over it."""
-    fill(c, COLLAR, P['collar']); shade(c, COLLAR, "104,110! 112,150 97,199 62,242! 74,262! 160,220! 160,96!", P['collar2']); cline(c, COLLAR, P['collar_'], W * 1.05, closed=True); inner(c, "98,117 110,144 112,176 102,200", P['collar_'], .66, .3, .7)
+    fill(c, COLLAR, P['collar']); shade(c, COLLAR, "97,103! 101,150 94,199 62,242! 74,262! 160,220! 160,96!", P['collar2']); cline(c, COLLAR, P['collar_'], W * 1.05, closed=True); inner(c, "92,112 98,144 101,176 98,202", P['collar_'], .66, .3, .7)
 
 EDGE = "104,124 88,133 64,140 38,142 12,138 -12,131 -40,120"          # upper edge of the cravat; the chin lies in front of it
 BAND = "104,124! 88,133 64,140 38,142 12,138 -12,131 -40,120! -47,142 -51,168 -51,193 -34,211 -2,222 42,218 86,204 110,183! 111,160 109,140!"

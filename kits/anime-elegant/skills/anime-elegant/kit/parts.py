@@ -102,6 +102,12 @@ class Pal(dict):
             for k in list(self): self[k] = in_the_light(k, self[k])
 
 
+# A face is lit as far as the ear, from every side and in every light: the shade lies behind the ear, under the jaw and on the neck. A lamp throws hard shadows on cloth and walls; on a face it drew one straight edge from the temple down to the jaw, and everybody in a scene at night
+# wore a mask. The client has refused that three times. Kept for one thing: a villain who is staged. Then the table says so, with its reason: C.figure('villain', '34', ..., stark='he threatens them all, alone before the fire'). film/facelight.py looks at the finished picture whether it is so
+STARK = False                                                      # film/cut.py and film/posed.py switch it on for one person
+def hard(P): return float(STARK)                                   # how hard the light falls on a FACE: 0 only the neck is dark, 1 half the cheek too. Cloth goes by P.hard
+
+
 # ---- lines -----------------------------------------------------------------------------------------------------------
 W = .94            # contour; inner lines take .72 of it
 

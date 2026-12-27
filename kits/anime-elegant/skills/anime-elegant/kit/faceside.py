@@ -142,16 +142,22 @@ def lensside(c, P, M, kind, J, A):
     ink(c, up, 1.7, L, .06, .10, .5); ink(c, lo, 1.0, L, .05, .2, .3); inner(c, [(x0, y0, 0), (x0 + .5, y0 + gap * .5, 0), (B[0] + .8, y0 + gap, 0)], L, .62, .05, .1)
 
 
+CHEEK = dict(shade="500,560! 512,640 506,716! 540,800! 900,800! 900,120! 700,120! 628,300! 540,470!", jawline=1)      # lit as far as the ear, and then the jaw is a drawn line, as in real profiles: no edge of shadow says any more where it ends (parts.STARK)
+
+
+def lit(M): return M if parts.STARK else dict(M, **CHEEK)
+
+
 def faceside(c, P, M, look=(0, 0), open=1.0, mouth='shut', brow=(0, 0), fringe=None, wide=0, small=1.0, wet=0, blush=0, ear=True, **_):
     """Draws face, features and (ear=True) the ear. fringe = polygon (units) of the shadow the hair throws. Returns the face as a polygon, for everything that must stay inside it.
     With ear=False the caller lays the hair first and then draws earside(c, M['ear'], P) on it."""
-    import parts; parts.SEX = 'w' if M.get('lips') else 'm'
+    import parts; parts.SEX = 'w' if M.get('lips') else 'm'; M = lit(M); cornered = new('pjaw') and not M['lips'] and not M.get('jawline')
     L, S2 = P['skin_'], P['skin2']; d = JAW.get(mouth, 0); J = lambda Q, soft=None: dropped(Q, d, soft, CHIN.get(mouth, 1)); T, B = p(M['top']), groove(p(M['low']), J(p(M['low']))); b = next(i for i, q_ in enumerate(T) if q_[2]); up_ = LIFT.get(mouth, 0); T = [(x, y - up_ * max(0, (i - b) / (len(T) - 1 - b)), k) for i, (x, y, k) in enumerate(T)]; face = T + B + p(M.get('skull', SKULL)); fill(c, face, P['skin'])
     with inside(c, face):
         if fringe: fill(c, fringe, S2)
-        soft = 1 - getattr(P, 'hard', 1); fill(c, [(x + 92 * .236 * soft, y, k_) for x, y, k_ in J(p(M['shade']), (740, 900))], S2)          # ordinary light: lit cheek, dark neck
+        soft = 1 - parts.hard(P); fill(c, [(x + 92 * .236 * soft, y, k_) for x, y, k_ in J(p(M['shade']), (740, 900))], S2)          # ordinary light: lit cheek, dark neck
         for s in (*M['sockets'], *M['wedge']): fill(c, p(s), S2)
-        if new('pjaw') and not M['lips']: so = 92 * (1 - getattr(P, 'hard', 1)); fill(c, J(p(f"118,1024! 214,974 326,926 {398 + so * .5},884 {432 + so * .85},836 {438 + so},786! 560,786! 560,1080! 118,1080!")), S2)           # the underside of the jaw: a straight edge from the chin to the corner
+        if cornered: so = 92 * soft; fill(c, J(p(f"118,1024! 214,974 326,926 {398 + so * .5},884 {432 + so * .85},836 {438 + so},786! 560,786! 560,1080! 118,1080!")), S2)           # the underside of the jaw: a straight edge from the chin to the corner
         if M['under']: fill(c, J(p(M['under'])), S2)
         if blush:
             for i in range(3): x, y = _u(212 + i * 26), _u(700); inner(c, [(x + 3, y - 3.4, 0), (x - 3, y + 3.4, 0)], P.get('lid', P['lip']), 1.0, .4, .5)
@@ -159,7 +165,7 @@ def faceside(c, P, M, look=(0, 0), open=1.0, mouth='shut', brow=(0, 0), fringe=N
     if M['nostril']: inner(c, p(M['nostril']), L, .7, .4, .4)
     (lensside if new('pmouth') and mouth in LENS and not M['lips'] else mouthside)(c, P, M, mouth, J, T[-1]); chin = max(range(len(B)), key=lambda i: B[i][1])
     cline(c, T[:b + 1], L, W, .2, .12); cline(c, T[b:], L, W, .08, .15); 
-    if new('pjaw') and not M['lips']:                                                       # the pencil lifts between chin and corner of the jaw; there the edge is only light against shadow
+    if cornered:                                                                            # the pencil lifts between chin and corner of the jaw; there the edge is only light against shadow
         K = line(B, step=.8); m = int(np.argmax(K[:, 1])); at = lambda x: m + int(np.argmax(K[m:, 0] > _u(x))); cline(c, K[:at(206)], L, W, .08, .3); cline(c, K[at(282):], L, W * .9, .42, .16)
     else: cline(c, B[:chin + 1], L, W, .08, .1); cline(c, B[chin - 1:], L, W * 1.05, .1, .34 if LOOK < 2 else .16)
     eyeside(c, P, M, look, open, wide, small, wet); i, o = brow

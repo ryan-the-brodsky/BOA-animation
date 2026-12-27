@@ -7,7 +7,7 @@ This page says in words what `profile.json`, `heads.json` and `outlines.json` sa
 ## Hard rules: the same in the whole film
 
 - **Line:** contour 2.4 pixels, inner lines 2.0 pixels at 1080 lines, however large the head is. Dark red-brown (#543b31), inside the skin a little lighter, in the hair a dark shade of the hair's own colour. It thins out where a form turns to the light, and pools under the chin.
-- **Shadow:** one tone, .72 of the brightness of the colour, hard edge. In ordinary light it covers 4 to 12 % of a face: under the hairline, under the nose, under the lower lip, on the neck.
+- **Shadow:** one tone, .72 of the brightness of the colour, hard edge. In ordinary light it covers 4 to 12 % of a face: under the hairline, under the nose, under the lower lip, on the neck. The cheek is lit as far as the ear, from every side and by lamp light, too; the jaw is a drawn line.
 - **Eyes:** calm and narrow. Open for .055 to .076 of the head in women, .043 to .067 in men, .030 to .035 in old people. The upper lid cuts the iris. One main glint.
 - **Nose:** a short side line with one small wedge of shadow, its tip at .70 of the head.
 - **Chin:** pointed, small.
@@ -28,6 +28,8 @@ This page says in words what `profile.json`, `heads.json` and `outlines.json` sa
 - A dot for a nose, or a round baby chin, on a grown-up.
 - Candy colours, evenly lit, on a sharp ground.
 - A body that swings all the time. Preparation, overshoot and settling on every gesture belong to another tradition.
+- A face like a mask: a hard edge of shadow from the temple down to the jaw, before the ear. One exception: a villain who is staged, and the table says why.
+- A collar that stands off round like a pillow. Real ones are shut, or turned down and lie, or open with a clear corner.
 - A neck with a hump or like a vase, a sleeve that lies on the shoulder like an egg, an elbow like a ribbon.
 
 ## How people draw it

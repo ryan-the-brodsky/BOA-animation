@@ -281,11 +281,11 @@ def stamp(id):
 DRAWN = []                                                      # has this program drawn a shot already? Then twice.py cannot be asked any more
 def shot(id, pics=None, neckfit=True, T=None):
     """-> the answer of this question for one shot. Only in a process that never films."""
-    import cut as M, holes, moments, traced, twice; doubled = {} if DRAWN else dict(twice=twice.look(T or M.table(id))); DRAWN.append(id); worst, asked, small, sure, T_, seen, F_, holed = {}, 0, {}, {}, table(), looked(id) if T is None else set(), {}, dict(asked=0, at={})
+    import cut as M, holes, moments, traced, twice, upright; doubled = {} if DRAWN else dict(twice=twice.look(T or M.table(id))); DRAWN.append(id); worst, asked, small, sure, T_, seen, F_, holed, heads = {}, 0, {}, {}, table(), looked(id) if T is None else set(), {}, dict(asked=0, at={}), upright.begin()
     with Watch() as w, L.named():
         T = T or M.table(id); pics = pics or moments.of(T); cam = camera(T, w); news = traced.anew(T)
         for t in pics:
-            traced.figures(cam, t, T_, F_, news); holes.see(cam, t, holed)      # is there a posed body under whoever acts, and does the room show through somebody? The questions `traced` and `holes` read it
+            traced.figures(cam, t, T_, F_, news); holes.see(cam, t, holed); upright.see(cam, t, heads)      # is there a posed body under whoever acts, does the room show through somebody, and where are the heads? The questions `traced`, `holes`, `collars` and `facelight` read it
             for p in pieces(cam, t, neckfit, T_)[0]:
                 k = p['drawing'], p['who'], p['part']
                 if p['state'] == 'named' and p['part'] == 'face': p = dict(p, state='face')
@@ -294,7 +294,7 @@ def shot(id, pics=None, neckfit=True, T=None):
                 if (p['area'] or 0) > (q['area'] or 0): q.update(p, picture=t + 1)
     words = lambda q: f"{q['part']} in the drawing {q['drawing']}" + (f", {q['box'][2] - q['box'][0]} x {q['box'][3] - q['box'][1]} points at {q['box'][0]}, {q['box'][1]}" if q['box'] else '') + (': its author has named it, and nobody has looked at it yet' if q['state'] == 'named' else ': too small here for this question' if q['state'] == 'small' else ': known by name like the face of a portrait; no question of this gate looks at faces' if q['state'] == 'face' else f": {q['by']}")
     F = [dict(who=q['who'], what=words(q), real='', **{k: q[k] for k in ('picture', 'box', 'drawing', 'part', 'state')}) for q in worst.values()]; N = [dict(who=q['who'], what=words(q), real='', **{k: q[k] for k in ('picture', 'box', 'drawing', 'part', 'state')}) for q in small.values()]
-    return {'pass': not F if asked or F else None, 'limit': SMALL, 'asked': asked, 'found': sorted(F, key=lambda f: (f['state'] != 'unknown', f['drawing'])), 'near': N, 'pictures': [t + 1 for t in pics], 'pieces': [[*k, t] for k, t in sure.items()], 'figures': list(F_.values()), 'holes': holed, **doubled, 'rulers': dict(figures=traced.RULER, holes=holes.RULER, twice=twice.RULER)}
+    return {'pass': not F if asked or F else None, 'limit': SMALL, 'asked': asked, 'found': sorted(F, key=lambda f: (f['state'] != 'unknown', f['drawing'])), 'near': N, 'pictures': [t + 1 for t in pics], 'pieces': [[*k, t] for k, t in sure.items()], 'figures': list(F_.values()), 'holes': holed, 'heads': heads, **doubled, 'rulers': dict(figures=traced.RULER, holes=holes.RULER, twice=twice.RULER, heads=upright.RULER)}
 
 
 def failed(words): return {'pass': False, 'limit': SMALL, 'asked': 0, 'found': [dict(who='?', what='nobody could look for skin here: ' + words, real='', picture=1, box=None, drawing='?', part='?', state='unknown')], 'near': []}
@@ -303,11 +303,11 @@ def failed(words): return {'pass': False, 'limit': SMALL, 'asked': 0, 'found': [
 def check(id, neckfit=True):
     """For gate.py: asks in a process of its own and returns the answer."""
     r = subprocess.run([sys.executable, '-B', os.path.abspath(__file__), str(id), *([] if neckfit else ['noneck'])], capture_output=True, text=True); f = f'{FILM}/out/gate/parts/{id}-coverage.json'
-    return failed((r.stderr.strip().splitlines() or ['?'])[-1][:200]) if r.returncode > 1 or not os.path.exists(f) else json.load(open(f))
+    return failed((r.stderr.strip().splitlines() or ['?'])[-1][:200]) if r.returncode > 1 or not os.path.exists(f) else {k: v for k, v in json.load(open(f)).items() if k != 'heads'}      # the maps of the heads stay in the file (upright.of)
 
 
 def noted(id, what, ruler):
-    """What was noted here for another question while these pictures were painted: `figures` for traced.py, `holes` for holes.py, `twice` for twice.py. If nobody has asked it yet, or with a duller ruler than this one, it is asked now. None: nobody could"""
+    """What was noted here for another question while these pictures were painted: `figures` for traced.py, `holes` for holes.py, `twice` for twice.py, `heads` for upright.py. If nobody has asked it yet, or with a duller ruler than this one, it is asked now. None: nobody could"""
     f = f'{FILM}/out/gate/parts/{id}-coverage.json'; read = lambda: json.load(open(f)) if os.path.exists(f) else {}; d = read()
     if what not in d or d.get('rulers', {}).get(what, 1) < ruler: check(id); d = read()
     return d.get(what)

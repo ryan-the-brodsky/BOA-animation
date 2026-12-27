@@ -101,8 +101,8 @@ def facefront(c, P, M, look=(0, 0), open=1.0, mouth='shut', brow=(0, 0), fringe=
     with inside(c, face):
         if fringe:
             for F in (fringe if isinstance(fringe, (list, tuple)) and isinstance(fringe[0], str) else [fringe]): fill(c, F, S2)
-        soft = 1 - getattr(P, 'hard', 1); fill(c, [(x + 92 * .236 * soft, y, k_) for x, y, k_ in down(f(M['shade']))], S2)          # ordinary light: lit cheek, dark neck
-        for s in (M['sockets'] if not new('socket') or getattr(P, 'hard', 1) > .5 else ()): fill(c, f(s), S2)
+        soft = 1 - parts.hard(P); fill(c, [(x + 92 * .236 * soft, y, k_) for x, y, k_ in down(f(M['shade']))], S2)          # ordinary light: lit cheek, dark neck
+        for s in (M['sockets'] if not new('socket') or soft < .5 else ()): fill(c, f(s), S2)
         if new('mark'): nosemark(c, (_x(9), _y(672 if M['lips'] else 640)), (_x(3), _y(752)), 10.2 if M['lips'] else 11.8, S2, L, M['lips'])
         else: fill(c, f(M['wedge']), S2)
         if blush:

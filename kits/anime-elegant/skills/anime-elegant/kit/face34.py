@@ -153,8 +153,8 @@ def face34(c, P, M, look=(0, 0), open=1.0, mouth='shut', brow=(0, 0), fringe=Non
                 with posed(c, 0, (0, 0), 3.2, 6.0): fill(c, fringe, S2)
                 if new('cast'):                                                                                       # in 8 of 20 real faces the shadow of the hair reaches the brows or the eyes
                     with posed(c, 0, (0, 0), 5.2, 13.5): fill(c, fringe, S2)
-        soft = 1 - getattr(P, 'hard', 1); fill(c, [(x + 92 * .236 * soft, y, k) for x, y, k in q(M['shade'])], S2)
-        for s in (M['sockets'] if not new('socket') or getattr(P, 'hard', 1) > .5 else ()): fill(c, q(s), S2)
+        soft = 1 - parts.hard(P); fill(c, [(x + 92 * .236 * soft, y, k) for x, y, k in q(M['shade'])], S2)
+        for s in (M['sockets'] if not new('socket') or soft < .5 else ()): fill(c, q(s), S2)
         N = q(M['nose']); tx, ty, _ = min(N)        # the nose is said once: a line to the tip and from there a small shadow triangle (086, 1297). Only side light darkens its whole side
         u = M.get('under', 44) * .236; bx, by = tx + u * .98, ty + u
         if new('nose'): v_ = .62 if M['lips'] else .84; bx, by = tx + u * .98 * v_, ty + u * (.74 if M['lips'] else .90); u *= v_

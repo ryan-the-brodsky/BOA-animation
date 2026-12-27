@@ -33,11 +33,10 @@ def cell(c, x, y, k, draw):
     c.restore()
 
 
-def bald(view, sex):
+def bald(view, sex, light="room"):
     """The construction alone: skull, ear, face."""
-    P = Pal(gentlemen.GENTLEMAN if sex == "man" else ladies.LADY, "room")
-
-    def draw(c):
+    def draw(c, P=None):
+        P = P or Pal(gentlemen.GENTLEMAN if sex == "man" else ladies.LADY, light)
         M = getattr({"34": F34, "front": FF, "side": FS}[view], "MAN" if sex == "man" else "WOMAN")
         if view == "34":
             c.drawPath(oval(12, -12, 94, 86), paint(P["skin"]))

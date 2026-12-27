@@ -74,15 +74,17 @@ def joined(R):
     return out
 
 
-def measure(who, view='34', **st):
-    h = head(who, view)
-    if h is None: return None, 'this drawing does not say where its chin and eyes are'
-    import throat; throat.LAST = None; c, e, E, man = h; f = module(who, view).draw; ok = inspect.signature(f).parameters; m, u = L.sheet(f, BOX, K, **{k: v for k, v in st.items() if k in ok or any(p.kind == p.VAR_KEYWORD for p in ok.values())}); cx, cy = u(*c); px = E * K; out = dict(form=form(who) if view == '34' else [], E=E, man=man, child=kin().get(who) in ('child', 'girl'))
-    m = np.where((m == N['metal']) | (m == N['line']), 0, m)                                                               # lace and buttons say nothing about cloth: taken for what lies beside them
+def plain(m):
+    """The map without lace, buttons and lines: they say nothing about cloth and are taken for what lies beside them"""
+    m = np.where((m == N['metal']) | (m == N['line']), 0, m)
     for y in range(m.shape[0]):                                                                                             # fill them with their left neighbour
         r = m[y]; z = r == 0
         if z.any() and (~z).any(): i = np.where(~z, np.arange(len(r)), 0); np.maximum.accumulate(i, out=i); q = r[i]; g = np.flatnonzero(z); b = runs(z.astype(int)); [r.__setitem__(slice(a, w), q[a:w]) for k, a, w in b if k and w - a < 14]
-    best = None
+    return m
+
+
+def under_the_chin(m, cx, cy, px):
+    """How wide the neck is just below the chin, and what is wound round it, in E from the tip of the chin. m: plain(); None: neither skin nor cloth of a neck is to be seen there"""
     for d in (.12, .10, .08, .06, .04):
         y = int(cy + d * px); R = joined([q for q in runs(m[y]) if q[2] - q[1] > 2]); S = [i for i, q in enumerate(R) if q[0] == N['skin'] and q[2] > cx - .5 * px and q[1] < cx + 1.2 * px]
         if not S: continue
@@ -91,11 +93,18 @@ def measure(who, view='34', **st):
         if i and R[i - 1][0] == N['neckwear']: wa = R[i - 1][1]
         if i + 1 < len(R) and R[i + 1][0] == N['neckwear']: wz = R[i + 1][2]
         nxt = next((q[0] for q in R if q[1] >= wz), 0); hid = nxt in (N['collar'], N['cloth'], N['hair'], N['other'])                  # a high collar or a lock of hair lies over the near side: how wide the neck is one cannot know
-        if z - a > .12 * px: best = dict(hidden=hid, at=d, far=(a - cx) / px, near=(z - cx) / px, width=(z - a) / px, worn=(wz - wa) / px, wfar=(wa - cx) / px, wnear=(wz - cx) / px); break
-    if best is None:                                                                                                        # no skin below the chin: what is wound round it carries the head
-        y = int(cy + .08 * px); R = [q for q in runs(m[y]) if q[0] == N['neckwear'] and q[2] > cx - .5 * px and q[1] < cx + 1.2 * px]
-        if not R: return out, 'no neck to be seen'
-        a, z = min(q[1] for q in R), max(q[2] for q in R); best = dict(at=.08, far=None, near=None, width=None, worn=(z - a) / px, wfar=(a - cx) / px, wnear=(z - cx) / px)
+        if z - a > .12 * px: return dict(hidden=hid, at=d, far=(a - cx) / px, near=(z - cx) / px, width=(z - a) / px, worn=(wz - wa) / px, wfar=(wa - cx) / px, wnear=(wz - cx) / px)
+    y = int(cy + .08 * px); R = [q for q in runs(m[y]) if q[0] == N['neckwear'] and q[2] > cx - .5 * px and q[1] < cx + 1.2 * px]      # no skin below the chin: what is wound round it carries the head
+    if not R: return None
+    a, z = min(q[1] for q in R), max(q[2] for q in R); return dict(at=.08, far=None, near=None, width=None, worn=(z - a) / px, wfar=(a - cx) / px, wnear=(z - cx) / px)
+
+
+def measure(who, view='34', **st):
+    h = head(who, view)
+    if h is None: return None, 'this drawing does not say where its chin and eyes are'
+    import throat; throat.LAST = None; c, e, E, man = h; f = module(who, view).draw; ok = inspect.signature(f).parameters; m, u = L.sheet(f, BOX, K, **{k: v for k, v in st.items() if k in ok or any(p.kind == p.VAR_KEYWORD for p in ok.values())}); cx, cy = u(*c); px = E * K; out = dict(form=form(who) if view == '34' else [], E=E, man=man, child=kin().get(who) in ('child', 'girl'))
+    m = plain(m); best = under_the_chin(m, cx, cy, px)
+    if best is None: return out, 'no neck to be seen'
     out.update(best); out['dark'] = dark(who, view)
     if view == '34':                                                                                                        # the hole: does one see the front edge of the neck go down BEHIND the chin, with something else before it? A cloth that is wound round the neck cuts it off level instead
         edge = []

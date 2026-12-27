@@ -329,15 +329,17 @@ def standin(who, view='34'):
 
 
 def paint_figure(c, f, light, st):
-    """Draws, and leaves out what this figure cannot do yet instead of stopping the film."""
-    st = dict(st)
+    """Draws, and leaves out what this figure cannot do yet instead of stopping the film. stark='why': this face may look like a mask (kit/parts.py, film/facelight.py)"""
+    import parts; st = dict(st); why = st.pop('stark', None)
+    if why and len(str(why).split()) < 4: MISSING.add('stark without a reason: say in a few words why this face may look like a mask')
     while True:
-        n = c.save()
+        n = c.save(); parts.STARK = bool(why)
         try: f(c, light, **st); c.restoreToCount(n); return
         except TypeError as e:
             c.restoreToCount(n); bad = str(e).split("argument '")[-1].rstrip("'") if 'unexpected keyword' in str(e) else None
             if bad not in st: raise
             MISSING.add(f'{getattr(f, "__module__", "?")} cannot {bad}'); st.pop(bad); c.clear(0)
+        finally: parts.STARK = False
 
 
 GRAIN = {}
@@ -550,8 +552,6 @@ def make(id, kind='make'):
     return f'{id} ({", ".join(why[:3]) or "anew"}) {T.n} pictures, {len(drawn)} drawings, {t1 - t0:.0f} s ({cpu:.0f} s of processor time)' + ('' if g is None else f', gate {time.time() - t1:.0f} s: ' + ('passes' if g['pass'] else 'REFUSED ' + '; '.join(g['why'][:3])))
 
 
-def note(id, kind, **k): f, j = piece(id, kind); j.update(k); json.dump(j, open(f + '.json.new', 'w')); os.replace(f + '.json.new', f + '.json')
-
 def broke(id, kind, words=None):
     """Why a shot could not be drawn, beside its place: line_state.py says it until it can. No words: it has been drawn"""
     f = piece(id, kind)[0] + '.broke'; os.makedirs(os.path.dirname(f), exist_ok=True)
@@ -564,6 +564,8 @@ def filmed(id, kind, anew=()):
     try: s = kind != 'draft' and not anew and spared(id, kind) or make(id, kind); broke(id, kind); return s
     except Exception as e: broke(id, kind, f'{type(e).__name__}: {str(e)[:200]}'); raise
 
+
+def note(id, kind, **k): f, j = piece(id, kind); j.update(k); json.dump(j, open(f + '.json.new', 'w')); os.replace(f + '.json.new', f + '.json')
 
 
 def same(id, kind='proof', limit=16.0):
@@ -618,9 +620,9 @@ def main(A):
         print(f'{len(ORDER)} shots, {n / 24:.1f} seconds'); return 0
     if cmd == 'stale': r = stale(*[i for i in ids if i in KINDS][:1]); print(' '.join(r) if '-v' not in ids else '\n'.join(f'{i} {w}' for i, w in r.items())); return 0
     if cmd in KINDS and len(ids) > 1: return side_by_side(cmd, ids, k, anew)
+    if broken and (no := {x: w for x in ids if (w := names.stands_on(x.split(':')[0], broken))}): [(print(f'{x} BROKE: {w}'), cmd in KINDS and broke(x, cmd, w)) for x, w in no.items()]; return 1
     where.general('wait_turn').here('a place to draw')
     for x in ids: print(still(*x.split(':')) if cmd == 'still' else look(x) if cmd == 'look' else filmed(x, cmd, anew), flush=True)
-    if broken and (no := {x: w for x in ids if (w := names.stands_on(x.split(':')[0], broken))}): [(print(f'{x} BROKE: {w}'), cmd in KINDS and broke(x, cmd, w)) for x, w in no.items()]; return 1
     if MISSING: print('missing:', ', '.join(sorted(MISSING)))
     return 0
 

@@ -15,14 +15,15 @@ import where
 if __name__ == '__main__': where.python()
 where.film()
 LEAST = .25                                                       # between the two episodes above there is much room
-SHOWS = {**dict.fromkeys(('joints', 'limbs', 'shoulders', 'gestures', 'seams', 'traced'), 'an arm'), **dict.fromkeys(('hands', 'handform'), 'a hand'), **dict.fromkeys(('necks', 'portraits'), 'a neck')}      # what has to be painted, so that this question has something to ask. The others need nothing (movement, coverage, drawn, cut), or say themselves whom they need (neckform, faces, cards, speaks, holes)
+SHOWS = {**dict.fromkeys(('joints', 'limbs', 'shoulders', 'gestures', 'seams', 'traced'), 'an arm'), **dict.fromkeys(('hands', 'handform'), 'a hand'), **dict.fromkeys(('necks', 'portraits'), 'a neck'), 'collars': 'a head large enough', 'facelight': 'a face large enough'}      # what has to be painted, so that this question has something to ask. The others need nothing (movement, coverage, drawn, cut), or say themselves whom they need (neckform, faces, cards, speaks, holes)
 EITHER = {'necks': 'portraits', 'portraits': 'necks'}             # the neck of a posed body and the neck of a portrait: one of the two asks each of them
 
 
 def things(id, c):
     """What is painted in this shot, in the words of SHOWS"""
     import gate, traced; q = c['coverage']; P = [p[1] for p in q.get('pieces', ())] + [f['part'] for f in q.get('found', ())]; big = any(f['chest'] and f['tall'] >= traced.TALL for f in q.get('figures', ()))
-    return {t for t, there in (('a hand', any('hand' in p for p in P)), ('a neck', any('neck' in p for p in P)), ('an arm', big or any('arm' in p for p in P) or gate.on_picture(id, None, True))) if there}
+    large = lambda k: k in c and bool(c[k].get('asked') or c[k].get('unread'))                    # these two say themselves whom they have seen and could not read
+    return {t for t, there in (('a head large enough', large('collars')), ('a face large enough', large('facelight')), ('a hand', any('hand' in p for p in P)), ('a neck', any('neck' in p for p in P)), ('an arm', big or any('arm' in p for p in P) or gate.on_picture(id, None, True))) if there}
 
 
 def count():

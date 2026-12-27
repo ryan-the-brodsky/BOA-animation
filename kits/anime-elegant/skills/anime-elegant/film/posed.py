@@ -9,12 +9,12 @@
 
 cam      metres and millimetres, as in Stage.md of the main skill; x to the right, y away from us, z up. order: who is painted first; the last one stands before all others
 people   a pose in the words of Stage.md, or 'moves': {picture: pose}: the picture is the ACCENT, on which the hand arrives. timesheet.py chooses how many of the movements happen; `sheet` says it by hand, `theatre`: True allows twice as many
-NAME     how this person is drawn: mirror (looks to the right), hands, back ..., everything that posed() in cast/NAME.py knows; draw='behind': another function of that file. A value may be a function of the picture (from 1)
+NAME     how this person is drawn: mirror (looks to the right), hands, back ..., everything that posed() in cast/NAME.py knows; draw='behind': another function of that file; stark='why': the hard light of a villain (facelight.py). A value may be a function of the picture (from 1)
 light    the light of the shot as one shape with a hard edge, on the wall (on_wall(ground, light)) and on the people: kit/shade.py
 A state that begins with a name goes to that head: lady_mouth, gentleman_open ...
 
 cast/NAME.py has draw() for the portrait and posed(c, b, P, **k) for the whole figure, and BASE, the colours of both."""
-import importlib
+import importlib, parts
 from body import *
 import shade, lively, timesheet, where
 from living import alive
@@ -39,8 +39,10 @@ def draw(c, light='room', shot='', pic=1, **states):
     with shade.on_people(c, d.get('light'), people=[B[w] for w in d['order']]):
         c.save(); c.translate(-960, -540)
         for w in d['order']:
-            m = importlib.import_module(w); k = {a: v(pic) if callable(v) else v for a, v in d.get(w, {}).items() if a != 'mirror'}; k.update({a[len(w) + 1:]: v for a, v in states.items() if a.startswith(w + '_') and v is not None}); b = B[w]; f = k.pop('draw', 'posed'); where.USES.update((f'{w}.py:{f}', f'{w}.py:BASE'))
-            with mirrored(c) if b.mirror else contextlib.nullcontext(): getattr(m, f)(c, b, Pal(m.BASE, light), **k)
+            m = importlib.import_module(w); k = {a: v(pic) if callable(v) else v for a, v in d.get(w, {}).items() if a != 'mirror'}; k.update({a[len(w) + 1:]: v for a, v in states.items() if a.startswith(w + '_') and v is not None}); b = B[w]; f = k.pop('draw', 'posed'); parts.STARK = bool(k.pop('stark', None)); where.USES.update((f'{w}.py:{f}', f'{w}.py:BASE'))
+            try:
+                with mirrored(c) if b.mirror else contextlib.nullcontext(): getattr(m, f)(c, b, Pal(m.BASE, light), **k)
+            finally: parts.STARK = False
         c.restore()
 
 
