@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 import where
 import numpy as np, skia
 where.film()
-import cut as M
+import cut as M, seamcheck
 from seamcheck import Ear, Picture, LIMIT, SURE
 
 
@@ -98,7 +98,7 @@ def verdict(id, R, arms, pics, T):
             if f['length'] > w['length']: w.update(f, picture=p)
     L = sorted((dict({k: v for k, v in w.items() if k != 'in_'}, pictures=len(w['in_'])) for w in W.values()), key=lambda w: (-w['pictures'], -w['length'])); sure = lambda w: w['length'] >= SURE[w['kind']]
     own = sorted({getattr(L_['who'], '__name__', str(L_['who'])) for L_ in T.layers if L_['kind'] == 'figure' and not busts(L_)}) if not arms else []; none = {'pass': None, 'missing': f'NOT CHECKED: no arm was asked, the arms are drawn by {", ".join(own)}; look at the film, then sign: gate.py eye {id} seams "what was seen"'} if own else {'pass': True, 'nobody': True}
-    d = dict(check='seams', cut=id, **({'pass': not any(map(sure, L))} if arms else none), limit=dict(longer_than=SURE, **LIMIT), how='while it was filmed', asked=arms, pictures=pics, found=[w for w in L if sure(w)], near=[w for w in L if not sure(w)]); f = place(id); json.dump(d, open(f + '.part', 'w'), indent=1); os.replace(f + '.part', f); return d
+    d = dict(check='seams', cut=id, ruler=getattr(seamcheck, 'RULER', 1), **({'pass': not any(map(sure, L))} if arms else none), limit=dict(longer_than=SURE, **LIMIT), how='while it was filmed', asked=arms, pictures=pics, found=[w for w in L if sure(w)], near=[w for w in L if not sure(w)]); f = place(id); json.dump(d, open(f + '.part', 'w'), indent=1); os.replace(f + '.part', f); return d
 
 
 def busts(L):

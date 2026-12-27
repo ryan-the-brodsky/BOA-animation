@@ -471,7 +471,7 @@ def mood_of(id): m = STYLE.get('mood', {}); return m.get(id, m.get(id[0]))
 
 
 def stands_on(T):
-    """Whoever stands in a painted room follows the camera together with its floor. With the room at .55 and the people at 1 their feet slid over the boards as soon as the camera moved: in 50 shots of five films, up to 330 points. A blurred ground is far away and may lag; whoever wants it otherwise says depth= in the scene."""
+    """Whoever stands in a painted room follows the camera together with its floor. With the room at .55 and the people at 1 their feet slid over the boards as soon as the camera moved: in 50 shots of five films, up to 330 points. A ground that is blurred on the table, C.ground(..., blur=9), is far away and may lag; so does every ground behind a portrait. A room that was painted out of focus, place(..., blur=5), does not say so, and goes with whoever stands in it. Whoever wants it otherwise says depth= in the scene."""
     W_ = [L for L in T.layers if L['kind'] == 'figure' and not callable(L['scale']) and abs(float(L['scale']) - 1) < .02 and tuple(L['at']) == (960, 540)]
     for g in T.layers:
         with_ = [L for L in W_ if L['start'] < g['end'] and g['start'] < L['end']]
@@ -561,7 +561,7 @@ def spared(id, kind):
     if any(k in OWN or 'SHOTS[' in k for k in w): return None
     try: a = same(id, kind) if w else f'{id} stands as it was filmed'; g = None if 'differs' in a or 'cannot' in a else gate.later(id, kind)
     except Exception as e: a, g = f'{id} could not be compared ({type(e).__name__}: {str(e)[:120]})', None
-    if g is None or not g['pass'] and any('film it again' in x for x in g['why']): print(a, flush=True); return None
+    if g is None or not g['pass'] and any('film it again' in x for x in g['why']) or gate.unasked(g): print(a + ('' if g is None else ', but the gate wants to look on once more while it is filmed'), flush=True); return None
     return f'{a}{" (" + ", ".join(w[:3]) + " is new)" if w else ""}, nothing is filmed, {time.time() - t0:.0f} s, gate: ' + ('passes' if g['pass'] else 'REFUSED ' + '; '.join(g['why'][:3]))
 
 

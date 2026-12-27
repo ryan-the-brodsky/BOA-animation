@@ -47,3 +47,5 @@ A person saw each of these at one glance, after critics and programs had passed 
 | people like puppets that hinge at the shoulders | first answered with more movement, which was wrong; then `bodyshare.py` |
 | more movement than this style has | `bodyshare.py`, and it refuses: `film.body` |
 | seams at the joints | `rulers/seamcheck.py` |
+| a cape that floats above its skirt, heads that float above their collars, a lock of hair that lies on a bonnet | `film/holes.py` |
+| fingers far too long, a left hand on the right arm, thumbs thinner than the fingers | `film/handform.py`, `rulers/handside.py` |

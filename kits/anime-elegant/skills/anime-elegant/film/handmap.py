@@ -1,7 +1,8 @@
 """handmap.py: every hand of a drawing as a small map, whoever drew it. The palette is the label (as in kit/labels.py): a map says for every point 0 nothing, 255 skin, 200 skin in shade, 120 a drawn line, 90 a nail, 60 paint that is lighter than the lit skin, 30 what lies beside it.
 Whose skin it is, is known too: every person has a palette of their own, so two hands that touch come apart. handform.py measures these maps.
 
-    maps(T, t, scale)     -> [dict(person, side, how, pose, map, wrist, joints, box, long, blur)] of picture t of a shot. box: in the finished picture (1920 wide); long: the longer side of the hand there, in points of a picture 1080 high
+    maps(T, t, scale)     -> [dict(person, side, how, pose, seen, left, map, wrist, joints, box, long, blur, layer, flip, unit, t)] of picture t of a shot. box: in the finished picture (1920 wide); long: the longer side of the hand there, in points of a picture 1080 high; seen: back or palm, if the drawing says it; left: of a hand of the sheets, does one see its thumb on the left when the fingers point up?
+                             unit: a point (x, y) of the drawing lies on this map at x * unit[0] + unit[2], y * unit[1] + unit[3]
     of(draw, scale, box, **state) -> the same for one drawing alone
 
 How a hand is found: the functions that draw hands (hands.Hand, handwork.draw, grasp.draw, inked.inked, grown.grown) say where they draw; nothing is searched for. A drawing that is made line by line says itself what its hands are: a list HANDS in its file, filled anew by every draw():
@@ -12,6 +13,7 @@ import where, labels as LB, handside as HS
 SEEN, OWN, DEEP, ROWS, WR = [], [], [0], [], []
 TONE = dict(skin=(150, 30), skin2=(30, 150), skin3=(30, 150), skin_=(0, 0), nail=(150, 150), other=(90, 0), thing=(0, 90))                      # red and green say what, blue says whose
 STEP = 18
+EDGEWISE = *HS.FREE, 'fist_side', 'rod_heel', 'back_heel'         # hands of the sheets that show neither back nor palm
 
 
 def code(tone, who): r, g = TONE[tone]; return '#%02x%02x%02x' % (r, g, min(12, who) * STEP + 8)
@@ -105,7 +107,7 @@ def spies():
     def frame(f, how):
         def g(c, P, pose='offer' if how == 'handwork' else 'rod', at=(0, 0), size=1., turn=0., flip=False, limb=None, *a, **k):
             if not DEEP[0] and k.get('only') is None or not DEEP[0]:
-                kind = k.get('kind', 'woman'); F = HW._frame(at, size * HW.KIND.get(kind, HW.KIND['woman'])[0], turn, flip); _note(c, how, pose, F([(-104, 14), (-104, -176), (0, -196), (84, -176), (84, 14)]), F([(0, 0)])[0]); D = (HW.POSES.get(HW.simple(pose, size)) or {}) if how == 'handwork' else {}; m = c.getTotalMatrix(); SEEN[-1]['rows'] = [(n, [(lambda q: [q.x(), q.y()])(m.mapXY(*map(float, p))) for p in F(HW.J_(D[n]))]) for n in ('thumb', *HW.F4) if isinstance(D.get(n), str)]
+                kind = k.get('kind', 'woman'); F = HW._frame(at, size * HW.KIND.get(kind, HW.KIND['woman'])[0], turn, flip); _note(c, how, pose, F([(-104, 14), (-104, -176), (0, -196), (84, -176), (84, 14)]), F([(0, 0)])[0]); D = (HW.POSES.get(HW.simple(pose, size)) or {}) if how == 'handwork' else {}; m = c.getTotalMatrix(); SEEN[-1].update(seen=None if re.sub('^s_', '', pose) in EDGEWISE else 'back' if (k if how == 'grasp' else D).get('back') else 'palm', left=bool(flip) == (m.getScaleX() * m.getScaleY() < m.getSkewX() * m.getSkewY())); SEEN[-1]['rows'] = [(n, [(lambda q: [q.x(), q.y()])(m.mapXY(*map(float, p))) for p in F(HW.J_(D[n]))]) for n in ('thumb', *HW.F4) if isinstance(D.get(n), str)]
             DEEP[0] += 1
             try: return f(c, P, pose, at, size, turn, flip, limb, *a, **k)
             finally: DEEP[0] -= 1
@@ -191,7 +193,7 @@ def cut_out(what, whose, notes):
                 if name == 'finger' and any(n.startswith('finger') and all(p is not None and o is not None and math.dist(at(p), o) < .05 * max(c.shape) for p, o in zip(P[:2], O[:2])) for n, O in J.items()): continue      # drawn a second time, in another colour
                 if name in ('finger', 'thumb') and name in J or name == 'finger': k += 1; name = f'finger {k}' if name == 'finger' else f'{name} {k}'
                 J.setdefault(name, [at(p) if p is not None else None for p in P])
-        d = g['d'][0]; out.append(dict(who=g['who'], told=d.get('told'), how=d['how'], pose=d['pose'], side=d['side'], person=d.get('person'), map=c, at=(int(x0), int(y0)), wrist=None if w is None else at(w), joints=J))
+        d = next((d for d in g['d'] if d.get('told')), g['d'][0]); out.append(dict(who=g['who'], told=d.get('told'), how=d['how'], pose=d['pose'], side=d['side'], person=d.get('person'), seen=(d.get('told') or d).get('seen'), left=d.get('left'), map=c, at=(int(x0), int(y0)), wrist=None if w is None else at(w), joints=J))
     return out
 
 
@@ -219,7 +221,7 @@ def maps(T, t, scale=1.):
         if callable(L['scale']): size = cam.grown(Q, t)[1]; at = tuple(m + a_ + (o - a_) * size for m, a_, o in zip(M._v(L.get('move', (0, 0)), t), L['at'], R))
         m = cam.matrix(z, x, y, r, L['depth'], src, at, size); k = math.hypot(m.getScaleX(), m.getSkewY()) / scale
         for d in cut_out(*read(a), notes):
-            d['at'] = (d['at'][0] + ox, d['at'][1] + oy)
+            d['at'] = (d['at'][0] + ox, d['at'][1] + oy); big = cam.grown(Q, t)[0]; d.update(layer=L, t=t, flip=bool(Q['flip']), unit=((-big if Q['flip'] else big) * src, big * src, (Q['at'][0] - R[0]) * src - d['at'][0], (Q['at'][1] - R[1]) * src - d['at'][1]))
             h, w = d['map'].shape; q = [m.mapXY(d['at'][0] + u, d['at'][1] + v) for u in (0, w) for v in (0, h)]; X, Y = [p.x() / scale for p in q], [p.y() / scale for p in q]; ys, xs = np.nonzero(d['map'])
             d.update(figure=str(L['who']) if not callable(L['who']) else getattr(L['who'], '__name__', '?'), box=[round(min(X)), round(min(Y)), round(max(X)), round(max(Y))], long=max(h, w) * k, blur=float(M._v(L['blur'], t) or 0)); out.append(d)
     return out

@@ -45,7 +45,7 @@ Name, seconds, the lines with the second at which each begins, and what one sees
 
 ## People, places, effects
 
-- **A person:** copy `kit/ladies.py` or `kit/gentlemen.py` to `cast/NAME.py` and change numbers and colours. `draw()` is the portrait, `M` its measures, `BASE` its colours, `posed(c, b, P)` the whole figure. Without `M` no ruler can ask its neck, and the gate says so.
+- **A person:** copy `kit/ladies.py` or `kit/gentlemen.py` to `cast/NAME.py` and change numbers and colours. `draw()` is the portrait, `M` its measures, `BASE` its colours, `posed(c, b, P)` the whole figure; [its clothes lie in layers](../kit/README.md#clothes-lie-in-layers). Without `M` no ruler can ask its neck, and the gate says so.
 - **A place:** `places/NAME.py` with a function `NAME(view, blur)` that returns a picture (BGR, 0 to 1). It is painted once and kept until something changes on which it stands. Until somebody has painted it a grey stand-in is shown.
 - **A world that moves, an effect:** a function `NAME(t, w, h, ...)` in a module that `style.json` names under "worlds" or "graphic".
 - **Something the kit draws otherwise:** `own.py` is loaded before everything else.
@@ -57,10 +57,10 @@ No file of a film may have the name of a program of this kit (`fan.py`, `hands.p
 - **`style.json`**: how this film differs from others. "voices" (letter of a line -> who speaks), "temper" and "acting" (who overacts how, `acting.py`), "mood", "air" and "back" (light by scene), "limits" (a battle may move more than a talk).
   Also "folders" (a cast that several films share), "same" (one person under two names), "looks" (what a checker is told about somebody), "portraits" (`"guests": "several"`, `"daughter": "child"`), "broad" (`"uncle": 1.12`: somebody stout may have arms and shoulders so much wider), "plain" (shots in which nobody overacts), "stand_in" (the colour of the figure that stands for somebody who is not drawn yet).
 - **`meant.json`**: what looks like a fault and is meant, with its reason. The gate lets it pass and writes the reason into its answer.
-  `"105>106"` a cut that jumps, `"207"` somebody who slides, `"theatre 104"`, `"walks 301"`, `"faces 104 lady"` (also `cards`, `hands`, `handform`, `gestures`, `seams`, `speaks`, `traced`), `"gone 103>104 guest"`, `"crossed 105>106"`, `"style film.body"`, `"loud 101"`, `"asked handform"`.
+  `"105>106"` a cut that jumps, `"207"` somebody who slides, `"theatre 104"`, `"walks 301"`, `"faces 104 lady"` (also `cards`, `hands`, `handform`, `gestures`, `seams`, `speaks`, `traced`), `"holes 104"` (glass, or a feather that stands free), `"gone 103>104 guest"`, `"crossed 105>106"`, `"style film.body"`, `"loud 101"`, `"asked handform"`.
 - **`cast/who_is_in.json`**: who is in a drawing that is neither a portrait nor a posed body: `{"a_crowd": {"guest": ["face", "left hand"]}}`.
   Without a row its skin belongs to nobody, and the gate refuses. A row only gives a name: somebody still has to look (`cel gate eye 104 "guest left hand" "what was seen"`).
-- **`cast/arms.json`**: where the arms of such a drawing begin, bend and end, in its own units, so that the line can ask about them: `{"a_crowd": {"guest": {"right": [[-180, 60], [-240, 150], [-205, 230]], "left": null}}}`, or a word instead of a point: `"outside"`, `"covered"`. `cel hand_over grid OUT.jpg 104_020` lays the units over a picture of the film.
+- **`cast/arms.json`**: where the arms of such a drawing begin, bend and end, in its own units, so that the line can ask about them, and `handform` whether the right hand sits on the right arm: `{"a_crowd": {"guest": {"right": [[-180, 60], [-240, 150], [-205, 230]], "left": null}}}`, or a word instead of a point: `"outside"`, `"covered"`. `cel hand_over grid OUT.jpg 104_020` lays the units over a picture of the film.
 - **`known.json`**: `{"104": "her hand is being drawn anew"}`: a fault that somebody has seen and no program knows. It stands on the picture of every rough cut until the row is taken out.
 - **`context.json`**: for every line what causes it and what comes of it, for every person who introduces them and why one should care (`context.py`).
 - **`script.md`**: the lines, `| A1 | It is ten, Mister Ashe. |`. A word in capitals carries the sentence. **`sounds/`**: see below. **`about.json`, `line.json`**: the main plugin's page `references/line.md`.
@@ -80,7 +80,7 @@ A line that stands only in `script.md` has a guessed length and is mumbled, so a
 |---|---|
 | `joints` `limbs` `shoulders` `necks` `neckform` `hands` | what no body can do, and what no real drawing of this style looks like ([rulers](../rulers/README.md)) |
 | `gestures` | an arm that nobody of 55,000 recorded moments holds like that |
-| `handform` | a hand that nobody has: fingers too long for its back, like sausages, like a comb, light on the knuckles. Measured against `../hands.json` |
+| `handform` | a hand that nobody has: fingers too long for its back, like sausages, like a comb, light on the knuckles. Measured against `../hands.json`. A left hand on the right arm, a thumb thinner than the fingers |
 | `portraits` | a neck behind the chin, too thin, too wide, like a vase; miniatures, too |
 | `faces` `cards` | an arm, a card, a title across a face |
 | `seams` | lines across a limb, paint that does not reach its line, a step where two parts meet |
@@ -88,7 +88,8 @@ A line that stands only in `script.md` has a guessed length and is mumbled, so a
 | `traced` | a body that moves like somebody who was filmed: no pose stands, every step is as long as the one before. And a whole figure that acts and has no posed body under the drawing |
 | `cut` | a cut that jumps; a bust that goes up like a lift |
 | `speaks` | somebody who speaks, and one sees no mouth move |
-| `holes` | nothing: it gives a hint where the room shows through somebody's body |
+| `holes` | the room shows through somebody: a sleeve that does not meet its shoulder, a skirt that begins below its cape, a head that floats above its collar. And a lock of hair that lies on a hat. A hole under 400 points is a hint |
+| `twice` | a drawing that is another one when it is drawn a second time. It remembers something, and the person jumps whenever a state comes back |
 | `drawn` | a stand-in, a brown plate, a state that a drawing does not know |
 | `coverage` | skin that nobody has named, and every arm, hand and neck that no question has really **measured** |
 
@@ -97,6 +98,8 @@ A line that stands only in `script.md` has a guessed length and is mumbled, so a
 `cel gate film` asks the film as a whole: `manner.py` (is it still this style: how much stands still, line, colour, loud moments at least 30 seconds apart), `company.py` (whoever stood here a moment ago is still here), `context.py` (no line without a cause), `heard.py` (no noise that nobody hears), the cuts, and `asked.py` (in how many shots was each question really put? One that found its ruler blind in most of the shots that show its thing has guarded nothing). `cel asked` prints the numbers. `cel gate hints` lists what lies near a limit: look, then `cel gate answer 104 "what you saw"`.
 
 `python3 film/test_film.py` examines the gate itself, in two to three minutes: one planted fault for each question must be refused. Found a fault that it let through? Plant it there first, then repair the ruler.
+
+**A sharper ruler asks again.** Whoever teaches a ruler to see more counts up `RULER` in its file. What the duller one has passed counts as never asked from then on, and `cel cut proof all` puts this one question again, by itself. Hardly anything is filmed for it.
 
 ## The line, and handing over
 
@@ -109,7 +112,7 @@ cel reel make out/last.mp4      1920 x 1080 after `cel cut make all`; joins noth
 
 The checkers see every arm, hand and neck once for each drawing, where it is largest: a hand that does two things in a shot is asked about twice, also when it is there for one second only, and the neck of a portrait once for all its shots. What they have looked at and found right counts at once for the gate of this kit, for as long as the drawing stays the same.
 
-`start.py` has switched the guard on (`line.json`): in Claude Code the hooks of the main plugin name every changed shot that nobody has filmed or looked at, and stop `reel make`. In a rough cut (`reel proof`) a refused shot stays, and its reason stands on the picture.
+`start.py` has switched the guard on (`line.json`): in Claude Code the hooks of the main plugin name every changed shot that nobody has filmed or looked at, and stop `reel make`. In a rough cut (`reel proof`) a refused shot stays, and a few plain words on the picture say why: "104 not finished: fingers too short". The numbers stand in `out/film-open.json`, for whoever repairs it.
 
 Some questions of the line are off, each with its reason in `line.json`: they know films that move fully, or another one asks the same and finds more.
 
@@ -117,7 +120,7 @@ Some questions of the line are off, each with its reason in `line.json`: they kn
 
 - Nobody has judged a film that was made with nothing but this kit, except the example. It has one room, two people and one loud ground.
 - `seams`, `limbs` and `necks` ask only what is painted with the shared functions of `../kit`. A body drawn by hand is open until somebody has looked.
-- `handform` cannot measure a gloved hand or a closed one. It is open until somebody has looked. About a hand that is inked over the bones of a posed body it only gives hints.
+- `handform` cannot measure a gloved hand or a closed one: fingers that are folded away are no short fingers. It is open until somebody has looked. About a hand that is inked over the bones of a posed body it only gives hints.
 - Lines without a recording have no accents: `acting.py` needs the sounds.
 - A complex movement (a dance, a fight) wants the posed figure and few, clear poses: `systems/8-dance-stunt-fight-fall.md` of the main skill. `traced` reads joints and time, no line and no shadow.
 - It has run on Macs only.
