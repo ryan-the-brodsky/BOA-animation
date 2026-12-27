@@ -2,7 +2,7 @@
  "id": "wholearms",
  "title": "Two arms that belong to a body",
  "station": "drawing",
- "per": "person",
+ "per": "person", "same": [],
  "class": "b",
  "from": "normal",
  "needs": [

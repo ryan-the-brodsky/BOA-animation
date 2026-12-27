@@ -1,7 +1,11 @@
 """Program gates that read the register (register.py): what is declared has to be seen, stands in the ONE place where it stood, changes only for a reason, touches no face by chance, and says where its arms are. No picture is
 searched for anything: the list comes from the storyboard, so nobody is left out because a program did not find them. None of them says how something has to look. The answer to each is one sentence of the author:
 "because" in the row of a thing or an effect, an event in "alive" that names it, a change in "states", or "meant" in the shot. Counted on 1157 faults of a real film: every third one of its later versions was
-something that had changed or gone between two shots without a cause."""
+something that had changed or gone between two shots without a cause.
+
+A film with a machine of its own says in its register what that machine knows. What it does not say, nobody has asked, and that is not passed: the piece stays open, with the sentence that is missing. An empty list is an answer ("touches": []: somebody
+has looked, and no edge touches this face), a field that is not there is none. Is there nothing to be asked in such a film? Switch the gate off with a reason, in line.json: then it stands in the report. (In one film the neck check had run on portraits
+that had no neck by name. Nothing to ask had counted as passed, and the client had to find the necks.)"""
 import re
 
 import numpy as np
@@ -65,6 +69,28 @@ def _out(found, key, shots):
     return {"weight": found[0][0], "say": " ".join(q[2] for q in found[:4]) + (f" And {len(found) - 4} more." if len(found) > 4 else ""), "shots": sorted({q[1] for q in found}) or shots, "numbers": {"places": len(found)}}
 
 
+def _some(names, most=6):
+    names = list(dict.fromkeys(map(str, names)))
+    return ", ".join(names[:most]) + (f" and {len(names) - most} more" if len(names) > most else "")
+
+
+def _open(M, P, out, unsaid):
+    """unsaid(piece) -> what the register of a film with a machine of its own leaves out, or None. Then this gate had nothing to ask, and the piece stays open. The register of a film of this skill leaves nothing out."""
+    for p in () if M.made else P:
+        if lost := [n for n in p.shots if not (M.home / "register" / f"{n}.json").exists()]:
+            why = f"nobody has said what is in shot {_some(lost)}: register/{lost[0]}.json is missing"
+        else:
+            why = unsaid(p)
+        if why:
+            out[p.key] = {**out.get(p.key, {}), "open": why}
+    return out
+
+
+def _without(M, field, words):
+    """For a gate that reads one field of every person: who has none?"""
+    return lambda p: (f"the register does not say {words} of {_some(L)} (\"{field}\": [] is an answer too)" if (L := [r["id"] for r in register.rows(M, p.key) if r["kind"] == "person" and r.get(field) is None]) else None)
+
+
 # -------------------------------------------------------------------- is it to be seen?
 def visible(M, P):
     out = {}
@@ -104,7 +130,7 @@ def visible(M, P):
         bad += [(2, p.key, f"Shot {p.key}: {r['id']} is in the picture twice at the same time. A reflection, a dream or a twin says so: \"meant\": {{\"twice {r['id']}\": \"why\"}}.") for r in twice if not _meant(s, r, "twice")]
         if bad:
             out[p.key] = _out(bad, p.key, p.shots)
-    return out
+    return _open(M, P, out, lambda p: f"the register does not say how much one sees of {_some(L)} (\"seen\": {{\"share\"}})" if (L := [r["id"] for r in register.rows(M, p.key) if r["kind"] in ("person", "thing", "effect") and "share" not in (r.get("seen") or {})]) else None)
 
 
 # -------------------------------------------------------------------- one place, however many paintings
@@ -150,7 +176,18 @@ def world(M, P):
                 last[k] = name, r, end, s.get("begins at", 0) + s["n"]
         if bad:
             out[p.key] = _out(bad, p.key, p.shots)
-    return out
+    return _open(M, P, out, lambda p: _nowhere(M, p))
+
+
+def _nowhere(M, p):
+    """Who is in several shots of one place, and nobody has said where they stand there?"""
+    seen = {}
+    for name in p.shots:
+        for r in register.rows(M, name):
+            if r["kind"] in ("person", "thing") and not r.get("held") and M.shot(name)["room"]:
+                seen.setdefault((M.shot(name)["room"], r["id"]), []).append(bool(r["where"].get("at")))
+    lost = [f"{who} in {room}" for (room, who), L in seen.items() if len(L) > 1 and not any(L)]
+    return f"nobody has said where they stand: {_some(lost, 4)} (\"where\": {{\"at\": metres in the one place}}). So nothing was compared between these shots" if lost else None
 
 
 def _hidden(R, told, q, at):
@@ -212,7 +249,8 @@ def itself(M, P):
             seen["_people"], seen["_effects"] = seen.get("_people", set()) | here, {r["id"] for r in R if r["kind"] == "effect"}
         if bad:
             out[p.key] = _out(bad, p.key, p.shots)
-    return out
+    named = M.made or any(r["kind"] in ("thing", "effect") for s in M.shots() for r in register.rows(M, s["shot"]))      # no thing and no effect in a whole film: nobody has written them down
+    return _open(M, P, out, lambda p: None if named else "the register names no thing and no effect in the whole film, so nobody asks why one of them comes, moves or changes")
 
 
 # -------------------------------------------------------------------- touched by chance
@@ -226,7 +264,7 @@ def chance(M, P):
                     bad.append((q["weight"], p.key, f"Shot {p.key}, picture {q['at']}: the edge of {q['what']} lies just on the face of {r['id']} ({100 * q['share']:.1f} % of it): neither beside it nor before it. Move one of them by half a head, or let it clearly cover."))
         if bad:
             out[p.key] = _out(bad, p.key, p.shots)
-    return out
+    return _open(M, P, out, _without(M, "touches", "whether an edge touches the face"))
 
 
 def patches(M, P):
@@ -240,37 +278,62 @@ def patches(M, P):
                     bad.append((2, p.key, f"Shot {p.key}, picture {q['at']}: {q['what']} lies see-through on {r['id']} and ends there in a hard edge, {q['long']} heads long. Lay it behind the people, give it a soft edge, or let the drawing of {r['id']} have this light (\"light\" in the row)."))
         if bad:
             out[p.key] = _out(bad, p.key, p.shots)
-    return out
+    return _open(M, P, out, _without(M, "patches", "whether something see-through with a hard edge lies on the body"))
 
 
 # -------------------------------------------------------------------- where are the arms?
 def limbs(M, P):
-    """Of whoever is drawn by code of the film. The people of the stage have bones, there it is known."""
+    """Of whoever is drawn by code of the film. The people of the stage have bones, there it is known. In the register of a film with a machine of its own a point that lies outside the picture may be called "outside", one behind something "covered": None says that nobody knows it."""
     out = {}
     for p in P:
-        who, bad = p.about["who"], []
+        who, bad, lost = p.about["who"], [], []
         for name in p.shots:
             r = next((r for r in register.rows(M, name) if r["kind"] == "person" and r["id"] == who), None)
             if r is None or M.made and not str(r["by"]).startswith("people/") or r.get("take") or _meant(M.shot(name), r, "arms"):
                 continue
             arms = {n: a for n, a in (r["parts"] or {}).items() if not n.endswith(" hand")}      # the hands are asked by handform.py
             if r["parts"] is None or not arms and len(r["parts"]):
-                bad.append((2, name, f"Nobody knows where the arms of {who} are, so no check can look at them. " + (f"In {r['by']}: " if M.made else "The register can say it (\"parts\"); in the drawing kit it is ") + "with c.arm(\"left\", (x, y) of the shoulder, the elbow, the wrist): and then draw the arm, however you like. An arm that one does not see: c.arm(\"left\"). "
-                            "More than two get names: c.arm(\"third\", ...)."))
-                break
+                lost.append((name, r))
+                continue
+            if any(q[0] > 1 for q in bad):                     # one drawing is repaired first, the others of this person are often the same
+                continue
             for n in r.get("undrawn", ()):
                 bad.append((2, name, f"{r['by']} says where the {n} arm of {who} is, and draws nothing under it. The lines that draw the arm stand indented under `with c.arm(\"{n}\", ...):`. Else they belong to the trunk, and nobody can tell them apart."))
             for n, a in arms.items():
                 if not a or not n.startswith(("left", "right")):
                     continue
+                if none := [x for x in ("begins", "bends", "ends") if a.get(x) is None]:
+                    bad.append((2, name, f"The {n} of {who}: nobody knows where it {' and '.join(none)}, so no check can follow it. A point outside the picture is \"outside\", one behind something \"covered\"."))
+                    continue
                 q = (r.get("trunk") or {}).get(n)
                 if q is not None and q > CHEST:
                     bad.append((2, name, f"The {n} of {who} begins {q:.1f} heads inside the trunk: it grows out of the chest. Let it begin at the edge, where the shoulder is, and let the line of the collar run into it."))
+                if any(isinstance(a[x], str) for x in ("begins", "bends", "ends")):
+                    continue
                 up, low = (float(np.hypot(*np.subtract(a[x], a[y]))) for x, y in (("bends", "begins"), ("ends", "bends")))
                 if min(up, low) < 1 or not RATIO[0] < up / low < RATIO[1]:
                     bad.append((1, name, f"The {n} of {who}: the upper arm is {up / max(low, 1):.1f} times as long as the forearm. Does it point at us? Then one has to see why."))
-            if bad:
-                break
-        if bad:
+        if lost:                                               # all shots at once: one after the other would be a round for each of them
+            r = lost[0][1]
+            say = (f"Nobody knows where the arms of {who} are, so no check can look at them" + (f" (shots {_some([n for n, _ in lost], 12)})" if len(lost) > 1 else "") + ". " + (f"In {r['by']}: " if M.made else "The register can say it (\"parts\"); in the drawing kit it is ")
+                   + "with c.arm(\"left\", (x, y) of the shoulder, the elbow, the wrist): and then draw the arm, however you like. An arm that one does not see: c.arm(\"left\"). More than two get names: c.arm(\"third\", ...).")
+            out[p.key] = {"weight": 2, "say": " ".join([say, *(q[2] for q in bad[:2])]), "shots": sorted({n for n, _ in lost} | {q[1] for q in bad}), "numbers": {"places": len(lost) + len(bad)}}
+        elif bad:
             out[p.key] = _out(bad, p.key, p.shots)
+    return out
+
+
+def unfound(M, P):
+    """Questions about people (arms, hands, necks, faces) cut their pictures out of joints.json. Whoever the register names and that file does not know is shown to nobody, and the shot passes without them."""
+    out, known = {}, {}
+    if M.made:
+        return out
+    for k, v in M.joints().items():
+        known.setdefault(k.rpartition("_")[0], set()).update(w.partition("+")[0] for w, q in v.items() if q.get("box"))
+    for p in P:
+        lost = [r for r in register.rows(M, p.key) if r["kind"] == "person" and str(r["id"]).partition("+")[0] not in known.get(p.key, ()) and (r.get("seen") or {}).get("share", 1) >= LITTLE]
+        if lost:
+            arms = [r for r in lost if r["parts"] is None or any(r["parts"].values())]      # with arms that one sees it is a fault; a shadow, or a back far away, is a question
+            out[p.key] = {"weight": 2 if arms else 1, "shots": p.shots, "numbers": {"people": len(lost)}, "say": f"Shot {p.key}: {_some([r['id'] for r in lost])} {'is' if len(lost) == 1 else 'are'} in the picture, and no question about arms, hands, necks and faces can find them: "
+                          "joints.json does not say where they are (\"box\", \"hair_top\", \"chin\", and the joints that are known). Nobody has looked at them."}
     return out

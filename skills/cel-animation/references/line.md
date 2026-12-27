@@ -20,7 +20,7 @@ cel line done FILM           may it be handed over? And the report of what was c
 5. Whoever hands in: `cel line back`. Their shots are measured, and what comes next for them is written at once. What is out with somebody is not handed out twice. They say that a gate is wrong? Look, they are often right.
 6. When nobody is out any more, the next round. What was drawn anew opens its gates by itself, nothing else is paid for twice.
 
-**A finished film that is repaired:** `cel line orders FILM by=kind`: one page for all faults of one kind instead of one for every shot. The pages for single shots that lie there go away, so ask for it before you hand them out. On a film of 202 shots 62 faults became eight jobs.
+**A finished film that is repaired:** `cel line orders FILM by=kind`: one page for all faults of one kind instead of one for every shot. The pages for single shots that lie there go away, so ask for it before you hand them out. On a film of 202 shots 62 faults became eight jobs. **By cause:** `by=drawing` makes one page of all faults of one drawing, wherever it stands, if the register says what draws whom (`"by"`): seventeen shots with wrong arms were eleven drawings. A fault of the whole film (too loud, one ear only) is one page; if it lies in one place, the scene of that place gets it.
 
 Go on until `cel line done` says OK. An empty film works too: its first orders are the storyboards. `cel line next FILM` names the one next step, and in Claude Code hooks keep the order: `guard.md`.
 
@@ -69,7 +69,7 @@ It has a cell in `assets/elements.json`: what it looks at, and what can be wrong
 
 **First a sample.** A question with more than 90 new cards shows the 60 that stand longest. If the judge keeps two of them, or you say yes to one, the others follow. If not, the question rests for this film and holds up nobody. `cel line round FILM only=NAME all` asks everything all the same.
 
-What a round may cost stands in `about.json`, `"checkers"`; what stands longest goes first, the rest waits. `free`: only programs. In `high-res` three checkers see every card.
+What a round may cost stands in `about.json`, `"checkers"`; what stands longest goes first, the rest waits. `free`: only programs, and what checkers have answered already, also if somebody started them by hand. In `high-res` three checkers see every card.
 
 ## Viewers without a list
 
@@ -83,5 +83,7 @@ Look at each claim large, then `cel line verdict FILM viewers KEY yes|no|small`.
 It does not find everything. Blind, on an old version of a film that nobody had opened while the gates were built, it named 7 of the client's 15 complaints by itself, and 22 of 42 on the one it was built with. It missed a face that changes slowly, a collar that does not fuse with the neck, shoulders that sway. In a film drawn with this skill most of that cannot arise, because chart and storyboard refuse it. So look yourself, once, from beginning to end, before you hand over.
 
 **On a film that this skill has not made** it knows less: no charts, no joints, no storyboard. `cel cards list` and `cel line list` print "own films only" beside every question that needs them. What remains asks the pictures (cuts, jumps, places, cups, people behind tables), and four questions are there only for such films: `moves`, `cutout`, `stillthere` (it lays every shot beside an earlier one of the same place: what is gone, new or elsewhere though nobody has touched it?) and `silentlips` (whose lips talk where the column `says` of `shots.csv` has no words? Listen before you repair: the list may have forgotten a line). Questions about one person, such as `staging` and `feeling`, wait until `who.py` has found out who is where. Without a storyboard `feeling` knows only what the column `what` says somebody feels; for the rest there are the readers of faces.
+
+**A film with a machine of its own** can say more than its file: a program of yours writes `shots.csv`, `register/SHOT.json` (`scripts/register.py`) and `joints.json` (`scripts/swarm.py`) out of what that machine knows. Then the gates of the register run, and the checkers look at arms, hands and necks. Take the names from the drawing, not from the picture: a portrait knows its chin, a kit that draws hands can report each one. **Nothing to ask is not passed:** what the register leaves out stays open with the sentence that is missing, and `unfound` names whoever is in the picture and is shown to nobody. One film had to learn it: its neck check had run on portraits without a neck by name, and all of them had passed. A question that such a film cannot answer goes off with a reason, in `line.json`.
 
 It does not know whether the story is worth telling, whether a joke is funny, or whether the client likes it. Show early, and ask only that.

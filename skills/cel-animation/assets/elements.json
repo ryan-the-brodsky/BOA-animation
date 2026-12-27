@@ -10,6 +10,7 @@
   "arm": {"is": "an arm or a leg", "of": "person", "joined to": "the trunk, at the shoulder or the hip", "says": "the stage and the people of the kit say it by themselves. In a drawing of your own: with c.arm(\"left\", shoulder, elbow, wrist): and then draw it. More than two get names: c.arm(\"third\", ...)"},
   "hand": {"is": "a hand", "of": "arm", "joined to": "the wrist", "says": "what it holds: \"hand\" or \"held\" in the row of the thing, and in \"states\". In a drawing of your own c.grip, and with c.hand(\"left\", \"back\", ..., kind=\"rests on an edge\", wrist=, joints=): and then draw it"},
   "face": {"is": "head, eyes, mouth", "of": "person", "says": "c.head; \"face\" and \"changes\": mood, lids, mouth. \"look\": \"ben\": the machine works out where Ben is"},
+  "neck": {"is": "the neck, from the jaw into the collar", "of": "person", "joined to": "the trunk, between the shoulders", "says": "the stage and the people of the kit say it by themselves. A film with a machine of its own: chin, both sides of the throat, where the skin ends and which neckline, in joints.json"},
   "clothes": {"is": "clothes, hair, what somebody wears", "of": "person", "says": "cast/NAME.json, and \"wears\" in \"states\""},
   "thing": {"is": "everything that can be moved: cup, letter, car", "says": "\"lies\" at the top of the storyboard: \"on\" what and its \"spot\" in metres, once for all shots. A shot says what changes: \"held\", \"worn\" on a head, a \"path\", \"state\"; \"because\", if it moves or changes by itself", "drawn by": "things/NAME.py or .png, one file for one thing"},
   "room": {"is": "a place with its walls and its furniture", "says": "place (the one real place) and painting (one view of it); ledges, singles", "drawn by": "one floor plan for all views (scripts/places), or a painting of your own"},
@@ -101,10 +102,11 @@
   "hand touch": {"real": 0, "in another film": "the fist closes on nothing, and the thing in it looks glued on", "impossible": "a hand with \"hold\" closes until its skin touches, as measured people do (stage/holds.py)", "measured by": ["things_seen", "asked", "handform"], "asked in": ["joined", "swarm"]},
   "hand look": {"real": 0, "in another film": "white ovals on the knuckles, four sinews, each finger with a stripe of its own", "measured by": ["handform"], "asked in": []},
   "face covered": {"real": 0, "in another film": "a hand or a sleeve hides for seconds the face that the shot is about", "measured by": ["asked", "chance"], "asked in": []},
+  "neck size": {"real": 0, "in another film": "the necks of the portraits were too thin for their heads and stood behind the chin; the neck check had found no neck by name, and nothing to ask had counted as passed", "measured by": ["unfound"], "asked in": ["swarm"]},
   "clothes moves": {"real": 0, "in another film": "hair and cloth hang like wire on a body that turns", "measured by": [], "asked in": []}
  },
  "other checks": {
-  "the work itself": ["scenes", "table", "handbook", "client", "cast", "charts", "places", "voices", "lost", "stray", "ranges"],
+  "the work itself": ["scenes", "table", "handbook", "client", "cast", "charts", "places", "voices", "lost", "stray", "ranges", "unfound"],
   "sound": ["voice", "words", "heard", "music", "clearer", "speaks", "stands_where", "wants", "mix", "outsider"],
   "the whole film": ["viewers", "watched", "toomuch", "drawings"]
  }

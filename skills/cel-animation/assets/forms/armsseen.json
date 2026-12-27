@@ -2,7 +2,7 @@
  "id": "armsseen",
  "title": "Arms, in the whole picture",
  "station": "drawing",
- "per": "shot",
+ "per": "shot", "same": ["viewer"],
  "class": "b",
  "from": "normal",
  "needs": [

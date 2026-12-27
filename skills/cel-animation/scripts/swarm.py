@@ -36,6 +36,7 @@ if you know them also "neck_l" and "neck_r", the two sides of the neck where it 
 "neckline": "closed" (tie, buttoned or standing collar), "round" or "open" (open shirt, V): then the length and the width of the neck are measured, without a reader.
 "neck": {"right shoulder": [x, y], "left shoulder": [x, y]} are the shoulders if no arm is to be seen; "neck": null says that the neck is not in the picture.
 A neck nobody could see is counted as skipped, never as passed. Right is the person's own right, null is what is not in the picture.
+A film with a machine of its own writes these places into its own FILM/joints.json: then line.py round FILM asks about arms, hands and necks there as in a film of this skill.
 Ends with 0 = OK, 1 = LOOK (something was named, or answers are missing), 2 = CANNOT RUN."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()

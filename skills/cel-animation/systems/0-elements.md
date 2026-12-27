@@ -20,6 +20,8 @@ A check that has to *find* an arm in a picture misses the one that looks least l
 
 The whole list, with everything that can go wrong and who looks for it: `assets/elements.json`.
 
+**Nothing to ask is not passed.** A check that finds nobody with a neck has not found that the necks are right. So what has no name stays open, and the sentence says what is missing.
+
 ## One world
 
 A bus stop with three paintings is **one** place. The floor plan knows each camera, so everybody has a spot in metres that is the same from every side. Whoever stood there stands there after the cut, and after a look at somebody else, until the ledger says why not. One thing is one drawing. One scene is one hour.

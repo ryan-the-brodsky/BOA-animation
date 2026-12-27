@@ -396,10 +396,15 @@ class Material:
         return reel[k]
 
     def joints(self):
-        """joints.json of a foreign film: who.py writes it, or a program of your own."""
+        """joints.json of a foreign film: who.py writes it, or a program of your own. {"SHOT_PICTURE": {"NAME": {"box", "hair_top", "chin", "wears", "seen": front, side or back, "whole": are the feet in the picture?}}}; a program of your own adds
+        "right" and "left" and the throat, as swarm.py describes them. The middle picture of every shot has to be in it, {} if nobody is there: what is missing the checkers read off a ruler."""
         if "_joints" not in self.__dict__:
             self._joints = read(self.home / "joints.json") or {}
         return self._joints
+
+    def limbs_known(self):
+        """Has a program of the film written down where arms, hands or necks are? who.py reads only boxes and heads off a picture."""
+        return not self.made and any(q.get(k) for v in self.joints().values() for q in v.values() for k in ("left", "right", "neck_l"))
 
     def people(self, shot, f):
         if not self.made:

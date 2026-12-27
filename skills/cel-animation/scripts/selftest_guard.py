@@ -63,7 +63,7 @@ def says(h, **line):
 
 
 def hook(event, plugin=fake, cwd="/", **j):
-    r = subprocess.run(["sh", str(plugin / "hooks/guard.sh"), event], input=json.dumps({"cwd": str(cwd), "session_id": "s", "prompt_id": "p1", **j}), capture_output=True, text=True, cwd="/", env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+    r = subprocess.run(["sh", str(plugin / "hooks/guard.sh"), event], input=json.dumps({"cwd": str(cwd), "session_id": f"s-{Path(str(cwd)).name}", "prompt_id": "p1", **j}), capture_output=True, text=True, cwd="/", env={**os.environ, "TMPDIR": str(work / "tmp"), "PYTHONDONTWRITEBYTECODE": "1"})
     try:
         return json.loads(r.stdout) if r.stdout.strip() else {}
     except ValueError:
@@ -84,7 +84,8 @@ def near():
     c = lambda say: dict(tool_name="Bash", tool_input={"command": say})
     plain = film("near", next=STEP("repair", faults=FAULT))
     ways = {"from the folder of the film": hook("before", cwd=plain, **c("./cel night print . --anyway 'the client is waiting here'")), "from outside, with the whole path": hook("before", **c(f"{plain}/cel night print {plain} --anyway 'the client is waiting here'")),
-            "from the folder above": hook("before", cwd=work, **c("near/cel night print near --anyway 'the client is waiting here'")), "by the file that is written": hook("before", **deny)}
+            "from the folder above": hook("before", cwd=work, **c("near/cel night print near --anyway 'the client is waiting here'")), "by the file that is written": hook("before", **deny),
+            "by the folder that the command goes into first": hook("before", **c(f"cd {plain} && ./cel night print . --anyway 'the client is waiting here'")), "also in the second line": hook("before", **c(f"echo start\ncd {plain}; sh cel night print . --anyway 'the client is waiting here'"))}
     return [("no film near: silent", not any(q), q), (f"and over in {s * 1000:.0f} thousandths of a second", s < .4, s)] + [(f"the film is found {k}", bool(inside(q, "permissionDecision")), q) for k, q in ways.items()]
 
 
@@ -117,6 +118,23 @@ def refused():
     q = hook("before", cwd=own, tool_name="Bash", tool_input={"command": "python3 press.py print all"})
     (own / "good").write_text("")
     return out + [("a film with a machine of its own locks its own print", inside(q, "permissionDecision") == "deny" and "the arm jumps" in inside(q, "permissionDecisionReason"), q), ("and opens it", not hook("before", cwd=own, tool_name="Bash", tool_input={"command": "python3 press.py print all"}), "")]
+
+
+def outside():
+    """A session that stands elsewhere and works in a film: at the end of its turn nothing in the call names that film."""
+    own = work / "studio"
+    (own / "shots").mkdir(parents=True)
+    (own / "shots/a.py").write_text("1")
+    (own / "line.json").write_text(json.dumps({"guard": {"watch": ["shots/*.py"], "locked": ["press.py print"], "measure": 'echo "$CEL_EVENT|$CEL_COMMAND|$CEL_CHANGED"; test -f good'}}))
+    c, me = dict(tool_name="Bash", tool_input={"command": f"cd {own}; python3 draw.py a"}), dict(session_id="elsewhere")
+    hook("before", **me, **c)
+    (own / "shots/a.py").write_text("22")
+    said, other, a = hook("changed", **me, **c), hook("end", session_id="somebody else"), hook("end", **me)
+    lock = hook("before", session_id="x", tool_name="Bash", tool_input={"command": f"cd {own} && python3 press.py print two"})
+    (own / "good").write_text("")
+    b = hook("end", **me)
+    return [("its first change is named", "shots/a.py" in inside(said, "additionalContext"), said), ("the end of its turn is held up, and the check of the film hears what was changed", a.get("decision") == "block" and "end||shots/a.py" in a["reason"], a),
+            ("another session is left alone", not other, other), ("a lock tells the check which command waits", inside(lock, "permissionDecision") == "deny" and f"before|cd {own} && python3 press.py print two|" in inside(lock, "permissionDecisionReason"), lock), ("everything has passed: it may stop", not b, b)]
 
 
 def handed():
@@ -205,7 +223,7 @@ def table():
 
 
 with ThreadPoolExecutor(4) as pool:
-    for title, rows in zip(("Where is the film?", "What changed", "What is refused", "Handing in", "The end of a turn", "When it breaks", "The real line", "The table"), pool.map(lambda f: f(), (near, marked, refused, handed, ended, broken, real, table))):
+    for title, rows in zip(("Where is the film?", "What changed", "What is refused", "Handing in", "From outside", "The end of a turn", "When it breaks", "The real line", "The table"), pool.map(lambda f: f(), (near, marked, refused, handed, outside, ended, broken, real, table))):
         print(title)
         for r in rows:
             ok(*r)

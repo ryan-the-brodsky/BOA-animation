@@ -25,7 +25,9 @@ In Claude Code the plugin keeps the order of the work by itself. Nobody has to r
 {"guard": {"watch": ["shots/*.py", "sets/*.py"], "locked": ["press.py print", "join"], "measure": "python3 checks/ready.py"}}
 ```
 
-`watch`: the files a drawing is made of. `locked`: parts of the commands that print or hand over; they wait until `measure` ends with 0. Its last lines are read out as the faults. `"times": 1` reminds once instead of three times, `"guard": false` switches it off.
+`watch`: the files a drawing is made of. `locked`: parts of the commands that print or hand over; they wait until `measure` ends with 0. Its last lines are read out as the faults. `"times": 1` reminds once instead of three times, `"guard": false` switches it off. `measure` is told what it is about: `CEL_EVENT` is `before` (a command waits, it stands in `CEL_COMMAND`) or `end` (of a turn, `CEL_CHANGED` names the files). So a studio with several films in one folder asks only for the one that is meant, and a change in the sixth film does not hold up the second.
+
+The session may stand in another folder: a command that goes into the film first (`cd FILM; ...`) is found, and what a session has touched is remembered until its turn ends.
 
 **Let the program that prints ask as well.** Hooks run only in Claude Code, and only if the plugin is installed: the skill folder alone has none. In one day we forgot three checks of our own once each. Now our press asks them itself before it draws anything, in ten seconds, and going on without them costs a written reason.
 

@@ -91,6 +91,104 @@ try:
     (d / "register" / "002.json").write_text(json.dumps([{**tom, "parts": None}, glass(.5)]), encoding="utf-8")
     quiet(line.main, ["gate", str(d)])
     ok("a changed register opens the gates again: the glass is back, and now nobody knows an arm", not read(d / "out/line/gates/world.json")["one"]["weight"] and read(d / "out/line/gates/limbs.json")["tom"]["weight"] == 2, (read(d / "out/line/gates/world.json"), read(d / "out/line/gates/limbs.json")))
+    q = lambda n: read(d / "out/line/gates" / f"{n}.json") or {}
+    ok("what the register does not say is open, not passed: touches, patches, how much one sees", all(str(q(n).get("001", {}).get("open", "")).startswith("the register does not say") for n in ("chance", "patches", "visible")), [q(n).get("001") for n in ("chance", "patches", "visible")])
+    ok("somebody who is in the picture and in no joints.json is shown to nobody, and that is a fault", q("unfound").get("002", {}).get("weight") == 2 and "tom" in q("unfound")["002"]["say"], q("unfound"))
+    said_all = {"touches": [], "patches": [], "seen": {"share": 1., "large": .5, "first": 0, "stop": 48}}
+    whole = {**tom, **said_all, "parts": {"left arm": {"begins": "outside", "bends": [640, 520], "ends": [660, 640]}, "right arm": None}}
+    for n in ("001", "002"):
+        (d / "register" / f"{n}.json").write_text(json.dumps([whole, {**glass(.5), **said_all}]), encoding="utf-8")
+    man = lambda x: {"box": [x - 120, 300, x + 120, 1080], "hair_top": [x, 300], "chin": [x, 480], "wears": "man in a blue coat", "seen": "front", "whole": False, "right": None,
+                     "left": {"shoulder": [x + 80, 560], "elbow": [x + 110, 760], "wrist": [x + 60, 900], "tips": [x + 40, 980]}, "neck_l": [x - 40, 510], "neck_r": [x + 40, 510], "neckline": "closed"}
+    (d / "joints.json").write_text(json.dumps({"001_024": {"tom": man(700)}, "002_024": {"tom": man(1200)}}), encoding="utf-8")
+    quiet(line.main, ["gate", str(d)])
+    ok("an empty list is an answer: nobody has to say it twice, and an arm may come from outside the picture", not any(r.get("open") or r["weight"] for n in ("chance", "patches", "visible", "limbs", "unfound", "world", "itself") for r in q(n).values()), {n: q(n) for n in ("chance", "limbs", "unfound")})
+    M = Material(d)
+    ok("with the places of arms and throats the checkers of arms, hands and necks look at such a film", "swarm" in line.wanted(M, line.table()[1], line.words([])[0]) and {p.key for p in M.pieces("person")} == {"001-tom", "002-tom"}, M.pieces("person"))
+    import swarm
+    import who
+    quiet(who.to_swarm, M, ["001", "002"])
+    code, said = quiet(swarm.make, d / "out" / "swarm", {**swarm.USUAL, "level": "light"})
+    asked = {(b["person"], b["picture"], b["kind"]) for b in read(d / "out/swarm/asked.json") or ()}
+    ok("they get his arm, his hand and his neck, by his own name", code == 0 and {("tom", n, k) for n in ("001_024", "002_024") for k in ("arm", "hand", "neck")} <= asked | {("tom", x, b["kind"]) for b in read(d / "out/swarm/asked.json") for x in b["also"]}, (said, asked))
+    quiet(who.to_swarm, M, ["002"])
+    ok("a shot that is asked again leaves the others in the book", {r["picture"] for r in swarm.rows(d / "out" / "swarm")} == {"001_024", "002_024"} and set(read(d / "out/swarm/joints.json")) == {"001_024", "002_024"}, swarm.rows(d / "out" / "swarm"))
+    (d / "register" / "002.json").unlink()
+    quiet(line.main, ["gate", str(d)])
+    ok("a shot without a register is not passed either", "register/002.json is missing" in str(q("chance")["002"].get("open")) and "register/002.json is missing" in str(q("world")["one"].get("open")), (q("chance")["002"], q("world")))
+finally:
+    shutil.rmtree(d, ignore_errors=True)
+
+print("Its pages of work")
+d = Path(tempfile.mkdtemp(prefix="own-orders-"))
+try:
+    import wave
+
+    import cards
+    import numpy as np
+    t = np.arange(6 * 48000) / 48000
+
+    def film_with(left, right):
+        with wave.open(str(d / "a.wav"), "wb") as h:
+            h.setnchannels(2), h.setsampwidth(2), h.setframerate(48000)
+            h.writeframes((np.stack([left, right], 1) * 32000).clip(-32767, 32767).astype("<i2").tobytes())
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=s=320x180:r=24:d=6", "-i", str(d / "a.wav"), "-pix_fmt", "yuv420p", "-c:a", "pcm_s16le", str(d / "film.mov")], check=True)
+
+    calm = .25 * np.sin(2 * np.pi * 220 * t)
+    film_with(*[np.where((t > 4.6) & (t < 4.9), np.sin(2 * np.pi * 300 * t), calm)] * 2)
+    (d / "about.json").write_text(json.dumps({"title": "own", "movie": "film.mov"}), encoding="utf-8")
+    (d / "shots.csv").write_text("shot,first,stop,scene,who,says,what,place\n001,0,48,one,tom,,,bar\n002,48,96,two,tom,,,bar\n003,96,144,three,tom,,,bar\n", encoding="utf-8")
+    (d / "register").mkdir()
+    for n, by in ("001", "coat_flat"), ("002", "coat_flat"), ("003", "coat_new"):
+        (d / "register" / f"{n}.json").write_text(json.dumps([{"id": "tom", "kind": "person", "by": by, "where": {"place": "bar"}, "parts": {"left arm": None, "right arm": None}, "touches": [], "patches": [], "seen": {"share": 1., "large": .5, "first": 0, "stop": 48}}]), encoding="utf-8")
+    page = lambda: sorted(f.stem for f in (d / "out/line/orders").glob("*.md"))
+    quiet(line.main, ["round", str(d), "free", "only=mix"])
+    q = (read(d / "out/line/gates/mix.json") or {}).get("film", {})
+    ok("a peak lies somewhere: its shot is named, and only whoever has that scene gets the page", q.get("shots") == ["003"] and q.get("units") == ["three"] and "shot 003" in q["say"] and page() == ["sound-three"], (q, page()))
+    film_with(calm, .02 * calm)
+    shutil.rmtree(d / "out")
+    quiet(line.main, ["round", str(d), "free", "only=mix"])
+    text = (d / "out/line/orders/sound-film.md").read_text(encoding="utf-8") if page() == ["sound-film"] else ""
+    ok("one ear only, that is the whole film: one page and not one for every scene", "the whole film" in text and 'Scene "two"' in text and "one ear hears" in text, (page(), text[:300]))
+    code, said = quiet(line.main, ["back", str(d), "sound-film", "done"])
+    ok("and whoever hands it in hears only about that", "What stood on their page now: 1 faults" in said, said)
+
+    quiet(cards.main, ["make", str(d), "001", "002", "only=armsseen", "light", "all"])
+    f = d / "out/line/ask/book.json"
+    B, bad_, fine = read(f), ["A", "A", "B", "C"], ["A", "A", "A", "A"]
+
+    def told(pages):
+        """pages: {shot: [(page, letters)]}, one for each of its pictures"""
+        for n in pages:
+            for c, (by, said_) in zip(sorted((c for c in B["armsseen"].values() if c["shot"] == n), key=lambda c: c["key"]), pages[n]):
+                c.update(seen=[{"by": by, "sees": "his left arm is a hose", "said": said_}], pages=[], asked=False, doubt=False)
+        f.write_text(json.dumps(B), encoding="utf-8")
+        for x in (d / "out/line/ask/tasks").glob("*.md"):
+            x.unlink()
+        quiet(cards.judge, d)
+        return [c for c in (read(f) or {})["armsseen"].values()]
+
+    ok("three pictures of each shot are asked about", all(sum(c["shot"] == n for c in B["armsseen"].values()) == 3 for n in ("001", "002")), [c["key"] for c in B["armsseen"].values()])
+    C = told({"001": [("p1", bad_), ("p2", bad_), ("p1", bad_)], "002": [("p1", bad_), ("p1", bad_), ("p1", fine)]})
+    of = lambda n, k: [c for c in C if c["shot"] == n and c.get(k)]
+    ok("two checkers who name the same arm on two pictures of a shot are two looks: one claim goes to the judge", len(of("001", "court")) == 1 and len(of("001", "like")) == 2 and not of("001", "doubt"), of("001", "doubt"))
+    ok("one checker who names it twice has looked once: one picture is asked again, not two", len(of("002", "doubt")) == 1 and len(of("002", "like")) == 1 and not of("002", "court"), (of("002", "doubt"), of("002", "court")))
+    quiet(cards.make, d, ["001", "002", "only=armsseen", "light"])
+    T = {x.stem: x.read_text(encoding="utf-8") for x in (d / "out/line/ask/tasks").glob("*.md")}
+    B = read(f)
+    for n in T:
+        (d / "out/line/ask/answers" / f"{n}.json").write_text(json.dumps({c["id"]: ["his arm is a hose", "A"] if n.startswith("claims") else ["a hose", *(bad_ if c.get("doubt") else fine)] for c in B["armsseen"].values() if f"- {c['id']}" in T[n]}), encoding="utf-8")
+    quiet(cards.judge, d)
+    quiet(cards.make, d, ["001", "002", "only=armsseen", "light"])
+    for x in (d / "out/line/ask/tasks").glob("claims-*.md"):
+        if not (d / "out/line/ask/answers" / f"{x.stem}.json").exists():
+            (d / "out/line/ask/answers" / f"{x.stem}.json").write_text(json.dumps({c["id"]: ["his arm is a hose", "A"] for c in read(f)["armsseen"].values() if f"- {c['id']}" in x.read_text(encoding="utf-8")}), encoding="utf-8")
+    code, said = quiet(line.main, ["round", str(d), "free", "only=armsseen", "by=drawing"])
+    R = read(d / "out/line/gates/armsseen.json") or {}
+    ok("a free round listens to what checkers have answered who were started by hand", {k for k, r in R.items() if r["weight"] == 2} == {"001", "002"}, R)
+    ok("a shot that nobody has given to them is open, and not \"nothing to ask\"", "003" not in R and "open armsseen" in said, (R.get("003"), said))
+    text = (d / "out/line/orders/drawing-coat_flat.md").read_text(encoding="utf-8") if [x for x in page() if x.startswith("drawing")] == ["drawing-coat_flat"] else ""
+    ok("one drawing that is wrong in two shots is one page of work", "stands in 2 shots: 001, 002" in text and "[armsseen 001]" in text and "[armsseen 002]" in text, (page(), text[:400]))
 finally:
     shutil.rmtree(d, ignore_errors=True)
 

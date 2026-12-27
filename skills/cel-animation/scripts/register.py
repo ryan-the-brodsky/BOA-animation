@@ -21,10 +21,12 @@ sees, how large and for how long. The checks take their list from here and do no
               and about its hands: {"left hand": {"box": in a picture 1920 wide, "mask": a small grey picture of the hand alone in which each value is a word (skin, shade, drawn line, nail, shine, what it holds: stylekit/handforms.py),
               "kind": what it does, "seen": "back" or "palm", "wrist" and "joints" in points of the mask, as far as they are known}}. The people of the stage say nothing about theirs: those are cut out of a solid
 
-A film with a machine of its own writes these rows itself: FILM/register/SHOT.json, a list with the same fields, the masks beside it. As soon as there is a folder FILM/register, the gates visible, world, itself, chance, patches, limbs and handform run on it.
+A film with a machine of its own writes these rows itself: FILM/register/SHOT.json, a list with the same fields, the masks beside it. As soon as there is a folder FILM/register, the gates visible, world, itself, chance, patches, limbs, handform and unfound run on it.
+What such a register does not say counts as open, never as passed: "touches": [] and "patches": [] are answers (somebody has looked, there is none), a field that is missing is none. A point of an arm outside the picture is "outside", one behind something "covered".
+Is there nothing to be asked in this film? FILM/line.json, "off", with the reason. The places of heads, throats, arms and hands go into FILM/joints.json (scripts/swarm.py says how): with them the checkers of arms, hands and necks look at such a film as well.
 No floor plan: lay the shots of a room on one another by the parts of it that two of them show. The row of the place then says "where": {"place", "flat": true, "frame": [x0, y0, x1, y1]}, what this shot shows of that one flat picture,
 in metres, and everybody has "at" in it. So the gate world still knows who has gone and what has moved.
-"id" and "kind" are needed; what else it leaves out is not checked: without "where": {"place", "at"} nobody knows whether somebody jumps, without "parts" nobody knows an arm (and that is said)."""
+"id" and "kind" are needed; without "where": {"place", "at"} nobody knows whether somebody jumps, without "parts" nobody knows an arm, and both are said."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()
 import fcntl

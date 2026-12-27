@@ -13,19 +13,39 @@ film() {
   return 1
 }
 value() { printf '%s' "$in" | grep -oE "\"$1\" ?: ?\"[^\"]*\"" | head -1 | sed -e 's/^[^:]*: *"//' -e 's/"$//'; }
-cwd=$(value cwd)
-found=$(film "$(value file_path)") || found=$(film "$cwd") || {
-  # a command that works in a film from outside: /somewhere/film/cel line round /somewhere/film
-  IFS='
-'
-  for p in $(printf '%s' "$in" | grep -oE '[^] "'"'"'\\;|&()<>$*?=[]*/(cel|line\.json|charts|boards|cast|places|things|takes|out/line)([^A-Za-z0-9_][^ "\\;|&()<>]*)?' | head -12); do
-    case $p in /*) ;; *) p=$cwd/$p ;; esac
-    found=$(film "$p") && break
+named() {      # the first of these paths that lies in a film
+  for p in "$@"; do
+    case $p in "~"*) p=$HOME${p#"~"} ;; /*) ;; *) p=$cwd/$p ;; esac
+    film "$p" && return 0
   done
+  return 1
 }
+IFS='
+'
+cwd=$(value cwd)
+found=$(film "$(value file_path)") || {
+  # a command that goes into a film first: cd /somewhere/film; python3 press.py print
+  case $in in *'cd '*) found=$(named $(printf '%s' "$in" | grep -oE '(["( ;&|]|\\n)cd +(\\")?[^ "\\;|&()<>]+' | sed -E 's/^.*cd +(\\")?//' | head -4)) ;; esac
+  [ -n "$found" ] || found=$(film "$cwd") ||
+  # or one that names it: /somewhere/film/cel line round /somewhere/film
+  found=$(named $(printf '%s' "$in" | grep -oE '[^] "'"'"'\\;|&()<>$*?=[]*/(cel|line\.json|charts|boards|cast|places|things|takes|out/line)([^A-Za-z0-9_][^ "\\;|&()<>]*)?' | head -12)) || found=
+}
+# A session may stand elsewhere and work in a film from there. At the end of its turn nothing in the call names the film any more, so what it has touched is kept: one path on each line
+session=$(value session_id | tr -cd 'A-Za-z0-9_-')
+seen=${TMPDIR:-/tmp}/cel-guard-$(id -u)/$session
+if [ -n "$session" ]; then
+  case $event in
+    before|changed) [ -z "$found" ] || grep -qxF "$found" "$seen" 2>/dev/null || { mkdir -p "${seen%/*}" && printf '%s\n' "$found" >> "$seen"; } 2>/dev/null ;;
+    end|handin) [ ! -f "$seen" ] || found=$( { [ -z "$found" ] || printf '%s\n' "$found"; cat "$seen"; } | awk '!had[$0]++') ;;
+  esac
+fi
 [ -n "$found" ] || exit 0
 here=$(cd "$(dirname "$0")" && pwd)
-py=$found/.venv/bin/python
-[ -x "$py" ] || py=$(command -v python3) || exit 0
-printf '%s' "$in" | "$py" -B "$here/../skills/cel-animation/scripts/guard.py" "$event" "$found"
+for f in $found; do
+  [ -d "$f" ] || continue
+  py=$f/.venv/bin/python
+  [ -x "$py" ] || py=$(command -v python3) || exit 0
+  said=$(printf '%s' "$in" | "$py" -B "$here/../skills/cel-animation/scripts/guard.py" "$event" "$f")
+  [ -z "$said" ] || { printf '%s\n' "$said"; exit 0; }      # one answer to one call
+done
 exit 0

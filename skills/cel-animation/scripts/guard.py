@@ -11,7 +11,7 @@ Claude Code calls it by itself (hooks/hooks.json of the plugin). Where there are
   guard.py log FILM        how often it has spoken, and how often it was right
 
 FILM/line.json: {"guard": false} switches it off. {"guard": {"times": 3, "watch": ["shots/*.py"], "locked": ["press.py print", "upload"], "measure": "python3 check.py {film}"}} for a film with a machine of its own: which files are drawings,
-which commands hand over (parts of a command), what measures it (0 = passed; its last lines are the faults). It never breaks the work: if the guard itself fails, everything goes on, and out/line/guard.log says why."""
+which commands hand over (parts of a command), what measures it (0 = passed; its last lines are the faults; CEL_EVENT is "before" or "end", CEL_COMMAND the command that waits, CEL_CHANGED the files of this turn, one on each line). It never breaks the work: if the guard itself fails, everything goes on, and out/line/guard.log says why."""
 import csv
 import json
 import os
@@ -72,12 +72,12 @@ class Film:
         r = subprocess.run([python, "-B", str(HERE / "line.py"), *map(str, words)], capture_output=True, text=True, cwd=s.home, timeout=wait, env=env)
         return r.returncode, (r.stdout.strip() or r.stderr.strip())
 
-    def stands(s, files=()):
-        """What line.py next says, for everything or for what these files have to do with; for a film with a machine of its own what its "measure" says."""
+    def stands(s, files=(), event="end", command=""):
+        """What line.py next says, for everything or for what these files have to do with; for a film with a machine of its own what its "measure" says. That one is told what it is about: a studio with several films in one folder asks only for the one that is meant."""
         if s.own:
             if not s.rules.get("measure"):
                 return None
-            r = subprocess.run(s.rules["measure"].replace("{film}", str(s.home)), shell=True, capture_output=True, text=True, cwd=s.home, timeout=540)
+            r = subprocess.run(s.rules["measure"].replace("{film}", str(s.home)), shell=True, capture_output=True, text=True, cwd=s.home, timeout=540, env={**os.environ, "CEL_EVENT": event, "CEL_COMMAND": command, "CEL_CHANGED": "\n".join(files)})
             said = (r.stdout + r.stderr).strip().splitlines()[-14:]
             return {"step": "repair" if r.returncode else "print", "why": "its own check names faults" if r.returncode else "everything has passed", "do": s.rules["measure"], "shots": [], "faults": [{"gate": "check", "key": "", "say": x} for x in said] if r.returncode else [], "measure": [], "look": [], "passed": 0, "of": 0}
         code, said = s.ask("next", s.home, "json", *files)
@@ -179,7 +179,7 @@ def before(F, j):
         return
     lock = next((x for x in F.rules.get("locked", ()) if x in said), None)
     if lock:
-        q = F.stands()
+        q = F.stands(event="before", command=said)
         if q and q["step"] in ("measure", "repair", "look", "answer"):
             return no("deny", f"\"{lock}\" is locked in this film until everything has passed. Now: {q['why']}.\n{list_of(q['faults'])}\nNext: {q['do']}")
 
@@ -232,7 +232,7 @@ def end(F, j):
         F.now["turns"].pop(j.get("session_id", ""), None)
         F.note("end", "let go", q["step"] if q else "nothing measures this film")
         return F.keep()
-    mine = {"repair": f"{len(q['faults'])} faults stand", "answer": f"{len(q.get('hints', ()))} hints stand to which nobody has said yes, no or small"}.get(q["step"], f"{len(q['look'])} pieces have not been looked at by anybody who did not draw them")
+    mine = {"repair": q["why"] if F.own else f"{len(q['faults'])} faults stand", "answer": f"{len(q.get('hints', ()))} hints stand to which nobody has said yes, no or small"}.get(q["step"], f"{len(q['look'])} pieces have not been looked at by anybody who did not draw them")
     names = f" ({', '.join(q['shots'][:10])}{' ...' if len(q['shots']) > 10 else ''})" if q["shots"] else ""
     if held["times"] < int(F.rules.get("times", TIMES)) and not held.get("still"):      # still: it was told, did nothing and stops again. It has its reason, and has said it
         held["times"], held["still"] = held["times"] + 1, True

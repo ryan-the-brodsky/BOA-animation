@@ -21,6 +21,7 @@ The program that makes its cards is gates/NAME.py: cards(material, pieces, folde
 "right": {question: number} or "weights": {question: [weight of each answer]}, with "say" in the form or "says": {question: [sentence of each answer]}, "tell": {question: "a better sentence for the repair than: It should be ..."}}], and planted(folder) -> [(card, {question: numbers of the answers that are right, given that the fault is there, or "either": then this answer does not count})] for the exam.
 "reader": {"model", "effort"} in the form: this question was measured with another reader than the usual one.
 "sees": "..." in the form: what the checker writes in the first place of an answer, instead of what he sees there.
+"same": [questions that do not tell what is wrong] in the form: the cards of one piece are pictures of the same drawing at several moments. Two checkers who name the same thing on two of them are two looks, and one card goes before the judge for all.
 "ear": true in the form: the card is a sound or a clip. No small checker can hear, so outside.py sends it, but only if about.json says who may have it: "ears": {"who": "a critic of critics.json that can watch a clip",
 "yes": "who allowed it, and when"}. Without that nothing leaves this computer: the questions wait on out/line/ask/listen.html for a person with ears. A card with "twin" (the same thing in the other order) counts only if both say the same.
 Weights: 0 healthy, 1 look, 2 fault, 3 serious. Ends with 0 = OK, 1 = LOOK, 2 = CANNOT RUN."""
@@ -456,12 +457,15 @@ def make(home, W=(), M=None, book=None, stock=None):
     for name, form in F.items():
         size = form.get("many", 24)
         if again[name]:                                        # doubtful ones among healthy ones, so that nobody can guess why he is asked
-            healthy = [c for c in B[name].values() if c["seen"] and not c.get("doubt") and c.get("ok") and Path(c["file"]).exists()]
+            healthy = [c for c in B[name].values() if c["seen"] and not c.get("doubt") and not c.get("like") and c.get("ok") and Path(c["file"]).exists()]
             random.Random(number).shuffle(healthy)
-            part = again[name] + healthy[:max(6, len(again[name]))]
-            random.Random(number + 1).shuffle(part)
-            for k in range(0, len(part), size):
-                names.append((name, f"{name}-r{number}-x{k // size + 1}", part[k:k + size]))
+            again[name].sort(key=lambda c: (-sum(x[0] for v in c["seen"] for _, x in votes_of(form, c, v)), -c.get("seconds", 0), c["key"]))      # the worst first: what does not fit into the tokens of today is what matters least
+            for k, half in enumerate(range(0, len(again[name]), max(1, size // 2))):
+                mine = again[name][half:half + max(1, size // 2)]
+                n = max(len(mine), min(6, size - len(mine)))
+                part = mine + (healthy[k * n:(k + 1) * n] or healthy[:n])
+                random.Random(number + 1 + k).shuffle(part)
+                names.append((name, f"{name}-r{number}-x{k + 1}", part))
         for r in range(max([rounds - len(c["seen"]) for c in fresh[name]], default=0)):
             for k, mine in enumerate(leaves([c for c in fresh[name] if len(c["seen"]) + r < rounds], size, random.Random(number * 31 + r))):
                 names.append((name, f"{name}-r{number}-{'abc'[r]}{k + 1}", mine))
@@ -555,6 +559,33 @@ def listened(home, file):
 
 
 # -------------------------------------------------------------------- the judge
+def votes_of(form, c, v):
+    """What one checker has said about one card -> [(question, (weight, sentence, what he sees))]"""
+    out = []
+    for q, x in zip(form["ask"], v["said"]):
+        A = answers_of(form, c, q)
+        i = ord(x) - 65 if x else 99
+        out.append((q["id"], (A[i][1], A[i][2], v["sees"]) if 0 <= i < len(A) else (1, "no clear answer", v["sees"])))
+    return out
+
+
+def stand_for(form, book):
+    """In a form with "same" the cards of one piece are pictures of the same drawing at several moments. A fault that was named on three of them is one fault: one card stands for all, the one that was looked at most, then the worst. "same" lists the
+    questions that do not tell what is wrong (would the audience notice it?). -> {card: the one that stands for it}"""
+    named, out, heads = {}, {}, defaultdict(list)
+    for k, c in book.items():
+        bad = {q: x[0] for v in c["seen"] for q, x in votes_of(form, c, v) if x[0] >= 2}
+        if bad:
+            named[k] = (bool((c.get("court") or {}).get("said")), len(c["seen"]) + len(c.get("pages", ())), sum(bad.values()), c.get("seconds", 0)), set(bad) - set(form["same"])
+    for k in sorted(named, key=lambda k: (named[k][0], k), reverse=True):
+        head = next((h for h in heads[book[k]["piece"]] if named[h][1] & named[k][1] or not named[k][1]), None)
+        if head:
+            out[k] = head
+        else:
+            heads[book[k]["piece"]].append(k)
+    return out
+
+
 def judge(home, quiet=False):
     """-> {form: {key: result}}. One checker who names a fault is a doubt; two are a fault; one against two is a look."""
     d, F, out = folder(home), forms(), defaultdict(dict)
@@ -575,17 +606,28 @@ def judge(home, quiet=False):
                 else:
                     left += 1
             c["asked"] = bool(c.get("pages"))
+        lead, beside = {}, defaultdict(dict)                   # {card: the one that stands for it}, {(piece, question): {page: what its checker has named there}}
+        if "same" in F[name]:
+            for c in book.values():
+                for v in c["seen"]:
+                    for q, x in votes_of(F[name], c, v):
+                        if x[0] >= 2:
+                            beside[c["piece"], q][v["by"]] = x
+            lead = stand_for(F[name], book)
+        for c in book.values():
             if not c["seen"]:
                 continue
             votes = defaultdict(list)                          # (question) -> the weights and sentences of all who looked
             for v in c["seen"]:
-                for q, x in zip(ask, v["said"]):
-                    A = answers_of(F[name], c, q)
-                    i = ord(x) - 65 if x else 99
-                    votes[q["id"]].append((A[i][1], A[i][2], v["sees"]) if 0 <= i < len(A) else (1, "no clear answer", v["sees"]))
+                for q, x in votes_of(F[name], c, v):
+                    votes[q].append(x)
             worst, says, doubt = 0, [], False
             for q, V in votes.items():
                 bad = [v for v in V if v[0] >= 2]
+                if len(bad) == 1:                              # the same thing, named by somebody else on another picture of this piece: that is the second look, and it is paid already
+                    mine = {v["by"] for v in c["seen"]}
+                    other = [v for n, v in beside.get((c["piece"], q), {}).items() if n not in mine][:1]
+                    V, bad = V + other, bad + other
                 if len(bad) >= 2 and len(bad) * 2 > len(V):
                     worst = max(worst, max(v[0] for v in bad))
                     says += [bad[0][1] + (f" ({bad[0][2]})" if bad[0][2] else "")]
@@ -600,6 +642,7 @@ def judge(home, quiet=False):
             if not F[name].get("measured", {}).get("found"):       # nobody knows how much this question finds and how often it cries wolf: it may make a remark, never an order
                 worst = min(worst, 1)
             say, waits, by = "; ".join(dict.fromkeys(says))[:400], False, f"{len(c['seen'])} checkers"
+            doubt = doubt and not ("same" in F[name] and worst > 1)      # two have named something on this piece. Whether they mean the same arm, the judge sees
             if worst > 1 and not doubt and not F[name].get("ear"):      # nobody gets an order before a stronger reader, who knows what the film wants there, has said that it is so
                 q = c.get("court")
                 if not q or q["of"] != sha(c["hash"], say):
@@ -619,9 +662,17 @@ def judge(home, quiet=False):
                     waits = True
             elif c.get("court"):
                 c.pop("court")
+            if (k := lead.get(c["key"])):                      # one of them is asked again and goes before the judge, for all pictures of the piece on which the same thing was named
+                c.pop("court", None)
+                waits, worst, doubt, c["like"] = unsettled(book[k]) or waits, 0, False, k
+            else:
+                c.pop("like", None)
             c["doubt"], c["ok"] = doubt, not worst and not doubt
             out[name][c["key"]] = {"piece": c["piece"], "shot": c["shot"], "print": c["print"], "ok": None if doubt or waits or c["asked"] else worst < 1, "weight": 0 if doubt or waits else worst, "say": say if worst or doubt else "",
                                    "picture": c["file"], "by": by, "sees": [v["sees"] for v in c["seen"]][:3]}
+        for k, r in out[name].items():                         # what stands for others was judged after some of them
+            if (q := book[k].get("like")) and q in out[name]:
+                r.update(ok=None if out[name][q]["ok"] is None else True, weight=0, say="")
     for name, R in out.items():                                # the same two things in the other order: whoever always says "the first" has said nothing
         for k, r in R.items():
             if (t := B[name][k].get("twin")) and not (t in R and (R[t]["weight"] or R[t]["ok"] is None)) and (r["weight"] or r["ok"] is None):
