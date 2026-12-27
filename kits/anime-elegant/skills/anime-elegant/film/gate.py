@@ -11,8 +11,8 @@
 
 Who asks: cut.py, before it films (a body in a pose that no person can take is not filmed at all) and while it films (the rulers look over the pen's shoulder); reel.py, which joins only what has passed; hand_over.py. There is no switch to go round it. Whoever thinks a ruler
 is wrong repairs the ruler, with a planted fault in its proof. What is MEANT stands with its reason in FILM/meant.json, and stays in the answer under `meant`:
-  {"theatre 104": "a duel", "walks 301": "a train leaves the station", "105>106": "the same picture a year later", "faces 207 lady": "he leans over her to shut the window", "seams 104 lady right shoulder": "the curtain behind her has the colour of her sleeve"}
-  a question (hands, handform, gestures, faces, cards, seams, speaks, traced), the shot, who, and words out of the sentence if only one of several faults is meant.
+  {"theatre 104": "a duel", "walks 301": "a train leaves the station", "105>106": "the same picture a year later", "faces 207 lady": "he leans over her to shut the window", "seams 104 lady right shoulder": "the curtain behind her has the colour of her sleeve", "holes 405": "a glass: one sees through it"}
+  a question (hands, handform, gestures, faces, cards, seams, speaks, traced, holes), the shot, who, and words out of the sentence if only one of several faults is meant. For holes the shot alone is enough.
 
 SHOT.json: {"cut", "kind", "pass", "piece": fingerprint of the film file, "why": [words], "checks": {NAME: {"pass": true, false or null (nothing there to check), "limit", "found": [...]}}}. `found` refuses, `near` lies outside the real frames, but not clearly.
   joints    the posable figure: every joint of every drawn picture of every posed body lies in the range of a person, at most 3 degrees beyond it
@@ -29,7 +29,7 @@ SHOT.json: {"cut", "kind", "pass", "piece": fingerprint of the film file, "why":
   seams     seamfilm.py: no line across a joint, no step in an outline where two parts meet
   speaks    speaks.py: whoever speaks and is in the picture has a mouth that one sees move
   traced    traced.py: nobody moves like somebody who was filmed, and a posed body lies under every whole figure that acts
-  holes     holes.py: does the room show through somebody? Only hints
+  holes     holes.py: the room does not show through somebody (a sleeve that does not meet its shoulder, a skirt that begins below its cape), and no lock of hair lies on a hat
 MORE holds further questions: a module with check(id, T, used, path, eyes) that answers like these, and a planted fault in test_film.py.
 film.json also asks manner.py: is the film as a whole still in this style, in time, print and loud moments? context.py: does every spoken line have a prompt and an answer or a consequence, and is everybody introduced by the time he is meant? company.py: is somebody who stood here a moment ago gone, or suddenly there, and does left stay left? heard.py: can one hear every noise that lies in the mix? And asked.py: in how many shots was each question really put?"""
 import hashlib, importlib, json, os, sys, time
@@ -55,12 +55,13 @@ def meant(kind, id): import cutfit; return cutfit.meant().get(f'{kind} {id}')
 
 
 def let_through(id, c):
-    """What is meant so refuses nothing."""
+    """What is meant so refuses nothing. Everybody is named; only for a hole the shot is enough: whoever paints a glass knows that one sees through it everywhere."""
     import cutfit; said = lambda w: ' '.join(str(w.get(k, '')) for k in ('what', 'joint', 'kind'))
     for key, why in cutfit.meant().items():
-        k, shot, who, *W = (key.split() + ['', ''])[:3] + key.split()[3:]
-        for w in [w for w in c[k]['found'] if str(w['who']) == who and all(x in said(w) for x in W)] if shot == str(id) and k in ('hands', 'handform', 'gestures', 'faces', 'cards', 'seams', *MORE) and c.get(k, {}).get('found') else ():
-            c[k]['found'].remove(w); c[k].setdefault('meant', []).append(dict(w, why=why)); c[k]['pass'] = not c[k]['found']
+        k, shot, who, *W = (key.split() + ['', ''])[:3] + key.split()[3:]; whole = k == 'holes' and not who
+        if shot != str(id) or k not in ('hands', 'handform', 'gestures', 'faces', 'cards', 'seams', *MORE) or not c.get(k): continue
+        for L in (c[k]['found'], c[k]['near']) if whole else (c[k]['found'],):
+            for w in [w for w in L if whole or str(w['who']) == who and all(x in said(w) for x in W)]: L.remove(w); c[k].setdefault('meant', []).append(dict(w, why=why)); c[k]['pass'] = not c[k]['found']
     return c
 
 

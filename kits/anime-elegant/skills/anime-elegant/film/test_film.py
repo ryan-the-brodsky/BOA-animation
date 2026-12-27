@@ -66,6 +66,18 @@ def card_man(c, light='room', up=0., **k):
 def eye_of_light(c, light='room', shot='901', pic=1, **k): posed.draw(c, light, shot, pic, **k); x, y = posed.bodies(shot, pic)['lady'].J['spine middle'][:2]; c.drawCircle(x - 960, y - 540, 12, skia.Paint(AntiAlias=True, BlendMode=skia.BlendMode.kClear))
 @cut('928', .5, [], 'the room shows through her coat')
 def _(C): C.ground(place('salon', 'wall', blur=5)); C.figure(eye_of_light, at=(960, 540), scale=1., blink=None, rim=False, hold=1)
+def caped(c, light='room', pic=1, **k):
+    """The lady of 901 in a cape, and nobody has drawn her dress under it: the skirt begins a hand's breadth lower"""
+    import figures as F; b = posed.bodies('901', pic)['lady']; P = Pal(F.ladies.LADY, light); ring = lambda *a: b.at(b.ring(*a)[0]); c.save(); c.translate(-960, -540); F.skirt(c, b, P, t0=.52); A = {s: F.bare_arm(c, b, s, P) for s in ('right', 'left')}; F.neck(c, b, F.Chest(b), P); [F.give(c, b, P, s, *a, 'inked', kind='woman') for s, a in A.items()]
+    c.drawPath(polygon(cv2.convexHull(np.concatenate([ring('trunk', .97, .01), ring('trunk', .62, .05), *(ring(s + ' arm', t, .02) for s in A for t in (.04, .30))]).astype(np.float32))[:, 0]), skia.Paint(AntiAlias=True, Color=skia.ColorSetRGB(*rgb(P['dress2']))))
+    with b.head(c): F.ladies.head(c, P)
+    c.restore()
+@cut('929', .5, [], 'a cape floats above its skirt')
+def _(C): C.ground(place('salon', 'wall', blur=5)); C.figure(caped, at=(960, 540), scale=1., blink=None, rim=False, hold=1)
+def capped(c, light='room', **k):
+    import ladies, parts, throat; P = Pal(ladies.LADY, light); ladies.draw(c, light, **k)
+    with parts.posed(c, 3, ladies.PIVOT, 12, 9 + throat.DOWN): fill(c, "-100,4! -112,-50 -70,-108 20,-124 104,-98 130,-30! 70,-44 -20,-44!", P['lace']); fill(c, "0,-92! 12,-101 28,-102 42,-94 32,-88! 22,-94 10,-90!", P['hair'])
+one('930', who=capped)
 @cut('927', .75, [], 'a man cut out of paper waves')
 def _(C): C.ground(flat('#2a2030')); C.figure(card_man, at=(960, 540), scale=1., blink=None, hold=3, up=lambda t: t / 14)
 @cut('924', 4., [], 'a hand that is there for half a second')
@@ -115,7 +127,7 @@ def swap(m, name, f):
 def plants():
     """{question: (shot, what is wrong in it, how it gets in: nothing if the scene already says it; the question that has to refuse it, if that is not its name)}"""
     import limbcheck, parts, seamcheck, tube, wear; drawn_as = lambda w: swap(parts, 'OLD', lambda o: set(o) | {w}); no = contextlib.nullcontext
-    return dict(holes=('928', 'an eye of light in her coat: a hint, and no more', no), traced=('926', 'a movement in which no pose stands and every step is like the one before', no), flat=('927', 'a whole figure that acts, and no posed body lies under it', no, 'traced'), cut=('903', 'the same person, hardly larger, before the same wall: the picture jumps', no), cards=('904', 'a title across the eyes', no), movement=('905', 'somebody who sways without end', no), portraits=('906', 'an open collar, and the neck stands behind the chin', no),
+    return dict(holes=('928', 'an eye of light in her coat', no), cape=('929', 'a cape, and a skirt that begins below it', no, 'holes'), lock=('930', 'a lock of hair on her cap', no, 'holes'), traced=('926', 'a movement in which no pose stands and every step is like the one before', no), flat=('927', 'a whole figure that acts, and no posed body lies under it', no, 'traced'), cut=('903', 'the same person, hardly larger, before the same wall: the picture jumps', no), cards=('904', 'a title across the eyes', no), movement=('905', 'somebody who sways without end', no), portraits=('906', 'an open collar, and the neck stands behind the chin', no),
         drawn=('907', 'somebody whom nobody has drawn', no), coverage=('908', 'a hand on a chair that nobody has named', no), moments=('924', 'the same hand, in the picture for half a second only', no), joints=('909', 'a hand that bends 50 degrees too far in the course of a movement', no), gestures=('910', 'an upper arm held level to the side, and the forearm forwards', no), faces=('911', 'his arm lies across her mouth', no),
         hands=('912', 'the thumb on the wrong side', no), handform=('923', 'fingers nearly twice as long as the back of the hand, as they were really drawn once', long_fingers), necks=('913', 'a neck half as wide again', lambda: swap(tube, 'WIDE', lambda w: 1.5 * w)), neckform=('914', 'a neck that comes in on its way down, as it was really drawn once', lambda: drawn_as('tube')), speaks=('925', 'somebody who speaks with a mouth that the drawing does not draw', no), limbs=('915', 'an arm thin as a stick', lambda: swap(wear, 'arm_scale', lambda f: lambda *a, **k: (lambda g: lambda t: .55 * g(t))(f(*a, **k)))),
         shoulders=('916', 'a sleeve like an egg on the shoulder, as it was really drawn once', lambda: drawn_as('sewn')), seams=('917', 'the paint of a sleeve does not reach its line', lambda: swap(seamcheck.Ear, 'plant', lambda _: seamcheck.planted('gap', 'right'))), unmeasured=('918', 'an arm that its ruler cannot measure', lambda: swap(limbcheck, 'number', lambda f: lambda d: None)), nobody=('919', 'a hand where nobody was ever recorded with it', no))
@@ -132,7 +144,7 @@ def faults(names):
         if names and name not in names: continue
         k = k[0] if k else name
         with how(): M.make(id, 'proof')
-        r = json.load(open(f'{d}/out/gate/{id}.json')); c = r['checks']; hint = k == 'holes'; F = [w for w in r['why'] if w.startswith('not looked at yet')] if k not in c else c[k]['near'] if hint else c[k]['found'] if c[k]['pass'] is False else []; say(bool(F) and (hint or not r['pass']), f"{name}: {what}: {(F[0] if isinstance(F[0], str) else F[0].get('what') or F[0].get('kind') or F[0])if F else 'NOT REFUSED'}", '; '.join(r['why']) or 'the gate says: passes')
+        r = json.load(open(f'{d}/out/gate/{id}.json')); c = r['checks']; F = [w for w in r['why'] if w.startswith('not looked at yet')] if k not in c else c[k]['found'] if c[k]['pass'] is False else []; say(bool(F) and not r['pass'], f"{name}: {what}: {(F[0] if isinstance(F[0], str) else F[0].get('what') or F[0].get('kind') or F[0])if F else 'NOT REFUSED'}", '; '.join(r['why']) or 'the gate says: passes')
     if not names: rules(d, M, gate); whole(d, M)
     shutil.rmtree(os.path.dirname(d), ignore_errors=True)
 
@@ -147,11 +159,13 @@ def quiet(f):
 def rules(d, M, gate):
     """What the gate does with an answer"""
     import moments; r, t = quiet(moments.proof); say(not r, 'moments.py: whoever is there for a moment or comes late is in one of the pictures that are looked at', t)
-    J = lambda id: json.load(open(f'{d}/out/gate/{id}.json')); import cutfit
-    G_ = lambda i: next(L['depth'] for L in M.table(i).layers if L['kind'] == 'ground'); say(G_('926') == 1. and G_('901') == .55, 'whoever stands in a painted room follows the camera together with its floor; behind a portrait the blurred wall lags', (G_('926'), G_('901')))
+    J = lambda id: json.load(open(f'{d}/out/gate/{id}.json')); import cutfit, holes; r, t = quiet(holes.proof); say(not r, 'holes.py: a cape above its skirt, a lock on a hat, and ten things that only look like it', t)
+    p = f'{d}/out/gate/parts/928-coverage.json'; was = open(p).read(); q = json.loads(was); [x.__setitem__(0, 300) for x in q['holes']['at'].values()]; json.dump(q, open(p, 'w')); r = holes.check('928'); open(p, 'w').write(was); say(r['pass'] and len(r['near']) == 1, 'a hole of 300 points is a hint, and no more', r)
+    G_ = lambda i: next(L['depth'] for L in M.table(i).layers if L['kind'] == 'ground'); say(G_('926') == G_('901') == 1. and G_('902') == .55, 'whoever stands in a painted room follows the camera together with its floor; behind a portrait the wall lags', (G_('926'), G_('901'), G_('902')))
     import speaks; T = M.table('902'); [L['state'].pop('mouth', None) for L in T.layers if L['kind'] == 'figure']; r = speaks.check('902', T); say(r['pass'] is False, 'speaks: somebody whose face one sees says a line, and nobody has told the mouth', r)
     say(gate.released('901')[0] and not gate.released('903')[0], 'only what has passed is released'); json.dump({'cards 904 lady': 'the title is meant to blind her'}, open(d + '/meant.json', 'w')); cutfit.meant.cache_clear() if hasattr(cutfit.meant, 'cache_clear') else None
     M.make('904', 'proof'); say(J('904')['checks']['cards']['pass'] and J('904')['checks']['cards'].get('meant'), 'what is meant so, with its reason in meant.json, passes and is written down', J('904')['why'])
+    json.dump({'holes 928': 'a brooch of glass'}, open(d + '/meant.json', 'w')); r = gate.let_through('928', J('928')['checks'])['holes']; say(r['pass'] and r['meant'][0]['why'] == 'a brooch of glass', 'a hole that is meant needs the shot and a reason, and nobody by name', r)
     gate.check('912'); say(not J('912')['pass'], 'a refused shot that is asked again without being filmed stays refused'); f = f'{d}/out/gate/901.json'; r = J('901'); r['checks'].pop('faces'); json.dump(r, open(f, 'w')); say(not gate.released('901')[0], 'a shot that was never asked one of the questions is not released')
     open(f'{d}/out/proof/902.mp4', 'ab').write(b'x'); say(gate.released('902') == (False, ['filmed again since it was checked']), 'another piece of film than the one that was asked is not released')
 

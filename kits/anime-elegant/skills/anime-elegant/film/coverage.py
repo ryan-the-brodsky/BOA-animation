@@ -280,7 +280,7 @@ def stamp(id):
 
 def shot(id, pics=None, neckfit=True, T=None):
     """-> the answer of this question for one shot. Only in a process that never films."""
-    import cut as M, holes, moments, traced; worst, asked, small, sure, T_, seen, F_, holed = {}, 0, {}, {}, table(), looked(id) if T is None else set(), {}, dict(asked=0, at={})
+    import cut as M, holes, moments, traced; worst, asked, small, sure, T_, seen, F_, holed = {}, 0, {}, {}, table(), looked(id) if T is None else set(), {}, dict(ruler=holes.RULER, asked=0, at={})
     with Watch() as w, L.named():
         T = T or M.table(id); pics = pics or moments.of(T); cam = camera(T, w); news = traced.anew(T)
         for t in pics:

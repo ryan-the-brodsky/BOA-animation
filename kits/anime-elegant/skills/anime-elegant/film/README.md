@@ -57,7 +57,7 @@ No file of a film may have the name of a program of this kit (`fan.py`, `hands.p
 - **`style.json`**: how this film differs from others. "voices" (letter of a line -> who speaks), "temper" and "acting" (who overacts how, `acting.py`), "mood", "air" and "back" (light by scene), "limits" (a battle may move more than a talk).
   Also "folders" (a cast that several films share), "same" (one person under two names), "looks" (what a checker is told about somebody), "portraits" (`"guests": "several"`, `"daughter": "child"`), "broad" (`"uncle": 1.12`: somebody stout may have arms and shoulders so much wider), "plain" (shots in which nobody overacts), "stand_in" (the colour of the figure that stands for somebody who is not drawn yet).
 - **`meant.json`**: what looks like a fault and is meant, with its reason. The gate lets it pass and writes the reason into its answer.
-  `"105>106"` a cut that jumps, `"207"` somebody who slides, `"theatre 104"`, `"walks 301"`, `"faces 104 lady"` (also `cards`, `hands`, `handform`, `gestures`, `seams`, `speaks`, `traced`), `"gone 103>104 guest"`, `"crossed 105>106"`, `"style film.body"`, `"loud 101"`, `"asked handform"`.
+  `"105>106"` a cut that jumps, `"207"` somebody who slides, `"theatre 104"`, `"walks 301"`, `"faces 104 lady"` (also `cards`, `hands`, `handform`, `gestures`, `seams`, `speaks`, `traced`), `"holes 104"` (a glass: one sees through it), `"gone 103>104 guest"`, `"crossed 105>106"`, `"style film.body"`, `"loud 101"`, `"asked handform"`.
 - **`cast/who_is_in.json`**: who is in a drawing that is neither a portrait nor a posed body: `{"a_crowd": {"guest": ["face", "left hand"]}}`.
   Without a row its skin belongs to nobody, and the gate refuses. A row only gives a name: somebody still has to look (`cel gate eye 104 "guest left hand" "what was seen"`).
 - **`cast/arms.json`**: where the arms of such a drawing begin, bend and end, in its own units, so that the line can ask about them: `{"a_crowd": {"guest": {"right": [[-180, 60], [-240, 150], [-205, 230]], "left": null}}}`, or a word instead of a point: `"outside"`, `"covered"`. `cel hand_over grid OUT.jpg 104_020` lays the units over a picture of the film.
@@ -88,7 +88,7 @@ A line that stands only in `script.md` has a guessed length and is mumbled, so a
 | `traced` | a body that moves like somebody who was filmed: no pose stands, every step is as long as the one before. And a whole figure that acts and has no posed body under the drawing |
 | `cut` | a cut that jumps; a bust that goes up like a lift |
 | `speaks` | somebody who speaks, and one sees no mouth move |
-| `holes` | nothing: it gives a hint where the room shows through somebody's body |
+| `holes` | the room shows through somebody: a sleeve that does not meet its shoulder, a skirt that begins below its cape. And a lock of hair that lies on a hat. Under 400 points it is a hint |
 | `drawn` | a stand-in, a brown plate, a state that a drawing does not know |
 | `coverage` | skin that nobody has named, and every arm, hand and neck that no question has really **measured** |
 
