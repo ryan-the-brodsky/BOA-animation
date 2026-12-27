@@ -280,11 +280,11 @@ def stamp(id):
 
 def shot(id, pics=None, neckfit=True, T=None):
     """-> the answer of this question for one shot. Only in a process that never films."""
-    import cut as M, moments, traced; worst, asked, small, sure, T_, seen, F_ = {}, 0, {}, {}, table(), looked(id) if T is None else set(), {}
+    import cut as M, holes, moments, traced; worst, asked, small, sure, T_, seen, F_, holed = {}, 0, {}, {}, table(), looked(id) if T is None else set(), {}, dict(asked=0, at={})
     with Watch() as w, L.named():
         T = T or M.table(id); pics = pics or moments.of(T); cam = camera(T, w); news = traced.anew(T)
         for t in pics:
-            traced.figures(cam, t, T_, F_, news)                    # is there a posed body under whoever acts? The question `traced` reads it
+            traced.figures(cam, t, T_, F_, news); holes.see(cam, t, holed)      # is there a posed body under whoever acts, and does the room show through somebody? The questions `traced` and `holes` read it
             for p in pieces(cam, t, neckfit, T_)[0]:
                 k = p['drawing'], p['who'], p['part']
                 if p['state'] == 'named' and p['part'] == 'face': p = dict(p, state='face')
@@ -293,7 +293,7 @@ def shot(id, pics=None, neckfit=True, T=None):
                 if (p['area'] or 0) > (q['area'] or 0): q.update(p, picture=t + 1)
     words = lambda q: f"{q['part']} in the drawing {q['drawing']}" + (f", {q['box'][2] - q['box'][0]} x {q['box'][3] - q['box'][1]} points at {q['box'][0]}, {q['box'][1]}" if q['box'] else '') + (': its author has named it, and nobody has looked at it yet' if q['state'] == 'named' else ': too small here for this question' if q['state'] == 'small' else ': known by name like the face of a portrait; no question of this gate looks at faces' if q['state'] == 'face' else f": {q['by']}")
     F = [dict(who=q['who'], what=words(q), real='', **{k: q[k] for k in ('picture', 'box', 'drawing', 'part', 'state')}) for q in worst.values()]; N = [dict(who=q['who'], what=words(q), real='', **{k: q[k] for k in ('picture', 'box', 'drawing', 'part', 'state')}) for q in small.values()]
-    return {'pass': not F if asked or F else None, 'limit': SMALL, 'asked': asked, 'found': sorted(F, key=lambda f: (f['state'] != 'unknown', f['drawing'])), 'near': N, 'pictures': [t + 1 for t in pics], 'pieces': [[*k, t] for k, t in sure.items()], 'figures': list(F_.values())}
+    return {'pass': not F if asked or F else None, 'limit': SMALL, 'asked': asked, 'found': sorted(F, key=lambda f: (f['state'] != 'unknown', f['drawing'])), 'near': N, 'pictures': [t + 1 for t in pics], 'pieces': [[*k, t] for k, t in sure.items()], 'figures': list(F_.values()), 'holes': holed}
 
 
 def failed(words): return {'pass': False, 'limit': SMALL, 'asked': 0, 'found': [dict(who='?', what='nobody could look for skin here: ' + words, real='', picture=1, box=None, drawing='?', part='?', state='unknown')], 'near': []}

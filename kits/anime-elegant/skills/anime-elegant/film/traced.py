@@ -130,12 +130,13 @@ def flat(F):
 # ---- the question ----------------------------------------------------------------------------------------------------------------------
 def check(id, T=None, used=None, path=None, eyes=None):
     """asked: bodies that move for longer than a gesture, and every whole figure with an arm. eyes: gate.Eyes, whose `bodies` were noted while the shot was filmed"""
-    import cut as M; T = T or M.table(id); F, H, asked, of = [], [], 0, set(); f = f'{FILM}/out/gate/parts/{id}-coverage.json'
+    import cut as M, coverage; T = T or M.table(id); F, H, asked, of = [], [], 0, set(); f = f'{FILM}/out/gate/parts/{id}-coverage.json'; seen = lambda: (json.load(open(f)) if os.path.exists(f) else {}).get('figures')
     for who, D in (eyes.bodies if eyes is not None else of_table(T)).items():
         t, X, yaw, place, size = new(D); of.add(who); asked += 1
         if size < SMALL or len(t) < R.DRAWINGS: continue
         w, o = judge(t, X, T.n, yaw, place); w and (F if w == 2 else H).append(dict(who=who, what=words(o), real=f'at most {R.RUN} pictures without a pose that stands, or steps of .24 to .63', picture=int(t[o['first']]) + 1, pictures=int(o['run'])))
-    G = (json.load(open(f)) if os.path.exists(f) else {}).get('figures')
+    if seen() is None: coverage.check(id)                       # an answer from before this question
+    G = seen()
     if G is None: F.append(dict(who='?', what='nobody could look whether a posed body lies under the figures', real='', picture=1, pictures=T.n)); G = []
     for d, no in flat(G): (F if no else H).append(dict(who=d['who'], what=f"{'acts' if d['drawings'] >= 3 or d['busy'] else 'stands there'} as a whole figure ({100 * d['tall']:.0f} % of the height of the picture), and no posed body lies under the drawing {d['drawing']}. Pose the key poses (posed.py) and let the kit dress them", real='', picture=d['picture'], pictures=int(24 * d['seconds'])))
     return {'pass': (not F) if asked or G or F else None, 'limit': [R.RUN, R.EVEN, TALL], 'asked': asked + len(G), 'of': sorted(of), 'found': F, 'near': H}

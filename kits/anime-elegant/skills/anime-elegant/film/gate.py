@@ -29,8 +29,9 @@ SHOT.json: {"cut", "kind", "pass", "piece": fingerprint of the film file, "why":
   seams     seamfilm.py: no line across a joint, no step in an outline where two parts meet
   speaks    speaks.py: whoever speaks and is in the picture has a mouth that one sees move
   traced    traced.py: nobody moves like somebody who was filmed, and a posed body lies under every whole figure that acts
+  holes     holes.py: does the room show through somebody? Only hints
 MORE holds further questions: a module with check(id, T, used, path, eyes) that answers like these, and a planted fault in test_film.py.
-film.json also asks manner.py: is the film as a whole still in this style, in time, print and loud moments? context.py: does every spoken line have a prompt and an answer or a consequence, and is everybody introduced by the time he is meant? company.py: is somebody who stood here a moment ago gone, or suddenly there, and does left stay left? And heard.py: can one hear every noise that lies in the mix?"""
+film.json also asks manner.py: is the film as a whole still in this style, in time, print and loud moments? context.py: does every spoken line have a prompt and an answer or a consequence, and is everybody introduced by the time he is meant? company.py: is somebody who stood here a moment ago gone, or suddenly there, and does left stay left? heard.py: can one hear every noise that lies in the mix? And asked.py: in how many shots was each question really put?"""
 import hashlib, importlib, json, os, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'kit')); sys.dont_write_bytecode = True
 import where
@@ -46,7 +47,7 @@ ONE = 14                                                                # pictur
 # style.json {"limits": {"6": {"body": .70, "film": .60}}} holds for one scene, measured on real scenes of its kind.
 MOST = 14                                                               # so many drawings of a shot are looked at when it has to be drawn again for the rulers
 WATCHED = ('joints', 'necks', 'neckform', 'limbs', 'hands', 'shoulders')      # these are asked of every drawing while a shot is filmed
-MORE = dict(speaks='speaks', traced='traced')                           # {name: module}: further questions
+MORE = dict(speaks='speaks', traced='traced', holes='holes')                           # {name: module}: further questions
 ASKED = ('joints', 'movement', 'necks', 'neckform', 'limbs', 'hands', 'shoulders', 'gestures', 'faces', 'cards', 'portraits', 'coverage', 'drawn', 'cut', 'handform', 'seams', *MORE)      # the questions a shot has to have been asked. In one film 71 shots counted as passed whose answers were older than the last two
 
 
@@ -315,7 +316,7 @@ def released(id, kind='proof'):
 # ---- the whole film -----------------------------------------------------------------------------------------------------------
 def film(kind='proof'):
     """film.json: which shots pass, and what holds for the film as a whole."""
-    import cut as M, context, company, heard, manner
+    import asked, cut as M, context, company, heard, manner
     S, stage, walks, n = {}, 0, 0, 0
     for id in M.ORDER:
         ok, why = released(id, kind); S[id] = {'pass': ok, 'why': why}; k = M.CUTS[id]['n']; n += k; stage += k * bool(meant('theatre', id)); walks += k * bool(meant('walks', id))
@@ -329,9 +330,10 @@ def film(kind='proof'):
     if K['pass'] is None: W.append('nobody has checked the lines: ' + K['missing'])
     N = company.film(kind); W += [company.words(f) for f in N['found']] + [company.side_words(f) for f in N['sides']['found']]                                     # whoever stood here a moment ago is still here
     W += heard.check()['found']                                                                                            # a noise that nobody hears is no noise
+    Q = asked.check(); W += Q['found']                                                                                     # and a question that was put nowhere has guarded nothing
     H = hints(kind)
     if H and kind == 'make': W.append(f'{len(H)} hints without an answer (gate.py hints)')
-    no = [i for i, d in S.items() if not d['pass']]; return write(f'{folder()}/film.json', {'kind': kind, 'hints': len(H), 'pass': not no and not W, 'why': W, 'refused': no, 'body': A['body'], 'measured': A['measured'], 'style': {k: A[k] for k in ('pass', 'asked', 'look')}, 'theatre': round(stage / max(1, n), 3), 'walks': round(walks / max(1, n), 3), 'context': K['pass'], 'sides': {'pass': N['sides']['pass'], 'asked': N['sides']['asked'], 'excused': len(N['sides']['excused'])}, 'company': {'pass': N['pass'], 'asked': N['asked'], 'excused': len(N['excused']), 'not asked': len(N['not asked'])}, 'limit': LIMIT, 'cuts': S})
+    no = [i for i, d in S.items() if not d['pass']]; return write(f'{folder()}/film.json', {'kind': kind, 'hints': len(H), 'asked': Q['rows'], 'pass': not no and not W, 'why': W, 'refused': no, 'body': A['body'], 'measured': A['measured'], 'style': {k: A[k] for k in ('pass', 'asked', 'look')}, 'theatre': round(stage / max(1, n), 3), 'walks': round(walks / max(1, n), 3), 'context': K['pass'], 'sides': {'pass': N['sides']['pass'], 'asked': N['sides']['asked'], 'excused': len(N['sides']['excused'])}, 'company': {'pass': N['pass'], 'asked': N['asked'], 'excused': len(N['excused']), 'not asked': len(N['not asked'])}, 'limit': LIMIT, 'cuts': S})
 
 
 def main():

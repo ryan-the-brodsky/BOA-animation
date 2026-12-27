@@ -63,6 +63,9 @@ def _(C): C.ground(flat('#2a2030')); C.figure(filmed, at=(960, 540), scale=1., b
 def card_man(c, light='room', up=0., **k):
     P = Pal(__import__('gentleman').BASE, light); fill(c, "-110,-250! 110,-250! 130,120! 90,480! 20,480! 0,140! -20,480! -90,480! -130,120!", P['coat']); fill(c, "-60,-420 60,-420 66,-300 0,-240 -66,-300", P['skin'])
     x, y = -110 - 190 * math.cos(up), -230 - 190 * math.sin(up); fill(c, [(-110, -250, 1), (x, y - 30, 1), (x, y + 30, 1), (-110, -170, 1)], P['coat']); c.drawCircle(x, y, 42, skia.Paint(AntiAlias=True, Color=skia.ColorSetRGB(*rgb(P['skin']))))
+def eye_of_light(c, light='room', shot='901', pic=1, **k): posed.draw(c, light, shot, pic, **k); x, y = posed.bodies(shot, pic)['lady'].J['spine middle'][:2]; c.drawCircle(x - 960, y - 540, 12, skia.Paint(AntiAlias=True, BlendMode=skia.BlendMode.kClear))
+@cut('928', .5, [], 'the room shows through her coat')
+def _(C): C.ground(place('salon', 'wall', blur=5)); C.figure(eye_of_light, at=(960, 540), scale=1., blink=None, rim=False, hold=1)
 @cut('927', .75, [], 'a man cut out of paper waves')
 def _(C): C.ground(flat('#2a2030')); C.figure(card_man, at=(960, 540), scale=1., blink=None, hold=3, up=lambda t: t / 14)
 @cut('924', 4., [], 'a hand that is there for half a second')
@@ -112,7 +115,7 @@ def swap(m, name, f):
 def plants():
     """{question: (shot, what is wrong in it, how it gets in: nothing if the scene already says it; the question that has to refuse it, if that is not its name)}"""
     import limbcheck, parts, seamcheck, tube, wear; drawn_as = lambda w: swap(parts, 'OLD', lambda o: set(o) | {w}); no = contextlib.nullcontext
-    return dict(traced=('926', 'a movement in which no pose stands and every step is like the one before', no), flat=('927', 'a whole figure that acts, and no posed body lies under it', no, 'traced'), cut=('903', 'the same person, hardly larger, before the same wall: the picture jumps', no), cards=('904', 'a title across the eyes', no), movement=('905', 'somebody who sways without end', no), portraits=('906', 'an open collar, and the neck stands behind the chin', no),
+    return dict(holes=('928', 'an eye of light in her coat: a hint, and no more', no), traced=('926', 'a movement in which no pose stands and every step is like the one before', no), flat=('927', 'a whole figure that acts, and no posed body lies under it', no, 'traced'), cut=('903', 'the same person, hardly larger, before the same wall: the picture jumps', no), cards=('904', 'a title across the eyes', no), movement=('905', 'somebody who sways without end', no), portraits=('906', 'an open collar, and the neck stands behind the chin', no),
         drawn=('907', 'somebody whom nobody has drawn', no), coverage=('908', 'a hand on a chair that nobody has named', no), moments=('924', 'the same hand, in the picture for half a second only', no), joints=('909', 'a hand that bends 50 degrees too far in the course of a movement', no), gestures=('910', 'an upper arm held level to the side, and the forearm forwards', no), faces=('911', 'his arm lies across her mouth', no),
         hands=('912', 'the thumb on the wrong side', no), handform=('923', 'fingers nearly twice as long as the back of the hand, as they were really drawn once', long_fingers), necks=('913', 'a neck half as wide again', lambda: swap(tube, 'WIDE', lambda w: 1.5 * w)), neckform=('914', 'a neck that comes in on its way down, as it was really drawn once', lambda: drawn_as('tube')), speaks=('925', 'somebody who speaks with a mouth that the drawing does not draw', no), limbs=('915', 'an arm thin as a stick', lambda: swap(wear, 'arm_scale', lambda f: lambda *a, **k: (lambda g: lambda t: .55 * g(t))(f(*a, **k)))),
         shoulders=('916', 'a sleeve like an egg on the shoulder, as it was really drawn once', lambda: drawn_as('sewn')), seams=('917', 'the paint of a sleeve does not reach its line', lambda: swap(seamcheck.Ear, 'plant', lambda _: seamcheck.planted('gap', 'right'))), unmeasured=('918', 'an arm that its ruler cannot measure', lambda: swap(limbcheck, 'number', lambda f: lambda d: None)), nobody=('919', 'a hand where nobody was ever recorded with it', no))
@@ -129,7 +132,7 @@ def faults(names):
         if names and name not in names: continue
         k = k[0] if k else name
         with how(): M.make(id, 'proof')
-        r = json.load(open(f'{d}/out/gate/{id}.json')); c = r['checks']; F = [w for w in r['why'] if w.startswith('not looked at yet')] if k not in c else c[k]['found'] if c[k]['pass'] is False else []; say(bool(F) and not r['pass'], f"{name}: {what}: {(F[0] if isinstance(F[0], str) else F[0].get('what') or F[0].get('kind') or F[0])if F else 'NOT REFUSED'}", '; '.join(r['why']) or 'the gate says: passes')
+        r = json.load(open(f'{d}/out/gate/{id}.json')); c = r['checks']; hint = k == 'holes'; F = [w for w in r['why'] if w.startswith('not looked at yet')] if k not in c else c[k]['near'] if hint else c[k]['found'] if c[k]['pass'] is False else []; say(bool(F) and (hint or not r['pass']), f"{name}: {what}: {(F[0] if isinstance(F[0], str) else F[0].get('what') or F[0].get('kind') or F[0])if F else 'NOT REFUSED'}", '; '.join(r['why']) or 'the gate says: passes')
     if not names: rules(d, M, gate); whole(d, M)
     shutil.rmtree(os.path.dirname(d), ignore_errors=True)
 
@@ -154,13 +157,14 @@ def rules(d, M, gate):
 
 def whole(d, M):
     """The questions about the film as a whole"""
-    import company, context, manner; order = list(M.ORDER); L = json.load(open(d + '/context.json'))
+    import asked, company, context, manner; order = list(M.ORDER); L = json.load(open(d + '/context.json'))
     def ask(what, shots, f, want):
         M.ORDER[:] = shots; F = f(); say(bool(F) == want, f"{what}: {(F[0] if isinstance(F[0], str) else F[0].get('words') or company.words(F[0])) if F else 'passes'}", F)
     try:
         ask('she stands beside him, and after the cut she is gone', ['901', '920'], lambda: company.film()['found'], True); ask('both are still there', ['901', '918'], lambda: company.film()['found'], False)
         loud = lambda: [w for w in manner.check()['found'] if 'loud' in w]; ask('the room leaves twice within three seconds', ['921', '905', '922'], loud, True); ask('it leaves once', ['901', '921', '905'], loud, False)
         first = [i for i in M.CUTS if i[0] == '1']; ask('every line has a cause and an answer', first, lambda: context.check(L, save=False)['found'], False); L['lines']['B1'].pop('prompt'); ask('a line that nothing in the film causes', first, lambda: context.check(L, save=False)['found'], True)
+        put = lambda: asked.check()['found']; ask('a shot in which the ruler for arms was blind', ['918'], put, True); ask('two shots in which every question was put', ['901', '902'], put, False)
     finally: M.ORDER[:] = order
 
 
