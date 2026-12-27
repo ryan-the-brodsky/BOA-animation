@@ -11,12 +11,13 @@ cam      metres and millimetres, as in Stage.md of the main skill; x to the righ
 people   a pose in the words of Stage.md, or 'moves': {picture: pose}: the picture is the ACCENT, on which the hand arrives. timesheet.py chooses how many of the movements happen; `sheet` says it by hand, `theatre`: True allows twice as many
 NAME     how this person is drawn: mirror (looks to the right), hands, back ..., everything that posed() in cast/NAME.py knows; draw='behind': another function of that file; stark='why': the hard light of a villain (facelight.py). A value may be a function of the picture (from 1)
 light    the light of the shot as one shape with a hard edge, on the wall (on_wall(ground, light)) and on the people: kit/shade.py
+open     True: open ground in the sun. Everybody throws his own outline on it (kit/floor.py); in a room everybody has a soft shade under his feet, by himself
 A state that begins with a name goes to that head: lady_mouth, gentleman_open ...
 
 cast/NAME.py has draw() for the portrait and posed(c, b, P, **k) for the whole figure, and BASE, the colours of both."""
 import importlib, parts
 from body import *
-import shade, lively, timesheet, where
+import floor, shade, lively, timesheet, where
 from living import alive
 from shade import on_wall
 
@@ -35,7 +36,11 @@ def bodies(shot, pic=1):
 
 def draw(c, light='room', shot='', pic=1, **states):
     """One picture of the shot, in points of the frame with the middle at 0,0: C.figure(draw, at=(960, 540), scale=1.0, shot=..., pic=...)"""
-    d, B = SHOTS[shot], bodies(shot, pic)
+    d, B = SHOTS[shot], bodies(shot, pic); c.save(); c.translate(-960, -540)
+    with floor.under_the_sky() if d.get('open') else contextlib.nullcontext():
+        for w in d['order']:                                                                                                # before the first person is painted: the shade of one must not lie across the feet of another
+            with mirrored(c) if B[w].mirror else contextlib.nullcontext(): floor.stands(c, B[w], gown=(getattr(importlib.import_module(w), 'M', None) or {}).get('sex') == 'woman')
+    c.restore()
     with shade.on_people(c, d.get('light'), people=[B[w] for w in d['order']]):
         c.save(); c.translate(-960, -540)
         for w in d['order']:

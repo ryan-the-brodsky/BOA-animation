@@ -61,9 +61,9 @@ A cape, an apron, an open coat is drawn **over** a dress, and the dress goes on 
 | `shade.py` | the light of a shot as one shape with a hard edge, on the wall and on the people. In a still: `with on_people(c, light, (0, 0), [b]):` round the figures |
 | `labels.py` | every colour has a name, so a drawing can say itself what is skin, hair or cloth in it. The rulers for portraits and the gate of a film read this |
 | `tube.py`, `throat.py` | the bare neck, on posed bodies and in portraits. Do not change it without `rulers/neckcheck.py` |
-| `wear.py`, `sewn.py`, `dress.py` | gowns, bare and gloved arms, puffed sleeves that are sewn on, a skirt on somebody who sits |
+| `wear.py`, `sewn.py`, `skirt.py`, `dress.py` | gowns, bare and gloved arms, puffed sleeves that are sewn on, the quiet skirt of whoever stands, a skirt on somebody who sits |
 | `coats.py`, `cravat.py` | a tail coat with waistcoat and breeches, and the neckcloth at its throat |
-| `behind.py`, `seat.py` | people from behind, against the light; a chair |
+| `behind.py`, `seat.py`, `floor.py` | people from behind, against the light; a chair; the shade under everybody who stands, which lays itself (`open=True` in a shot: open ground in the sun) |
 | `streamer.py` | cloth that streams behind a run or in the wind: the ends of a sash, a hair ribbon, a sword knot, a pennant |
 | `give.py`, `inked.py`, `handwork.py`, `grasp.py`, `grown.py`, `hands.py`, `fan.py` | how a hand gets to the end of an arm, and six ways to draw one |
 | `figures.py` | whole people in the order in which their parts have to be painted. Begin here |

@@ -39,7 +39,6 @@ def body_of(name):
 def draw(name, c, light='room'):
     who, pose, f = POSES[name]; b, P = body_of(name), Pal(COLOURS[who], light)
     if pose['pose'] == 'sit': seat.shade(c, b, (0, .06), pose['face']); seat.chair(c, b, Pal(seat.SEAT, light), (0, .06), pose['face'])
-    else: on_floor(c, b, feet=who != 'lady')
     f(c, b, P)
 
 

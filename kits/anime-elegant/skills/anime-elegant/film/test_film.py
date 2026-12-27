@@ -13,7 +13,7 @@ import where
 if __name__ == '__main__': where.python()
 FAILED = []
 
-SCENE = '''"""Planted: one fault in each shot. 901 and 902 are right."""
+SCENE = '''"""Planted: one fault in each shot. 900, 901 and 902 are right."""
 import math
 from stage import *
 import collars, coverage, posed
@@ -57,7 +57,10 @@ def one(id, n=12, scale=2.7, sheet=None, who='lady', view='window', says=(), **s
 def mute(c, light='room', mouth='shut', **k): import lady; lady.draw(c, light, mouth='shut', **k)      # it takes the mouth, and draws a shut one
 
 
-both('901'); one('902', sheet=card('A name', 'and a word'), says=['A9'])
+both('901'); posed.SHOTS['900'] = dict(posed.SHOTS['901'], cam=dict(at=(0, -6.6, 1.1), to=(0, 0, .86), lens=50))
+@cut('900', .5, [], 'two people from head to foot')
+def _(C): C.ground(place('salon', 'wall', blur=5)); posed.shoot(C, '900')
+one('902', sheet=card('A name', 'and a word'), says=['A9'])
 one('903', scale=2.8)
 one('904', sheet=lettering('A TITLE HERE', 210, at=(1010, 520)))
 one('905', n=60, who='gentleman', view='mantel', tilt=lambda t: 5 * math.sin(t / 3))
@@ -202,9 +205,9 @@ def faults(names):
     """Films the planted shots, all in this program"""
     d = tempfile.mkdtemp(prefix='gate-') + '/film'; ok, text = new(d); say(ok, 'a folder for the planted faults', text); open(d + '/scene9.py', 'w').write(SCENE); open(d + '/cast/wrong.py', 'w').write(WRONG); open(d + '/own.py', 'w').write(OWN); open(d + '/cast/profile_side.py', 'w').write(PROFILE); [json.dump(q, open(f'{d}/cast/{n}.json', 'w')) for n, q in (('who_is_in', WHO), ('arms', ARMS))]; open(d + '/script.md', 'a').write(SAID); os.environ['FILM'] = d; where.film()
     import cut as M, gate; M.load(); M.ORDER[:] = [i for i in M.ORDER if i[0] == '9']; Q = plants(); asked = {}
-    for id in ('901', '902') if not names else ():
+    for id in ('900', '901', '902') if not names else ():
         M.make(id, 'proof'); r = json.load(open(f'{d}/out/gate/{id}.json')); say(r['pass'], f'{id} is right and passes', '; '.join(r['why'])); [asked.__setitem__(k, c['pass']) for k, c in r['checks'].items() if c.get('asked') or c['pass']]
-    if not names: say(not (rest := [k for k in gate.ASKED if not asked.get(k)]), f'{len(gate.ASKED)} questions found something to ask in these two shots', 'nothing to ask: ' + ', '.join(rest)); say(not (rest := set(gate.ASKED) - set(Q)), 'every question has a planted fault', rest)
+    if not names: say(not (rest := [k for k in gate.ASKED if not asked.get(k)]), f'{len(gate.ASKED)} questions found something to ask in these three shots', 'nothing to ask: ' + ', '.join(rest)); say(not (rest := set(gate.ASKED) - set(Q)), 'every question has a planted fault', rest)
     last = None
     for name, (id, what, how, *k) in Q.items():
         if names and name not in names: continue
@@ -253,6 +256,15 @@ def quick(M, gate):
     say(A.layers[1]['state']['open'] == .84 and A.layers[1]['state']['tilt'] == M.CHIN and [round(low.layers[1]['state']['open'](t), 2) for t in (0, 9)] == [.84, .64] and head(.3).layers[1]['state']['open'] == .3 and 'tilt' not in B.layers[1]['state'] and B.layers[1]['state']['open'] == .70, 'a portrait: tired lids open, lids that sink in the shot sink from there, lids that are nearly shut stay so, the chin is up; `plain` leaves it all as it is written', [q.layers[1]['state'] for q in (A, B)])
     at = lambda v: M.quieted(np.full((1080, 1920, 3), v, np.float32), (960, 440))[440, 960, 0] / v; loud_ = laid(lambda C: (C.ground(stage.G('burst')), C.figure('ladies', '34', at=(1080, 440), scale=2.7, blink=None))); say(.6 < at(.6) < .7 and at(.12) == 1. and 'quiet' in A.layers[0] and 'quiet' not in B.layers[0] and 'quiet' not in loud_.layers[0], 'behind a head a light ground becomes one quiet tone; a dark one stays, and so do rays and roses', (at(.6), at(.12)))
     import posed; posed.SHOTS['998'] = dict(cam=dict(at=(0, -5.2, 1.0), to=(0, 0, .88), lens=50), order=('lady',), people=[dict(who='lady', pose='stand')]); posed.SHOTS['997'] = dict(posed.SHOTS['998'], cam=dict(at=(0, -3.6, 1.44), to=(0, 0, 1.44), lens=76)); room = lambda i, **k: laid(lambda C: (C.ground(np.zeros((1080, 1920, 3), np.float32), blur=5), posed.shoot(C, i), C.photo(**k))).layers[0]['blur']; V = room('998'), room('997'), room('998', plain=True); say(V == (0, 5, 5), 'behind somebody whose feet one sees the room is sharp; behind two people from the waist up it stays soft', V)
+    import floor, labels, skia; from body import Body, poses
+    def under(kind='stands', gown=False, sky=False, names=False):
+        """How dark the floor becomes under somebody, and how far down in the picture it reaches below his heels"""
+        b = Body(poses(dict(fingers=True, camera=dict(at=(0, -5.2, 1.0), to=(0, 0, .88), lens=50), light=posed.LIGHT, people=[dict(who='gentleman', **({'pose': 'sit', 'on': .47} if kind == 'sits' else {'pose': 'stand'}))])), 'gentleman')
+        if kind == 'leaps': b.J3 = {k: v + (0, 0, .4) for k, v in b.J3.items()}; b.T3 = {k: (v[0] + (0, 0, .4), v[1]) for k, v in b.T3.items()}
+        s = skia.Surface(1920, 1080); c = s.getCanvas(); c.clear(skia.ColorWHITE)
+        with floor.under_the_sky() if sky else contextlib.nullcontext(), labels.named() if names else contextlib.nullcontext(): floor.stands(c, b, gown); floor.stands(c, b, gown)
+        a = 255. - s.makeImageSnapshot().toarray()[..., 0]; y = np.flatnonzero(a.max(1) > 40); return round(float(a.max())), round(float(y.max() - max(b.T[f'{s} heel'][1] for s in ('left', 'right')))) if len(y) else None
+    V = {k: under(*k) for k in (('stands',), ('stands', True), ('stands', False, True), ('sits',), ('leaps',), ('stands', False, False, True))}; F = list(V.values()); say(all(100 < f[0] < 220 for f in F[:3]) and F[2][1] > F[0][1] + 60 and [f[0] for f in F[3:]] == [0, 0, 0], 'whoever stands touches the floor, once, with a sole or a hem; on open ground his outline lies there towards us; who sits or leaps throws nothing, and in names it is not there', V)
     import fluid; r, t = quiet(fluid.proof); say(not r, 'fluid.py: a turn, a leap and a run are fluid; four rows that were spoilt are not', t); one_ = next(iter(M.CUTS)); M.CUTS[one_]['fluid'] = 'the only turn that one sees'; F = {}
     for w in ('FLUID', 'WESTERN', 'LIMITED', 'NOT MEASURED'):
         with swap(fluid, 'ask', lambda _: lambda path: (w, ['as the ruler says'], None, None)): F[w] = gate.flows(one_, __file__, 60)[1:]

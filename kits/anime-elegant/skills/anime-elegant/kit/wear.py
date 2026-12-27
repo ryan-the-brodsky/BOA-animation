@@ -277,6 +277,8 @@ def skirt(c, b, P, m='dress', trim='gold', t0=.70, hem=.02, flare=.10, inward=.1
     """From the band down to the floor: cloth that hangs from the body, is pushed out where a hip, a knee or a heel stands, and falls straight from there. sway: metres at the hem, to the right of the picture.
     What the body sinks (a curtsy) lies round it as more cloth: length = metres of cloth from the band to the hem. Returns its shape; then gown(..., long=this).
     own(g): somebody else's shadow and folds, in place of a lady's: (shapes, strokes) in the places g(f, y), f across, y from the band to the hem. hems: the ribbons above the hem."""
+    import skirt as SK
+    if new('fall') and not (own or grips or throw or length) and SK.quiet(b): s = SK.Skirt(b, b.front('trunk', t0, .012), SK.carries(b), full=.95, train=.08, m=m, sway=sway + b.cloth('hem'), seed=sum(map(ord, b.who))); return s.draw(c, P, hems, trim, shoes=False)      # whoever stands wears the quiet one
     lit, sh, dk, ln = cloth(P, m); cm = b.m1 / 100; band = b.front('trunk', t0, .012); l0, r0 = band[0], band[-1]; bd = lambda f: band[int(round(min(max(f, 0), 1) * (len(band) - 1)))]
     H = b.J3['hips middle']; X3, F3 = b.c['right'] * (-1 if b.mirror else 1), b.c['fwd'] * (1, 1, 0); F3 = F3 / np.linalg.norm(F3); T_, _, R_ = b.R['trunk']; q = np.concatenate([R_[np.array(T_) < t0].reshape(-1, 3), b.R['left leg'][2].reshape(-1, 3), b.R['right leg'][2].reshape(-1, 3)]); x = (q - H) @ X3; z0 = float(b.ring('trunk', t0)[1][2]); n = 15; Z = np.linspace(z0, hem, n); dz = Z[0] - Z[1]
     r_ = (b.ring('trunk', t0, .012)[0] - H) @ X3; eL, eR = [r_.min()], [r_.max()]

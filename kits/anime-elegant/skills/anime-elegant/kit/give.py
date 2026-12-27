@@ -48,11 +48,3 @@ def behind_the_other(b):
     J, D = {s: [np.asarray(b.J[f'{s} {k}'], float)[:2] for k in ('elbow', 'wrist')] for s in ('left', 'right')}, {s: b.far((b.J3[s + ' elbow'] + b.J3[s + ' wrist']) / 2) for s in ('left', 'right')}; f, n = ('left', 'right') if D['left'] > D['right'] else ('right', 'left')
     if D[f] - D[n] < .08 or float(np.linalg.norm(b.J3[f + ' wrist'] - b.J3['head middle'] if 'head middle' in b.J3 else b.J3[f + ' wrist'] - b.J3['spine top'])) < .34: return None
     a, z = J[n]; v = z - a; l = max(1e-6, float(v @ v)); q = J[f][1]; t = float(np.clip((q - a) @ v / l, 0, 1)); return f if np.hypot(*(q - a - v * t)) < .11 * b.m1 else None
-
-
-def on_floor(c, b, wide=.27, deep=.13, out=.55, dark=.34, feet=False):
-    """What ties a figure to the parquet: a dark spot under the soles and the soft shadow towards us, for the light comes in through the windows behind. feet: as wide as somebody stands whose feet are seen."""
-    H = b.J3['hips middle'] * (1, 1, 0); f = b.c['fwd'] * (1, 1, 0); f /= np.linalg.norm(f); r = b.c['right']
-    if feet: Q = np.array([b.T3[f'{s} {p}'][0] * (1, 1, 0) for s in ('left', 'right') for p in ('heel', 'toe')]); x, y = Q @ r, Q @ f; H = H + r * ((x.min() + x.max()) / 2 - H @ r) + f * ((y.min() + y.max()) / 2 - H @ f); wide, deep = (x.max() - x.min()) / 2 + .08, (y.max() - y.min()) / 2 + .05
-    e = lambda w, d, o: skia.Path().addPoly([skia.Point(*map(float, b.at(H + r * w * math.cos(a) - f * (o + d * math.sin(a))))) for a in np.linspace(0, 2 * math.pi, 40)], True)
-    for k, a, s in ((e(wide * 1.15, out * .62, out * .5), dark * .5, 9), (e(wide, deep, 0), dark, 5)): c.drawPath(k, skia.Paint(AntiAlias=True, Color=col('#3a2c3c', a), MaskFilter=skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle, s)))

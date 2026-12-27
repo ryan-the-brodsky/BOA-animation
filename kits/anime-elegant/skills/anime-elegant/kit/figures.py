@@ -11,7 +11,7 @@ head: a function head(c, P, **face), as ladies.head or gentlemen.head; whatever 
 import functools
 from give import *
 from coats import *
-import wear, dress as DR, behind as BH, tube, cravat as CR, ladies, gentlemen
+import floor, wear, dress as DR, behind as BH, tube, cravat as CR, ladies, gentlemen
 from dress import seated
 
 tube.MODEL.setdefault('lady', ladies.M)                                                                                  # the neck begins behind the chin of the head that is worn
@@ -43,7 +43,7 @@ def lady(c, b, P, hands=None, head=None, behind=None, gloves=False, trim='gold',
         h = dict(dict(what='inked', kind='woman'), **H.get(s, {}))
         if gloves: h.setdefault('glove', 'glove')
         if h.get('what'): give(c, b, P, s, *sl, h.pop('what'), **h)
-    if not sits: shoes(c, b, P)
+    if not sits: floor.stands(c, b, gown=True); shoes(c, b, P)
     early = wear.under_skirt(b, behind); [hand(s, arm(s)) for s in early]
     long = None if sits else skirt(c, b, P, trim=trim, **{'knee': False, **(skirt_ or {})})
     [hand(s, arm(s)) for s in behind if s not in early]
@@ -65,7 +65,7 @@ def lady_from_behind(c, b, P, edge=1, head=None, gloves=False, long=True, nape=6
     """She stands between us and the light: her colours are a step darker, and one narrow shape of light runs along the side `edge` (-1 left, 1 right). Her hands lie before her body, farther away than her back: they are not seen.
     long=False: only as far as her hips, for somebody who sits behind the back of a chair or is cut by the picture. nape: how high her bare neck goes up under the hair, in units of the head."""
     Q = Pal({}, P.light); Q.update(BH.against(P, keep=('gold', 'pearl'))); cm = b.m1 / 100
-    if long: shoes(c, b, Q)
+    if long: floor.stands(c, b, gown=True); shoes(c, b, Q)
     old = BH.HIPS.get(b.who); long and BH.HIPS.update({b.who: (0., -2.5, -5.)})                                              # the gown of lady_behind ends inside the skirt that is painted over it
     BH.lady_behind(c, b, Q, edge=edge, trim='gold', arm=(lambda c, b, s, P: bare_arm(c, b, s, P, m='long')) if gloves else None, nape=nape)
     if long:
@@ -98,6 +98,7 @@ def gentleman(c, b, P, hands=None, back=(), head=None, kind='man', hand_=1.12, *
     H = dict(hands or {}); fit = dict(FIT, neckcloth=lambda c, P, B: neckcloth(c, b, P))
 
     def hand(s): h = dict(dict(what='inked', kind=kind, size=hand_), **H.get(s, {})); h.get('what') and give(c, b, P, s, wrist_limb(b, s), (), h.pop('what'), **h)
+    floor.stands(c, b)
     if back: arms_behind(c, b, P, back, fit)
     if sitting(b): lap(c, b, P)
     else: legs(c, b, P, top=.50, waist=.47); flap(c, b, P); coat_side(c, b, P)
@@ -108,7 +109,7 @@ def gentleman(c, b, P, hands=None, back=(), head=None, kind='man', hand_=1.12, *
 
 def gentleman_from_behind(c, b, P, edge=1, head=None, free=(), hidden=('left', 'right'), tails=True, **_):
     """free: arms that hang beside the body, so that one sees their hand. hidden: arms whose hands lie before the body."""
-    Q = Pal({}, P.light); Q.update(BH.against(P, keep=('gold',))); BH.legs_behind(c, b, Q); BH.coat_behind(c, b, Q, edge=edge, tails=tails, free=free, hidden=tuple(s for s in hidden if s not in free))
+    Q = Pal({}, P.light); Q.update(BH.against(P, keep=('gold',))); floor.stands(c, b); BH.legs_behind(c, b, Q); BH.coat_behind(c, b, Q, edge=edge, tails=tails, free=free, hidden=tuple(s for s in hidden if s not in free))
     with b.head(c, x0=14): (head or BH.back_of_head)(c, Q, edge=edge)
 
 
