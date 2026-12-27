@@ -471,7 +471,7 @@ def mood_of(id): m = STYLE.get('mood', {}); return m.get(id, m.get(id[0]))
 
 
 def stands_on(T):
-    """Whoever stands in a painted room follows the camera together with its floor. With the room at .55 and the people at 1 their feet slid over the boards as soon as the camera moved: in 50 shots of five films, up to 330 points. A blurred ground is far away and may lag; whoever wants it otherwise says depth= in the scene."""
+    """Whoever stands in a painted room follows the camera together with its floor. With the room at .55 and the people at 1 their feet slid over the boards as soon as the camera moved: in 50 shots of five films, up to 330 points. A ground that is blurred on the table, C.ground(..., blur=9), is far away and may lag; so does every ground behind a portrait. A room that was painted out of focus, place(..., blur=5), does not say so, and goes with whoever stands in it. Whoever wants it otherwise says depth= in the scene."""
     W_ = [L for L in T.layers if L['kind'] == 'figure' and not callable(L['scale']) and abs(float(L['scale']) - 1) < .02 and tuple(L['at']) == (960, 540)]
     for g in T.layers:
         with_ = [L for L in W_ if L['start'] < g['end'] and g['start'] < L['end']]

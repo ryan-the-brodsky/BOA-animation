@@ -7,7 +7,8 @@
 
   a hole     a piece of a figure's drawing that is empty, shut in on all sides, larger than SMALL points of the finished picture, and nobody stands before it. Most of them are right: an arm on a hip, the air between two legs, a ribbon beside a neck. What tells them apart is the body under the drawing:
              named is only a hole that lies where a posed body has flesh (arms, shoulders, neck, trunk, all a little slimmer than they are painted) or inside the face of a portrait. What is framed by hair is a gap, for hair hangs free
-  two pieces a gap right through the trunk or the neck, with something painted above it and below it: a cape, and a skirt that begins below it; a head that floats above its collar. It is open at both sides, so it is no hole. However small somebody stands, it is a fault
+  two pieces a gap right through the trunk or the neck of a posed body, with something painted above it and below it: a cape, and a skirt that begins below it; a head that floats above its collar. It is open at both sides, so it is no hole. However small somebody stands, it is a fault
+  a head by itself      the same without a posed body, out of the drawing alone: a piece with hair or eyes and no cloth, and under it, not joined to it, a body. In the crowds of one film some twenty heads floated like that, and only a person had seen it. A head that touches its neighbour is no piece by itself: that one only the posed body knows
   a lock     hair that lies ON a hat or a bonnet: an island of hair above the face, with cloth all round it. A loose lock that is drawn last lies on whatever she wears that day
 
 Of a drawing without a posed body nobody knows where its flesh is, and its holes are not asked about: `traced` asks why there is no body. coverage.py paints the moments of a shot in names anyway, and this looks at the same pictures.
@@ -20,7 +21,7 @@ FILM = where.film()
 import cv2, numpy as np
 import labels as L
 REFUSE = 400                                                      # points of a picture 1920 wide: from here on it is a fault. All shots of three films were asked: the fault that everybody saw had 936, a slit in a ribbon 784, one behind an ear 648; the largest place that was no fault had 296
-RULER = 2                                                         # goes up whenever this file sees or refuses more than before: gate.py then asks every shot again that a duller one has passed. 2: it refuses, and knows two pieces and a lock on a hat
+RULER = 2                                                         # goes up whenever this file sees or refuses more than before: gate.py then asks every shot again that a duller one has passed. 2: it refuses, and knows two pieces, heads by themselves and a lock on a hat
 SMALL, LARGE = 40, 9000                                           # a smaller hole nobody sees in a moving picture, a larger one is the space between two things and no slip of a line
 INSIDE, HAIR = .5, .25                                            # so much of a hole has to lie in the flesh; from this share of hair in its frame on it is a gap in the hair
 
@@ -80,17 +81,32 @@ def parted(w, before, F, k=2.):
     return out
 
 
+def severed(w, before, k=2.):
+    """Heads by themselves -> [(points of the gap, middle)]: a piece of the drawing with hair or eyes and hardly any cloth, that touches neither the edge of the picture nor somebody who stands before it, and under it, not joined to it, a body: a shoulder or a collar as wide as half the head.
+    It goes by the drawing and asks no posed body: so it finds the guests in a crowd that is drawn line by line, too, and it is right where the drawing lies elsewhere than its body"""
+    N, out, (H, W) = L.N, [], w.shape; n, lab, st, _ = cv2.connectedComponentsWithStats((w > 0).astype(np.uint8), connectivity=8)
+    for i in range(1, n):
+        x, y, c, d, a = (int(v) for v in st[i])
+        if a * k * k < 160 or x < 2 or y < 2 or x + c > W - 3 or y + d > H - 3: continue
+        q = lab[y:y + d, x:x + c] == i; v = w[y:y + d, x:x + c][q]; has = lambda *K: int(np.isin(v, [N[m] for m in K]).sum())
+        if has('hair', 'eye') < max(6, .06 * a) or has('skin', 'face') < .08 * a or has('cloth') > .22 * a: continue
+        Y, X = np.nonzero(cv2.dilate(cv2.copyMakeBorder(q.astype(np.uint8), 4, 4, 4, 4, cv2.BORDER_CONSTANT), np.ones((7, 7), np.uint8))); Y, X = Y + y - 4, X + x - 4; on = (Y >= 0) & (Y < H) & (X >= 0) & (X < W)
+        rows = np.nonzero((w[y + d // 2:min(H, y + d + int(1.1 * d)), x + c // 4:x + c - c // 4] == N['cloth']).mean(1) > .4)[0]
+        if len(rows) and not before[Y[on], X[on]].any(): out.append((max(1, int((rows[0] + d // 2 - d) * k)), (x + c / 2, y + d / 2)))
+    return out
+
+
 def on_hat(w, before, k=2., face=0):
-    """Hair that lies on a hat or a bonnet -> [(points, middle)]: an island of hair above the face with cloth all round it. The mass of the hair itself, a braid, whatever hangs beside the cheek, and the thin line of hair between a ribbon and a frill are none.
-    face: how large the face is, in points of the map, if somebody knows it: a cap may hide nearly all of her hair, and then a small lock is no longer small beside it"""
+    """Hair that lies on a hat or a bonnet -> [(points, middle, sure?)]: an island of hair above the face with cloth all round it. The mass of the hair itself, a braid, whatever hangs beside the cheek, and the thin line of hair between a ribbon and a frill are none.
+    face: how large the face is, in points of the map, if somebody knows it. A cap may hide nearly all of her hair, and then a lock is not small beside that: what is small beside the face is a hint"""
     skin, hair = w == L.N['skin'], w == L.N['hair']; out = []
     if skin.sum() < 150 or not hair.any(): return out
     top, low = np.percentile(np.nonzero(skin)[0], (4, 96)); n, lab, st, _ = cv2.connectedComponentsWithStats(hair.astype(np.uint8), connectivity=8); big = max(range(1, n), key=lambda i: st[i][4])
     for i in range(1, n):
         x, y, c, d, a = (int(v) for v in st[i]); q = lab == i
         if i == big or a * k * k < 2 * SMALL or a > .1 * max(st[big][4], face) or y + d / 2 > top + .12 * (low - top) or before[q].mean() >= .5 or cv2.distanceTransform(q.astype(np.uint8), cv2.DIST_L2, 3).max() < 2.5: continue
-        v = w[(cv2.dilate(q.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0) & ~q]; v = v[(v != L.N['line']) & (v < len(L.KIND))]
-        if len(v) and np.isin(v, [L.N[m] for m in ('cloth', 'neckwear', 'metal')]).mean() >= .72: out.append((int(a * k * k), (x + c / 2, y + d / 2)))
+        small = a <= .1 * st[big][4]; v = w[(cv2.dilate(q.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0) & ~q]; v = v[(v != L.N['line']) & (v < len(L.KIND))]
+        if len(v) and np.isin(v, [L.N[m] for m in ('cloth', 'neckwear', 'metal')]).mean() >= .72: out.append((int(a * k * k), (x + c / 2, y + d / 2), None if small else False))
     return out
 
 
@@ -108,9 +124,11 @@ def see(cam, t, best):
             if was is None or (fault(a, sure), a) > (fault(was[0], was[2]), was[0]): best['at'][key] = [a, dict(who=who, what=f'{say}: {a} points at {int(at[0] * k)}, {int(at[1] * k)} in the drawing {name}', real='', picture=t + 1, pictures=cam.T.n), sure]
         skin = w == L.N['skin']; round_ = lambda mid, r: cv2.circle(np.zeros(w.shape, np.uint8), tuple(int(v) for v in mid), int(r), 1, -1) > 0; heads = [(who, (chin + crown) / 2, V.far(chin, crown)) for who, part, (chin, crown), _ in V.bodies_on(cam, Q, src, A, t, got) if part == 'face']
         for who, mid, r in heads or [(Q['who'] if isinstance(Q['who'], str) else name, None, 0)]:                       # of several people everybody is asked for himself
-            for a, at in on_hat(np.where(round_(mid, 1.3 * r), w, 0) if len(heads) > 1 else w, over, k, int((skin & (round_(mid, .6 * r) if r else p[0] if p else False)).sum())): put(who, 'hat', a, at, 'a lock of hair lies on the hat')
+            for a, at, sure in on_hat(np.where(round_(mid, 1.3 * r), w, 0) if len(heads) > 1 else w, over, k, int((skin & (round_(mid, .6 * r) if r else p[0] if p else False)).sum())): put(who, 'hat', a, at, 'a lock of hair lies on the hat', sure)
+        alone = {}
+        for a, at in severed(w, over, k): who = min((q for q in heads if V.far(q[1], at) < q[2]), key=lambda q: V.far(q[1], at), default=(Q['who'] if isinstance(Q['who'], str) else name,))[0]; alone[who] = 1; put(who, f'head {int(at[0] / 12)}', a, at, 'the head floats by itself above the body, and the room shows between them', True)      # a crowd has many
         if not F and p is None: continue
-        best['asked'] += 1; two = parted(w, over, F, k); [put(*q, a, at, ('in two pieces, and the room shows between them' if q[1] == 'trunk' else 'the head floats above the body, and the room shows between them') if sure else 'the clothes end above the edge of the picture, and below them one sees the room', sure) for a, at, q, sure in two]
+        best['asked'] += 1; two = [q for q in parted(w, over, F, k) if q[2][1] == 'trunk' or q[2][0] not in alone]; [put(*q, a, at, ('in two pieces, and the room shows between them' if q[1] == 'trunk' else 'the head floats above the body, and the room shows between them') if sure else 'the clothes end above the edge of the picture, and below them one sees the room', sure) for a, at, q, sure in two]
         for a, at, q in judge(w, over, solid(w.shape, F) if F else p[0].astype(np.uint8), [f[:2] for f in F] or [(Q['who'], 'face')], k): q in [z[2] for z in two] or put(*q, a, at, f'the room shows through ({q[1]})')
 
 
@@ -122,12 +140,12 @@ def check(id, T=None, used=None, path=None, eyes=None):
 def proof():
     """Drawn here for the purpose: what is wrong is named, and what only looks like it is not"""
     ok = True; N = L.N; a = np.zeros((200, 200), np.uint8); none = np.zeros(a.shape, bool); a[40:160, 40:160] = N['cloth']; b = a.copy(); b[90:102, 90:102] = 0; hair = b.copy(); hair[60:130, 60:98] = np.where(b[60:130, 60:98] > 0, N['hair'], 0); F, arm = [('somebody', 'trunk', [(140, 60), (130, 104), (134, 140), (66, 140), (70, 104), (60, 60)], 0)], [('somebody', 'arm', [(50, 50), (50, 150)], 6)]
-    two = a.copy(); two[96:112] = 0; small = [('a guest', 'neck', [(100, 40), (100, 28)], 4)]; guest = np.zeros(a.shape, np.uint8); guest[40:120, 80:120] = N['cloth']; guest[34:44, 96:104] = N['skin']; cv2.ellipse(guest, (100, 22), (9, 13), 0, 0, 360, N['skin'], -1); off = guest.copy(); off[35:40] = 0; off[40:44, 96:104] = N['cloth']; legs = a.copy(); legs[142:158, 80:120] = 0; bust = a.copy(); bust[96:] = 0
+    two = a.copy(); two[96:112] = 0; small = [('a guest', 'neck', [(100, 40), (100, 28)], 4)]; guest = np.zeros(a.shape, np.uint8); guest[40:120, 80:120] = N['cloth']; guest[34:44, 96:104] = N['skin']; cv2.ellipse(guest, (100, 22), (9, 13), 0, 0, 360, N['skin'], -1); cv2.ellipse(guest, (100, 16), (10, 9), 0, 180, 360, N['hair'], -1); off = guest.copy(); off[35:40] = 0; off[40:44, 96:104] = N['cloth']; front = none.copy(); front[34:40, 90:110] = True; legs = a.copy(); legs[142:158, 80:120] = 0; bust = a.copy(); bust[96:] = 0
     face, low, crown = ((c, r, a_, z) for c, r, a_, z in (((100, 120), (46, 56), 0, 360), ((100, 78), (62, 44), 0, 360), ((100, 52), (70, 34), 180, 360))); hat = np.zeros((200, 200), np.uint8); [cv2.ellipse(hat, *q[:2], 0, *q[2:], N[m], -1) for q, m in ((face, 'skin'), (low, 'hair'), (crown, 'cloth'))]; lock, lip, thin = hat.copy(), hat.copy(), hat.copy(); lock[30:44, 84:112] = N['hair']; cap = np.where((lock == N['hair']) & (np.arange(200)[:, None] > 60) & (np.arange(200)[None] < 142), N['cloth'], lock).astype(np.uint8); lip[150:156, 80:96] = N['hair']; thin[40:43, 70:120] = N['hair']
     J = lambda w, F=F, over=none: len(judge(w, over, solid(w.shape, F), [f[:2] for f in F])); P = lambda w, over=none, h=200, F=F: [q[3] for q in parted(w[:h], over[:h], F)]
     for name, got, want in (('a hole in the trunk', J(b), 1), ('no hole', J(a), 0), ('the hole, and somebody stands before it', J(b, over=~none), 0), ('the hole, framed by hair', J(hair), 0), ('the hole beside the body: air', J(b, arm), 0),
-                            ('a cape, and a skirt that begins below it', P(two), [True]), ('the same, and a table stands before it', P(two, ~none), []), ('one piece', P(a), []), ('the air between two legs', P(legs), []), ('a bust', P(bust), []), ('a cape, and nothing down to the edge of the picture: a hint', P(two, h=110), [False]), ('the head of a small guest floats above its collar', P(off, F=small), [True]), ('it sits on its neck', P(guest, F=small), []),
-                            ('a lock on a hat', len(on_hat(lock, none)), 1), ('a lock on a cap that hides her hair', len(on_hat(cap, none, face=8000)), 1), ('the hat alone', len(on_hat(hat, none)), 0), ('a moustache', len(on_hat(lip, none)), 0), ('a thin line of hair under the ribbon', len(on_hat(thin, none)), 0)): ok &= got == want; print(('  ' if got == want else '  WRONG ') + f'{name}: {got}')
+                            ('a cape, and a skirt that begins below it', P(two), [True]), ('the same, and a table stands before it', P(two, ~none), []), ('one piece', P(a), []), ('the air between two legs', P(legs), []), ('a bust', P(bust), []), ('a cape, and nothing down to the edge of the picture: a hint', P(two, h=110), [False]), ('the head of a small guest floats above its collar', (P(off, F=small), len(severed(off, none))), ([True], 1)), ('it sits on its neck', (P(guest, F=small), len(severed(guest, none))), ([], 0)), ('it floats, and somebody stands before its neck', len(severed(off, front)), 0),
+                            ('a lock on a hat', [q[2] for q in on_hat(lock, none)], [None]), ('a lock on a cap that hides her hair: a hint', [q[2] for q in on_hat(cap, none, face=8000)], [False]), ('the hat alone', len(on_hat(hat, none)), 0), ('a moustache', len(on_hat(lip, none)), 0), ('a thin line of hair under the ribbon', len(on_hat(thin, none)), 0)): ok &= got == want; print(('  ' if got == want else '  WRONG ') + f'{name}: {got}')
     print('PROOF OK' if ok else 'PROOF FAILED'); return 0 if ok else 1
 
 
