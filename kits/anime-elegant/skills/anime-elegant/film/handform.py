@@ -10,7 +10,7 @@ What a hand does, and so what it is measured against, says the name of its drawi
   thin      a thumb thinner than the fingers. One takes it for the little finger, and then the whole hand looks swapped, although the thumb lies on its side
   folded    fingers that are folded away are no short fingers: a closed hand is not measured, and it stays open until somebody has looked at it
 It does not see beauty, nor a hand that means nothing: that is asked by the checkers of the line."""
-import json, math, os, re, shutil, subprocess, sys
+import json, math, os, re, shutil, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'kit')); sys.dont_write_bytecode = True
 import where
 if __name__ == '__main__': where.python()
@@ -92,7 +92,7 @@ def look(id):
 
 
 def check(id):
-    r = subprocess.run([sys.executable, '-B', os.path.abspath(__file__), 'json', str(id)], capture_output=True, text=True); l = next((l for l in r.stdout.splitlines() if l.startswith('@@')), None)
+    import meanwhile; r = meanwhile.answer('handform', id); l = next((l for l in r.stdout.splitlines() if l.startswith('@@')), None)
     if l is None: return {'pass': False, 'limit': MOST, 'asked': 0, 'of': [], 'small': [], 'found': [dict(who='?', what='nobody could measure the hands: ' + (r.stderr.strip().splitlines() or ['no answer'])[-1][:160], picture=1, pictures=1, real='')], 'near': []}
     q = json.loads(l[2:]); return {'pass': (not q['found']) if q['of'] or q['found'] else None, 'limit': MOST, **q}
 

@@ -18,7 +18,7 @@ FILM/cast/who_is_in.json, one row for a drawing that is neither a portrait nor a
    "tea_table cup=0": {},                                        the same drawing in one state: nobody is in it
    "crowd": {"tim": {"face": [-210, 40], "right hand": [-180, 96]}, "guest": {"face": [220, 44]}}}      several people: a place for each part, in units of the drawing (coverage.py numbers says them)
 Every hand reports itself: all of them are made with hands.Hand, handwork.draw or grasp.draw, and these are listened to while they draw. Without that a finger on the lips was a piece of the face."""
-import json, math, os, re, subprocess, sys, time
+import json, math, os, re, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'kit')); sys.dont_write_bytecode = True
 import where
 if __name__ == '__main__': where.python()
@@ -300,9 +300,9 @@ def shot(id, pics=None, neckfit=True, T=None):
 def failed(words): return {'pass': False, 'limit': SMALL, 'asked': 0, 'found': [dict(who='?', what='nobody could look for skin here: ' + words, real='', picture=1, box=None, drawing='?', part='?', state='unknown')], 'near': []}
 
 
-def check(id, neckfit=True):
+def check(id):
     """For gate.py: asks in a process of its own and returns the answer."""
-    r = subprocess.run([sys.executable, '-B', os.path.abspath(__file__), str(id), *([] if neckfit else ['noneck'])], capture_output=True, text=True); f = f'{FILM}/out/gate/parts/{id}-coverage.json'
+    import meanwhile; f = meanwhile.file(id); r = meanwhile.answer('coverage', id)
     return failed((r.stderr.strip().splitlines() or ['?'])[-1][:200]) if r.returncode > 1 or not os.path.exists(f) else {k: v for k, v in json.load(open(f)).items() if k != 'heads'}      # the maps of the heads stay in the file (upright.of)
 
 

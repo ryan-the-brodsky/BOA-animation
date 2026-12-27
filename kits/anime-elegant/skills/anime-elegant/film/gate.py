@@ -272,10 +272,10 @@ def asks(id, T, path, eyes=None):
 
 def check(id, kind='proof', eyes=None):
     """All checks of one shot; the file it writes is what reel.py reads. eyes: what the rulers saw while it was filmed."""
-    import cut as M, body, company
-    path = f'{M.OUT}/{"cuts" if kind == "make" else kind}/{id}.mp4'; there = drawn(id, path, eyes); eyes or body.USED.clear(); T = M.table(id); at, whole = sheets(T.laid); at = at and sorted({T.later(t) for t in at}); whole &= bool(T.laid) or not any('pic' in L['state'] for L in T.layers if L['kind'] == 'figure')
+    import cut as M, body, company, meanwhile
+    path = f'{M.OUT}/{"cuts" if kind == "make" else kind}/{id}.mp4'; meanwhile.let_go(getattr(eyes, 'cam', None)); meanwhile.begin(id); there = drawn(id, path, eyes); eyes or body.USED.clear(); T = M.table(id); at, whole = sheets(T.laid); at = at and sorted({T.later(t) for t in at}); whole &= bool(T.laid) or not any('pic' in L['state'] for L in T.layers if L['kind'] == 'figure')
     if eyes and eyes.seams: eyes.seams.write(id)
-    c = eyes.result() if eyes else rulers(T, looked(T, at)); c = {k: dict(v, ruler=sharp(k)) for k, v in dict(joints=joints(body.USED), movement=movement(id, path, at, T, whole), **c, **{k: f() for k, f in asks(id, T, path, eyes).items()}, drawn=there).items()}; c['seams'] = seams(id, path); c = unmeasured(id, let_through(id, {k: c[k] for k in ASKED}), T, eyes)
+    c = eyes.result() if eyes else rulers(T, looked(T, at)); c = {k: dict(v, ruler=sharp(k)) for k, v in dict(joints=joints(body.USED), movement=movement(id, path, at, T, whole), **c, **{k: f() for k, f in asks(id, T, path, eyes).items()}, drawn=there).items()}; meanwhile.stop(id); c['seams'] = seams(id, path); c = unmeasured(id, let_through(id, {k: c[k] for k in ASKED}), T, eyes)
     g = f'{folder()}/{id}.json'; was = json.load(open(g)) if eyes is None and os.path.exists(g) else None; c = stricter(c, was, mark(path))
     if eyes is not None: write(f'{folder()}/parts/{id}-arms.json', dict(cut=id, kind=kind, piece=mark(path), arms=eyes.arms))
     ok = all(v['pass'] is not False for v in c.values()) and not c['seams'].get('missing') and os.path.exists(path); W = words(c) + ([] if os.path.exists(path) else ['not filmed yet'])

@@ -19,6 +19,7 @@
                  Poses are kept under a mark of the figure's own programs: after an update of the main plugin every pose is made anew"""
 import functools, hashlib, importlib, importlib.util, json, os, sys, tempfile
 from pathlib import Path
+if sys.platform == "darwin": os.environ.setdefault("MallocLargeCache", "0")      # for every program that is started from here: macOS keeps large blocks in stock otherwise, 170 MB and more for each of them
 
 KIT = Path(__file__).resolve().parent; OURS = [str(KIT.parent / d) for d in ("film", "kit", "rulers")]
 MISSING = "This kit draws with the plugin boa-animation, and it is not on this computer: claude plugin marketplace add ryan-the-brodsky/BOA-animation && claude plugin install boa-animation@boa-animation (or put the path of its folder skills/cel-animation into BOA_SKILL)"
