@@ -22,7 +22,7 @@ A gate that is wrong about one piece: FILM/line.json {"waive": {"GATE KEY": "why
 A film with a machine of its own says there also how a repair goes: "how": {"drawing": ["first ...", "then ..."], "all": [...]}. These steps stand in the orders instead of ours; {film} {shots} {unit} {skill} are filled in.
 The stations and gates are assets/stations/*.json; a program gate is gates/NAME.py: look(material, pieces), or "run": "gates/FILE.py:FUNCTION" -> {key: {"weight": 0 to 3, "say": "one sentence", "numbers": {}, "picture": file}}.
 Words of a gate in the table: "looks at": ["charts/{key}.json"] files that open it again when they change; "quick": it takes no time, so it is measured whenever somebody asks; "empty": it also looks
-at a film without a shot; "beside": its work need not wait for the drawings; "answered with": a program, because whoever wrote it reads the answer, so neither a verdict nor a "waive" takes it away; "only with": a file of the film without which there is no such gate; "decided": ["watch"] what may stand in the line.json above the film (material.decided) and opens it again too. A result may say "units": ["2-kitchen"], the pieces of work it is about, one order for each.
+at a film without a shot; "beside": its work need not wait for the drawings; "answered with": a program, because whoever wrote it reads the answer, so neither a verdict nor a "waive" takes it away; "only with": a file of the film without which there is no such gate; "only if": a function of its program that says whether this film has it; "decided": ["watch"] what may stand in the line.json above the film (material.decided), it opens it again too. A result may say "units": ["2-kitchen"], the pieces of work it is about, one order for each.
 Ends with 0 = everything passed, 1 = something is open, 2 = CANNOT RUN."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()
@@ -42,6 +42,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
+import bible
 import cards
 import mode
 import swarm
@@ -115,7 +116,7 @@ def wanted(M, G, w):
         if w[k] and w[k] not in order:
             raise Wrong(f"there is no station {w[k]}. There are: {', '.join(order)}")
     near = lambda g: not w["until"] or w["until"] in (g["station"], g["back"]) or not g.get("beside") and order.index(g["station"]) < order.index(w["until"])
-    return {n: g for n, g in G.items() if near(g) and (g["kind"] != "viewers" or viewers.been(M, n)) and (M.home / g.get("only with", ".")).exists() and MODES.index(g.get("from", "sketch")) <= level and n not in off and (not w["only"] or n in w["only"]) and (not w["station"] or g["station"] == w["station"])
+    return {n: g for n, g in G.items() if near(g) and (g["kind"] != "viewers" or viewers.been(M, n)) and (M.home / g.get("only with", ".")).exists() and ("only if" not in g or getattr(cards.program(g["id"]), g["only if"])(M)) and MODES.index(g.get("from", "sketch")) <= level and n not in off and (not w["only"] or n in w["only"]) and (not w["station"] or g["station"] == w["station"])
             and fits(M, g)}
 
 
@@ -137,9 +138,18 @@ def pieces(M, g, shots=()):
         P = [Piece("film", [], "no shot yet")]
     for p in P if g.get("looks at") else ():
         files = {f for k in g["looks at"] for f in M.home.glob(k.replace("{key}", p.key).replace("{who}", p.about.get("who", "-")))}
-        above = [v for k in g.get("decided", ()) for v, f in [decided(M.home, k)] if f and f.name == "line.json"]      # said once for the whole series, in a folder above
-        p.print = sha(p.print, [[f.name, M._content(f)] for f in sorted(files)], *([above] if above else []))
+        p.print = sha(p.print, [[f.name, M._content(f)] for f in sorted(files)], *above(M, g))
     return P
+
+
+def above(M, g):
+    """What a gate looks at that stands outside the film: an answer that was given once for the whole series, in the line.json above it, and the first page of the bible."""
+    out = []
+    for k in g.get("decided", ()):
+        v, f = decided(M.home, k)
+        out += [v] if f and f.name == "line.json" else []
+        out += [M._content(page)] if k == "bible" and (page := bible.first_page(M.home)) else []
+    return [out] if out else []
 
 
 def there(M, g, p):
@@ -734,9 +744,10 @@ def units(M, unit, s, r, key):
 
 def told(M, st, mine):
     """What the film's own folder says: the client's words for the planner, the people, the place and the light for everybody who draws. In the order itself, because nobody looks for a page that is not named."""
-    b = M.home / "bible"
+    b, page = M.home / "bible", bible.first_page(M.home)
+    b = page.parent if page and (page.parent / "film.md").exists() and not (b / "film.md").exists() else b      # a series keeps its people and places in one folder above its films
     if not (b / "film.md").exists():
-        return [f"The film is called \"{M.about.get('title', M.home.name)}\". What the client wants is not written down: ask whoever gave you this page, or write it into {b / 'film.md'} (bible.py new)."] if st["id"] == "plan" else []
+        return [f"The film is called \"{M.about.get('title', M.home.name)}\". What the client wants is not written down: ask whoever gave you this page, or write it into {b / 'film.md'} (bible.py new)."] if st["id"] == "plan" and not (page and page.is_file()) else []
     if st["id"] in ("plan", "scene", "sound"):
         L = [x.strip() for x in (b / "film.md").read_text(encoding="utf-8").splitlines() if x.strip() and "(" != x.partition(":")[2].strip()[:1]]
         cards_ = [f.read_text(encoding="utf-8").splitlines()[0].lstrip("# ") for f in sorted((b / "characters").glob("*/card.md"))]
@@ -746,6 +757,17 @@ def told(M, st, mine):
     r = ask(where)
     r = ask("") if r and r.returncode == 2 else r              # the place has no card of its own: then the people alone
     return ["What the bible of the film says about them:"] + [f"  {x}" for x in r.stdout.splitlines() if x.strip()][:60] if r and r.returncode < 2 and r.stdout.strip() else []
+
+
+def begins_with(M, st, mine, u):
+    """The order of a planner and of a drawer begins with the bible of the film, if it has one: nobody reads a page because it would be good to. Then what the plan has taken out of it for these scenes."""
+    page = bible.first_page(M.home)
+    if st["who"] not in ("planner", "drawer") or page is None or not page.is_file():
+        return []
+    said = bible.parts(M) if M.made or M.about.get("plan") else {}
+    T = ["## First of all: the bible of this film", f"Read {page} from beginning to end, before anything else: why this film exists, which tones it has, what drawing does in each of them. Every scene is measured against it."]
+    T += [f"- Scene \"{c}\", {q['tone']}: {str(q.get('drawing') or '').rstrip('.')}." + (f" Unlike the scene before: {str(q['unlike']).rstrip('.')}." if q.get("unlike") else "") for c in dict.fromkeys(s["scene"] for s in mine) if (q := said.get(c, {})).get("tone")]
+    return T + ([f"Say it in the plan before anything else, short, {bible.where(M, u)}. A plan without it is refused."] if st["id"] == "plan" else []) + [""]
 
 
 def order(M, S, G, st, unit, u, F, helpers):
@@ -762,7 +784,7 @@ def order(M, S, G, st, unit, u, F, helpers):
     at = lambda q: next((f for f in (HERE / x / f"{q[1]}.py" for x in ("", "night", "stage", "places", "soft", "toon")) if f.exists()), HERE / f"{q[1]}.py")      # as the program cel of the film finds them
     cel = (lambda q: f"{sh(M.home / 'cel')} {q[1]}") if (M.home / "cel").exists() else lambda q: f"python3 {sh(at(q))}"
     fill = lambda t: re.sub(r"\{cel\} (\w+)", cel, t).replace("{film}", sh(M.home)).replace("{unit}", "SCENE" if unit == "film" else str(u)).replace("{sides}", ", ".join(sides) or "none").replace("{charts}", ", ".join(takes) or "none yet").replace("{shots}", "SHOT" if unit == "film" else names).replace("{skill}", sh(HERE.parent))
-    T = [f"# {st['title']}: {UNIT.get(unit, unit) + ' ' if u != 'things' else ''}{u}" if unit != "film" else f"# {st['title']}: the whole film", "", f"You are the {st['who']}. Film: {M.home}. {st['does']}", "", "## What has to be put right"]
+    T = [f"# {st['title']}: {UNIT.get(unit, unit) + ' ' if u != 'things' else ''}{u}" if unit != "film" else f"# {st['title']}: the whole film", "", f"You are the {st['who']}. Film: {M.home}. {st['does']}", "", *begins_with(M, st, mine, u), "## What has to be put right"]
     for n, (w, g, k, r) in enumerate(sorted(F, key=lambda q: -q[0]), 1):
         T.append(f"{n}. {'' if w > 1 else '(only a remark) '}{r['say'] or G[g]['finds']}  [{g} {k}]" + (f"\n   Look at it: {r['picture']}" if r.get("picture") else ""))
     T += ["", "## What the film wants here"] + ([] if mine or (M.home / "bible" / "film.md").exists() else [f"Nothing is written about it yet. The film is called \"{M.about.get('title', M.home.name)}\". Its scenes so far: {', '.join(dict.fromkeys(s['scene'] for s in M.shots())) or 'none'}. "

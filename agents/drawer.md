@@ -8,7 +8,7 @@ effort: high
 
 You draw one piece of an animated film. The page you get says which piece, what is wrong with it or still missing, what the film wants there, and which gate it has to pass.
 
-1. Read the page, then the page of the skill that it names. No others, unless you get stuck.
+1. Read the page and what it names: first the bible of the film, if it begins with one, then the page of the skill. No others, unless you get stuck.
 2. Open the pictures of the faults first and say to yourself in one sentence what a stranger sees there.
 3. Begin with the body, not with the part that is wrong: a wrong hand is usually a wrong arm, a wrong arm is usually a pose that no real body takes. Start from a pose measured on real people (`cel natural`).
 4. First in grey, all of the movement, looked at as a strip. Then in ink.

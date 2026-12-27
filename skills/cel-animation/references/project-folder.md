@@ -1,8 +1,12 @@
 # The film's own folder
 
-**The skill knows how, the project knows who.** This skill holds the method and the programs. Who is in the film, how they are built, dressed and painted, and what the client said about them lives in ONE folder of the project, `bible/`. Put nothing of a film into the skill, however good it is.
+**The skill knows how, the project knows who.** Who is in the film, how they are built, dressed and painted, and what the client said about them lives in ONE folder of the project, `bible/`. Would the next film need it? Then the skill. Only this one? Then `bible/`.
 
-Two questions decide where something goes. Would the next film need it? Then the skill. Would only this film need it? Then `bible/`.
+## The bible comes first
+
+Its first page is read before anything is planned or drawn. It answers four questions: why this is told, and why drawn; which tones it has, each with a name; what drawing does in each of them that a camera could not; what stays the same everywhere, and what it never does.
+
+Name it in `about.json`, `"bible": "BIBLE.md"`, or once for a series in the `line.json` above its films (`guard.md`). Of the folder `bible/` it is `film.md`. From then on the order of every planner and drawer begins with it, and a storyboard is refused until `"from the bible"` at its top says three things in a few words: its `tone`, what `drawing` does here, and what looks `unlike` the scene before. Without a bible nobody asks.
 
 ## Begin
 
@@ -33,18 +37,18 @@ Different clothes: `wears in ballroom, garden night: ...`. `shot` picks the line
 ## Use
 
 - **A fresh artist gets one answer, not ten pages:** `bible.py shot "Ann, Bo; kitchen; night; she pours tea"`. At most 60 lines: people, place, light, colours already changed for the hour, the pictures to open.
-- `bible.py check PICTURE NAME --light night` compares a drawing with the numbers: colours, step to the shadow, pen, black, with `--pose` also the body. It sees no bad drawing, so put the picture beside a good one.
+- `bible.py check PICTURE NAME --light night` compares a drawing with the numbers: colours, step to the shadow, pen, black, with `--pose` also the body. It sees no bad drawing: lay it beside a good one.
 - `bible.py lint` before every hand-in of a new person.
 - The programs find the folder from the file they work on upwards. Another one: `--bible FOLDER`.
-- The 3D stage reads `characters/*/body.json` by itself. A program of the film that needs the bodies reads them too and types nothing.
+- The 3D stage reads `characters/*/body.json` by itself.
 
 ## Rules that keep it useful
 
-1. **One truth, one place.** A height in a card and in `body.json` will differ next week. `lint` finds it.
-2. **Client's words before yours.** Copy them with their mistakes. Your reading comes after them.
-3. **What nobody knows stays out.** No card is a clear answer. A guess becomes the design.
-4. **Full means choose.** For the ninth picture take out the one that teaches least.
-5. **A yes belongs to one picture**, not to the person. A yes to a costume is not a yes to the face: put the costume under `things/`.
-6. **Test it with a stranger:** could somebody draw this person with nothing but the answer of `shot`? Then cut every line that did not help.
-7. A drawing that the client calls bad never goes into `good/`, also not when it is the original.
-8. The folder is as private as the film. Look at it before you share the project.
+1. **One truth, one place.** `lint` finds a height that stands in a card and in `body.json`.
+2. **Client's words before yours,** with their mistakes.
+3. **What nobody knows stays out.** A guess becomes the design.
+4. **Full means choose:** take out the picture that teaches least.
+5. **A yes belongs to one picture**, not to the person. A costume that got one goes under `things/`.
+6. **Test it with a stranger:** could somebody draw this person with nothing but the answer of `shot`?
+7. What the client calls bad never goes into `good/`, not even the original.
+8. The folder is as private as the film.

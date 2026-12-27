@@ -117,7 +117,7 @@ Length, deadline, whose voices, whether paid services are allowed, how much of t
 | Readers and critics of several makers | `references/critics.md`, `references/judging.md` |
 | More about acting, sound, printing | `references/acting.md`, `references/sound.md`, `references/printing.md` |
 | A case study, documentary or explainer with real clips and words | the chain as usual. A line whose `who` is nobody in the scene is a narrator, and may run over cuts. Clips on a drawn screen, titles, signs: `scripts/toon/Toon.md` |
-| A project of weeks: who is who | `scripts/bible.py`, `references/project-folder.md` |
+| A series: its bible, who is who | `references/project-folder.md` |
 
 All commands: `scripts/README.md`. Texts to hand out to helpers: `assets/templates/README.md`.
 

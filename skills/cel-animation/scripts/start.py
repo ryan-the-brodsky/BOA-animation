@@ -9,7 +9,7 @@
 Any Python 3 can run this file."""
 import json, os, shutil, subprocess, sys
 from pathlib import Path
-import mode, right_python
+import bible, mode, right_python
 
 HERE = Path(__file__).resolve().parent
 CEL = """#!/bin/sh
@@ -123,6 +123,11 @@ def film(folder, title):
     print((done.stdout + done.stderr).strip())
     (f / "cel").write_text(CEL % (HERE, sys.executable, os.environ.get("PYTHONPATH", "")), encoding="utf-8")
     (f / "cel").chmod(0o755)
+    if page := bible.first_page(f):
+        print(f"Its bible: {page}. Every order begins with it, and a storyboard that does not say what it takes from there is refused")
+    elif not bible.decided(f, "bible")[1] and not any(os.path.exists(d / "about.json") for d in f.absolute().parent.iterdir() if d != f.absolute()):      # said once, with the first film of a folder
+        print("\n   ".join(["This film has no bible: one page that everybody reads before anything is planned or drawn. It would help. It answers four questions:", *(f"{n}. {q}" for n, q in enumerate(bible.QUESTIONS, 1)),
+                            'Then into about.json: "bible": "BIBLE.md", or once for a whole series into "about" of the line.json above its films. This is said only now']))
     print(f"Call every program like this: {f}/cel board check {f}")
     if right_python.missing() and not (right_python.inside(f) or right_python.inside(f.absolute().parent)):
         print(f"FIRST the packages, once: python3 {HERE / 'start.py'} machine setup {f}")

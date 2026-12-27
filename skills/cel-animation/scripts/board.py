@@ -27,7 +27,7 @@ SMALL_MOVE = 14                                    # pictures that a small event
 KNEE, GROUND = 2.2, .6                             # heads over the floor; heads of floor that must be seen under the middle of a shoe
 HEAD, HIGHER, LENS = .23, .3, (1.3, 11)            # metres of a head; metres somebody may stand higher or lower than the others (a kerb, a child, a hat); heads over the floor at which a camera can be, if the painting has no horizon
 SAME_SIZE, SAME_SPOT = 1.38, .35                  # two cameras of one painting: less than so many times larger, and moved by less than this part of the width
-SCENE = {'scene', 'sentence', 'kind', 'heat', 'people', 'key', 'line', 'fps', 'beats', 'setups', 'lines', 'shots', 'sounds', 'music', 'note', 'states', 'meant', 'lies'}
+SCENE = {'scene', 'sentence', 'kind', 'heat', 'people', 'key', 'line', 'fps', 'beats', 'setups', 'lines', 'shots', 'sounds', 'music', 'note', 'states', 'meant', 'lies', 'from the bible'}
 SETUP = {'place', 'painting', 'what', 'heads', 'angle', 'master', 'close', 'favours', 'aside', 'line', 'camera', 'people', 'things', 'light', 'blur', 'depth', 'state', 'effects', 'wind', 'still', 'note'}
 SHOT = {'first', 'stop', 'setup', 'reason', 'because', 'alive', 'camera', 'move', 'on', 'who', 'people', 'things', 'to', 'state', 'effects', 'light', 'wind', 'still', 'meant', 'gone', 'note', 'clip'}
 
@@ -736,7 +736,7 @@ def one_after_the_other(r):
     return out
 
 
-HELPERS = ('checkers', 'mode', 'modes', 'approved', 'scenes', 'watch', 'ears', 'screening', 'about', 'special', 'movie', 'style')      # settings in about.json for those who work on the film. The film machine does not know them
+HELPERS = ('checkers', 'mode', 'modes', 'approved', 'scenes', 'watch', 'ears', 'screening', 'about', 'special', 'movie', 'style', 'bible', 'plan', 'from the bible')      # settings in about.json, and words of a storyboard, for those who work on the film. The film machine does not know them
 
 
 UNREAD = 'cannot be read'
@@ -982,11 +982,12 @@ def plan(path):
 
 
 def new(name, home):
+    import bible
     f = Path(home) / 'boards' / f'{name}.json'
     if f.exists(): raise Wrong(f'{f} is there already')
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text("""{"scene": "%s", "sentence": "", "kind": "talk", "people": 2, "key": "A", "line": "who stands left, who right, on which side the camera stays",
- "beats": [{"first": 0, "name": ""}],
+%s "beats": [{"first": 0, "name": ""}],
  "setups": {
   "A": {"place": "", "what": "everybody and the room", "master": true, "angle": 90, "heads": {}, "camera": [1920, 1080, 3400], "people": [], "things": []}},
  "states": {"start": {"NAME": {"posture": "stands", "left hand": "empty", "right hand": "empty", "wears": ""}},
@@ -997,7 +998,7 @@ def new(name, home):
  "music": [],
  "shots": [
   {"first": 0, "stop": 144, "setup": "A", "reason": "NEW", "because": "", "alive": []}]}
-""" % name, encoding='utf-8'); print(f'{f}\nNow fill in: sentence, beats, set-ups, lies (what lies where, once, in metres: scripts/lies.py), lines, shots. Then: board.py check {f}'); return 0
+""" % (name, f' {json.dumps(bible.PART)}: {json.dumps(dict.fromkeys(bible.ASKS, ""))},\n' if bible.first_page(home) else ''), encoding='utf-8'); print(f'{f}\nNow fill in: sentence, beats, set-ups, lies (what lies where, once, in metres: scripts/lies.py), lines, shots. Then: board.py check {f}'); return 0
 
 
 def change(home, file, write=False):

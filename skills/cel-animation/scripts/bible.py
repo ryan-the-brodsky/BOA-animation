@@ -25,6 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from faults import alone, eyes, say, short, stop
+from material import decided
 
 SKILL = Path(__file__).resolve().parent.parent
 TEMPLATE = SKILL / "assets" / "bible-template"
@@ -153,6 +154,67 @@ def named(b, name, kind):
 def missing(b, name, kind):
     word, new = ("person", "new-person") if kind == "characters" else ("place", "new-place")
     return f"no card for the {word} '{name}': bible.py {new} {plain(name).replace('-', ' ')!r}. There are: {', '.join(cards(b, kind)) or 'none yet'}."
+
+
+# ------------------------------------------------------------------ its first page
+PART, LEAST, LONGEST = "from the bible", 4, 40                  # its short part in every plan; so many words an answer has at least, and at most, or nobody reads it
+ASKS = {"tone": "the tone of the scene, by the name the bible has for it", "drawing": "what drawing does here that a camera could not", "unlike": "what looks different in the picture from the scene before"}
+QUESTIONS = ("Why is this told at all, and why is it drawn? In the words of whoever wants it", "Which tones does it have, each with a name, and what does one see change when the tone does?",
+             "What can drawing do in each of them that a camera could not?", "What stays the same in every scene, and what does it never do?")
+
+
+def first_page(home):
+    """The page that says why this film exists, which tones it has and what drawing does in them. Its about.json names it, or once for a series the line.json above it: "bible": "BIBLE.md", as seen from that file. Of a folder like the one of `new` it is
+    film.md. -> its path, or None: there is none, or "no, and why". A path that leads nowhere comes back too: whoever asks has to say so."""
+    said, f = decided(home, "bible")
+    if not isinstance(said, str) or not said.strip():
+        return None
+    p = f.parent / Path(said.strip()).expanduser()
+    if os.path.isdir(p):
+        p = next((q for q in (p / "BIBLE.md", p / "film.md") if q.is_file()), p / "film.md")
+    return None if re.match(r"\s*no\b", said, re.I) and not os.path.isfile(p) else p
+
+
+def parts(M):
+    """{scene: {"tone", "drawing", "unlike"}} out of the plan, in the order of the film; {} for a scene that says nothing. A storyboard says it at its top, "from the bible". A film with a machine of its own names the page of its plan in about.json,
+    "plan": "script.md", and there it is a table, ## From the bible, with the columns Scene, Tone, What drawing does here, Unlike the scene before."""
+    if M.made:
+        return {f.stem: q if isinstance(q := b.get(PART) if isinstance(b, dict) else None, dict) else {} for f, b in M.boards()}
+    f = M.home / str(M.about.get("plan"))
+    m = re.search(rf"^#+ *{PART}[^\n]*\n(.*?)(?=^#|\Z)", f.read_text(encoding="utf-8"), re.M | re.S | re.I) if os.path.isfile(f) else None
+    rows = [[c.strip() for c in x.strip().strip("|").split("|")] for x in (m[1] if m else "").splitlines() if x.strip().startswith("|")]
+    said = {plain(r[0]): dict(zip(ASKS, r[1:])) for r in rows if len(r) > 1}
+    return {s: said.get(plain(s), {}) for s in dict.fromkeys(s["scene"] for s in M.shots())}
+
+
+def where(M, scene):
+    """Where a plan says it, and in which form."""
+    return f"at the top of {M.home / 'boards' / f'{scene}.json'}: \"{PART}\": {json.dumps(ASKS)}" if M.made else f"in {M.home / str(M.about.get('plan'))}, under \"## From the bible\", a table with a row for each scene: | Scene | Tone | What drawing does here that a camera could not | Unlike the scene before |"
+
+
+def by_the_bible(page, said):
+    """What is wrong with these parts of a plan. page: the text of the bible, or None if a program cannot read it; said: parts() -> {scene: [sentences]}"""
+    text, out, before = f"-{plain(page)}-" if page else "", {}, None
+    words = lambda t: len(re.findall(r"[^\W_]+", t))
+    for scene, q in said.items():
+        a, bad = {k: str(q.get(k) or "").strip() for k in ASKS}, []
+        if not any(a.values()):
+            bad.append(f"the part \"{PART}\" is missing")
+        else:
+            if not a["tone"] or page and f"-{plain(a['tone'])}-" not in text and a["tone"].lower() not in page.lower():
+                bad.append(f"the bible knows no tone \"{a['tone']}\". Take one of its own by its name, or let whoever decides write the new one into the bible first" if a["tone"] else "it has no tone")
+            twin = next((s for s, r in said.items() if s != scene and plain(str(r.get("drawing"))) == plain(a["drawing"])), None)
+            if words(a["drawing"]) < LEAST:
+                bad.append(f"what does drawing do here that a camera could not? \"{a['drawing']}\" is no answer. If it is nothing, say why that is right here")
+            elif twin:
+                bad.append(f"what drawing does here is word for word what it does in {twin}. What is it in this scene?")
+            if before and plain(before[1]) != plain(a["tone"]) and words(a["unlike"]) < LEAST:
+                bad.append(f"its tone is another one than that of {before[0]} ({before[1] or 'none'}), and nobody says what looks different in the picture")
+            bad += [f"\"{k}\" has {words(v)} words, at most {LONGEST}, or nobody reads it" for k, v in a.items() if words(v) > LONGEST]
+        if bad:
+            out[scene] = bad
+        before = scene, a["tone"]
+    return out
 
 
 # ------------------------------------------------------------------ bodies, light, paint

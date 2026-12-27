@@ -29,7 +29,7 @@ In Claude Code the plugin keeps the order of the work by itself. Nobody has to r
 
 The session may stand in another folder: a command that goes into the film first (`cd FILM; ...`) is found, and what a session has touched is remembered until its turn ends.
 
-**Several films in one folder?** Its `line.json` may also hold what is decided once for all of them: `"about": {"watch": ..., "ears": ...}`, who outside may see and hear them (`outside-viewer.md`). What a film says in its own `about.json` goes first.
+**Several films in one folder?** Its `line.json` may also hold what is decided once for all of them: `"about": {"watch": ..., "ears": ..., "bible": "BIBLE.md"}`, who outside may see and hear them (`outside-viewer.md`), and their bible (`project-folder.md`). What a film says in its own `about.json` goes first.
 
 **Let the program that prints ask as well.** Hooks run only in Claude Code, and only if the plugin is installed: the skill folder alone has none. In one day we forgot three checks. Now our press asks them itself, and going on without them costs a written reason.
 
