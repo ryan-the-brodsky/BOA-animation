@@ -25,6 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import critics as cr
+from material import Wrong, allowed
 
 fc = cr.fc
 TEXTS = Path(__file__).resolve().parent.parent / "assets" / "templates"
@@ -164,17 +165,16 @@ def answer(D, P, q):
 
 # ------------------------------------------------------------------ narrow questions for the ear (cards.py)
 def listener(home):
-    """(critic, "") or (None, why not). Nothing goes to anybody of whom about.json does not say who allowed it."""
-    about = json.loads((Path(home) / "about.json").read_text(encoding="utf-8")).get("ears") or {}
-    if not about.get("who") or len(str(about.get("yes", "")).split()) < 3:
-        return None, 'nobody may have the sounds of this film. If the client agrees, write into about.json "ears": {"who": "gemini", "yes": "who allowed it, and when"}'
-    f = next((d / "critics.json" for d in (Path(home), *Path(home).parents) if (d / "critics.json").is_file()), None)
-    if f is None:
-        return None, "there is no critics.json (reading.py critics init)"
-    c = next((c for c in cr.settings(str(f))[0]["critics"] if c["name"] == about["who"]), None)
-    if c is None or "clip" not in c["views"] or c["how"] != "command" or not cr.usable(c):
-        return None, f"{about['who']} is not on in critics.json, cannot listen, or has no quota now"
-    return c, ""
+    """(critic, "") or (None, why not). Nothing goes to anybody of whom neither the film nor its series says who allowed it (material.allowed)."""
+    import watch
+    who, said, _ = allowed(home, "ears")
+    if not who:
+        return None, said or 'nobody may have the sounds of this film. If the client agrees, write "ears": {"who": "gemini", "yes": "who allowed it, and when"} into about.json, or once for a whole series into "about" of the line.json above its films'
+    try:
+        c = watch.critic(home, who)
+    except Wrong as e:
+        return None, str(e)
+    return (None, f"{who} has no quota until {cr.refused(c)}") if cr.refused(c) else (c, "")
 
 
 SIGNALS = ("whistle", "knocking", "hum", "hiss")               # none of them stands in a transcript
@@ -253,9 +253,10 @@ def listen(home, d, left):
 
 
 # ------------------------------------------------------------------ asking
-def ask(o):
+def ask(o, critic=None):
+    """critic: whom the film or its series has named already (listener). Without it critics.json says who may be asked."""
     D, P = load(o.files[0])
-    s, path = cr.settings(o.settings)
+    s, path = ({"critics": [critic]}, next((d / "critics.json" for d in D.parents if (d / "critics.json").is_file()), None)) if critic else cr.settings(o.settings)
     able = {c["name"]: c for c in s["critics"] if "clip" in c["views"]}
     order = [n for n in dict.fromkeys([*s.get("who", {}).get("clip", []), *able]) if n in able]
     c = able.get(o.who) if o.who else next((able[n] for n in order if cr.usable(able[n]) and able[n]["how"] == "command"), None)
@@ -292,7 +293,7 @@ def ask(o):
         bad[q["name"]] = f"no quota until {empty_[0]}" if empty_ else why or "no table in its answer, see raw.txt"
     with ThreadPoolExecutor(max(1, c.get("at_once", 1))) as pool:
         list(pool.map(go, open_))
-    if empty_:
+    if empty_ and path:
         cr.note(path, {c["name"]: {"no_quota_until": empty_[0]}})
     for n, why in sorted(bad.items()):
         print(f"LOOK {n}: {why}")

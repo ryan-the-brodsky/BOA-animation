@@ -39,7 +39,7 @@ import cv2
 import numpy as np
 import heat
 
-cv2.setNumThreads(2)
+cv2.setNumThreads(1 if os.environ.get('STAGE_ONE_THREAD') else 2)
 FF, FP = os.environ.get('FFMPEG', 'ffmpeg'), os.environ.get('FFPROBE', 'ffprobe')
 H = 360                         # lines of the working picture
 K3 = np.ones((3, 3), np.uint8)

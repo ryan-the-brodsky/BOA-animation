@@ -2,6 +2,7 @@
  "note": "What is wrong before anything is drawn, and what only shows between two pictures. The narrow questions of the same kind stand in assets/forms: cut, view, staging, retell, why.",
  "gates": [
   {"id": "client", "station": "plan", "per": "scene", "class": "i", "finds": "what the client wants otherwise on the cards of the story (story.py desk)", "quick": true, "looks at": ["story/decisions.json"]},
+  {"id": "frombible", "station": "plan", "per": "scene", "class": "i", "finds": "a scene planned without the bible of the film: no tone, no word on what drawing does there that a camera could not, or on how it looks different from the scene before", "quick": true, "only if": "named", "looks at": ["boards/*.json", "about.json"], "decided": ["bible"]},
   {"id": "speakers", "station": "plan", "per": "scene", "class": "g", "finds": "a voice of somebody who is not in the picture, two lines at once, a line longer than its shot"},
   {"id": "sides", "station": "plan", "per": "scene", "class": "g", "finds": "left and right swapped by a cut, two people who talk and look the same way", "own films only": true},
   {"id": "idle", "station": "plan", "per": "scene", "class": "f", "finds": "somebody in the picture who neither speaks nor listens nor does anything", "own films only": true},

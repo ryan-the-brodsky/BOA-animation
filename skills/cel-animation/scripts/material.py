@@ -4,7 +4,7 @@
     m = Material(FILM)               a film of this skill, or any other film: a folder whose about.json says {"movie": "film.mp4"}. Its shots.csv (shot, first, stop, and if you know it scene, who, says,
                                      what) is written by itself from the cuts, without the last four columns
     m.pieces("shot")                 film, scene, shot, cut (two shots), person (one in one shot), take, cast (one person in the whole film) or place -> [Piece]: key, shots, print, seconds, about
-                                     for the ear: line (one spoken line), heard (the sound of a shot), sound (the sound of a scene), mix (of the film). Their prints change with the sound files too
+                                     narrated (one text of a narrator); for the ear: line (one spoken line), heard (the sound of a shot), sound (the sound of a scene), mix (of the film). Their prints change with the sound files too
     m.shot("102")                    what the storyboard and the table say about it: scene, first (in the whole film), n, reason, because, sentence, says, people, posture; "every": [(who, take)], all of them, also those that follow one another in one shot
     m.pictures([("102", 12), ...])   -> {("102", 12): picture as BGR}, wide= pixels
     m.people("102", 12)              -> {"ann": {"box": [x0, y0, x1, y1], "joints": {...}, "wears": "..."}} in pixels of a picture 1920 wide; of a foreign film what who.py has read into its joints.json
@@ -24,6 +24,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+TELLER = {"narrator", "voice", "teller", "storyteller", "commentator"}      # who tells the film and is never in the picture
+PAUSE = 4                                                      # so many shots later a text of the narrator may go on after three dots
 SAME = 3.6                                                     # grey levels of 255 in one of 9 x 16 fields. Measured on two prints of a film of 202 shots: coded anew, a shot differs by at most 3.0; repaired, by at least 4.5. Six moments of a shot missed 20 of 48 repairs
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
@@ -71,6 +73,30 @@ def sha(*what):
     return h.hexdigest()[:16]
 
 
+def decided(home, key):
+    """What a film need not be asked if it is said once for the whole series: its own about.json goes first, whatever stands there; then "about" in the nearest line.json from its folder upwards, the file that switches on the hooks (references/guard.md).
+    -> (the answer, the file in which it stands), or (None, None)"""
+    home, group = Path(home).resolve(), lambda q: q if isinstance(q, dict) else {}
+    if key in (own := group(read(home / "about.json"))):
+        return own[key], home / "about.json"
+    for d in (home, *home.parents):
+        if d in (Path.home(), Path(d.anchor)):
+            break
+        if key in (q := group(group(read(d / "line.json")).get("about"))):
+            return q[key], d / "line.json"
+    return None, None
+
+
+def allowed(home, key):
+    """May a model of another maker see this film ("watch"), may it hear its voices ("ears")? -> (its name, who allowed it and when, the file that says so), ("", why nobody may, the file), or (None, "", None) as long as nobody has decided. A name without a yes is no permission."""
+    w, f = decided(home, key)
+    if isinstance(w, str) and len(w.split()) > 2 and w.strip().lower().startswith("no"):
+        return "", w.strip(), f
+    if isinstance(w, dict) and w.get("who") and len(str(w.get("yes", "")).split()) > 1:
+        return str(w["who"]), str(w["yes"]).strip(), f
+    return None, "", None
+
+
 def readable(b):
     """Has this storyboard shots that one can count? If not, the gate "scenes" names it, and the rest of the film goes on."""
     good = lambda s: isinstance(s, dict) and all(isinstance(s.get(k), (int, float)) for k in ("first", "stop")) and isinstance(b["setups"].get(s.get("setup"), {}), dict)
@@ -113,6 +139,12 @@ class Material:
     @property
     def fps(self):
         return float((read(self.home / "film.json") or self.about).get("fps", 24)) if self.made else self._foreign()[1]
+
+    def style_file(self, name):
+        """A file of the style in which this film is drawn, hands.json or profile.json: its about.json, or once for a series the line.json above it, says "style": the name of a kit or a folder. None: no style, or it has no such file."""
+        said, f = decided(self.home, "style")
+        there = (f.parent / said, Path(said), HERE.parent / "styles" / said, HERE.parents[2] / "kits" / said / "skills" / said) if isinstance(said, str) and said.strip() else ()
+        return next((p / name for p in there if os.path.isfile(p / name)), None)
 
     def boards(self):
         return [(f, read(f, {})) for f in sorted((self.home / "boards").glob("*.json"))]
@@ -224,6 +256,31 @@ class Material:
         self._foreign()
         return np.load(self.out / "movie.npy")
 
+    def narrated(self):
+        """[(number of the first shot, of the last one, who, the words)]: the texts of a narrator, each with all shots over which it is spoken. A narrator is called so; in a film of this skill also whoever speaks, is never seen, has no cast file, and of
+        whom the line does not say from where ("off")."""
+        S, out = self.shots(), []
+        seen = {w for s in S for w in s["people"]}
+        tells = lambda q: q["who"].lower() in TELLER or self.made and not q.get("off") and q["who"].lower() != "radio" and q["who"] not in seen and not (self.home / "cast" / f"{q['who']}.json").exists()
+        B = {f.stem: b for f, b in self.boards() if readable(b)} if self.made else {}
+        for name, b in B.items():
+            mine = [(i, s["begins at"], s["begins at"] + s["n"]) for i, s in enumerate(S) if s["scene"] == name and "begins at" in s]
+            for q in sorted(filter(tells, b.get("lines", ())), key=lambda q: q["first"]):
+                if over := [i for i, a, z in mine if a < q["stop"] and z > q["first"]]:
+                    out.append((over[0], over[-1], q["who"], q["text"]))
+        dots = ("...", "\u2026")
+        for i, s in enumerate(S):                              # a table without storyboards, and the list of a film from elsewhere. There a text that runs on over a cut stands in both rows, or in pieces: "The door..." and "...was open."
+            for q in filter(tells, s["says"] if s["scene"] not in B else ()):
+                k = next((k for k in range(len(out) - 1, -1, -1) if out[k][2] == q["who"]), None)
+                a, z, who, said = out[k] if k is not None else (0, -9, "", "")
+                if z == i - 1 and said == q["says"]:
+                    out[k] = a, i, who, said
+                elif i - z <= PAUSE and said.rstrip().endswith(dots) and q["says"].lstrip().startswith(dots):
+                    out[k] = a, i, who, f"{said.rstrip(' .\u2026')} ... {q['says'].lstrip(' .\u2026')}"
+                else:
+                    out.append((i, i, q["who"], q["says"]))
+        return sorted(out)
+
     # ---------------------------------------------------------------- fingerprints
     def _content(self, f):
         """What is in a file, not when it was written. Packed takes are opened, the clock in their head would change every time."""
@@ -272,7 +329,7 @@ class Material:
             for name in dict.fromkeys(s["scene"] for s in S):
                 mine = [s for s in S if s["scene"] == name]
                 f = self.home / "boards" / f"{name}.json"
-                out.append(Piece(name, [s["shot"] for s in mine], sha({k: v for k, v in (read(f) or {}).items() if k != "note"}) if f.exists() else sha([self._shot_print(s) for s in mine]),
+                out.append(Piece(name, [s["shot"] for s in mine], sha({k: v for k, v in (read(f) or {}).items() if k not in ("note", "from the bible")}) if f.exists() else sha([self._shot_print(s) for s in mine]),
                                  sum(s["n"] for s in mine) / self.fps))
         elif per == "shot":
             out = [Piece(s["shot"], [s["shot"]], self._shot_print(s), s["n"] / self.fps) for s in S]
@@ -308,6 +365,11 @@ class Material:
         elif per == "said":                                    # a shot and its words, without the sound itself: a shot list that gets its words later opens these pieces again
             known = 3 * sum(bool(s["says"]) for s in S) >= len(S)
             out = [Piece(s["shot"], [s["shot"]], sha(self._shot_print(s), s["says"], known), s["n"] / self.fps, {"words known": known}) for s in S]
+        elif per == "narrated":                                # a text of the narrator and the shots over which it is spoken, with the one before and the one after. Its print is what they tell and not how they look: a new print of the film asks nothing again
+            tells = lambda s: [s["place"], s["what"], s["people"], [str(e[1]) for e in s["alive"] if isinstance(e, (list, tuple)) and len(e) > 1], [[q["who"], q["says"]] for q in s["says"]]]
+            for a, z, who, words in self.narrated():
+                near = S[max(0, a - 1):z + 2]
+                out.append(Piece(f"{S[a]['shot']}-{'_'.join(who.split())}-{sha(words)[:4]}", [s["shot"] for s in S[a:z + 1]], sha(words, list(map(tells, near))), sum(s["n"] for s in S[a:z + 1]) / self.fps, {"who": who, "says": words, "near": [s["shot"] for s in near]}))
         elif per == "corner":                                  # a shot and the earlier ones that a question has laid beside it and written down (stillthere.py): when one of them is drawn anew, it is asked again
             at = {s["shot"]: self._shot_print(s) for s in S}
             beside = {s["shot"]: read(self.out / "corner" / f"{s['shot']}.json") for s in S}
@@ -325,7 +387,7 @@ class Material:
                 files = [self.home / "cast" / f"{k}.json"] if per == "cast" else [self.home / "places" / f"{k}{e}" for e in (".json", ".py")] + sorted((self.home / "places").glob(f"{k}.*.png"))
                 out.append(Piece(k, [s["shot"] for s in mine], sha([self._content(f) for f in files]), sum(s["n"] for s in mine) / self.fps, {"who" if per == "cast" else "place": k}))
         else:
-            raise Wrong(f"a piece is film, scene, shot, cut, person, take, cast, place, line, heard, said, corner, sound or mix, not {per!r}")
+            raise Wrong(f"a piece is film, scene, shot, cut, person, take, cast, place, line, narrated, heard, said, corner, sound or mix, not {per!r}")
         if self.__dict__.pop("_new", False):
             write(self.out / "files.json", self._known)
         return [p for p in out if not want or want & set(p.shots)]

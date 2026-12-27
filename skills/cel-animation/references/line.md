@@ -1,6 +1,6 @@
 # The studio line
 
-A film gets good when every piece of it is looked at by somebody who did not make it, with one question at a time, and when what is wrong goes back to the place where it went wrong. The line does that by itself. It was built from 252 remarks of one client on two films: of the faults in them, 95 of 100 could have been found by a program, by one narrow question, or by a stranger who watches. Only 5 of 100 were taste.
+A film gets good when every piece of it is looked at by somebody who did not make it, with one question at a time, and when what is wrong goes back to the place where it went wrong. The line does that by itself. Of 252 remarks of one client on two films 95 in 100 could have been found by a program, by one narrow question, or by a stranger who watches. Only 5 were taste.
 
 ## A round
 
@@ -16,8 +16,8 @@ cel line done FILM           may it be handed over? And the report of what was c
 1. `cel line round FILM`. The programs look first; they cost nothing. What they let through is cut into cards, and small checkers answer one narrow question each. What one names goes to a second one, among healthy cards, and what both name to a **judge**, a stronger reader: small checkers stumble over mirrors, wipes, twins and changes of place. Something odd is meant ("the sisters look exactly alike")? Into `about.json`, `"special"`, for the judge.
 2. It writes **orders**: one page for one helper, for the first station at which a piece is stopped, with everything they need.
 3. **Look at the claims large, in the running film, say `verdict` to each, then hand out:** of sixty that a judge had kept, about half were wrong. A "no" is off the list and the order until the piece changes, a "small" may stay. **Hints too:** `line done` refuses while one has no answer (page 0).
-4. Give every order to a helper of its own with nothing but *"Read PAGE and do exactly what it says."* In Claude Code: the agents `drawer`, `planner`, `sound-maker` of this plugin, several at once. Elsewhere: any model with a shell; which one, says `cel mode FILM`. Alone: do the pages yourself.
-5. Whoever hands in: `cel line back`. Their shots are measured, and what comes next for them is written at once. What is out with somebody is not handed out twice. They say that a gate is wrong? Look, they are often right.
+4. Give every order to a helper of its own with nothing but *"Read PAGE and do exactly what it says."* In Claude Code: the agents `drawer`, `planner`, `sound-maker` of this plugin. Elsewhere: any model with a shell; which one, says `cel mode FILM`. Alone: do the pages yourself.
+5. Whoever hands in: `cel line back`. Their shots are measured, and what comes next for them is written at once. What is out with somebody is not handed out twice. They say a gate is wrong? Look, often it is.
 6. When nobody is out any more, the next round. What was drawn anew opens its gates by itself, nothing else is paid for twice.
 
 **A finished film that is repaired:** `cel line orders FILM by=kind`: one page for all faults of one kind instead of one for every shot. The pages for single shots that lie there go away, so ask for it before you hand them out. On a film of 202 shots 62 faults became eight jobs. **By cause:** `by=drawing` makes one page of all faults of one drawing, wherever it stands, if the register says what draws whom (`"by"`): seventeen shots with wrong arms were eleven drawings. A fault of the whole film (too loud, one ear only) is one page; if it lies in one place, the scene of that place gets it.
@@ -35,7 +35,7 @@ Go on until `cel line done` says OK. An empty film works too: its first orders a
 | **Checkers** | one page of cards with letters | know what was intended, or who made it |
 | **Judge** | one page of claims with yes and no | excuse a picture because the script explains it: the audience has no script |
 
-Six to eight helpers at once; a computer with eight processors draws for three or four.
+**How many at once?** The line says it below the orders: one drawer for each place of the drawing queue (3 GB of memory), less what draws already. With nine on five places 225 of 343 pieces stood in line. Planners and sound makers come on top.
 
 ## The stations
 
@@ -86,6 +86,6 @@ It does not find everything. Blind, on an old version of a film that nobody had 
 
 **On a film that this skill has not made** it knows less: no charts, no joints, no storyboard. `cel cards list` and `cel line list` print "own films only" beside every question that needs them. What remains asks the pictures (cuts, jumps, places, cups, people behind tables), and four questions are there only for such films: `moves`, `cutout`, `stillthere` (it lays every shot beside an earlier one of the same place: what is gone, new or elsewhere though nobody has touched it?) and `silentlips` (whose lips talk where the column `says` of `shots.csv` has no words? Listen before you repair: the list may have forgotten a line). Questions about one person, such as `staging` and `feeling`, wait until `who.py` has found out who is where. Without a storyboard `feeling` knows only what the column `what` says somebody feels; for the rest there are the readers of faces.
 
-**A film with a machine of its own** can say more than its file: a program of yours writes `shots.csv`, `register/SHOT.json` (`scripts/register.py`) and `joints.json` (`scripts/swarm.py`) out of what that machine knows. Then the gates of the register run, and the checkers look at arms, hands and necks. Take the names from the drawing, not from the picture: a portrait knows its chin, a kit that draws hands can report each one. **Nothing to ask is not passed:** what the register leaves out stays open with the sentence that is missing, and `unfound` names whoever is in the picture and is shown to nobody. One film had to learn it: its neck check had run on portraits without a neck by name, and all of them had passed. A question that such a film cannot answer goes off with a reason, in `line.json`.
+**A film with a machine of its own** can say more than its file: a program of yours writes `shots.csv`, `register/SHOT.json` (`scripts/register.py`) and `joints.json` (`scripts/swarm.py`) out of what that machine knows. Then the gates of the register run, and the checkers look at arms, hands and necks. Take the names from the drawing, not from the picture: a portrait knows its chin, a kit that draws hands can report each one. **Nothing to ask is not passed:** what the register leaves out stays open with the sentence that is missing, and `unfound` names whoever is in the picture and is shown to nobody. A question that such a film cannot answer goes off with a reason, in `line.json`.
 
 It does not know whether the story is worth telling, whether a joke is funny, or whether the client likes it. Show early, and ask only that.

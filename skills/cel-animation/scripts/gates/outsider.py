@@ -1,5 +1,5 @@
 """A stranger who can watch and hear sees the scene in pieces of half a minute (outside.py). What he says about the sound counts, what he says about the picture is a hint: he sees about one picture a second (references/outside-viewer.md).
-Nothing is sent unless about.json says who may have it ("ears"). Otherwise the pieces wait for a person."""
+Nothing is sent unless the film or its series says who may have it ("ears"). Otherwise the pieces wait for a person."""
 import argparse
 from pathlib import Path
 
@@ -24,8 +24,7 @@ def look(m, P):
             outside.told(D, K)
         _, K = outside.load(D)
         if critic and any(not outside.answer(D, K, q) for q in K["pieces"]):
-            settings = next(d / "critics.json" for d in (m.home, *m.home.parents) if (d / "critics.json").is_file())
-            outside.ask(argparse.Namespace(files=[str(D)], who=critic["name"], settings=str(settings), send=True))
+            outside.ask(argparse.Namespace(files=[str(D)], who=critic["name"], send=True), critic)
         said, lost = [], 0
         for q in K["pieces"]:
             rows = outside.answer(D, K, q)

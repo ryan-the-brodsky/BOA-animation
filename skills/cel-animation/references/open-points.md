@@ -86,7 +86,7 @@ Each of them was made by hand, or by eye, for one film. Most need no painting, o
 ## Many helpers
 
 - A question that needs a yes or a no gets lost in the last line of a long message. A finished repair lay unanswered for three hours. Wanted, in `team.md`: one file of open questions, and no film is called finished while a line in it is open.
-- `wait_turn.py` counts places, not memory. A print and two self-tests ran at once, the swap file grew, and for a moment the disk was full: no program could even start. Wanted: it counts the memory of what is already running, and starts no test while a print holds a place.
+- `wait_turn.py` has a place for every 3 GB of memory, but each program takes one, a print of 1.1 GB like a small test. A print and two self-tests ran at once, the swap file grew, and for a moment the disk was full: no program could even start. Wanted: it counts the memory of what is already running, and starts no test while a print holds a place.
 
 ## Self-tests that are red
 

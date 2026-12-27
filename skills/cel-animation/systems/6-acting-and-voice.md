@@ -39,7 +39,7 @@ Hold the end. A reaction needs 24 pictures to be read, and a face that has just 
 
 1. **Recording first, drawing after it.** Time belongs to the voices. Direct, choose and cut the lines (`references/voices.md`), plan with their lengths; a finished storyboard moves with `scripts/boardtime.py`.
 2. No recording yet? A line without a file gets a mumbling voice. On a Mac `say -v NAME -o line.aiff "Text"` speaks the words.
-3. **A narrator** is a line whose `who` is nobody in the scene. It may run over cuts.
+3. **A narrator** is a line whose `who` is nobody in the scene. It may run over cuts. Cover the sentence: if the picture misses nothing, it goes.
 4. Whose voices, may a paid service be used? Ask the client. Never clone a voice without consent.
 5. In the storyboard: `"lines": [{"who": "ann", "first": 160, "stop": 208, "text": "Was that the last one?", "file": "ann-1.wav"}]`. Mouths follow the recording in `sounds/`.
 6. **The voice belongs to the body one sees:** its age, its size, no telephone sound for somebody in the picture. Words in CAPITALS in a sentence with "!" are shouted.
@@ -73,7 +73,5 @@ You decide:
 - Whoever speaks takes the most important word with the head, and a hand if it is up, never with the shoulders. Then rest. `night.py alive` names who stands still, `living.py` who shimmies.
 - Every close-up of a talking person, drawing by drawing: is the mouth shut at m, b, p, and does anything besides the mouth live?
 - The listeners: do they do something else than wait?
-
-Say in the report who has listened, or that nobody has.
 
 Longer: `references/acting.md`, `references/sound.md`, `references/more-sound.md`, `references/natural-poses.md`.

@@ -17,6 +17,15 @@ HEAT = {
 }
 
 
+def stop(share):
+    """The longest stop that fits a film in which nothing moves for this share of the time: read between the rows. For a style that has measured its share (gates/printed.py)."""
+    R = sorted((r["film"], r["stop"]) for r in HEAT.values())
+    for (a, x), (b, y) in zip(R, R[1:]):
+        if share <= b:
+            return x + (y - x) * (max(share, a) - a) / (b - a)
+    return R[-1][1]
+
+
 def of(word):
     """The row of a word. ValueError says which words there are."""
     if (word or "talk") not in HEAT:

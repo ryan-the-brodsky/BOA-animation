@@ -3,8 +3,10 @@
 again, does an order name the fault, can nobody talk himself past a gate? About ten seconds, costs nothing."""
 if __name__ == "__main__":
     import right_python; right_python.go()
+import fcntl
 import gzip
 import json
+import os
 import re
 import shlex
 import shutil
@@ -29,6 +31,8 @@ def ok(what, yes, more=""):
 
 
 work = Path(tempfile.mkdtemp(prefix="line-"))
+(work / "queue").mkdir()
+os.environ.update(STAGE_LINE=str(work / "queue"), STAGE_LOAD="0")      # a drawing queue of its own on a computer with nothing else to do
 film = work / "film"
 shutil.copytree(HERE.parent / "assets" / "example-film", film)
 about = json.loads((film / "about.json").read_text())
@@ -198,6 +202,39 @@ line.questions(material.Material(film), G, [], [], purse)
 ok("and when it is empty, nobody is asked: what is left waits for the next round", not asked, asked)
 line.questions(material.Material(film), G, [], [], line.Purse(M, []))
 ok("which asks it", len(asked) > 0)
+
+print("How many at once")
+import contextlib
+import io
+(film / "short").write_text("")
+touch("ann-turns")
+for f in (film / "out/line/orders").iterdir():
+    f.unlink()                                                 # nobody is at work
+with contextlib.redirect_stdout(io.StringIO()) as h:
+    line.programs(material.Material(film), G, [])
+    line.orders(material.Material(film), line.table()[0], G)
+ok("below the orders stands how many drawers may start", "one for each place for drawing on this computer. Start it now. Planners" in h.getvalue(), h.getvalue()[-600:])
+(work / "queue" / ".turns").write_text("5")
+M = material.Material(film)
+say = lambda pages: line.may_start(M, pages)
+ok("nobody draws: everybody may start, up to the number of places", "Start all 4 now." in say(4) and "At most 5 drawers" in say(9) and "Start 5 of these 9 now, and one more whenever" in say(9), say(9))
+held = [open(work / "queue" / n, "a") for n in (".turn", ".turn2")]
+for f in held:
+    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+ticket = work / "queue" / f".turn-{1.:017.6f}-{os.getpid()}"
+ticket.touch()
+ok("two draw and one program waits: that many fewer", "2 places are taken, 1 program waits. Start 2 of these 9 now" in say(9), say(9))
+(work / "queue" / ".turns").write_text("3")
+ok("no place is free: nobody, until somebody has handed in", "Start nobody now, and one more whenever somebody has handed in" in say(2), say(2))
+for f in held:
+    f.close()
+ticket.unlink()
+given = line.read(film / "out/line/orders/given.json")
+line.write(film / "out/line/guard.json", {"pages": {"agent-1": next(iter(given)), "agent-2": "a page that was handed in long ago"}})
+ok("a drawer who only thinks holds no place, but the hooks have seen the page opened", "1 is at work. Start 2 of these 9 now" in say(9), say(9))
+os.environ["STAGE_LOAD"] = "999"
+ok("other work fills the computer: it says so", "fewer are faster" in say(2), say(2))
+os.environ["STAGE_LOAD"] = "0"
 print("ALL GOOD" if not bad else f"{bad} BAD")
 shutil.rmtree(work)
 sys.exit(bool(bad))

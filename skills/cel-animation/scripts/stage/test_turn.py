@@ -1,6 +1,6 @@
 """Does the queue of turn.py keep its order?    python test_turn.py
 On two copies of it and a line of their own with one place, so nobody waits for this test: who came first goes first, STAGE_FIRST=1 goes before all but the one who has waited very long, STAGE_LAST=1 after all,
-never two at once, each one says how many are before it, a crash gives the place back, a long job lets others in between, and the number of places may change while programs wait. wait_turn.py --nap: the program sleeps with everything it has
+never two at once, each one says how many are before it, a crash gives the place back, a long job lets others in between, and the number of places may change while programs wait. On a full computer a program gets one thread. wait_turn.py --nap: the program sleeps with everything it has
 started while somebody else wants its place, goes on afterwards, and does not sleep for ever if wait_turn.py is killed meanwhile. About fifteen seconds. Nothing that it starts outlives it, also when somebody stops it in the middle."""
 import importlib.util, os, re, shutil, signal, subprocess, sys, tempfile, time
 from pathlib import Path
@@ -87,7 +87,7 @@ def main():
         HOME.append(d); d = Path(d); line = d / "line"; line.mkdir(); (line / ".turns").write_text("1"); (d / "wanted.py").write_text(WANTED)
         for copy in ("one", "two"):                            # an installed skill and a working copy of it
             (d / copy / "stage").mkdir(parents=True); shutil.copy(HERE / "turn.py", d / copy / "stage"); shutil.copy(HERE.parent / "wait_turn.py", d / copy)
-        env = {**{k: v for k, v in os.environ.items() if k not in ("STAGE_TURN", "STAGE_FIRST", "STAGE_LAST")}, "STAGE_LINE": str(line), "TEST_FOLDER": str(d), "TEST_PID": str(os.getpid())}
+        env = {**{k: v for k, v in os.environ.items() if k not in ("STAGE_TURN", "STAGE_FIRST", "STAGE_LAST", "STAGE_ONE_THREAD")}, "STAGE_LOAD": "0", "STAGE_LINE": str(line), "TEST_FOLDER": str(d), "TEST_PID": str(os.getpid())}
         tickets = lambda: len(list(line.glob(".turn-*")))
         log = lambda: (d / "log").read_text().splitlines() if (d / "log").exists() else []
 
@@ -131,6 +131,27 @@ def main():
         check("and also when nobody waits", order == "long long", order)
         r = subprocess.run([*wait, sys.executable, "-c", "import sys; sys.exit(7)"], env=env)
         check("wait_turn.py hands on the exit code", r.returncode == 7, r.returncode)
+
+        # ---- how many places, and how many threads
+        import turn
+        had, os.environ[turn.LINE] = os.environ.get(turn.LINE), str(line); fake = {"SC_PAGE_SIZE": 2 ** 30}
+        places = lambda gb, cores: (setattr(turn.os, "sysconf", lambda k: fake.get(k, gb)), setattr(turn.os, "cpu_count", lambda: cores), turn.usual())[2]
+        was = os.sysconf, os.cpu_count
+        try: got = [places(*q) for q in ((4, 8), (8, 4), (16, 8), (64, 8), (128, 32))]
+        finally: os.sysconf, os.cpu_count = was
+        check("one place for every 3 GB of memory, at least 3, and not more than processors", got == [3, 3, 5, 8, 32], got)
+        for f in ("log", "go"): (d / f).unlink(missing_ok=True)       # or the holder finds the word of the last scene and holds nothing
+        a = start("holder", go="go"); until(lambda: log() == ["in holder"], "holder"); b = start("waits", copy="two"); until(lambda: tickets() == 1, "the ticket of waits")
+        seen = turn.now(); (d / "go").touch(); end(a); end(b); free = turn.now()
+        check("now(): places, how many are taken, how many programs wait. Asking takes none away", seen == (1, 1, 1) and free == (1, 0, 0), (seen, free))
+        os.environ.update({turn.LINE: had} if had else {}); had or os.environ.pop(turn.LINE)
+        tell = "import os; print([os.environ.get(k) for k in ('STAGE_ONE_THREAD', 'OMP_NUM_THREADS', 'VECLIB_MAXIMUM_THREADS')])"
+        said = [subprocess.run([*wait, sys.executable, "-c", tell], env={k: v for k, v in {**env, "STAGE_LOAD": n}.items() if "_THREADS" not in k}, capture_output=True, text=True).stdout.strip() for n in ("0", "999")]
+        check("a full computer: the program behind wait_turn.py gets one thread, otherwise nobody touches it", said == ["[None, None, None]", "['1', '1', '1']"], said)
+        if importlib.util.find_spec("cv2"):
+            tell = "import sys; sys.path[:0] = [sys.argv[1], sys.argv[2]]; import cv2; L = []; cv2.setNumThreads = L.append; import turn, right_python; right_python.one_thread(); turn.few_threads(); print(L)"
+            said = [subprocess.run([sys.executable, "-B", "-c", tell, str(HERE), str(HERE.parent)], env={**env, "STAGE_LOAD": "0", **more}, capture_output=True, text=True).stdout.strip() for more in ({}, {"STAGE_ONE_THREAD": "1"})]
+            check("... and OpenCV is told from inside, by whatever starts first", said == ["[]", "[1, 1]"], said)
 
         # ---- a program that sleeps while somebody else wants its place
         size = lambda: (d / "beat").stat().st_size if (d / "beat").exists() else 0

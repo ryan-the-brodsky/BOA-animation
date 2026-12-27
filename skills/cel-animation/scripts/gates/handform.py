@@ -12,8 +12,6 @@ import cv2
 import register
 from stylekit import handforms as F
 
-HERE = Path(__file__).resolve().parent
-SKILL = HERE.parent.parent
 SMALL = 60                                                     # points in a picture 1080 high: a smaller hand is a wedge with a gap for the thumb, and nobody sees its fingers
 HOW = 'with c.hand("left", "back", fingers, thumb, kind=, wrist=, joints=):'
 NOTHING = ("Nothing to measure the hands with: the style of this film says nothing about them. Name in about.json, \"style\", a kit or a folder with a hands.json (stylekit/handforms.py ranges KIT). "
@@ -22,11 +20,8 @@ NOTHING = ("Nothing to measure the hands with: the style of this film says nothi
 
 def scale(M):
     """What the style of this film allows: the content of its hands.json, or None"""
-    s = M.about.get("style")
-    for p in (M.home / str(s), Path(str(s)), SKILL / "styles" / str(s), SKILL.parent.parent / "kits" / str(s) / "skills" / str(s)) if s else ():
-        if (p / "hands.json").is_file():
-            return json.loads((p / "hands.json").read_text(encoding="utf-8"))
-    return None
+    f = M.style_file("hands.json")
+    return json.loads(f.read_text(encoding="utf-8")) if f else None
 
 
 def picture(M, name):

@@ -13,6 +13,7 @@ import heat
 from material import card, read, sha, sudden, write
 from measured import edges, kept, measured, small, source
 
+# A film with a style of its own (about.json, "style") is asked otherwise: what is allowed stands in the profile.json of that style, film.nothing and film.drawings, read off real work with a ruler of its own (stylekit/bodyshare.py)
 HOLD = 1.5, 2.3                # seconds in which nothing moves, one shot in 20, one in 50 (scripts/heat.py knows better if the storyboard says how warm the scene is)
 STILL = 14.3, 8.7              # % of the time of a whole film: the most of the seven, and the upper end of their middle half
 STILL_SHOT = 32., 54.          # % of the time of a shot of three seconds or more, one shot in 20, one in 50
@@ -101,33 +102,62 @@ def among(P, X):
     return {p.key: X[p.key] for p in P if p.key in X}
 
 
+# -------------------------------------------------------------------- the style of the film
+def style(M, what):
+    """What real work in the style of this film does with its time: {"name", "least", "middle", "most", "weight"}, or None: no style, or it has not measured this. Then the film is asked like one that moves fully. The profile says how hard it is
+    meant: "refuse" is a fault, "look" a question, "aim" is for whoever draws and asked by nobody."""
+    f = M.style_file("profile.json")
+    J = read(f) if f else None
+    m = next((m for m in J.get("measures", ()) if m.get("id") == what), {}) if isinstance(J, dict) else {}
+    if m.get("mid") is None or m.get("rule") not in ("refuse", "look"):
+        return None
+    a, b = m.get("limit") or (m.get("low"), m.get("high"))
+    e = m.get("error") or 0
+    return {"name": J.get("name", f.parent.name), "least": None if a is None else a - e, "middle": m["mid"], "most": None if b is None else b + e, "weight": 2 if m["rule"] == "refuse" else 1}
+
+
+def not_at_24(M, P, T):
+    """The ruler of the styles counts pictures, and they mean twenty-fourths of a second."""
+    return None if 23 <= M.fps <= 25.5 else {p.key: {"open": f"the numbers of the style {T['name']} mean 24 pictures a second, and this film has {M.fps:g}"} for p in P}
+
+
 # -------------------------------------------------------------------- too little
 def stands(M, P):
     """Nothing moves: for too long at once, or too often in the film as a whole."""
+    T, talk = style(M, "film.nothing"), heat.of("talk")
+    T = T if T and T["most"] is not None else None
+    if T and (wrong := not_at_24(M, P, T)):
+        return wrong
     F, out = Film(M), {}
-    warm = {s: F.heat(s) for s in F.S}
-    allowed = STILL[0] / 100 if not M.made else sum(warm[s]["film"] * q["n"] for s, q in F.S.items()) / max(1, sum(q["n"] for q in F.S.values()))
-    named, share = pushing({s: (q["n"], q["still"]) for s, q in F.S.items()}, allowed, min(STILL[1] / 100, allowed))
+    warm, still = {s: F.heat(s) for s in F.S}, {s: q["still"] for s, q in F.S.items()}
+    if T:                                                      # its share was measured in ordinary talk: a scene that is warmer or colder than that gets less or more, and so does its longest stop
+        warm = {s: {"film": min(1., (w or talk)["film"] / talk["film"] * T["most"]), "stop": (w or talk)["stop"] / talk["stop"] * heat.stop(T["most"])} for s, w in warm.items()}
+        still = {s: q["nothing"] * F.S[s]["n"] for s, q in measured(M, "share").items() if s in F.S}
+    allowed = STILL[0] / 100 if not M.made and not T else sum(warm[s]["film"] * q["n"] for s, q in F.S.items()) / max(1, sum(q["n"] for q in F.S.values()))
+    named, share = pushing({s: (q["n"], still[s]) for s, q in F.S.items()}, allowed, min(T["middle"] if T else STILL[1] / 100, allowed))
     want = {p.key for p in P}
     for s, q in F.S.items():
         if s not in want or not (R := runs(q["line"], ".")):
             continue
         (a, n), most = R[0], warm[s]["stop"] if warm[s] else HOLD[1]
         a, long = max(0, a - 3), (n + 3) / F.fps               # "nothing moves" is said from the fourth equal picture on
-        part, warmer = 100 * q["still"] / q["n"], warm[s]["film"] / .15 if warm[s] else 1.
-        dead = q["n"] >= 3 * F.fps and (2 if part > STILL_SHOT[1] * warmer else 1 if part > STILL_SHOT[0] * warmer else 0)
-        w = 2 if long > most or dead == 2 else 1 if dead or long > HOLD[0] and (not warm[s] or warm[s] is heat.of("talk")) or s in named and n >= 8 else 0
+        part, warmer = 100 * still[s] / q["n"], warm[s]["film"] / .15 if warm[s] else 1.
+        dead = not T and q["n"] >= 3 * F.fps and (2 if part > STILL_SHOT[1] * warmer else 1 if part > STILL_SHOT[0] * warmer else 0)      # no style has measured this for a single shot
+        w = 2 if long > most or dead == 2 else 1 if dead or long > HOLD[0] and not T and (not warm[s] or warm[s] is talk) or s in named and n >= 8 else 0
         if not w:
             continue
-        film = f" The whole film stands still for {100 * share:.0f} % of its time, at most {100 * allowed:.0f} is usual; {_one_of(named)} push it there ({part:.0f} % of this one)." if s in named else f" In all it stands still for {part:.0f} % of its time; only one professional shot in {50 if dead == 2 else 20} does." if dead else ""
+        film = f" The whole film stands still for {100 * share:.0f} % of its time, at most {100 * allowed:.0f} is usual{' in the style ' + T['name'] if T else ''}; {_one_of(named)} push it there ({part:.0f} % of this one)." if s in named else f" In all it stands still for {part:.0f} % of its time; only one professional shot in {50 if dead == 2 else 20} does." if dead else ""
         goes = any(m["first"] < a + n and m["first"] + m["len"] * F.fps > a and m["kind"] != "shake" for m in q["moves"])
         say = f"Nothing {'but the camera ' if goes else ''}moves for {long:.1f} s, from picture {a} of the shot on ({F.at(s, a)}).{film} Something with a cause has to happen: a look, a breath, an answer of the body, wind or light. Or the shot ends earlier"
-        out[s] = result(max(w, 2 if s in named and part > STILL_SHOT[0] * warmer else w) if not goes else 1, say, F.look("stands", s, [(s, a), (s, a + n // 2), (s, a + n + 2)]), seconds=round(long, 2), first=a, still_pct=round(100 * q["still"] / q["n"], 1), film_pct=round(100 * share, 1))
+        w = 1 if goes else T["weight"] if T else max(w, 2 if s in named and part > STILL_SHOT[0] * warmer else w)
+        out[s] = result(w, say, F.look("stands", s, [(s, a), (s, a + n // 2), (s, a + n + 2)]), seconds=round(long, 2), first=a, still_pct=round(part, 1), film_pct=round(100 * share, 1))
     return out
 
 
 def drawings(M, P):
     """Something moves, but on too few drawings: the look of a cut-out."""
+    if T := style(M, "film.drawings"):
+        return not_at_24(M, P, T) or as_many_as(M, P, T)
     F, out, want = Film(M), {}, {p.key for p in P}
     warm = {s: min(1., F.heat(s)["drawings"] / 16.4) if M.made else 1. for s in F.S}
     lives = {s: q["n"] - q["still"] for s, q in F.S.items()}
@@ -144,6 +174,26 @@ def drawings(M, P):
             a = max(0, max(range(max(1, q["n"] - 24)), key=lambda f: sum(c not in ".-" for c in q["line"][f:f + 24])))
             out[s] = result(w, f"While something moves there are only {new:.1f} new drawings a second; 17 to 24 are usual, {'none of 444 professional shots has fewer than 9' if new < NEW[1] else 'one professional shot in fifty has fewer than 12'}.{film} More drawings between the poses, and somebody else who answers", F.look("drawings", s, [(s, a + k) for k in range(0, 24, 4)], across=3),
                             new_drawings_s=round(new, 1), film=round(-share, 1))
+    return out
+
+
+def as_many_as(M, P, T):
+    """The same for a film whose style has counted its drawings: does the film as a whole have as many as works of that style? Too many are as wrong as too few: a film that holds its poses and then moves like a cartoon of the forties looks wrong
+    in every shot, although every drawing is right. One shot alone is not asked, they differ too much."""
+    F, X, out, talk = Film(M), measured(M, "share"), {}, heat.of("talk")["drawings"]
+    N, D = {s: q["n"] for s, q in F.S.items()}, {s: X[s]["drawings"] for s in F.S}
+    k = sum((F.heat(s)["drawings"] / talk if M.made else 1.) * n for s, n in N.items()) / max(1, sum(N.values())) / F.fps      # drawings a second in talk -> for each picture of this film, as warm as its scenes are
+    now = sum(D.values()) / max(1, sum(N.values()))
+    side, edge = next(((g, e * k) for g, e in ((-1, T["least"]), (1, T["most"])) if e is not None and g * now > g * e * k), (0, 0))
+    if not side:
+        return {}
+    named = pushing({s: (N[s], side * D[s]) for s in N}, side * edge, side * T["middle"] * k)[0] or [s for s in N if side * D[s] > side * edge * N[s]]      # a film of a few shots: every one that lies outside
+    between = " to ".join(f"{e * k * F.fps:.1f}" for e in (T["least"], T["most"]) if e is not None)
+    for s in {p.key for p in P} & set(named):
+        a = max(0, max(range(max(1, F.S[s]["n"] - 24)), key=lambda f: sum(c not in ".-" for c in F.S[s]["line"][f:f + 24])))
+        out[s] = result(T["weight"], f"The film has {now * F.fps:.1f} new drawings of a body a second, works of the style {T['name']} {between}; {_one_of(named)} {'hold it down' if side < 0 else 'push it up'} ({D[s] / N[s] * F.fps:.1f} here). "
+                        + ("More drawings between the poses, and somebody else who answers" if side < 0 else "It moves like another style: fewer drawings between the poses, longer rests, and meanwhile only a face, hair or the camera"),
+                        F.look("drawings", s, [(s, a + i) for i in range(0, 24, 4)], across=3), new_drawings_s=round(D[s] / N[s] * F.fps, 1), film=round(now * F.fps, 1))
     return out
 
 
