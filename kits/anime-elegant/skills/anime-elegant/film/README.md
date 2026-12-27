@@ -45,8 +45,8 @@ Name, seconds, the lines with the second at which each begins, and what one sees
 
 ## People, places, effects
 
-- **A person:** copy `kit/ladies.py` or `kit/gentlemen.py` to `cast/NAME.py` and change numbers and colours. `draw()` is the portrait, `M` its measures, `BASE` its colours, `posed(c, b, P)` the whole figure; [its clothes lie in layers](../kit/README.md#clothes-lie-in-layers). Without `M` no ruler can ask its neck, and the gate says so.
-- **A place:** `places/NAME.py` with a function `NAME(view, blur)` that returns a picture (BGR, 0 to 1). It is painted once and kept until something changes on which it stands. Until somebody has painted it a grey stand-in is shown.
+- **A person:** copy `kit/ladies.py` or `kit/gentlemen.py` to `cast/NAME.py` and change numbers and colours. `draw()` is the portrait, `M` its measures, `BASE` its colours, `posed(c, b, P)` the whole figure; [its clothes lie in layers](../kit/README.md#clothes-lie-in-layers). Without `M` no ruler can ask its neck, and the gate says so. The collar of a coat wants a colour of its own in `BASE`, `collar`: painted in that of the coat, nobody can tell it from the sleeve beside it.
+- **A place:** `places/NAME.py` with a function `NAME(view, blur)` that returns a picture (BGR, 0 to 1). It is painted once and kept until something changes on which it stands. Until somebody has painted it a grey stand-in is shown. Nothing to show at all yet? `C.ground(label(fade('#8f97a6', '#23262e'), 'her face in the dark window'))` is a card that says what one has to see. It holds the place in a rough cut, and the gate counts it as not drawn.
 - **A world that moves, an effect:** a function `NAME(t, w, h, ...)` in a module that `style.json` names under "worlds" or "graphic".
 - **Something the kit draws otherwise:** `own.py` is loaded before everything else.
 
@@ -90,7 +90,9 @@ A line that stands only in `script.md` has a guessed length and is mumbled, so a
 | `speaks` | somebody who speaks, and one sees no mouth move |
 | `holes` | the room shows through somebody: a sleeve that does not meet its shoulder, a skirt that begins below its cape, a head that floats above its collar. And a lock of hair that lies on a hat. A hole under 400 points is a hint |
 | `twice` | a drawing that is another one when it is drawn a second time. It remembers something, and the person jumps whenever a state comes back |
-| `drawn` | a stand-in, a brown plate, a state that a drawing does not know |
+| `collars` | a collar that stands off round like a pillow, or farther than any real one. Asked of **every head in the finished picture**, whoever drew it, also of two people at a table in one drawing |
+| `facelight` | a face like a mask: a hard edge of shadow runs down from the temple before the ear. Asked of the finished picture, of every head and in every light. A villain who is staged may have it: `stark='he threatens them all, alone before the fire'` |
+| `drawn` | a stand-in, a brown plate, an empty card with a wish on it (`label`), a state that a drawing does not know |
 | `coverage` | skin that nobody has named, and every arm, hand and neck that no question has really **measured** |
 
 **Nothing to ask is not passed.** Every question says whom it has measured. They look wherever a drawing changes (`moments.py`), not at three fixed pictures. Whatever is painted and was measured by nobody is "not looked at yet", and the shot is open: draw it so that it can be measured, or let somebody who has not drawn it look, large.

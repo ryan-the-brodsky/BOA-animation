@@ -1,5 +1,6 @@
 """stage.py: what the scenes take their material from: `from stage import *`. Everything has a stand-in, so the film can be watched from the first day; the gate says which shots still have one (question `drawn`).
 
+    C.ground(label(fade('#8f97a6', '#23262e'), 'her face in the dark window'))      nothing drawn yet: a card with a wish on it
     C.ground(place('salon', 'window', blur=4))      a painted view: the function salon(view, ...) in FILM/places/salon.py -> a picture (1920 x 1080, BGR). It is painted once and kept in FILM/out/places until something changes on which it stands
     C.ground(G('burst', at=(1100, 420)), hold=2)    an abstract ground of graphic.py as a function of time
     C.ground(V('river', wind=keys(...)))            a painted world that moves: river(t, w, h, ...) in a module that style.json names, "worlds": ["worlds"]. Every state may be a function of the picture, counted from the beginning of the shot
@@ -21,12 +22,17 @@ def fade(a, b, w=W, h=H, side=False):
     return np.broadcast_to(r[None] if side else r[:, None], (h, w, 3)).copy()
 
 
-def label(a, text): a = (a * 255).astype(np.uint8).copy(); cv2.putText(a, text, (40, 80), 0, 1.6, (255, 255, 255), 3, cv2.LINE_AA); return a.astype(np.float32) / 255
+def written(a, text): a = (a * 255).astype(np.uint8).copy(); cv2.putText(a, text, (40, 80), 0, 1.6, (255, 255, 255), 3, cv2.LINE_AA); return a.astype(np.float32) / 255
+
+
+def label(a, text):
+    """An empty card that says what one has to see here, until somebody has drawn it. It holds the place in a rough cut and is no drawing: the gate refuses the shot (`drawn`). Six shots of one film were such cards and had passed, because a card was a picture like any other"""
+    a = written(a, text).view(Wish); a.wish = str(text); K.MISSING.add(wished(text)); return a
 
 
 def _place(module, fn, view, colours, **k):
     """A painted view, kept as a file; or a plain stand-in as long as nobody has painted it."""
-    K.USES.add(f'{module}.py:{fn}'); standin_ = lambda why: (K.MISSING.add(why), label(fade(*colours, w=k.get('w', W) + k.get('pan', 0), h=k.get('h', H)), f'{fn}: {view}'))[1]
+    K.USES.add(f'{module}.py:{fn}'); standin_ = lambda why: (K.MISSING.add(why), written(fade(*colours, w=k.get('w', W) + k.get('pan', 0), h=k.get('h', H)), f'{fn}: {view}'))[1]
     try: m = importlib.import_module(module); f = getattr(m, fn)
     except (ModuleNotFoundError, AttributeError): return standin_(f'{fn} {view}')
     name = '_'.join([fn, view] + [f'{a}{b}' for a, b in sorted(k.items())]).replace('.', '-'); p = f"{BGDIR}/{name}-{K.sign(f'{module}.py:{fn}')}.png"; os.makedirs(BGDIR, exist_ok=True)
@@ -55,7 +61,7 @@ def _small(): return {} if K.SMALL == 1 else dict(w=int(W * K.SMALL), h=int(H * 
 def _nothing(name, L):
     """In place of something that is not there or breaks: before the people a sheet of glass, behind them a brown plate."""
     if L and L['kind'] == 'over': return np.zeros((H, W, 4), np.uint8)
-    return label(fade('#4a2a1e', '#120c12'), name)
+    return written(fade('#4a2a1e', '#120c12'), name)
 
 
 def G(name, /, start=0, speed=1.0, **k):

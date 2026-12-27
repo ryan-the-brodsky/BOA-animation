@@ -23,7 +23,7 @@ SHOT.json: {"cut", "kind", "pass", "piece": fingerprint of the film file, "why":
   cards     cardfree.py: no name card, title or miniature lies across a face
   portraits neckfit.py: the neck of every portrait begins under the chin, is as wide as real ones and does not point backwards
   coverage  coverage.py: every piece of skin that one sees has been asked, or somebody has looked at it; and every arm and neck that is painted has really been MEASURED by a question that is made for it. Nothing to ask is not passed
-  drawn     everything that the table asks for is drawn: no grey stand-in, no brown plate, no state that the drawing does not know
+  drawn     everything that the table asks for is drawn: no grey stand-in, no brown plate, no empty card with a wish on it, no state that the drawing does not know
   cut       cutfit.py: the cut into this shot does not jump, and nobody slides as one piece
   handform  handform.py: has anybody such a hand? Every hand over 60 points against the measured hands of finished films: how long, how uneven, how narrow at the end its fingers are, no light on its knuckles; its thumb on the side of its arm, and not thinner than the fingers
   seams     seamfilm.py: no line across a joint, no step in an outline where two parts meet
@@ -228,7 +228,7 @@ def stricter(c, old, piece):
 def drawn(id, path, eyes=None):
     """Is everything in the picture that the table asks for? cut.py goes on when a drawing is missing or breaks (a grey figure, a brown plate) and when a drawing does not know a state; that is right for a draft and must never be in a film."""
     import cut as M; f = path[:-4] + '.json'; miss = sorted(M.MISSING) if eyes is not None else (json.load(open(f)).get('missing') or []) if os.path.exists(f) else []
-    return {'pass': not miss, 'asked': 1, 'found': [dict(who='this shot', what=f'a stand-in is in the picture, or a state that the drawing does not know: {m[:70]}', picture=1, pictures=1, real='') for m in miss], 'near': []}
+    return {'pass': not miss, 'asked': 1, 'found': [dict(who='this shot', what=f'{m} stands where a picture has to be' if m.startswith('an empty card') else f'a stand-in is in the picture, or a state that the drawing does not know: {m[:70]}', picture=1, pictures=1, real='') for m in miss], 'near': []}
 
 
 MUST = {'neck': ('necks',), 'left arm': ('limbs',), 'right arm': ('limbs',)}      # who has to have measured this part of a posed body. A hand: `hands`, or it is inked from its own joints

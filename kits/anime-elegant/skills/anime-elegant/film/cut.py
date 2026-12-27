@@ -151,7 +151,7 @@ class Table:
     # -- layers
     def ground(self, src, hold=1, depth=None, at=(0, 0), size=1.0, blur=0, start=0, end=None):
         """src: picture (float BGR), or function of t. depth: how much of the camera it follows (1 like the figures, less = far away). Left out: .55 behind a portrait; 1 when a whole drawing stands in it (stands_on)."""
-        self.layers.append(dict(kind='ground', src=src, hold=hold, depth=.55 if depth is None else depth, told=depth is not None, at=at, size=size, blur=blur, start=start, end=end if end is not None else self.n)); hasattr(src, 'bind') and src.bind(self, self.layers[-1])      # a world that begins later learns when
+        src = picture_of(src); self.layers.append(dict(kind='ground', src=src, hold=hold, depth=.55 if depth is None else depth, told=depth is not None, at=at, size=size, blur=blur, start=start, end=end if end is not None else self.n)); hasattr(src, 'bind') and src.bind(self, self.layers[-1])      # a world that begins later learns when
 
     def figure(self, who, view='34', at=(960, 400), scale=2.5, flip=False, light=None, depth=1.0, hold=3, start=0, end=None, blink='auto', rim=None, blur=0, alpha=1.0, move=(0, 0), act=None, **state):
         """who: name of a cast file or a function draw(c, light, **state). Every state value may be a number, a word, or a function of t (keys, lips)."""
@@ -175,7 +175,7 @@ class Table:
 
     def over(self, src, hold=2, depth=0.0, start=0, end=None, mode='over', alpha=1.0, at=(0, 0)):
         """On top: function of t or picture, premultiplied BGRA float (or BGR for mode 'screen' / 'mul' / 'whole')."""
-        self.layers.append(dict(kind='over', src=src, hold=hold, depth=depth, start=start, end=end if end is not None else self.n, mode=mode, alpha=alpha, at=at, size=1.0, blur=0)); hasattr(src, 'bind') and src.bind(self, self.layers[-1])      # a name card looks at the table before it chooses its place
+        src = picture_of(src); self.layers.append(dict(kind='over', src=src, hold=hold, depth=depth, start=start, end=end if end is not None else self.n, mode=mode, alpha=alpha, at=at, size=1.0, blur=0)); hasattr(src, 'bind') and src.bind(self, self.layers[-1])      # a name card looks at the table before it chooses its place
 
     def wait(self, at, n, room=False):
         """The stage waits: everything that lies on the table so far stays as it is in picture `at`, for n pictures, and then goes on as written. Lips, lids, the camera and what is laid down after this call keep their own time.
@@ -235,6 +235,18 @@ class Table:
 
 
 def _v(x, t): return x(t) if callable(x) else x
+
+
+class Wish(np.ndarray):
+    """An empty card (stage.label): it stands for a picture that nobody has drawn yet, also when it was made long before the shot"""
+    wish = ''
+
+
+def wished(text): return f'an empty card: {str(text)[:60]}'
+def picture_of(src):
+    """What is laid on the table. An empty card says so each time"""
+    if not getattr(src, 'wish', ''): return src
+    MISSING.add(wished(src.wish)); return np.asarray(src)
 
 
 # ---- what a shot stands on -------------------------------------------------------------------------------------------------------------

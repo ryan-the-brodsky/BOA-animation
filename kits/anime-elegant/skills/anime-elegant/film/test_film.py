@@ -24,7 +24,7 @@ HER = {'who': 'lady', 'at': (.44, .06), 'pose': 'contrapposto', 'side': 'left', 
 HIM = {'who': 'gentleman', 'at': (-.22, 0), 'pose': 'contrapposto', 'side': 'right', 'face': 24, 'spine': dict(bend=-2, twist=-6), 'head': dict(turn=10, nod=-1, tilt=3), **hangs('left', .27), 'right hand': SHOWS}
 
 
-HANDS = []
+HANDS, WISH = [], label(fade('#8f97a6', '#23262e'), 'her face in the dark window')
 def two_arms(c, light='room', **k):
     """The arms of a guest, drawn line by line (cast/arms.json says where they are): twice the same hand, a left one that shows its back"""
     import handwork as HW, ladies; [HW.draw(c, Pal(ladies.LADY, light), 'flat', (x, 150), 2.4, flip=True) for x in (-300, 300)]
@@ -98,6 +98,14 @@ one('930', who=capped)
 TILTED = [0]
 def remembers(c, light='room', **k): import ladies; c.save(); c.translate(0, -TILTED[0]); ladies.draw(c, light, **k); c.restore(); TILTED[0] = 9      # she measures her head when her first drawing has tilted it already
 one('934', who=remembers, mouth=lambda t: 'shut' if t < 6 else 'half')
+@cut('935', .5, [], 'two people in one drawing, and one of them has a collar like a pillow')
+def _(C): C.ground(flat('#6b5560')); C.figure(collars.two_at_a_table, at=(960, 560), scale=1.5, blink=None)
+def lights_himself(c, light='room', **k):
+    """A drawing that lights its own head: no program of the kit knows of it"""
+    import gentlemen, parts; parts.STARK = True; gentlemen.draw(c, light, **k); parts.STARK = False
+one('936', who=lights_himself, view='mantel'); one('937', who='gentleman', view='mantel', stark='he threatens them all, alone before the fire')
+@cut('938', .5, [], 'nothing is drawn yet: a card with a wish on it')
+def _(C): C.ground(WISH)
 @cut('931', .5, [], 'a left hand on the right arm')
 def _(C): C.ground(flat('#6b5560')); C.figure(two_arms, at=(960, 600), scale=1., blink=None)
 @cut('932', .5, [], 'four hands: a thin thumb; the wrong way round; short fingers; a closed one')
@@ -156,7 +164,7 @@ def plants():
     """{question: (shot, what is wrong in it, how it gets in: nothing if the scene already says it; the question that has to refuse it, if that is not its name; a word of its sentence, if it knows several faults)}"""
     import limbcheck, parts, seamcheck, tube, wear; drawn_as = lambda w: swap(parts, 'OLD', lambda o: set(o) | {w}); no = contextlib.nullcontext
     return dict(holes=('928', 'an eye of light in her coat', no), cape=('929', 'a cape, and a skirt that begins below it', no, 'holes', 'two pieces'), head=('933', 'a head without a neck floats above her cape', no, 'holes', 'head floats'), lock=('930', 'a lock of hair on her cap', no, 'holes', 'lock of hair'), twice=('934', 'a drawing function that remembers', no), traced=('926', 'a movement in which no pose stands and every step is like the one before', no), flat=('927', 'a whole figure that acts, and no posed body lies under it', no, 'traced'), cut=('903', 'the same person, hardly larger, before the same wall: the picture jumps', no), cards=('904', 'a title across the eyes', no), movement=('905', 'somebody who sways without end', no), portraits=('906', 'an open collar, and the neck stands behind the chin', no),
-        drawn=('907', 'somebody whom nobody has drawn', no), coverage=('908', 'a hand on a chair that nobody has named', no), moments=('924', 'the same hand, in the picture for half a second only', no), joints=('909', 'a hand that bends 50 degrees too far in the course of a movement', no), gestures=('910', 'an upper arm held level to the side, and the forearm forwards', no), faces=('911', 'his arm lies across her mouth', no),
+        drawn=('907', 'somebody whom nobody has drawn', no), card=('938', 'an empty card that says what one has to see', no, 'drawn', 'empty card'), coverage=('908', 'a hand on a chair that nobody has named', no), moments=('924', 'the same hand, in the picture for half a second only', no), joints=('909', 'a hand that bends 50 degrees too far in the course of a movement', no), gestures=('910', 'an upper arm held level to the side, and the forearm forwards', no), faces=('911', 'his arm lies across her mouth', no),
         hands=('912', 'the thumb on the wrong side', no), handform=('923', 'fingers nearly twice as long as the back of the hand, as they were really drawn once', long_fingers), necks=('913', 'a neck half as wide again', lambda: swap(tube, 'WIDE', lambda w: 1.5 * w)), swapped=('931', 'a left hand on the right arm', no, 'handform', 'of a right hand'), thin=('932', 'a thumb thinner than the fingers', no, 'handform', 'thin thumb'), told=('932', 'the wrong way round, in a drawing that says itself what its hand is', no, 'handform', 'swapped'), short=('932', 'fingers half as long as they should be', no, 'handform', 'too short'), neckform=('914', 'a neck that comes in on its way down, as it was really drawn once', lambda: drawn_as('tube')), speaks=('925', 'somebody who speaks with a mouth that the drawing does not draw', no), limbs=('915', 'an arm thin as a stick', lambda: swap(wear, 'arm_scale', lambda f: lambda *a, **k: (lambda g: lambda t: .55 * g(t))(f(*a, **k)))),
         shoulders=('916', 'a sleeve like an egg on the shoulder, as it was really drawn once', lambda: drawn_as('sewn')), seams=('917', 'the paint of a sleeve does not reach its line', lambda: swap(seamcheck.Ear, 'plant', lambda _: seamcheck.planted('gap', 'right'))), unmeasured=('918', 'an arm that its ruler cannot measure', lambda: swap(limbcheck, 'number', lambda f: lambda d: None)), nobody=('919', 'a hand where nobody was ever recorded with it', no))
 
