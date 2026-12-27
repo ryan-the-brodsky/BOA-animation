@@ -18,8 +18,8 @@ FILM = where.film()
 import cv2, numpy as np
 SMALL, MOST = 60, 1.7                                             # points of a picture 1080 high: of a smaller hand nobody sees the fingers; a finger against the back of the hand, open hands
 THUMB = (.87, .78)                                               # the thumb against the fingers, at its last joint: 20 of 21 free thumbs of finished films are .87 to 1.91 times as wide, usually 1.14. Under the second number it is refused
-RULER = 2                                                         # goes up whenever this file sees or refuses more than before (gate.py). 2: the two questions about the thumb
-BONES = 'inked', 'grown'                                         # hands that are drawn over the joints of a posed body
+RULER = 3                                                         # goes up whenever this file sees or refuses more than before (gate.py). 2: the two questions about the thumb. 3: the comb
+BONES, POSED = ('inked', 'grown'), 'comb'                         # hands that are drawn over the joints of a posed body; and what is a fault of these joints and not of the ink
 OPEN, THIN, THICK = 'open and relaxed', 'holds a thin thing', 'holds a thick thing'
 WHAT = dict(offer=OPEN, tender=OPEN, limp=OPEN, hang=OPEN, back_heel=OPEN, palm=OPEN, flat='lies flat', point='points', fist='fist', fist_side='fist', edge='rests on an edge', rest='rests on an edge', onarm='lies on somebody', clasp='holds another hand',
             pinch=THIN, fanhold=THIN, rod=THIN, rod_heel=THIN, cords=THIN, stem=THIN, cup=THIN, fan_open=THIN, fan_point=THIN, dish=THICK, firm=THICK, grip=THICK)      # what the drawn hands of this kit do, by their names
@@ -28,7 +28,7 @@ WHAT = dict(offer=OPEN, tender=OPEN, limp=OPEN, hang=OPEN, back_heel=OPEN, palm=
 def ask(d):
     """-> (its numbers, [(weight, measure, sentence, what is allowed)], what it does). Whether it touches a thing is only asked of a drawing that says itself what it holds: in the others a sleeve and a cup look alike to the cutter"""
     F = where.general('stylekit/handforms'); told = d.get('told'); thumb = about_the_thumb(d); kind = told['kind'] if told else WHAT.get(re.sub(r'^s_', '', str(d['pose']))) if d['how'] in ('handwork', 'grasp') else None
-    x = F.form(dict(wrist=d['wrist'], joints=d['joints'], kind=kind, seen=(told or {}).get('seen', 'back')), d['map']); x = x if told else dict(x, touch=None, round=None); R = json.loads((where.KIT.parent / 'hands.json').read_text(encoding='utf-8')); return x, [(min(w, 1) if d['how'] in BONES else w, *q) for w, *q in F.verdict(x, R, kind) + thumb], kind      # the bones of a posed hand are right by themselves, only the ink can be wrong: what the ruler says about it is a hint. Of 16 such hands that it wanted to refuse 11 were good fists
+    x = F.form(dict(wrist=d['wrist'], joints=d['joints'], kind=kind, seen=(told or {}).get('seen', 'back')), d['map']); x = x if told else dict(x, touch=None, round=None); R = json.loads((where.KIT.parent / 'hands.json').read_text(encoding='utf-8')); return x, [(min(w, 1) if d['how'] in BONES and q[0] != POSED else w, *q) for w, *q in F.verdict(x, R, kind) + thumb], kind      # the bones of a posed hand are right by themselves, only the ink can be wrong: what the ruler says about it is a hint. Of 16 such hands that it wanted to refuse 11 were good fists. How the fingers bend is the pose
 
 
 def whose(d):

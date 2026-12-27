@@ -126,7 +126,7 @@ What it has to do:
 - **A thin thing** lies between thumb and first finger, the others follow in steps. **A thick one** is held from two sides.
 - **Glasses come off** with one hand from the side and below: thumb behind the hinge, first finger on the front corner, the rest folded in steps, never before the eye. The eyes shut, the head bows. From the drawing in which the frame leaves the nose they belong to the hand, and the face is bare. They sink past the mouth and hang by the hinge. **Pushed up:** one or two straight fingers from below on the bridge.
 - **A fist** is one block with four steps, the thumb across. Four stubs with gaps are a paw.
-- **At rest** fingers are a little bent and close together; spread means fright or joy. A hand is as long as the face from the chin to the hairline. The programs do that by themselves; only a class of your own made from `Outfit` in `scripts/stage/wardrobe.py` must say `calm = True`.
+- **At rest** fingers are a little bent, and no two neighbours alike (7 to 38 degrees apart in 43 hands): the first nearly straight, middle and ring together and bent most, the little one lifted. Four that bend alike side by side are a comb, the first thing every judge names. Spread means fright or joy. A hand is as long as the face from the chin to the hairline. The programs do that by themselves; only a class of your own made from `Outfit` in `scripts/stage/wardrobe.py` must say `calm = True`.
 
 ## Which way an elbow bends
 

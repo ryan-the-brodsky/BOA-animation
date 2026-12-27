@@ -20,6 +20,8 @@ thumb      the thumb against that finger
 narrow     how wide the narrowest finger still is half way between its last joint and its tip, against its middle joint
 fan        by how many degrees the first and the last finger part
 even       how unequal the gaps are, at the middle joints. 0: a comb
+comb       do the fingers bend alike AND lie side by side at equal distances? 1 is where that begins. In 43 real hands neighbouring fingers differ by 7 to 38 degrees in their bend, and those that bend alike are fanned by 12 degrees and more, with
+           unequal gaps between their tips: none of them lies under 1. Every blind judge says it of a drawn hand first: "four nearly parallel, evenly curled fingers"
 twist      a finger that bends one way and then the other, in degrees: no finger does, except a little at the last joint
 shine      patches of light on the back, the knuckles and the middle joints (a light edge along the outline and a nail do not count)
 strokes    long lines on the back that run towards the fingers
@@ -42,10 +44,11 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-LOOSE = dict(fingers=.10, thumb=.05, narrow=.04, fan=2.5, even=.025, twist=1., shine=0., strokes=0., arcs=0., touch=.3, round=15.)      # the middle difference between two readings of the same ten hands
+LOOSE = dict(fingers=.10, thumb=.05, narrow=.04, fan=2.5, even=.025, comb=0., twist=1., shine=0., strokes=0., arcs=0., touch=.3, round=15.)      # the middle difference between two readings of the same ten hands
 BY_KIND = ("fingers",)                                         # how long a finger looks depends on what the hand does; how it is drawn and that a thing is touched do not
 ONLY_LESS = ("narrow", "twist", "shine", "strokes", "arcs", "thumb")   # these can only be too large
-ONLY_MORE = ("even", "fan", "touch", "round")                  # these can only be too small
+ONLY_MORE = ("even", "fan", "comb", "touch", "round")          # these can only be too small
+ALIKE = dict(bend=3.4, step=7., fan=11.5, tips=.19)            # a comb: the bends of its fingers spread less than this and no two neighbours differ by more, in degrees, and the hand is fanned by less, or the gaps between its tips are as equal
 COUNTS = ("shine", "strokes", "arcs")
 OVER_AN_EDGE = ("rests on an edge",)                           # there the back goes away from us and is as short as it likes
 ENOUGH = 5                                                     # so many hands make a kind of their own
@@ -204,6 +207,17 @@ def arcs(M, J, w):
 
 
 # ---------------------------------------------------------------- the numbers
+def comb(rows):
+    """How far a hand is from being a comb; under 1 it is one. rows: [knuckle, middle joint, last joint, tip] of three or four fingers without the thumb, side by side"""
+    way = lambda a, b: float(np.degrees(np.arctan2(*np.subtract(b, a)[::-1])))
+    off = lambda x: (x + 180) % 360 - 180
+    B = [off(way(P[2], P[3]) - way(P[0], P[1])) for P in rows]                            # the bend of a finger: its last bone against its first, as one sees them
+    D = [off(way(P[0], P[3]) - way(rows[0][0], rows[0][3])) for P in rows]
+    G = [long(a[3], b[3]) for a, b in zip(rows, rows[1:])]
+    step = max(abs(off(a - b)) for a, b in zip(B, B[1:]))
+    return max(float(np.std(B)) / ALIKE["bend"], step / ALIKE["step"], min((max(D) - min(D)) / ALIKE["fan"], float(np.std(G) / max(1e-6, np.mean(G))) / ALIKE["tips"]))
+
+
 def rows_of(q):
     """{finger: [knuckle, middle joint, last joint, tip]} with None for what is not known, thumb last"""
     J = {f: [None if p is None else np.asarray(p, float) for p in P] for f, P in (q.get("joints") or {}).items() if P}
@@ -235,6 +249,7 @@ def form(q, M=None):
         a = [np.degrees(np.arctan2(*(P[3] - P[0])[::-1])) for P in whole.values()]
         m = np.degrees(np.arctan2(*along[::-1]))
         out["fan"] = float(np.ptp([(v - m + 180) % 360 - 180 for v in a]))
+        out["comb"] = comb(sorted(whole.values(), key=lambda P: float(P[0] @ np.array([-along[1], along[0]]))))
     mids = [P[1] for P in F.values() if P[1] is not None]
     if len(mids) > 3 and not closed:
         n = np.array([-along[1], along[0]])
@@ -279,7 +294,7 @@ def ranges_of(numbers, kinds):
             if m in COUNTS:
                 hi = max(v)
             if m in ONLY_MORE:                                 # these begin at nothing: a fence below the least would forbid nothing
-                lo = min(v) - LOOSE[m]
+                lo = min(v) - LOOSE[m] if m != "comb" else min(1., *v)
             up = m in ONLY_MORE or m == "fingers" and k in OVER_AN_EDGE
             R.setdefault(m, {})[k] = dict(low=round(min(v), 3), mid=round(float(np.median(v)), 3), high=round(max(v), 3), n=len(v), limit=[None if m in ONLY_LESS else round(float(max(0., lo)), 3), None if up else round(float(hi), 3)])
             if m in COUNTS:                                    # what nine of ten do not go beyond
@@ -289,7 +304,8 @@ def ranges_of(numbers, kinds):
 
 SAY = dict(fingers=("the fingers are {:.1f} of the back too long: {x:.2f} times as long as the back of the hand", "the fingers are {:.1f} of the back too short, or the back has to be foreshortened: they are {x:.2f} times as long as the back"),
            thumb=("the thumb is as long as {x:.2f} of the longest finger", ""), narrow=("sausages: no finger gets narrower, near its end even the narrowest has {x:.2f} of its width", ""),
-           fan=("", "the fingers run side by side like a comb, {x:.0f} degrees apart"), even=("", "all gaps are alike ({x:.2f}): let two fingers stay together and one stand off"), twist=("the fingers bend to and fro like noodles, {x:.0f} degrees against themselves: a finger bends one way", ""),
+           fan=("", "the fingers run side by side like a comb, {x:.0f} degrees apart"), even=("", "all gaps are alike ({x:.2f}): let two fingers stay together and one stand off"),
+           comb=("", "a comb: the fingers bend alike and lie side by side at equal distances ({x:.2f}, a hand begins at 1). The first nearly straight and a little apart, middle and ring together and bent most, the little one lifted"), twist=("the fingers bend to and fro like noodles, {x:.0f} degrees against themselves: a finger bends one way", ""),
            shine=("{x:.0f} patches of light on the knuckles: skin does not shine. A short line, a corner or nothing", ""), strokes=("{x:.0f} long lines on the back of the hand: leave out the sinews", ""),
            arcs=("{x:.0f} knuckles have a line across the finger, one like the other: let them be nothing, or a short line that comes from the wrist", ""),
            touch=("", "it hardly touches what it holds: {x:.1f} finger widths of its edge"), round=("", "it does not reach round what it holds: {x:.0f} degrees. Fingers on one side, the thumb on the other"))

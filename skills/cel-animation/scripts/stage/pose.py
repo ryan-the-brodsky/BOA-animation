@@ -8,24 +8,26 @@ from vocabulary import lift
 
 FINGERS = ('thumb', 'index', 'middle', 'ring', 'little')
 #          for each finger the bend of its three joints; how far they fan out; thumb: way it points (fingers, thumb side, palm), bend, bend, roll
+# No two neighbours bend alike: the first finger nearly straight and a little apart, middle and ring together and bent most, the little one lifted. When three of them had the same bend, a flat hand was a comb from every side and a resting one from eight of ten
+# (stylekit/handforms.py, comb); of 43 hands traced from finished films none is. Now it is one side of four for these two, and one of ten for the others
 SHAPES = {
-    'relaxed': dict(f=[(22, 28, 14), (30, 36, 18), (36, 40, 20), (38, 40, 20)], fan=(2, 0, -1, -3), t=((.74, .52, .42), 14, 16, 12)),
-    'resting': dict(f=[(10, 18, 9), (14, 20, 10), (16, 22, 11), (16, 22, 11)], fan=(3, 0, -2, -5), t=((.78, .62, .10), 6, 4, 0)),
-    'flat': dict(f=[(2, 4, 3), (2, 4, 3), (3, 5, 3), (4, 6, 4)], fan=(0, 0, -1, -3), t=((.78, .62, .10), 6, 4, 0)),
-    'spread': dict(f=[(-6, 8, 5), (-4, 8, 5), (-2, 9, 5), (-2, 10, 6)], fan=(13, 2, -10, -24), t=((.42, .88, .14), 2, -4, 0)),
-    'spread, first finger bent': dict(f=[(29, 22, 12), (-4, 8, 5), (-2, 9, 5), (-2, 10, 6)], fan=(11, 2, -10, -24), t=((.42, .88, .14), 2, -4, 0)),     # one finger of an open hand dips when it is touched
-    'spread, middle finger bent': dict(f=[(-6, 8, 5), (31, 22, 12), (6, 12, 6), (-2, 10, 6)], fan=(13, 2, -10, -24), t=((.42, .88, .14), 2, -4, 0)),
-    'spread, ring finger bent': dict(f=[(-6, 8, 5), (4, 12, 6), (33, 22, 12), (6, 12, 6)], fan=(13, 2, -10, -24), t=((.42, .88, .14), 2, -4, 0)),
-    'spread, little finger bent': dict(f=[(-6, 8, 5), (-4, 8, 5), (4, 12, 6), (33, 24, 12)], fan=(13, 2, -10, -22), t=((.42, .88, .14), 2, -4, 0)),
-    'spread, thumb bent': dict(f=[(-6, 8, 5), (-4, 8, 5), (-2, 9, 5), (-2, 10, 6)], fan=(13, 2, -10, -24), t=((.6, .62, .5), 12, 18, 10)),
+    'relaxed': dict(f=[(12, 20, 10), (28, 36, 18), (36, 44, 22), (26, 30, 16)], fan=(7, 1, -2, -9), t=((.74, .52, .42), 14, 16, 12)),
+    'resting': dict(f=[(2, 10, 5), (14, 22, 11), (22, 30, 15), (10, 16, 8)], fan=(9, 0, -2, -13), t=((.78, .62, .10), 6, 4, 0)),
+    'flat': dict(f=[(-2, 5, 2), (4, 12, 6), (8, 18, 9), (0, 6, 3)], fan=(9, 1, -1, -14), t=((.78, .62, .10), 6, 4, 0)),
+    'spread': dict(f=[(-8, 6, 3), (-2, 12, 6), (4, 18, 9), (-6, 7, 4)], fan=(15, 2, -8, -26), t=((.42, .88, .14), 2, -4, 0)),
+    'spread, first finger bent': dict(f=[(29, 22, 12), (-2, 12, 6), (4, 18, 9), (-6, 7, 4)], fan=(13, 2, -8, -26), t=((.42, .88, .14), 2, -4, 0)),     # one finger of an open hand dips when it is touched
+    'spread, middle finger bent': dict(f=[(-8, 6, 3), (31, 22, 12), (8, 18, 9), (-6, 7, 4)], fan=(15, 2, -8, -26), t=((.42, .88, .14), 2, -4, 0)),
+    'spread, ring finger bent': dict(f=[(-8, 6, 3), (4, 14, 7), (33, 24, 12), (4, 12, 6)], fan=(15, 2, -8, -26), t=((.42, .88, .14), 2, -4, 0)),
+    'spread, little finger bent': dict(f=[(-8, 6, 3), (-2, 12, 6), (6, 16, 8), (33, 24, 12)], fan=(15, 2, -8, -24), t=((.42, .88, .14), 2, -4, 0)),
+    'spread, thumb bent': dict(f=[(-8, 6, 3), (-2, 12, 6), (4, 18, 9), (-6, 7, 4)], fan=(15, 2, -8, -26), t=((.6, .62, .5), 12, 18, 10)),
     'fist': dict(f=[(76, 100, 58), (82, 102, 62), (86, 102, 62), (90, 98, 60)], fan=(-3, -1, 2, 6), t=((.80, .22, .56), 40, 46, 38)),
     'thumb up': dict(f=[(78, 100, 58), (82, 102, 62), (86, 102, 62), (90, 98, 60)], fan=(-3, -1, 2, 6), t=((.18, .98, .02), 2, -4, 0)),     # a fist, the thumb stands away from it
     'point': dict(f=[(4, 6, 3), (80, 100, 60), (86, 100, 60), (88, 96, 60)], fan=(0, -1, 2, 5), t=((.80, .22, .56), 38, 44, 38)),
     'point thumb along': dict(f=[(4, 6, 3), (80, 100, 60), (86, 100, 60), (88, 96, 60)], fan=(0, -1, 2, 5), t=((.97, .16, .22), -4, 20, 30)),     # the thumb on the upper edge, up to the root of the index finger
-    'pinch': dict(f=[(48, 48, 22), (40, 44, 22), (34, 40, 20), (28, 36, 18)], fan=(0, 0, -2, -6), t=((.66, .30, .69), 14, 18, 40)),
-    'cup': dict(f=[(24, 34, 18), (28, 36, 18), (30, 36, 18), (30, 34, 18)], fan=(5, 1, -3, -8), t=((.62, .55, .56), 12, 14, 22)),
+    'pinch': dict(f=[(48, 48, 22), (38, 42, 22), (28, 36, 18), (14, 24, 12)], fan=(0, -1, -5, -12), t=((.66, .30, .69), 14, 18, 40)),
+    'cup': dict(f=[(14, 26, 14), (28, 38, 20), (34, 42, 21), (24, 28, 14)], fan=(8, 1, -2, -12), t=((.62, .55, .56), 12, 14, 22)),
     'on the chin': dict(f=[(26, 40, 20), (46, 60, 32), (52, 62, 32), (54, 58, 30)], fan=(7, 0, -1, -2), t=((.44, .86, .24), 6, 4, 6)),     # a loose fist: the first finger lies along the chin, the thumb stands off under the jaw
-    'claw': dict(f=[(4, 58, 40), (4, 60, 42), (6, 60, 42), (10, 56, 40)], fan=(9, 2, -7, -16), t=((.52, .72, .46), 14, 30, 18)),
+    'claw': dict(f=[(0, 50, 34), (6, 62, 44), (10, 68, 48), (4, 52, 36)], fan=(9, 2, -7, -16), t=((.52, .72, .46), 14, 30, 18)),
 }
 LIMITS = {'elbow': (0, 150), 'knee': (-3, 158), 'hand bent to the palm': 80, 'hand bent back': 72, 'hand bent to the thumb': 24, 'hand bent to the little finger': 38,
           'forearm turned': 92, 'upper arm turned in': 102, 'upper arm turned out': 88, 'head turned': 78, 'head nodded': 62, 'head laid back': 62, 'head tilted': 45,

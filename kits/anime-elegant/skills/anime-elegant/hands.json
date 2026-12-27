@@ -119,6 +119,18 @@
    ]
   }
  },
+ "comb": {
+  "all": {
+   "low": 1.04,
+   "mid": 2.973,
+   "high": 8.226,
+   "n": 43,
+   "limit": [
+    1.0,
+    null
+   ]
+  }
+ },
  "twist": {
   "all": {
    "low": 0.0,
@@ -204,6 +216,7 @@
   "error": "the same joint read twice lies .02 of the hand apart (ten hands, 178 joints), fingers comes out .09 apart",
   "asked of the others": "each still against the ranges of the rest: 5 of 57 would be refused",
   "cannot": "thumb on the wrong side, a joint that is a curve, whether the drawing is beautiful",
-  "arcs": "knuckles drawn as a line across the finger; most: what nine of ten stills do not go beyond, more gets a remark"
+  "arcs": "knuckles drawn as a line across the finger; most: what nine of ten stills do not go beyond, more gets a remark",
+  "comb": "under 1 the fingers bend alike (spread under 3.4 degrees, no neighbours further apart than 7) and lie side by side (fanned by less than 11.5 degrees, or the gaps between the tips are equal within .19). 43 hands with three whole fingers, none under 1; read a second time 1 of 36 would be"
  }
 }
