@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """reel.py: joins the shots and the sound to a film.   reel.py proof|make OUT.mp4 [SOUND.wav [SCENES]]     SCENES like 12: the first two scenes only. Without a sound it is mixed first (sound.py)
 Only what has passed the gate (gate.py) is released: `make` joins nothing at all as long as one shot, or the film as a whole, is refused, and there is no switch for it.
-`proof` is a copy for looking at: a refused shot stays in it, because whoever judges has to see it, but it carries the reason on the picture from its first to its last frame, so that nobody mistakes it for finished. What only waits for a second look stands in OUT-open.json.
+`proof` is a copy for looking at: a refused shot stays in it, because whoever judges has to see it, but it carries the reason on the picture from its first to its last frame, so that nobody mistakes it for finished: "104 not finished: fingers too short". A few plain words (PLAIN), for the director reads them on a telephone.
+The numbers of the rulers stand beside the film in OUT-open.json, for whoever repairs it, and so does what only waits for a second look.
 What the line of the main plugin has found counts like the gate of this kit (line_state.py).
 FILM/known.json {"104": "her hand is being drawn anew"}: a fault that somebody has seen and that no program knows. It stands on the picture until the row is taken out."""
 import sys, os, re, json, subprocess
@@ -12,12 +13,38 @@ where.film()
 import cut as M
 
 
+# For every question of the gate: what one reads on the picture. The first row whose words stand in the sentence of the ruler; the last row is for whatever else this question finds, and no two questions have the same. Fewer than nine words, and no number
+PLAIN = dict(joints=[('', 'a joint is bent too far')], movement=[('', 'somebody moves too much')], gestures=[('', 'nobody holds an arm like that')], faces=[('', 'an arm covers a face')], cards=[('', 'a title covers a face')], portraits=[('', 'a neck does not fit its head')], coverage=[('', 'nobody has looked at this yet')], speaks=[('', 'the mouth does not move')],
+    necks=[('swells out|hump', 'a neck has a hump'), ('', 'a neck has the wrong width')], neckform=[('vase', 'a neck like a vase'), ('', 'a neck leans or bends the wrong way')], shoulders=[('', 'a sleeve sits wrong on its shoulder')], drawn=[(' cannot ', 'a drawing cannot do what it should'), ('', 'something is not drawn yet')],
+    limbs=[('begins with a cut', 'an arm grows out of the body'), ('sleeve stops', 'a sleeve stops where no arm ends'), ('jumps by|wider again|an edge turns', 'an arm has bumps'), ('at the corner', 'an elbow has no corner'), ('', 'an arm has the wrong width')],
+    hands=[('is drawn on the', 'a thumb on the wrong side'), ('drawn from', 'a hand shows the wrong side'), ('', 'a hand points the wrong way')], cut=[('slides', 'somebody slides as one piece'), ('', 'the picture jumps at the cut')], seams=[('^seams ', 'nobody has checked the seams'), (r'(left|right) (\w+): a seam', r'a seam at the \1 \2'), ('', 'a seam shows')],
+    handform=[('too long:', 'fingers too long'), ('too short', 'fingers too short'), ('thin thumb', 'a thumb is too thin'), ('swapped.* right hand', 'a left hand on the right arm'), ('swapped', 'a right hand on the left arm'), ('thumb is as long', 'a thumb is too long'), ('sausages', 'fingers like sausages'), ('comb|gaps are alike', 'fingers like a comb'), ('noodles', 'fingers like noodles'), ('patches of light', 'light on the knuckles'),
+        ('long lines|line across', 'too many lines on a hand'), ('hardly touches|reach round', 'a hand does not hold its thing'), ('fingers and a thumb', 'a hand has too many fingers'), ('', 'a hand looks wrong')],
+    traced=[('posed body', 'a flat figure without a body under it'), ('turntable', 'turns like a figure on a turntable'), ('', 'moves like somebody who was filmed')], holes=[('two pieces', 'somebody is in two pieces'), ('lock of hair', 'a lock of hair lies on a hat'), ('', 'one sees the room through somebody')])
+LINE = [('stands in the storyboard, but', 'something planned is not in the picture'), ('^has not been before the gate', 'nobody has checked it yet')]      # sentences of others whose first words alone say too little
+
+
+def plain(w, k=None):
+    """A reason in a few plain words. w: as the ruler or a checker says it; k: the question of the gate, if it is one. Of a sentence that nobody has thought of here one reads the beginning"""
+    if 'nobody could ' in w: return 'a program could not look at it'
+    if k in PLAIN: return next(m.expand(b) for a, b in PLAIN[k] if (m := re.search(a, w)))
+    if w.startswith('known: '): return w[7:]
+    if b := next((b for a, b in LINE if re.search(a, w)), None): return b
+    w = re.sub(r'\s*\[[^\]]*\]$|\([^)]*\)', '', re.sub(r'^the checkers: (Shot \S+: )?', '', w)); w = re.sub(r'^[^:;.]*: ', '', w) if re.match(r'[^:;.]*\b(arm|hand|neck)[^:;.]*: ', w) else w      # "lady, left arm and hand: ..."
+    w = re.split(r'[:;.]\s', w + ' ')[0]; w = w.split(', ')[0] if len(w.split()) > 8 else w; W = re.sub(r'\S*\d\S*\s*', '', w[:1].lower() + w[1:]).split(); return ' '.join(W[:8]).strip(' .,') + ' ...' * (len(W) > 8)
+
+
+def label(i, W):
+    """What stands on the picture of shot i: the first of its reasons W, and whether there are others"""
+    import gate; f = f'{gate.folder()}/{i}.json'; Q = {w: k for k, w in gate.reasons(json.load(open(f))['checks'])} if os.path.exists(f) else {}; S = list(dict.fromkeys(plain(w, Q.get(w)) for w in W)); return f"{i} not finished: {S[0]}{', and more' * (len(S) > 1)}"
+
+
 def labelled(no, d, tmp):
     """Each refused piece is packed once more with a painted label that says why it is held back. -> {shot: file}"""
     import skia; from concurrent.futures import ThreadPoolExecutor
     os.makedirs(tmp, exist_ok=True); im = M.cv2.VideoCapture(f'{d}/{next(iter(no))}.mp4'); W, H = int(im.get(3)), int(im.get(4))
     def one(i):
-        w = f'{i} held back: ' + re.sub(r' \(picture [\d.]+\)', '', no[i][0]) + (f', and {len(no[i]) - 1} more' if len(no[i]) > 1 else ''); f = skia.Font(skia.Typeface('Helvetica', skia.FontStyle.Bold()), H / 42)
+        w = label(i, no[i]); f = skia.Font(skia.Typeface('Helvetica', skia.FontStyle.Bold()), H / 42)
         while f.measureText(w) > W - 60: w = w[:-6].rstrip(' .') + ' ...'
         S = skia.Surface(W, H); c = S.getCanvas(); c.clear(0); hi = H / 42; c.drawRect(skia.Rect.MakeXYWH(10, H - 24 - hi * 1.5, f.measureText(w) + 20, hi * 1.5 + 8), skia.Paint(Color=skia.Color(125, 20, 40, 210))); c.drawString(w, 20, H - 20 - hi * .35, f, skia.Paint(Color=skia.ColorWHITE, AntiAlias=True)); S.makeImageSnapshot().save(f'{tmp}/{i}.png', skia.kPNG)
         subprocess.run([M.FFMPEG, '-v', 'error', '-y', '-i', f'{d}/{i}.mp4', '-i', f'{tmp}/{i}.png', '-filter_complex', '[0:v][1:v]overlay=0:0:format=auto,format=yuv420p', '-an', '-c:v', 'libx264', '-preset', 'fast', '-crf', '19', '-threads', '2', f'{tmp}/{i}.mp4'], check=True); return i, f'{tmp}/{i}.mp4'

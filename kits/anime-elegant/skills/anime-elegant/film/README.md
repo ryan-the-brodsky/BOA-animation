@@ -109,7 +109,7 @@ cel reel make out/last.mp4      1920 x 1080 after `cel cut make all`; joins noth
 
 The checkers see every arm, hand and neck once for each drawing, where it is largest: a hand that does two things in a shot is asked about twice, also when it is there for one second only, and the neck of a portrait once for all its shots. What they have looked at and found right counts at once for the gate of this kit, for as long as the drawing stays the same.
 
-`start.py` has switched the guard on (`line.json`): in Claude Code the hooks of the main plugin name every changed shot that nobody has filmed or looked at, and stop `reel make`. In a rough cut (`reel proof`) a refused shot stays, and its reason stands on the picture.
+`start.py` has switched the guard on (`line.json`): in Claude Code the hooks of the main plugin name every changed shot that nobody has filmed or looked at, and stop `reel make`. In a rough cut (`reel proof`) a refused shot stays, and a few plain words on the picture say why: "104 not finished: fingers too short". The numbers stand in `out/film-open.json`, for whoever repairs it.
 
 Some questions of the line are off, each with its reason in `line.json`: they know films that move fully, or another one asks the same and finds more.
 

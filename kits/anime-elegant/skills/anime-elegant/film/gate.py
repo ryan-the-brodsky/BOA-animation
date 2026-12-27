@@ -182,19 +182,23 @@ OPEN = 'not looked at yet: '                                                    
 def only_open(why): return bool(why) and all(w.startswith((OPEN, 'seams NOT CHECKED', 'filmed again', 'was never asked')) for w in why)
 
 
-def words(checks):
-    """Why it is refused, in words for people, the worst of each kind first."""
+def reasons(checks):
+    """[(question, why it refuses, in words for people)], at most three for each question. The words for whoever only looks at the film: reel.py, PLAIN"""
     W = []
     for k, c in checks.items():
-        if k == 'seams' and c.get('missing'): W.append('seams ' + c['missing'])
+        if k == 'seams' and c.get('missing'): W.append((k, 'seams ' + c['missing']))
         if c['pass'] is not False: continue
         for f in c['found'][:3]:
-            if k == 'joints': W.append(f"{f['who'].capitalize()}, {f['joint']}: {f['degrees']:.0f} degrees, a person can {f['limit']:.0f} (picture {f['picture']:.0f})")
-            elif k == 'movement': W.append(f"a body moves for {100 * f['body']:.0f} % of the time, at most {100 * f['limit']:.0f} %")
-            elif k == 'coverage': W.append(f"{OPEN}{f['who']}, {f['what']} (picture {f['picture']})")
-            elif k == 'seams': W.append(f"{str(f.get('who', '')).capitalize()}, {f.get('joint', '')}: a seam shows (picture {f.get('picture', 0)})")
-            else: W.append(f"{f['who'].capitalize()}, {f['what']}" + (f"; real frames {f['real']}" if f['real'] else '') + f" (picture {f['picture']})")
+            if k == 'joints': w = f"{f['who'].capitalize()}, {f['joint']}: {f['degrees']:.0f} degrees, a person can {f['limit']:.0f} (picture {f['picture']:.0f})"
+            elif k == 'movement': w = f"a body moves for {100 * f['body']:.0f} % of the time, at most {100 * f['limit']:.0f} %"
+            elif k == 'coverage': w = f"{OPEN}{f['who']}, {f['what']} (picture {f['picture']})"
+            elif k == 'seams': w = f"{str(f.get('who', '')).capitalize()}, {f.get('joint', '')}: a seam shows (picture {f.get('picture', 0)})"
+            else: w = f"{f['who'].capitalize()}, {f['what']}" + (f"; real frames {f['real']}" if f['real'] else '') + f" (picture {f['picture']})"
+            W.append((k, w))
     return W
+
+
+def words(checks): return [w for _, w in reasons(checks)]
 
 
 def before(id, kind):
