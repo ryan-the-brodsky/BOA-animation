@@ -45,6 +45,7 @@ if str(HERE) not in sys.path:
 import bible
 import cards
 import mode
+import owed
 import swarm
 import viewers
 import wait_turn
@@ -835,6 +836,7 @@ def order(M, S, G, st, unit, u, F, helpers):
                 T.append(f"  {who} {q}" + (f", and {s['ends'][who]} at the end" if s["ends"].get(who) not in (None, q) else ""))
         T += [f"  {word} it: shot {q['shot']}" + (f", {q['what'] or q['because']}" if q["what"] or q["because"] else "") for word, q in (("Before", before), ("After", after)) if q]
     T += told(M, st, mine)
+    T += owed.lines(M, st, unit, mine) if u != "things" else []
     how = (read(M.home / "line.json", {}) or {}).get("how", {})
     do = how.get(st["id"]) or how.get("all") or (st["do"] if M.made else [f"This film was not made with this skill, so no program knows where its drawings come from. Find the source of the shot and repair it there, never in the finished picture. "
                                                                           f"Write down once how that goes, for the next one: {M.home / 'line.json'}, \"how\": {{\"{st['id']}\": [\"first ...\", \"then ...\"]}}", "Read {skill}/references/remake.md."])

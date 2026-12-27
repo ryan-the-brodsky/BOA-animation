@@ -27,9 +27,12 @@ SMALL_MOVE = 14                                    # pictures that a small event
 KNEE, GROUND = 2.2, .6                             # heads over the floor; heads of floor that must be seen under the middle of a shoe
 HEAD, HIGHER, LENS = .23, .3, (1.3, 11)            # metres of a head; metres somebody may stand higher or lower than the others (a kerb, a child, a hat); heads over the floor at which a camera can be, if the painting has no horizon
 SAME_SIZE, SAME_SPOT = 1.38, .35                  # two cameras of one painting: less than so many times larger, and moved by less than this part of the width
-SCENE = {'scene', 'sentence', 'kind', 'heat', 'people', 'key', 'line', 'fps', 'beats', 'setups', 'lines', 'shots', 'sounds', 'music', 'note', 'states', 'meant', 'lies', 'from the bible'}
-SETUP = {'place', 'painting', 'what', 'heads', 'angle', 'master', 'close', 'favours', 'aside', 'line', 'camera', 'people', 'things', 'light', 'blur', 'depth', 'state', 'effects', 'wind', 'still', 'note'}
-SHOT = {'first', 'stop', 'setup', 'reason', 'because', 'alive', 'camera', 'move', 'on', 'who', 'people', 'things', 'to', 'state', 'effects', 'light', 'wind', 'still', 'meant', 'gone', 'note', 'clip'}
+SCENE = {'scene', 'sentence', 'kind', 'heat', 'people', 'key', 'line', 'fps', 'beats', 'setups', 'lines', 'shots', 'sounds', 'music', 'note', 'states', 'meant', 'lies', 'from the bible', 'places', 'crowds'}
+SETUP = {'place', 'painting', 'what', 'heads', 'angle', 'master', 'close', 'favours', 'aside', 'line', 'camera', 'people', 'things', 'light', 'blur', 'depth', 'state', 'effects', 'wind', 'still', 'note', 'hands', 'crowd'}
+SHOT = {'first', 'stop', 'setup', 'reason', 'because', 'alive', 'camera', 'move', 'on', 'who', 'people', 'things', 'to', 'state', 'effects', 'light', 'wind', 'still', 'meant', 'gone', 'note', 'clip', 'hands', 'poses', 'crowd', 'fluid'}
+TOLD = 'hands', 'poses', 'crowd', 'crowds', 'places', 'fluid', 'neck', 'model'      # what the plan says for whoever draws (owed.py). The film machine never sees it, so a better word there makes no table old and asks no question about the scene again
+FLOWS = 24, 120                                    # pictures of a shot that flows
+DANCE = re.compile(r"\b(danc\w*|waltz\w*|polka|duel\w*|fenc(?:es|ing)|somersaults?|cartwheels?|pirouettes?|acrobat\w*)\b", re.I)
 
 
 POSTURE = {'stands': (3., 9), 'sits': (1.4, 3.1), 'kneels': (1.4, 3.1), 'crouches': (.8, 3.), 'lies': (-1, 1.3)}   # hips over the ground, in heads
@@ -55,6 +58,16 @@ def load(path, raw=False):
         raise Wrong(f'there is no {path}')
     except json.JSONDecodeError as e:
         raise Wrong(f'{path}, line {e.lineno}: {e.msg}. Often it is a comma too many or too few on the line before')
+
+
+def without(b):
+    """A storyboard without the words that are meant for whoever draws. Only where they stand: "hands" in the state of a drawing is something else."""
+    bare = lambda q: {k: v for k, v in q.items() if k not in TOLD} if isinstance(q, dict) else q
+    out = bare(b)
+    if isinstance(out.get('setups'), dict): out['setups'] = {k: bare(u) for k, u in out['setups'].items()}
+    if isinstance(out.get('shots'), list): out['shots'] = [bare(s) for s in out['shots']]
+    if isinstance(out.get('states'), dict) and isinstance(out['states'].get('start'), dict): out['states'] = {**out['states'], 'start': {w: bare(v) for w, v in out['states']['start'].items()}}
+    return out
 
 
 def effect_names():
@@ -417,6 +430,11 @@ def found(path):
         gap = max(y - x for x, y in zip(ev, ev[1:])) / fps
         if gap > heat['gap']: fault(n, f"nothing new for {gap:.1f} s, with the heat \"{warm}\" at most {heat['gap']}")
         if any(y - x < fps // 3 for x, y in zip(ev[1:], ev[2:-1])): look(n, 'two events within 8 pictures')
+        # a body that flows is a treat: short, once in a scene, and the shots beside it are calm
+        long, dance = s['stop'] - at, next((m[0] for e in s.get('alive', []) for m in [DANCE.search(str(e[1]))] if m), None)
+        if s.get('fluid') and not FLOWS[0] <= long <= FLOWS[1]: fault(n, f'it flows for {long} pictures, from {FLOWS[0]} to {FLOWS[1]} are right. ' + ('Make it two shots: first near and calm, then the room and the turns' if long > FLOWS[1] else 'Nobody sees it in so short a time'))
+        if s.get('fluid') and i and shots[i - 1].get('fluid'): fault(n, 'two shots that flow lie side by side. Between them one is calm: a face, a hand, those who watch')
+        if not s.get('fluid') and dance and long > FLOWS[1]: look(n, f'"{dance}" for {long} pictures. A movement that flows is {FLOWS[0]} to {FLOWS[1]} pictures long ("fluid": "why"). Longer ones become two: first near and calm, then the room and the turns')
         # 8 the camera
         c = s.get('camera')
         if c:
@@ -492,6 +510,7 @@ def found(path):
         if len(five) == 2 and not any(S[u].get('aside') for u in five): fault(f'{k + 1} to {k + 5}', 'five pictures of ping-pong')
     if sum(bool(s.get('camera')) for s in shots) > max(1, len(shots) / 8): fault('scene', 'more than one moving camera in eight shots')
     if sum(s.get('camera', {}).get('kind') == 'push' for s in shots) > 1: fault('scene', 'more than one push')
+    if sum(bool(s.get('fluid')) for s in shots) > max(1, total / 90): look('scene', 'more than one shot that flows: a treat that comes often is none')
     if sum(s['reason'] == 'BLOW' for s in shots) > max(1, total / 60): fault('scene', 'too many cuts meant to be felt')
     close = [s for s in main if S[s['setup']].get('close')]
     if len(close) > max(2, total / 40): fault('scene', f'{len(close)} close shots: they lose their value')
@@ -747,7 +766,7 @@ def stamps(home):
     def one(f):
         try: v = load(f)
         except Wrong: return UNREAD                            # somebody is writing it just now: that stops nobody
-        return hashlib.sha1(json.dumps({k: x for k, x in v.items() if k not in ('note', *HELPERS)} if isinstance(v, dict) else v, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
+        return hashlib.sha1(json.dumps({k: x for k, x in without(v).items() if k not in ('note', *HELPERS)} if isinstance(v, dict) else v, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
     home = Path(home); about = home / 'about.json'
     return {**{f.stem: one(f) for f in sorted((home / 'boards').glob('*.json'))}, 'about.json': one(about) if about.exists() else ''}
 
@@ -990,15 +1009,15 @@ def new(name, home):
 %s "beats": [{"first": 0, "name": ""}],
  "setups": {
   "A": {"place": "", "what": "everybody and the room", "master": true, "angle": 90, "heads": {}, "camera": [1920, 1080, 3400], "people": [], "things": []}},
- "states": {"start": {"NAME": {"posture": "stands", "left hand": "empty", "right hand": "empty", "wears": ""}},
+ "states": {"start": {"NAME": {"posture": "stands", "left hand": "empty", "right hand": "empty", "wears": "", "neck": "", "model": ""}},
             "changes": [], "marks": []},
- "lies": [],
+ "places": {}, "lies": [],
  "lines": [],
  "sounds": [],
  "music": [],
  "shots": [
-  {"first": 0, "stop": 144, "setup": "A", "reason": "NEW", "because": "", "alive": []}]}
-""" % (name, f' {json.dumps(bible.PART)}: {json.dumps(dict.fromkeys(bible.ASKS, ""))},\n' if bible.first_page(home) else ''), encoding='utf-8'); print(f'{f}\nNow fill in: sentence, beats, set-ups, lies (what lies where, once, in metres: scripts/lies.py), lines, shots. Then: board.py check {f}'); return 0
+  {"first": 0, "stop": 144, "setup": "A", "reason": "NEW", "because": "", "alive": [], "hands": {}, "poses": {}}]}
+""" % (name, f' {json.dumps(bible.PART)}: {json.dumps(dict.fromkeys(bible.ASKS, ""))},\n' if bible.first_page(home) else ''), encoding='utf-8'); print(f'{f}\nNow fill in: sentence, beats, set-ups, lies (what lies where, once, in metres: scripts/lies.py), lines, shots. What hands, bodies and necks do is asked by line.py gate. Then: board.py check {f}'); return 0
 
 
 def change(home, file, write=False):

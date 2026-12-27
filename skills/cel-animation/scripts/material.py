@@ -321,6 +321,7 @@ class Material:
                    [self._content(f) for f in [*files, self.home / "sounds" / "code.py"] if f])
 
     def pieces(self, per, shots=()):
+        import board
         S, want = self.shots(), {str(x) for x in shots}
         out = []
         if per == "film":
@@ -329,7 +330,7 @@ class Material:
             for name in dict.fromkeys(s["scene"] for s in S):
                 mine = [s for s in S if s["scene"] == name]
                 f = self.home / "boards" / f"{name}.json"
-                out.append(Piece(name, [s["shot"] for s in mine], sha({k: v for k, v in (read(f) or {}).items() if k not in ("note", "from the bible")}) if f.exists() else sha([self._shot_print(s) for s in mine]),
+                out.append(Piece(name, [s["shot"] for s in mine], sha({k: v for k, v in board.without(read(f) or {}).items() if k not in ("note", "from the bible")}) if f.exists() else sha([self._shot_print(s) for s in mine]),
                                  sum(s["n"] for s in mine) / self.fps))
         elif per == "shot":
             out = [Piece(s["shot"], [s["shot"]], self._shot_print(s), s["n"] / self.fps) for s in S]
