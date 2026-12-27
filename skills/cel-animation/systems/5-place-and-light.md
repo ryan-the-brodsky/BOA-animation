@@ -33,12 +33,10 @@ How: `scripts/night/Night.md`, in gouache `scripts/toon/Toon.md`. Finished: `ass
 
 ## The order
 
-1. **Floor plan** with the marks of the people, furniture and the line, the same one as in the storyboard.
-2. **Grey layers in the right sizes.** Print the sheet of all shots. Now you see whether heads have room and whether nothing grows out of them.
-3. **Fixed points:** choose three or four things that everybody recognises (door, lamp, sign). They keep their order, left to right, in every set-up.
-4. **Paint.** Three planes: something near at the edge; the plane where people act, calm behind their heads; far away paler, with less contrast. Flat tones with hard edges, thin lines a step darker than the surface. The black outline belongs to people.
-5. **Traces of use** where water, feet and hands leave them. No two windows alike. Spread evenly they are a pattern again.
-6. **The other sides** come by themselves from a plan. By hand, one painting for each direction of the camera: the wide picture, and what lies behind each person who gets a picture alone. The same scale, hour and fixed points (the sign stays on Ben's left). In the board: `"place": "stop", "painting": "stop_ben"`. Two people who talk need at least two paintings.
+1. **Floor plan** with the marks of the people, furniture and the line. The line asks for it wherever more than two shots play, and for one sentence: where does the light come from, what lies in the dark, what stands there, where is the floor free?
+2. **Grey layers in the right sizes.** Print the sheet of all shots: have heads room, and does nothing grow out of them?
+3. **Paint.** Three planes: something near at the edge; the plane where people act, calm behind their heads; far away paler, with less contrast. Flat tones with hard edges, thin lines a step darker than the surface. The black outline belongs to people. Traces of use where water, feet and hands leave them.
+4. **The other sides** come by themselves from a plan. By hand, one painting for each direction of the camera, with the same scale, hour and three or four fixed points (the sign stays on Ben's left). Two people who talk need at least two paintings.
 
 ## Light
 
@@ -49,10 +47,6 @@ How: `scripts/night/Night.md`, in gouache `scripts/toon/Toon.md`. Finished: `ass
 - `"light"` in a set-up changes the light for that shot. A change needs a cause: a lamp, a door, a cloud.
 
 **Weather and air** are `effects` of the shot: rain, snow, falling leaves (each with `"area"`: where one sees them, [x0, y0, x1, y1]), dust, sparks, bits that are brushed off a sleeve. List and fields: `scripts/night/Night.md`. What lies on a table or on the ground has a flat shadow with a clean edge; a soft halo looks like a computer.
-
-## What the programs find
-
-`horizon` a person is seen from another height than the place · `grows` something grows out of a head · `scale`, `hovers` · `edge` the painting ends inside the picture · `covered` something lies over a face · `empty`.
 
 ## What you must look at yourself
 

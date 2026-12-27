@@ -21,6 +21,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 import desk as table
 from desk import text as e
+import board
 from material import Material, Wrong, read, sha, write
 
 CHOICES = {"good": "Good", "change": "Change it", "out": "Leave it out"}
@@ -48,7 +49,7 @@ def stamp(M, s):
         if f.stem == s["scene"]:
             for q in b.get("shots", ()):
                 if q["first"] == s.get("begins at") and q.get("setup") == s["setup"]:
-                    bare = lambda x: {k: v for k, v in x.items() if k not in ("note", "first", "stop")}
+                    bare = lambda x: {k: v for k, v in x.items() if k not in ("note", "first", "stop", *board.TOLD)}
                     first = q["first"]                         # the storyboard counts its pictures from the beginning of the scene: a longer shot before this one changes nothing here
                     count = {"alive": s["alive"], **({"move": [v - first for v in q["move"]]} if q.get("move") else {}),
                              **({"camera": {k: v - first if k in ("first", "stop") else v for k, v in q["camera"].items()}} if isinstance(q.get("camera"), dict) else {})}

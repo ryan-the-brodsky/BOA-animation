@@ -53,30 +53,16 @@ FILM is your folder. All programs lie in `scripts/` of this skill; step 0 puts a
 | 1 | **Story.** One page: who wants what, what stands in the way, what is different at the end. Few places (2 or 3), few people (2 to 4), every scene one sentence | each scene changes something for somebody |
 | 2 | **Voices.** Write the lines, record or make them, `sounds/`. No voices? The machine mumbles in their place | you know how long every line is |
 | 3 | **People.** `cast/NAME.json`, a sheet of each (`chart.py new pose NAME-sheet NAME FILM`, `make`, `large`). Page 3. Painted cartoon: `scripts/toon/Toon.md` | seen large, the client said yes |
-| 4 | **The line.** All storyboards first. The client decides on their cards, `cel story desk FILM`, then on the movements, `cel proof desk FILM`. Watch it in grey: `night.py print FILM` | nothing in the story has to change any more |
-| 5 | **Round after round,** the places for most shots first | `line done` says OK, and a stranger understands it |
+| 4 | **The line.** All storyboards first, with what hands, bodies, necks, crowds and places need: the line asks for it and shows the form. The client decides on their cards, `cel story desk FILM`, then on the movements, `cel proof desk FILM`. Watch it in grey: `night.py print FILM` | nothing in the story has to change any more |
+| 5 | **Round after round,** the places for most shots first. After the first print the round ranks the shots in blind pairs: the weakest get the next hour | `line done` says OK, and a stranger understands it |
 
 After every change of a storyboard `board.py film FILM`. Never edit `film.json` by hand. `mode.py FILM sketch` keeps a film grey and cheap until the story is right.
 
 **How much is drawn.** Every movement from beginning to end: 12 new drawings a second for whoever moves, 24 where it is fast (the program adds them), and for 16 pictures after that at least 12. Over the whole picture 16 to 20 a second, in calm talk 8. Nothing moves for at most 15 % of a film, in talk 55 %. So plan, for 6 seconds of talk, one movement that counts and one to three small ones, and in every wide picture something with its own cause: wind, water, light.
 
-**A film of five minutes:** 6 to 10 scenes, 45 to 70 shots, 20 to 30 set-ups, 40 to 80 movements with a chart, half small. If time gets short, make a shorter film; never hurry a movement.
+**A film of five minutes:** 6 to 10 scenes, 45 to 70 shots, 20 to 30 set-ups, 40 to 80 movements with a chart, half small; 1,500 to 2,500 drawings, two to four hours of computing, with helpers about a day. A stranger made 30 seconds alone in 81 minutes. If time gets short, make a shorter film; never hurry a movement.
 
-**Time.** A stranger with this skill made 30 seconds (six shots, 183 drawings) alone in 81 minutes. Five minutes: 1,500 to 2,500 drawings, two to four hours of computing, with helpers about a day.
-
-## What to do about each thing that moves
-
-| What | How |
-|---|---|
-| eyes, mouth, brows, small turns of the head | the film machine, `changes` in the storyboard |
-| a held pose | chart: `pose` |
-| who talks or listens | `"lives": true` (page 6) |
-| a nod, leaning in, a shrug, out of a finished drawing | chart: `bend` (`references/chart-words.md`) |
-| gesture, sit, stand, walk, run, reach, fall | chart of that kind, with a take |
-| a thing that is held, given, set down | one row with `held` (page 2) |
-| a thing that flies | `path` of a thing (`scripts/night/Night.md`) |
-| flight, a chase, a breaking wall, a shout | numbers: `references/speed-and-impact.md` |
-| two people who hold each other, animals, crowds | drawn by hand: `references/drawn-over.md`, or staged so that it is not seen |
+**What moves how.** Eyes, mouth, brows, small turns of the head: the film machine (`changes`). A body: a chart, `pose` for one that is held, `bend` for a nod or a shrug out of a finished drawing, else a take of its own; who talks or listens gets `"lives": true`. A thing in a hand: one row with `held`; one that flies: its `path`. Flight, a chase, a breaking wall: `references/speed-and-impact.md`. Two people who hold each other, animals: drawn by hand, `references/drawn-over.md`, or staged so that it is not seen.
 
 ## Seven rules
 
@@ -106,15 +92,11 @@ Length, deadline, whose voices, whether paid services are allowed, how much of t
 | People move like puppets, or shimmy | `cel living FILM`, `references/living.md` |
 | Something looks wrong, and why? | `scripts/faults.py find "what you see"` |
 | Before a difficult action | `scripts/faults.py before "she takes the glass"`, `scripts/natural.py show GESTURE` |
-| Hands and arms in your own drawing code | `references/arms-and-hands.md`, `assets/kit` |
-| Draw a view by hand over the model | `references/drawn-over.md`, `references/clean-up.md` |
-| Seams at hand, sleeve and collar; soft paint instead of ink | `references/soft-renderer.md` (`scripts/soft`) |
-| A cartoon painted with a brush | `scripts/toon/Toon.md` |
+| Your own drawing code: hands and arms, a view drawn over the model, soft paint, a cartoon with a brush | `references/arms-and-hands.md`, `assets/kit`; `references/drawn-over.md`, `references/clean-up.md`; `references/soft-renderer.md`; `scripts/toon/Toon.md` |
 | A place for many shots, built in 3D | `scripts/places/Places.md`, `references/places.md` |
 | Somebody leans, two people touch, a table is in the way | `references/bodies-in-3d.md`, `references/natural-poses.md` |
 | A drawn transition | `references/transitions.md` |
-| Many shots with helpers | `references/team.md`, `references/one-night.md`, `references/whole-film.md` |
-| Readers and critics of several makers | `references/critics.md`, `references/judging.md` |
+| Many shots with helpers; critics of several makers | `references/team.md`, `references/one-night.md`, `references/whole-film.md`; `references/critics.md`, `references/judging.md` |
 | More about acting, sound, printing | `references/acting.md`, `references/sound.md`, `references/printing.md` |
 | A case study, documentary or explainer with real clips and words | the chain as usual. A line whose `who` is nobody in the scene is a narrator, and may run over cuts. Clips on a drawn screen, titles, signs: `scripts/toon/Toon.md` |
 | A series: its bible, who is who | `references/project-folder.md` |

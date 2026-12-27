@@ -61,8 +61,6 @@ Repair the serious ones, look at the repairs, then stop. Leave an hour for print
 
 These fall between two helpers, so one person holds them for the whole film: **light by the hour, scene changes, sound, continuity of clothes and things, the list of frames, printing, and the last word on every hand.** Something that appears in two scenes (a phone, a glass, a door) is one function. At every change of scene, compare the last and the first picture yourself.
 
-For every room that more than one shot uses, keep one page: a floor plan with who sits or stands where, what lies on the table, what hangs on which chair, which wall is behind whom, and what changes at which shot. Compare the wide picture and the close pictures of the same table with it, side by side, before the first reading. It is ten minutes for a room, and it would have saved us most of the 83.
-
 Decide the clue in plain sight, if the story has one. A double, for example, can be told from the first scene on by one colour of the clothes. Colours like that go in the house rules, with their codes.
 
 ## Why one artist for each scene lost

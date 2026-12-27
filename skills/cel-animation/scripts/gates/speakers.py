@@ -9,6 +9,7 @@ from plans import scenes, told
 OVER = 6                                                       # pictures: a quarter of a second. The pause of a quick answer is shorter than that, and nobody hears it as interrupting
 SHARE = .5                                                     # so much of a line may lie over somebody else's picture, whatever the reason of the cut
 TELLER = TELLERS | {"radio"}                                    # never in the picture
+MOUTH = .065                                                   # a head lower than this part of the picture: fewer than 50 points of a picture 960 wide change between the shut and the widest mouth. An outside viewer called mouths of 8 to 44 points frozen, one of 60 did not disturb them
 LISTEN = ("REACT", "LOOK", "SEE", "ACTION", "WHERE")           # cuts away from a speaker that have a reason of their own
 
 
@@ -35,6 +36,10 @@ def look(m, pieces):
                     bad.append((2, f"{c.name(i)}: {who} says {text}, but is not in the picture, and the cut has no reason that turns us to the listener. Show {who}, or write \"off\" with the reason into the line."))
             elif not off and unseen > SHARE and len(over) > 1 and c.shots[over[-1]]["reason"] not in LISTEN:
                 bad.append((1, f"{c.name(i)}: the line of {who}, {text}, is longer than the shot: {100 * unseen:.0f} % of it lies over a picture without {who}."))
+            if not off and unseen < .5 and not q.get("over"):
+                share = max((size(c, j, who) for j in over if who in c.seen(j)), default=1.)
+                if share < MOUTH:
+                    bad.append((2, f"{c.name(i)}: {who} says {text}, and the head is {100 * share:.1f} % of the picture high. Below {100 * MOUTH:.1f} nobody sees a mouth move, however wide it opens (the film machine opens it widest by itself). Go nearer, or let somebody else be in this picture and write \"off\" into the line."))
             for r in c.lines[k + 1:]:
                 if r["first"] >= z - (0 if r["who"] == who else OVER):
                     continue
@@ -47,6 +52,13 @@ def look(m, pieces):
                                 "Is somebody interrupted? Then write \"over\": true into the second line."))
         out[p.key] = told(bad)
     return out
+
+
+def size(c, i, who):
+    """How high the head of somebody is in shot i, as a part of the picture, where the camera is nearest. 1: the storyboard does not say it"""
+    u, z = c.setup(i), c.shots[i].get("to")
+    near = u["camera"][2] / z[2] if isinstance(u.get("camera"), list) and isinstance(z, list) and len(z) > 2 and z[2] else 1.
+    return u.get("heads", {}).get(who, 1.) * max(1., near)
 
 
 def foreign(m, pieces):

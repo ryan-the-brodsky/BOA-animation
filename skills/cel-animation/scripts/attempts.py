@@ -702,3 +702,80 @@ def own_hand_holds(b, h):
 @fault("hand size", "an own drawing names its hand and draws nothing under that name: nobody can measure it", by="handform")
 def own_hand_undrawn(b, h):
     own_hand(b, h, told=False)
+
+# -------------------------------------------------------------------- what the storyboard owes to whoever draws (owed.py). Asked only as long as nobody has drawn it
+def undrawn(h, *takes):
+    for n in takes:
+        (h / "takes" / f"{n}.json.gz").unlink()
+
+
+@fault("hand read", "he looks at his watch, and nobody has said what the hand does and which side of it one sees", by="handlines")
+def hand_unsaid(b, h):
+    undrawn(h, "ben-reads-watch")
+    b["shots"][1].pop("hands")
+    b["setups"]["C"].pop("hands")
+
+
+@fault("hand read", "a palm that faces where the fingers point", by="handlines")
+def hand_impossible(b, h):
+    undrawn(h, "ben-reads-watch")
+    b["shots"][1]["hands"]["ben"]["left"].update(palm="front", points="front")
+
+
+@fault("person moves", "she gets up, and nobody has said where her weight is", by="keyposes")
+def pose_unsaid(b, h):
+    undrawn(h, "ann-stands-up")
+    b["shots"][3].pop("poses")
+
+
+@fault("clothes look", "his shirt has a collar, and nobody has said whether it stands open or is shut", by="necklines")
+def neck_unsaid(b, h):
+    undrawn(h, "ben-waits")
+    b["states"]["start"]["ben"].pop("neck")
+
+
+@fault("face look", "a new face with grey whiskers, and no picture of the time from which they are taken", by="models")
+def whiskers_plain(b, h):
+    undrawn(h, "ben-waits", "ben-reads-watch", "ben-looks-up")
+    b["states"]["start"]["ben"].update(wears="green shirt, grey whiskers", model="plain")
+
+
+@fault("light look", "a room that is still to be painted, and nobody has said where its light comes from", by="lightline")
+def light_unsaid(b, h):
+    for f in (h / "places").glob("stop_ben*"):
+        f.unlink()
+    b.pop("places")
+
+
+@fault("room changed", "four shots in one place, and no plan from above", by="floorplan")
+def no_floor_plan(b, h):
+    for f in [*(h / "places").glob("stop_ben*"), h / "places/stop.plan.json"]:
+        f.unlink()
+
+
+@fault("person look", "a crowd waits for the bus, and nobody knows who they are", by="crowd")
+def crowd_unsaid(b, h):
+    undrawn(h, "ben-waits")
+    b["shots"][0]["because"] = "where we are: evening, a crowd waits for the bus"
+
+
+@fault("person moves", "her face changes on picture 90 and after that on picture 40", by="clocks")
+def clock_backwards(b, h):
+    of(b, 1, "ann")["changes"] = [[90, {"brow": "worried"}], [40, {"look": [1, 0]}]]
+
+
+@fault("thing moves", "the cup is on the other side of the picture after two drawings", by="clocks")
+def glide_of_two(b, h):
+    b["setups"]["A"]["things"][0].update(path=[[20, 620, 1960, 0], [22, 1900, 1960, 0]], because="the wind")
+
+
+@allowed("thing moves", "somebody has thrown it")
+def cup_thrown(b, h):
+    glide_of_two(b, h)
+    b["setups"]["A"]["things"][0].update(begins="thrown", because="a boy behind the wall has thrown it")
+
+
+@fault("writing read", "a title that is there for half a second", by="clocks")
+def title_flash(b, h):
+    thing(h, "title-card", 1.1, text=LETTER)
+    b["shots"][3]["things"] = [{"thing": "title-card", "x": 1900, "y": 900, "from": 20, "until": 32, "because": "the title of the film"}]

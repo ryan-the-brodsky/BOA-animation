@@ -43,6 +43,8 @@ Contents: [hands and arms](#hands-and-arms) · [charts](#charts) · [held things
 
 ## Storyboards
 
+- `owed.py` knows six directions for a palm and for the fingers. A hand that is turned half way between two of them gets the side of the nearer one, and no reader's answer is compared with it yet.
+- The ranking of the shots (`rank.py`) was made in another form for one film of 75 shots, with 304 looks beside finished films, and found a badly painted room at once. How well four looks agree among the shots of one film alone nobody has measured.
 - `state` in the row of a shot replaces the whole state of the set-up, it does not add to it.
 - `board.py check` follows the state of people over the cuts and into the next scene, never the state of a thing or a place (`over_the_cuts()` in `board.py`). A wheel that had lost its hubcap had it back two scenes later. Wanted: such a state holds for the whole film, until a storyboard says otherwise.
 - A drawing that is shown as a mistake needs its name on the sheet, and no page says so. Cut out of its scene, a wrong handshake is a correct hand: two readers saw it large, and neither could say what was wrong. Wanted: a sentence in `systems/2-state.md`.

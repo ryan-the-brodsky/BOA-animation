@@ -1893,7 +1893,10 @@ class Shot:
             for line, start in self.film.lines_in(self):
                 if line["who"] == p.who:
                     said = [(w, a + start, b + start) for w, a, b in line["words"] or ()]
-                    talk.update({f: m for f, m in acting.mouths(line["says"], [(a + start, b + start) for a, b in line["parts"]], lambda f, e=line["loud_at"], s=start: float(e[int(min(max(f - s, 0), len(e) - 1))]) if len(e) else 0., self.n, words=said).items()})
+                    loud = lambda f, e=line["loud_at"], s=start: float(e[int(min(max(f - s, 0), len(e) - 1))]) if len(e) else 0.
+                    M = acting.mouths(line["says"], [(a + start, b + start) for a, b in line["parts"]], loud, self.n, words=said)
+                    small = (self.head_share(p.who, start, min(self.n, start + max(1, len(line["loud_at"])))) or 1) < acting.NEAR
+                    talk.update(acting.widest(M, loud) if small else M)
                 else:
                     top = start + int(np.argmax(line["loud_at"])) if len(line["loud_at"]) else start
                     hears = max(2, min(self.n - 4, top + 5))

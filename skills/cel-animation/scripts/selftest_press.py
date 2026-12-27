@@ -379,6 +379,29 @@ def whats_new(home, table):
     ok("the first print has nothing to compare with", first == "")
     ok("after a print: the shot that looks different and no other, the old one above, the new one below", "before: 1. " in said and len(q) == 14 and q[0, 300, 480, 0] > 200 > 90 > q[0, 300, 480, 1] and min(q[0, 840, 480, :2]) > 200 > 90 > q[0, 840, 480, 2], (said, len(q), len(q) and (q[0, 300, 480], q[0, 840, 480])))
     ok("  and the next print is compared with this one", not (out / "before").exists())
+    look = lambda: np.frombuffer(subprocess.run([sound.tool("ffmpeg"), "-v", "error", "-i", str(out / "whats-new.mp4"), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout, np.uint8).reshape(-1, 1080, 960, 3)
+    plan = lambda name, start, n, note: types.SimpleNamespace(name=name, start=start, n=n, row={"place": "bar", "note": note})
+    F.shots = [plan("1", 0, 24, "A. he waits"), plan("2", 24, 20, "B. she comes"), plan("3", 44, 12, "A. they talk")]
+    for s, colour in zip(F.shots, ("red", "blue", "green")):
+        paint(s, colour, s.n)
+    ff("-f", "lavfi", "-i", "color=c=black:s=320x180:r=24", "-f", "lavfi", "-i", "sine=440", "-t", 3, movie)
+    whatsnew.make(F, movie, 320)
+    S = [plan("1", 0, 24, "A. he waits"), plan("2", 24, 11, "B. she comes"), plan("3", 35, 9, "C. her hand on the door"), plan("4", 44, 12, "A. they talk")]
+    for s in F.shots[1:]:
+        whatsnew.keep(strip(s))
+    for s, colour in zip(S[1:], ("yellow", "white", "green")):
+        strip(s).unlink(missing_ok=True)
+        paint(s, colour, s.n)
+    (out / "screening").mkdir()
+    (out / "screening" / "notes.json").write_text(json.dumps([{"shot": "2", "text": "too long, and where is her hand?", "state": "done"}]))
+    ff("-f", "lavfi", "-i", "color=c=black:s=320x180:r=24", "-f", "lavfi", "-i", "anullsrc", "-t", 3, movie)
+    F.shots = S
+    said, q = whatsnew.make(F, movie, 320), look()
+    ok("one shot has become two: the old one stands beside both of them, and the shot behind them, which only has another number, is not new", "before: 2, 3 (2 has become 2 and 3)" in said and len(q) == 20 and q[5, 300, 480, 2] > 200 and q[5, 840, 480, :2].min() > 200 > 90 > q[5, 840, 480, 2]
+       and q[15, 840, 480].min() > 200, (said, len(q), q[5, 840, 480], q[15, 840, 480]))
+    heard = np.frombuffer(subprocess.run([sound.tool("ffmpeg"), "-v", "error", "-i", str(out / "whats-new.mp4"), "-f", "f32le", "-ac", "1", "-"], capture_output=True).stdout, np.float32)
+    ok("  with the sound of the old cut, though the new film is silent", len(heard) and np.abs(heard).mean() > .02, np.abs(heard).mean() if len(heard) else 0)
+    ok("  and what the client wrote stands on the picture", whatsnew.wrote(F, {"2"}) == "You wrote: too long, and where is her hand?" and whatsnew.wrote(F, {"4"}) == "")
 
 
 def main():
