@@ -2,7 +2,10 @@
 stress(line) finds the words that carry the sentence: written in capitals in the script, or loud and long in the recording. act(who, line, ...) makes of it a row of poses: a small move against the direction
 (3 drawings before the word), the blow with an overshoot, the new rest. Between the accents nothing moves: anime holds, it does not float.
 
-style.json says who acts how, and how much in which scene: "temper": {"lady": "bird", "gentleman": "calm"}, "acting": {"1": 1.0, "2": 0.5}, "plain": ["104"] (shots without it). A temper is one of these words, or a list of numbers like theirs:
+That is for a scene in which everybody overacts, and such a scene has to ask for it by name. Everywhere else people are themselves (quiet): one nod towards the other person on the strongest word in about two seconds, three drawings, and then the head stands. (In one film the overacting of its first evening had gone on by itself in the next five, at half strength:
+125 heads tipped while they spoke, nearly all by less than two degrees, which nobody reads as a nod but as a head that trembles, and one ticked like a clock at a deathbed.)
+
+style.json says in which scene, and who acts how: "acting": {"1": "overacted", "2": 1.0} (a number: quiet, and how large the nods are; a scene that is not named: nobody nods by itself), "temper": {"lady": "bird", "gentleman": "calm"}, "plain": ["104"] (shots without it). A temper is one of these words, or a list of numbers like theirs:
     snaps    big, on the word, and each rest is another pose         bird     small and often                     heavy    shoulders first, too far, late back
     clock    equal small steps on a beat, words do not matter        glides   from one side to the other          late     half a second late, very convinced
     calm     hardly, once in a while: whoever does not act (everybody whom style.json does not name)
@@ -38,8 +41,27 @@ def stress(id, much=1.2, gap=.6):
     m = max(s for s, _ in out); return sorted((x, round(max(.5, s / m), 2)) for s, x in out)
 
 
+SEEN, MOST = 2.6, 4.6                                             # degrees: less nobody reads as a nod, more is acting
+
+
+def quiet(who, lines, size=1.):
+    """One nod on the strongest word in about two seconds: on the way, there, most of the way back. Then the head stands until the next one"""
+    a = min(MOST, max(SEEN, temper(who).get('tilt', 0) * size * .7)); z = dict(tilt=0., dx=0., dy=0., lean=0., up=0.); K = sorted((at + round(x * FPS) - 1, max(.85, s)) for id, at in lines if LINES()[id]['words'][-1][2] > .8 for x, s in stress(id, 2.2, 1.6))
+    def f(t):
+        rest = 0.
+        for p, s in K:
+            if t < p - 2: break
+            if t < p + 1: return dict(z, tilt=-(rest + a * s) / 2, dy=.5 * s, up=.5 * s)
+            if t < p + 9: return dict(z, tilt=-max(SEEN, a * s), dx=-.8 * s, dy=1.2 * s, up=s)
+            rest = .3 * a * s
+        return dict(z, tilt=-rest)
+    return f
+
+
 def act(who, lines, n, size=1.0):
-    """lines: [(id, picture of this cut in which the line begins)]. Returns f(picture) -> what is added to tilt, dx, dy, lean."""
+    """lines: [(id, picture of this cut in which the line begins)]. size: what style.json says about this scene, "overacted" or a number (quiet). Returns f(picture) -> what is added to tilt, dx, dy, lean."""
+    if size != 'overacted': return quiet(who, lines, float(size))
+    size = 1.
     T = temper(who); z = dict(tilt=0.0, dx=0.0, dy=0.0, lean=0.0, up=0.0)
     if 'clock' in T:
         S = (0, 1, 2, 2, 1, 0, -1, -1); return lambda t: dict(z, tilt=T['clock'] * size * (S[int(t) // T['beat'] % 8] + (.35 if int(t) % T['beat'] < 3 else 0) * (1 if S[int(t) // T['beat'] % 8] >= S[(int(t) // T['beat'] - 1) % 8] else -1)))

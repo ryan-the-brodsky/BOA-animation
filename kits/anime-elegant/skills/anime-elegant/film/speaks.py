@@ -4,7 +4,7 @@
   speaks.py ID ... | all      every line whose speaker stands in the picture, and how many points of the picture change between the shut and the widest mouth
   check(id, T, ...)           the gate's question `speaks`
 
-Asked of the finished table: the picture is drawn twice at the same moment, once with the shut mouth of this line and once with its widest; nothing else differs. Somebody whose face one sees and whose mouth follows no line that they say is refused, too: mouth=C.lips('A1'), or lady_mouth=C.lips('A1') in a posed shot.
+Asked of the finished table: the picture is drawn twice at the same moment, once with the shut mouth of this line and once with its widest; nothing else differs. And no open mouth stands while the voice goes on. Somebody whose face one sees and whose mouth follows no line that they say is refused, too: mouth=C.lips('A1'), or lady_mouth=C.lips('A1') in a posed shot.
 A line that nobody in the picture says is only a hint: one may hear a voice before one sees whose it is. Whose letter is "narrator" in style.json, "voices", has no mouth.
 Turned away or out of focus on purpose? FILM/meant.json: {"speaks 104 lady": "why"}."""
 import json, os, sys
@@ -22,7 +22,7 @@ RULER = 2                                                         # goes up when
 
 def faces(id):
     """Whose face does one see in this shot? What coverage.py has just found"""
-    f = f'{FILM}/out/gate/parts/{id}-coverage.json'; d = json.load(open(f)) if os.path.exists(f) else {}; return {who for who, part, *_ in d.get('pieces', ()) if part == 'face'} | {q['who'] for q in d.get('near', ()) if q.get('part') == 'face'}
+    import coverage; P, N = (coverage.noted(id, k, 1) or () for k in ('pieces', 'near')); return {who for who, part, *_ in P if part == 'face'} | {q['who'] for q in N if q.get('part') == 'face'}
 
 
 def moves(T, C, line, a, z):
@@ -49,16 +49,18 @@ def stands(T, line, a, z):
 
 
 def check(id, T=None, used=None, path=None, eyes=None):
-    import cut as M; T = T or M.table(id); C = M.Camera(T, SIZE); F, H, of, there = [], [], set(), faces(id); voices, same = M.STYLE.get('voices', {}), M.STYLE.get('same', {}); there |= {same.get(w, w) for w in there}
-    for line, _ in M.CUTS[id]['lines']:
-        L = M.LINES[line]; who = voices.get(L['who'], L['who']); a = T.at(line); z = a + int(L['words'][-1][2] * M.FPS) + 1 if L['words'] else T.n; say = f'"{L["text"][:40]}"'
-        if who == 'narrator': continue
-        q = moves(T, C, line, a, z); d = dict(who=who, real='', picture=max(0, a) + 1, pictures=z - a)
+    import cut as M; T = T or M.table(id); C = M.Camera(T, SIZE); F, H, of = [], [], set(); voices, same = M.STYLE.get('voices', {}), M.STYLE.get('same', {}); said = []
+    for line, _ in M.CUTS[id]['lines']:                           # first whatever has to be drawn; whose face one sees, coverage.py says, and it may still be looking
+        L = M.LINES[line]; who = voices.get(L['who'], L['who']); a = T.at(line); z = a + int(L['words'][-1][2] * M.FPS) + 1 if L['words'] else T.n
+        if who != 'narrator': said.append((who, f'"{L["text"][:40]}"', a, z, moves(T, C, line, a, z), stands(T, line, max(0, a), z)))
+    there = faces(id) if said else set(); there |= {same.get(w, w) for w in there}
+    for who, say, a, z, q, (long, since, shape) in said:
+        d = dict(who=who, real='', picture=max(0, a) + 1, pictures=z - a)
         if q is None: (F if who in there else H).append(dict(d, what=f'{say} is spoken, one sees this face, and no mouth follows the line (C.lips)' if who in there else f'{say} is spoken, and nobody in the picture says it. Is the speaker elsewhere, or seen from behind?')); of |= {who} & there; continue
         of.add(who); q[0] < LEAST and F.append(dict(d, what=f'{say} is spoken, and one sees no mouth move: {q[0]} points change between shut and open, at least {LEAST}', picture=q[1] + 1))
+        long > LONGEST and F.append(dict(d, what=f'{say} is spoken on, and one open mouth ({shape}) stands for {long} pictures, at most {LONGEST}', picture=since + 1))
     return {'pass': (not F) if of else None, 'limit': LEAST, 'asked': len(of), 'of': sorted(of), 'found': F, 'near': H}
 
-        long > LONGEST and F.append(dict(d, what=f'{say} is spoken on, and one open mouth ({shape}) stands for {long} pictures, at most {LONGEST}', picture=since + 1))
 
 if __name__ == '__main__':
     import cut as M; M.load(); bad = 0

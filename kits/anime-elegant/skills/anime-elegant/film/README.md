@@ -84,7 +84,7 @@ A line that stands only in `script.md` has a guessed length and is mumbled, so a
 | `portraits` | a neck behind the chin, too thin, too wide, like a vase; miniatures, too |
 | `faces` `cards` | an arm, a card, a title across a face |
 | `seams` | lines across a limb, paint that does not reach its line, a step where two parts meet |
-| `movement` | a body that moves for more than half of a shot |
+| `movement` | a body that moves for more than half of a shot, or again and again after the same pause, like a clock |
 | `traced` | a body that moves like somebody who was filmed: no pose stands, every step is as long as the one before. And a whole figure that acts and has no posed body under the drawing |
 | `cut` | a cut that jumps; a bust that goes up like a lift |
 | `speaks` | somebody who speaks, and one sees no mouth move; an open mouth that stands for longer than 14 pictures while the voice goes on |

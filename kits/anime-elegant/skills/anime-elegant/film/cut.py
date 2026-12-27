@@ -278,6 +278,7 @@ def sign(use, id=None):
     return SIGNS[k]
 
 
+SHADE = 8.                                                         # from here on two pictures show another light (fields)
 OWN = 'its lines', 'its length', 'style.json'                      # the shot itself: whoever has changed this gets it filmed
 
 
@@ -508,12 +509,40 @@ def stands_on(T):
         if g['kind'] == 'ground' and with_ and not g['told'] and not callable(g['blur']) and not g['blur']: g['depth'] = max(float(_v(L['depth'], L['start'])) for L in with_)
 
 
+def plain(a):
+    """A picture of one colour, or of a colour that only changes from top to bottom: whoever looks past its edge sees no edge"""
+    if not isinstance(a, np.ndarray): return False
+    a = a.astype(np.float32) / (255 if a.dtype == np.uint8 else 1); same = lambda q: float(np.ptp(q, axis=1).max()) < .012; return same(a[[0, -1]]) and same(a[:, :8]) and same(a[:, -8:])
+
+
+def inside(T):
+    """The camera stays in the painting. Beyond its edge there is only the last row of points, pulled out: boards that run straight down at the lower edge of the picture, a soft band at the side. 25 shots of two episodes had looked 9 to 80 points too far, and whoever drew them had not seen it.
+    First the middle of the view moves back. If that would take a pan away everything comes a little nearer. A ground with a size or a place of its own is left to its author. T.moved: how far the view was put right"""
+    T.moved = 0.; G = [g for g in T.layers if g['kind'] == 'ground' and not callable(g['size']) and g['size'] == 1. and not callable(g['at']) and tuple(g['at']) == (0, 0) and not plain(g['src'])]; K = [tuple(map(float, k)) for k in T.cam]
+    if not G: return
+
+    def free(i, zoom):
+        """From where to where the middle of the view may lie in this key of the camera: ((left, right), (top, bottom))"""
+        turn = abs(math.radians(K[i][4])); here = [g for g in G if g['start'] < (K[i + 1][0] if i + 1 < len(K) else T.n) and g['end'] > (K[i - 1][0] if i else 0)]; R = [[], []]
+        for g in here:
+            d = max(.05, float(g['depth'])); z = 1 + (zoom - 1) * d; high, wide = g['src'].shape[:2] if isinstance(g['src'], np.ndarray) else (H, W); half = (W / 2 * math.cos(turn) + H / 2 * math.sin(turn)) / z, (W / 2 * math.sin(turn) + H / 2 * math.cos(turn)) / z
+            for r, h, size, mid in zip(R, half, (wide, high), (W / 2, H / 2)): r.append((mid + (h - mid) / d, mid + (size - h - mid) / d))
+        return [(max(a for a, _ in r), min(b for _, b in r)) if r else (-1e9, 1e9) for r in R]
+    fits = lambda f: all(a <= b + 1 for i, k in enumerate(K) for a, b in free(i, k[1] * f))
+
+    def put(f): return [(t, z * f, *(float(np.clip(v, min(a, (a + b) / 2), max(b, (a + b) / 2))) for v, (a, b) in zip((x, y), free(i, z * f))), r) for i, (t, z, x, y, r) in enumerate(K)]
+    way = lambda C: max((math.hypot(a[2] - b[2], a[3] - b[3]) for a, b in zip(C, C[1:])), default=0.); f = 1.
+    while f < 1.3 and (not fits(f) or way(K) > 24 and way(put(f)) < .75 * way(K)): f += .01
+    N = put(f); T.moved = max(max(abs(a[2] - b[2]), abs(a[3] - b[3]), W / 2 * abs(b[1] / a[1] - 1)) for a, b in zip(K, N))
+    if T.moved > .5: T.cam = N
+
+
 def table(id):
     global MOOD, VIEW
     import lively; lively.LAID.clear(); d = CUTS[id]; T = Table(d); MOOD, VIEW = mood_of(id), None
     try: d['f'](T)
     finally: M_, V_, MOOD, VIEW = MOOD, VIEW, None, None
-    T.laid = list(lively.LAID); stands_on(T)
+    T.laid = list(lively.LAID); stands_on(T); inside(T)
     if M_ and V_:
         A = STYLE.get('air', {}); T.figure_light = M_ + '_back' if V_ in STYLE.get('back', ()) and M_ + '_back' in A else M_; T.air = A.get(T.figure_light, {})
         T.light = {**{k: v for k, v in T.air.items() if k not in ('rim', 'rim2')}, **T.light}
@@ -582,18 +611,23 @@ def filmed(id, kind, anew=()):
 def note(id, kind, **k): f, j = piece(id, kind); j.update(k); json.dump(j, open(f + '.json.new', 'w')); os.replace(f + '.json.new', f + '.json')
 
 
-def same(id, kind='proof', limit=16.0):
+def fields(a, b):
+    """How much two pictures differ in their worst field of 12 x 12 points -> (point by point, on the whole). An edge that has moved shows in the first number. A thin shade on a cheek shows only in the second: grain and compression cancel out there, and light does not"""
+    d = a.astype(np.float32) - b.astype(np.float32); s = d.shape[1] // 12, d.shape[0] // 12; f = lambda q: cv2.resize(q.mean(2), s, interpolation=cv2.INTER_AREA); return float(f(np.abs(d)).max()), float(np.abs(f(d)).max())
+
+
+def same(id, kind='proof', limit=16., shade=SHADE):
     """A program has changed, but perhaps nothing that one sees in this shot. Does the table still say the same, picture by picture? Then every picture that tells something new (moments.py) is drawn again and compared with the film, field by field. All alike: the piece is signed as up to date.
-    Measured: grain and compression alone give up to 11 in the worst field, a changed figure 140."""
-    import moments; global SMALL; f, j = piece(id, kind); s, SMALL, every, *_ = KINDS[kind]; USES.clear(); MISSING.clear(); T = table(id); v = cv2.VideoCapture(f + '.mp4'); d = 0.
+    Measured: grain and compression alone give up to 11 in the worst field and 5.6 on the whole, a changed figure 140; a mask on a face in a dark room 15.6 and 15.6."""
+    import moments; global SMALL; f, j = piece(id, kind); s, SMALL, every, *_ = KINDS[kind]; USES.clear(); MISSING.clear(); T = table(id); v = cv2.VideoCapture(f + '.mp4'); d = e = 0.
     if every > 1 or j['n'] != T.n or int(v.get(cv2.CAP_PROP_FRAME_COUNT)) != T.n or j.get('table') != T.told(): return f'{id} differs: the table says something else. Film it again'
     C = Camera(T, s)
     for t in moments.of(T, 16, every=True):
         v.set(cv2.CAP_PROP_POS_FRAMES, t); ok, a = v.read()
         if not ok: return f'{id} cannot be read. Film it again'
-        b = np.asarray(C.shot(t))[:, :, :3]; d = max(d, float(cv2.resize(cv2.absdiff(a, b).astype(np.float32).mean(2), (C.w // 12, C.h // 12), interpolation=cv2.INTER_AREA).max()))
-        if d >= limit or MISSING: return f'{id} differs in picture {t + 1}. Film it again'
-    USES.update(j['uses']); note(id, kind, same=round(d, 1), **signed(id)); return f'{id} still shows the same'
+        p, q = fields(a, np.asarray(C.shot(t))[:, :, :3]); d, e = max(d, p), max(e, q)
+        if d >= limit or e >= shade or MISSING: return f'{id} differs in picture {t + 1}. Film it again'
+    USES.update(j['uses']); note(id, kind, same=[round(d, 1), round(e, 1)], **signed(id)); return f'{id} still shows the same'
 
 
 def spared(id, kind):
@@ -604,6 +638,7 @@ def spared(id, kind):
     if any(k in OWN or 'SHOTS[' in k for k in w): return None
     try: a = same(id, kind) if w else f'{id} stands as it was filmed'; g = None if 'differs' in a or 'cannot' in a else gate.later(id, kind)
     except Exception as e: a, g = f'{id} could not be compared ({type(e).__name__}: {str(e)[:120]})', None
+    if g is not None and g['checks'].get('facelight', {}).get('pass') is False and 'same' in piece(id, kind)[1]: print(f'{a}, but the light on a face is an old one: it is filmed anew', flush=True); return None      # it had only been signed as looking the same
     if g is None or not g['pass'] and any('film it again' in x for x in g['why']) or gate.unasked(g): print(a + ('' if g is None else ', but the gate wants to look on once more while it is filmed'), flush=True); return None
     return f'{a}{" (" + ", ".join(w[:3]) + " is new)" if w else ""}, nothing is filmed, {time.time() - t0:.0f} s, gate: ' + ('passes' if g['pass'] else 'REFUSED ' + '; '.join(g['why'][:3]))
 

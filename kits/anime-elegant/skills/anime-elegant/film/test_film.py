@@ -3,6 +3,7 @@
 
   test_film.py                  all of it: two programs side by side, two to three minutes; the first time more, because the figures have to be posed
   test_film.py fault [NAME ...]    only the planted faults, or one of them
+  test_film.py quick            what needs no piece of film: ten seconds
   test_film.py right            only the example film: laid out by start.py, filmed, joined, handed over to the line of the main plugin, asked by its programs; and which change makes which of its shots old
 
 A fault that the gate lets through is a hole in the gate and not in the film. Whoever finds one in a film plants it here first, then repairs the ruler."""
@@ -106,7 +107,6 @@ def lights_himself(c, light='room', **k):
 one('936', who=lights_himself, view='mantel'); one('937', who='gentleman', view='mantel', stark='he threatens them all, alone before the fire')
 @cut('938', .5, [], 'nothing is drawn yet: a card with a wish on it')
 def _(C): C.ground(WISH)
-@cut('931', .5, [], 'a left hand on the right arm')
 def stuck(t): return 'shut' if t < 3 else 'open'
 stuck.exact, stuck.lines = True, [('A8', 0)]
 @cut('939', 1.5, [('A8', 0.)], 'her mouth opens and stands, and the voice goes on')
@@ -119,6 +119,7 @@ def undressed(c, light='room', pic=1, **k):
 @cut('940', .5, [], 'a gown without its front')
 def _(C): C.ground(place('salon', 'wall', blur=5)); C.figure(undressed, at=(960, 540), scale=1., blink=None, rim=False, hold=1)
 one('941', n=84, who='gentleman', view='mantel', tilt=lambda t: (0, 4, 0, -4)[t // 12 % 4])
+@cut('931', .5, [], 'a left hand on the right arm')
 def _(C): C.ground(flat('#6b5560')); C.figure(two_arms, at=(960, 600), scale=1., blink=None)
 @cut('932', .5, [], 'four hands: a thin thumb; the wrong way round; short fingers; a closed one')
 def _(C): C.ground(flat('#6b5560')); [C.figure(f, at=(300 + 440 * i, 700), scale=1., blink=None, **k) for i, (f, k) in enumerate(((paper_hand, dict(thumb=.6)), (paper_hand, dict(turned=True)), (paper_hand, dict(side='left', turned=True, long=.4)), (closed_hand, {})))]
@@ -152,8 +153,8 @@ def long_fingers():
     finally: H.POSES['offer'] = was; del os.environ['PLANTED']
 
 
-WHO = {'card_man': {'guest': ['face', 'right hand']}, 'two_arms': {'guest': ['right hand', 'left hand']}}
 SAID = '\n| A8 | She was here all evening. |\n| A9 | Good evening to you. |\n'
+WHO = {'card_man': {'guest': ['face', 'right hand']}, 'two_arms': {'guest': ['right hand', 'left hand']}}
 ARMS = {'two_arms': {'guest': {'right': [[-300, 600], [-300, 420], [-300, 150]], 'left': [[300, 600], [300, 420], [300, 150]]}}}
 
 
@@ -184,7 +185,7 @@ def plants():
 
 def faults(names):
     """Films the planted shots, all in this program"""
-    d = tempfile.mkdtemp(prefix='gate-') + '/film'; ok, text = new(d); say(ok, 'a folder for the planted faults', text); open(d + '/scene9.py', 'w').write(SCENE); open(d + '/cast/wrong.py', 'w').write(WRONG); open(d + '/own.py', 'w').write(OWN); [json.dump(q, open(f'{d}/cast/{n}.json', 'w')) for n, q in (('who_is_in', WHO), ('arms', ARMS))]; open(d + '/script.md', 'a').write('\n| A9 | Good evening to you. |\n'); os.environ['FILM'] = d; where.film()
+    d = tempfile.mkdtemp(prefix='gate-') + '/film'; ok, text = new(d); say(ok, 'a folder for the planted faults', text); open(d + '/scene9.py', 'w').write(SCENE); open(d + '/cast/wrong.py', 'w').write(WRONG); open(d + '/own.py', 'w').write(OWN); [json.dump(q, open(f'{d}/cast/{n}.json', 'w')) for n, q in (('who_is_in', WHO), ('arms', ARMS))]; open(d + '/script.md', 'a').write(SAID); os.environ['FILM'] = d; where.film()
     import cut as M, gate; M.load(); M.ORDER[:] = [i for i in M.ORDER if i[0] == '9']; Q = plants(); asked = {}
     for id in ('901', '902') if not names else ():
         M.make(id, 'proof'); r = json.load(open(f'{d}/out/gate/{id}.json')); say(r['pass'], f'{id} is right and passes', '; '.join(r['why'])); [asked.__setitem__(k, c['pass']) for k, c in r['checks'].items() if c.get('asked') or c['pass']]
@@ -196,7 +197,7 @@ def faults(names):
         if id != last or how is not contextlib.nullcontext:                                                                    # several faults in one shot: it is filmed once
             with how(): M.make(id, 'proof')
         last = id
-        r = json.load(open(f'{d}/out/gate/{id}.json')); c = r['checks']; F = [w for w in r['why'] if w.startswith('not looked at yet')] if k not in c else [f for f in c[k]['found'] if word in str(f.get('what'))] if c[k]['pass'] is False else []; say(bool(F) and not r['pass'], f"{name}: {what}: {(F[0] if isinstance(F[0], str) else F[0].get('what') or F[0].get('kind') or F[0])if F else 'NOT REFUSED'}", '; '.join(r['why']) or 'the gate says: passes')
+        r = json.load(open(f'{d}/out/gate/{id}.json')); c = r['checks']; F = [w for w in r['why'] if w.startswith('not looked at yet')] if k not in c else [f for f in c[k]['found'] if word in str(f.get('what', f.get('beat')))] if c[k]['pass'] is False else []; say(bool(F) and not r['pass'], f"{name}: {what}: {(F[0] if isinstance(F[0], str) else F[0].get('what') or F[0].get('beat') or F[0].get('kind') or F[0]) if F else 'NOT REFUSED'}", '; '.join(r['why']) or 'the gate says: passes')
     if not names: rules(d, M, gate); whole(d, M)
     shutil.rmtree(os.path.dirname(d), ignore_errors=True)
 
@@ -208,8 +209,27 @@ def quiet(f):
     return r, out.getvalue()
 
 
+def quick(M, gate):
+    """What needs no piece of film: ten seconds"""
+    from itertools import groupby; T = M.Table(dict(id='999', n=99, lines=[('A9', 0.)])); M.LINES['A9'].update(guess=True); word = [(3 * i, 3, k, 1) for i, k in enumerate(('open', 'round', 'half', 'open') * 7)] + [(84, 3, 'shut', 0)]; run = lambda v: max(len(list(g)) for k, g in groupby(v(t) for t in range(84)) if k != 'pout')
+    with swap(M, 'guessed', lambda _: lambda id: word), swap(M, 'place_of', lambda _: lambda *a: (0, 0)): small, few = T.lips('A9', loudest='half', shut='pout'), T.lips('A9', few=True, shut='pout')
+    say(run(small) <= 9 and run(few) <= 9 and small(84) == few(84) == 'pout' and {few(t) for t in range(84)} == {'half', 'open'}, 'a small mouth and one of three shapes: neither stands for longer than nine pictures, and the mouth in rest stays as it is', ([small(t) for t in range(87)], [few(t) for t in range(87)]))
+    import acting, stage; words = {'X1': dict(words=[['a', 0., 5.]])}
+    with swap(acting, 'stress', lambda _: lambda id, *a: [(1., 1.), (3.5, .6)]), swap(acting, 'LINES', lambda _: lambda: words): f, loud = (acting.act('lady', [('X1', 0)], 120, s) for s in (1., 'overacted')); tilt = [f(3 * t)['tilt'] for t in range(40)]; new = sum(a != b for a, b in zip(tilt, tilt[1:]))
+    say(min(tilt) <= -2.6 and new == 6 and tilt[20:26] == tilt[20:21] * 6 and len({loud(3 * t)['tilt'] for t in range(40)}) > new, f'two stressed words: a head nods twice by {-min(tilt):.1f} degrees, {new} new drawings, and stands in between; only a scene that asks for it by name overacts', tilt)
+    say(gate.beat('x', [0, 12, 25, 37, 49]) and not gate.beat('x', [6, 40, 58, 104, 131]) and not gate.beat('x', [0, 12, 24]) and not gate.beat('x', [0, 9, 18, 27, 36], []), 'five movements after equal pauses are a clock; unequal ones, only three, or steps of the camera are not')
+    def view(ground, *K, **k): T = M.Table(dict(id='999', n=48, lines=[])); T.ground(ground, depth=1., **k); T.camera(*K); M.inside(T); return [tuple(round(v, 2) for v in q[1:4]) for q in T.cam]
+    wall = M.np.random.RandomState(1).rand(1080, 1920, 3).astype(M.np.float32); V = view(wall, (0, 1.2, 960, 540), (47, 1.2, 1040, 640)), view(wall, (0, 1.0, 900, 540), (47, 1.0, 1020, 540)), view(M.np.concatenate([wall, wall], 1), (0, 1.0, 960, 540), (47, 1.0, 1500, 540)), view(stage.flat('#334455'), (0, 1.0, 900, 540)), view(wall, (0, 1.0, 900, 540), size=1.2)
+    say(V[0] == [(1.2, 960, 540), (1.2, 1040, 630)] and V[1][1][1] - V[1][0][1] >= 90 and V[1][0][0] > 1.04 and V[2][1] == (1., 1500, 540) and V[3] == [(1., 900, 540)] and V[4] == [(1., 900, 540)], 'the camera stays in the painting: it looks less far, or comes nearer where a pan would be lost; a wide painting, a plain colour and a ground of its own size are left alone', V)
+    T = M.Table(dict(id='999', n=6, lines=[])); T.ground(stage.flat('#2a2030')); T.figure('gentlemen', '34', at=(960, 420), scale=1.1, blink=None, light='candle'); shots = {}
+    for stark in ('', 'the light of the villain, as it was'): T.layers[1]['state']['stark'] = stark; shots[bool(stark)] = (M.Camera(T, 2 / 3).shot(0) * .15).astype(M.np.uint8)
+    with tempfile.TemporaryDirectory() as t: subprocess.run([M.FFMPEG, '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', '1280x720', '-r', '24', '-i', '-', '-c:v', 'libx264', '-crf', '19', '-pix_fmt', 'yuv420p', t + '/a.mp4'], input=shots[True].tobytes() * 3, check=True); old_ = M.cv2.VideoCapture(t + '/a.mp4').read()[1]
+    V = [M.fields(old_, shots[k]) for k in (True, False)]; say(V[0][0] < 16 and V[0][1] < M.SHADE and V[1][0] < 16 and V[1][1] > 1.4 * M.SHADE, f'an old piece of film with a mask on a small face in a dark room: {V[1][0]:.1f} point by point, which the old rule had signed as the same, and {V[1][1]:.1f} on the whole; against its own drawing {V[0][1]:.1f}', V)
+
+
 def rules(d, M, gate):
     """What the gate does with an answer"""
+    quick(M, gate)
     import moments; r, t = quiet(moments.proof); say(not r, 'moments.py: whoever is there for a moment or comes late is in one of the pictures that are looked at', t)
     J = lambda id: json.load(open(f'{d}/out/gate/{id}.json')); import cutfit, holes; r, t = quiet(holes.proof); say(not r, 'holes.py: a cape above its skirt, a head above its collar, a lock on a hat, and eleven things that only look like it', t)
     p = f'{d}/out/gate/parts/928-coverage.json'; was = open(p).read(); q = json.loads(was); [x.__setitem__(0, 300) for x in q['holes']['at'].values()]; json.dump(q, open(p, 'w')); r = holes.check('928'); open(p, 'w').write(was); say(r['pass'] and len(r['near']) == 1, 'a hole of 300 points is a hint, and no more', r)
@@ -302,6 +322,8 @@ def right():
 def main(A):
     if A[:1] == ['fault']: faults(A[1:])
     elif A == ['right']: right()
+    elif A == ['quick']:
+        d = tempfile.mkdtemp(prefix='quick-') + '/film'; new(d); open(d + '/script.md', 'a').write(SAID); os.environ['FILM'] = d; where.film(); import cut as M, gate; M.load(); quick(M, gate); shutil.rmtree(os.path.dirname(d), ignore_errors=True)
     elif not A:
         P = [(k, subprocess.Popen([sys.executable, '-B', os.path.abspath(__file__), k], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)) for k in ('fault', 'right')]
         for k, p in P: t = p.communicate()[0]; print({'fault': 'planted faults', 'right': 'the example film'}[k] + '\n' + '\n'.join(l for l in t.splitlines()[:-1] if not l.startswith('  !'))); p.returncode and FAILED.append(k)

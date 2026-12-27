@@ -154,9 +154,9 @@ def see(cam, t, best):
     for i, Q, src, A, got, _, w in D:
         if Q['kind'] != 'figure' or w is None or (w > 0).sum() < 400: continue
         name = V.source(Q)[0]; over = own > i; F = flesh(cam, Q, src, A, t, got); p = V.portrait(cam, Q, src, A, t) if not F else None
-        def put(who, part, a, at, say, sure=None):
+        def put(who, part, a, at, say, sure=None, much='{} points at'):
             key = f'{who}|{part}|{name}'; was = best['at'].get(key)                                                   # of several pictures the worst: a fault before a hint, however large that is
-            if was is None or (fault(a, sure), a) > (fault(was[0], was[2]), was[0]): best['at'][key] = [a, dict(who=who, what=f'{say}: {a} points at {int(at[0] * k)}, {int(at[1] * k)} in the drawing {name}', real='', picture=t + 1, pictures=cam.T.n), sure]
+            if was is None or (fault(a, sure), a) > (fault(was[0], was[2]), was[0]): best['at'][key] = [a, dict(who=who, what=f'{say}: {much.format(a)} {int(at[0] * k)}, {int(at[1] * k)} in the drawing {name}', real='', picture=t + 1, pictures=cam.T.n), sure]
         skin = w == L.N['skin']; round_ = lambda mid, r: cv2.circle(np.zeros(w.shape, np.uint8), tuple(int(v) for v in mid), int(r), 1, -1) > 0; heads = [(who, (chin + crown) / 2, V.far(chin, crown)) for who, part, (chin, crown), _ in V.bodies_on(cam, Q, src, A, t, got) if part == 'face']
         for who, mid, r in heads or [(Q['who'] if isinstance(Q['who'], str) else name, None, 0)]:                       # of several people everybody is asked for himself
             for a, at, sure in on_hat(np.where(round_(mid, 1.3 * r), w, 0) if len(heads) > 1 else w, over, k, int((skin & (round_(mid, .6 * r) if r else p[0] if p else False)).sum())): put(who, 'hat', a, at, 'a lock of hair lies on the hat', sure)
