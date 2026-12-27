@@ -3,7 +3,7 @@ stress(line) finds the words that carry the sentence: written in capitals in the
 (3 drawings before the word), the blow with an overshoot, the new rest. Between the accents nothing moves: anime holds, it does not float.
 
 That is for a scene in which everybody overacts, and such a scene has to ask for it by name. Everywhere else people are themselves (quiet): one nod towards the other person on the strongest word in about two seconds, three drawings, and then the head stands. (In one film the overacting of its first evening had gone on by itself in the next five, at half strength:
-125 heads tipped while they spoke, nearly all by less than two degrees, which nobody reads as a nod but as a head that trembles, and one ticked like a clock at a deathbed.)
+125 heads tipped while they spoke, nearly all by less than two degrees, which nobody reads as a nod but as a head that trembles, and one ticked like a clock in the gravest scene.)
 
 style.json says in which scene, and who acts how: "acting": {"1": "overacted", "2": 1.0} (a number: quiet, and how large the nods are; a scene that is not named: nobody nods by itself), "temper": {"lady": "bird", "gentleman": "calm"}, "plain": ["104"] (shots without it). A temper is one of these words, or a list of numbers like theirs:
     snaps    big, on the word, and each rest is another pose         bird     small and often                     heavy    shoulders first, too far, late back

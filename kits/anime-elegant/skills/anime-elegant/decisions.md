@@ -53,4 +53,4 @@ A person saw each of these at one glance, after critics and programs had passed 
 | a face like a mask, with a hard edge of shadow before the ear. Refused three times: the rule had been written into the programs that draw heads, and every drawing that lights its own head went past them | `film/facelight.py`: the finished picture |
 | a mouth that stands open while the voice goes on | `film/speaks.py` |
 | a gown without its front, seen from the side | `film/holes.py` |
-| a head that nods like a clock beside a deathbed | `film/gate.py`, `movement`; `film/acting.py` moves nobody any more who has not been asked for |
+| a head that nods like a clock in a grave scene | `film/gate.py`, `movement`; `film/acting.py` moves nobody any more who has not been asked for |
