@@ -69,7 +69,7 @@ def look(M, P):
                 x = F.form({"wrist": q.get("wrist"), "joints": q.get("joints"), "kind": q.get("kind"), "seen": q.get("seen", "back")}, im)
                 if x["fingers"] is None and x["narrow"] is None and q.get("kind") not in F.CLOSED:
                     bad.append((1, f"The {k} of {r['id']} does not say where its joints are, so only its light and its touch were measured. joints={{\"index\": [knuckle, middle joint, last joint, tip], ...}}, wrist=(x, y)."))
-                bad += [(w, f"The {k} of {r['id']}{', which ' + q['kind'] if q.get('kind') else ''}: {say}. Stills: {allowed}.") for w, _, say, allowed in F.verdict(x, R, q.get("kind"))]
+                bad += [(min(w, 1) if q.get("posed") else w, f"The {k} of {r['id']}{', which ' + q['kind'] if q.get('kind') else ''}: {say}. Stills: {allowed}.") for w, _, say, allowed in F.verdict(x, R, q.get("kind"))]      # inked over the bones of a posed body: 11 of 16 that the ruler had refused were good fists
         if bad and p.key not in out:
             bad.sort(key=lambda q: -q[0])
             out[p.key] = {"weight": bad[0][0], "say": f"Shot {p.key}: " + " ".join(q[1] for q in bad[:3]) + (f" And {len(bad) - 3} more." if len(bad) > 3 else "") + " Meant so: \"meant\": {\"hand NAME\": \"why\"}.", "numbers": {"hands": n, "places": len(bad)}}

@@ -12,7 +12,7 @@
 Who asks: cut.py, before it films (a body in a pose that no person can take is not filmed at all) and while it films (the rulers look over the pen's shoulder); reel.py, which joins only what has passed; hand_over.py. There is no switch to go round it. Whoever thinks a ruler
 is wrong repairs the ruler, with a planted fault in its proof. What is MEANT stands with its reason in FILM/meant.json, and stays in the answer under `meant`:
   {"theatre 104": "a duel", "walks 301": "a train leaves the station", "105>106": "the same picture a year later", "faces 207 lady": "he leans over her to shut the window", "seams 104 lady right shoulder": "the curtain behind her has the colour of her sleeve"}
-  a question (hands, handform, gestures, faces, cards, seams), the shot, who, and words out of the sentence if only one of several faults is meant.
+  a question (hands, handform, gestures, faces, cards, seams, speaks, traced), the shot, who, and words out of the sentence if only one of several faults is meant.
 
 SHOT.json: {"cut", "kind", "pass", "piece": fingerprint of the film file, "why": [words], "checks": {NAME: {"pass": true, false or null (nothing there to check), "limit", "found": [...]}}}. `found` refuses, `near` lies outside the real frames, but not clearly.
   joints    the posable figure: every joint of every drawn picture of every posed body lies in the range of a person, at most 3 degrees beyond it
@@ -27,8 +27,10 @@ SHOT.json: {"cut", "kind", "pass", "piece": fingerprint of the film file, "why":
   cut       cutfit.py: the cut into this shot does not jump, and nobody slides as one piece
   handform  handform.py: has anybody such a hand? Every hand over 60 points against the measured hands of finished films: how long, how uneven, how narrow at the end its fingers are, no light on its knuckles
   seams     seamfilm.py: no line across a joint, no step in an outline where two parts meet
-MORE holds further questions: a module with check(id, T, used, kind) that answers like these, and a planted fault in test_film.py.
-film.json also asks manner.py: is the film as a whole still in this style, in time, print and loud moments? context.py: does every spoken line have a prompt and an answer or a consequence, and is everybody introduced by the time he is meant? And company.py: is somebody who stood here a moment ago gone, or suddenly there, and does left stay left?"""
+  speaks    speaks.py: whoever speaks and is in the picture has a mouth that one sees move
+  traced    traced.py: nobody moves like somebody who was filmed, and a posed body lies under every whole figure that acts
+MORE holds further questions: a module with check(id, T, used, path, eyes) that answers like these, and a planted fault in test_film.py.
+film.json also asks manner.py: is the film as a whole still in this style, in time, print and loud moments? context.py: does every spoken line have a prompt and an answer or a consequence, and is everybody introduced by the time he is meant? company.py: is somebody who stood here a moment ago gone, or suddenly there, and does left stay left? And heard.py: can one hear every noise that lies in the mix?"""
 import hashlib, importlib, json, os, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'kit')); sys.dont_write_bytecode = True
 import where
@@ -44,7 +46,7 @@ ONE = 14                                                                # pictur
 # style.json {"limits": {"6": {"body": .70, "film": .60}}} holds for one scene, measured on real scenes of its kind.
 MOST = 14                                                               # so many drawings of a shot are looked at when it has to be drawn again for the rulers
 WATCHED = ('joints', 'necks', 'neckform', 'limbs', 'hands', 'shoulders')      # these are asked of every drawing while a shot is filmed
-MORE = {}                                                               # {name: module}: further questions
+MORE = dict(speaks='speaks', traced='traced')                           # {name: module}: further questions
 ASKED = ('joints', 'movement', 'necks', 'neckform', 'limbs', 'hands', 'shoulders', 'gestures', 'faces', 'cards', 'portraits', 'coverage', 'drawn', 'cut', 'handform', 'seams', *MORE)      # the questions a shot has to have been asked. In one film 71 shots counted as passed whose answers were older than the last two
 
 
@@ -56,7 +58,7 @@ def let_through(id, c):
     import cutfit; said = lambda w: ' '.join(str(w.get(k, '')) for k in ('what', 'joint', 'kind'))
     for key, why in cutfit.meant().items():
         k, shot, who, *W = (key.split() + ['', ''])[:3] + key.split()[3:]
-        for w in [w for w in c[k]['found'] if str(w['who']) == who and all(x in said(w) for x in W)] if shot == str(id) and k in ('hands', 'handform', 'gestures', 'faces', 'cards', 'seams') and c.get(k, {}).get('found') else ():
+        for w in [w for w in c[k]['found'] if str(w['who']) == who and all(x in said(w) for x in W)] if shot == str(id) and k in ('hands', 'handform', 'gestures', 'faces', 'cards', 'seams', *MORE) and c.get(k, {}).get('found') else ():
             c[k]['found'].remove(w); c[k].setdefault('meant', []).append(dict(w, why=why)); c[k]['pass'] = not c[k]['found']
     return c
 
@@ -133,10 +135,10 @@ class Eyes(look.Eyes):
 
     def __enter__(s):
         super().__enter__()
-        if s.watch: import seamfilm; s.seams = seamfilm.Watch(s.cam); s.seams.on()                                       # every pose that stands, while it is painted
+        if s.watch: import seamfilm, traced; s.seams = seamfilm.Watch(s.cam); s.seams.on(); s.bodies = traced.Notes().on()      # every pose that stands, while it is painted; and the joints of every one, also of those on the way
         return s
 
-    def __exit__(s, *a): super().__exit__(*a); s.seams and s.seams.off()
+    def __exit__(s, *a): super().__exit__(*a); s.seams and (s.seams.off(), s.bodies.off())
 
     def picture(s, b, D):
         z, x, y, r = s.cam.cam(s.p); m = s.cam.matrix(z, x, y, r, 1.); return [(q.x() / s.cam.s, q.y() / s.cam.s) for q in (m.mapXY(*p) for p in super(Eyes, s).picture(b, D))]
@@ -150,7 +152,7 @@ class Eyes(look.Eyes):
 
     def look(s, p):
         """Everything that was drawn since the last look belongs to picture p (counted from 0)."""
-        s.p = p; done = set()
+        s.p = p; done = set(); s.watch and s.bodies.see(p)
         for d in s.body.LIMBS:
             b, side = d['b'], d['side']; k = (d['who'], side)
             if k not in done: done.add(k); s.arms.append(dict(picture=p + 1, who=d['who'], side=side, what=d['what'], pose=float(b.pic or 0), at=[[round(x), round(y)] for x, y in s.picture(b, [b.J[side + e] for e in (' shoulder', ' elbow', ' wrist')])]))
@@ -203,7 +205,7 @@ def before(id, kind):
 def stricter(c, old, piece):
     """Asked without filming, the gate sees only the poses that stand. What it refused while this same piece was filmed stays refused, and what it could ask then stays asked: a milder answer never takes the place of a stricter one. (An elbow broken by 36 degrees in a drawing on the way was refused, and "passed" after somebody had asked again.)"""
     if not old or not piece or old.get('piece') != piece or not old.get('filmed'): return c
-    for k in WATCHED:
+    for k in (*WATCHED, 'traced'):
         o, n = old['checks'].get(k) or {}, c.get(k) or {}
         if o.get('pass') is False or n.get('pass') is None and o.get('pass') is not None: c[k] = o
     return c
@@ -247,7 +249,7 @@ def on_picture(id, eyes=None, half=False):
 def asks(id, T, path, eyes=None):
     """The questions that need the poses and the table, not the pen: {name: function}"""
     import body, would, facefree, cardfree, neckfit, coverage, cutfit, handform; arms = on_picture(id, eyes)
-    return dict(gestures=lambda: would.check(id, body.USED, arms), faces=lambda: facefree.check(id, body.USED, T.n), cards=lambda: cardfree.check(T, body.USED), portraits=lambda: neckfit.check(T), coverage=lambda: coverage.check(id), cut=lambda: cutfit.check(id), handform=lambda: handform.check(id), **{k: (lambda m: lambda: importlib.import_module(m).check(id, T, body.USED, path))(m) for k, m in MORE.items()})
+    return dict(gestures=lambda: would.check(id, body.USED, arms), faces=lambda: facefree.check(id, body.USED, T.n), cards=lambda: cardfree.check(T, body.USED), portraits=lambda: neckfit.check(T), coverage=lambda: coverage.check(id), cut=lambda: cutfit.check(id), handform=lambda: handform.check(id), **{k: (lambda m: lambda: importlib.import_module(m).check(id, T, body.USED, path, eyes))(m) for k, m in MORE.items()})
 
 
 def check(id, kind='proof', eyes=None):
@@ -313,7 +315,7 @@ def released(id, kind='proof'):
 # ---- the whole film -----------------------------------------------------------------------------------------------------------
 def film(kind='proof'):
     """film.json: which shots pass, and what holds for the film as a whole."""
-    import cut as M, context, company, manner
+    import cut as M, context, company, heard, manner
     S, stage, walks, n = {}, 0, 0, 0
     for id in M.ORDER:
         ok, why = released(id, kind); S[id] = {'pass': ok, 'why': why}; k = M.CUTS[id]['n']; n += k; stage += k * bool(meant('theatre', id)); walks += k * bool(meant('walks', id))
@@ -326,6 +328,7 @@ def film(kind='proof'):
     K = context.check(); W += [f"{f['id']} {f['what']}: {f['words']}" for f in K['found']]      # every spoken line has a prompt and a consequence, and nobody is meant whom we do not know
     if K['pass'] is None: W.append('nobody has checked the lines: ' + K['missing'])
     N = company.film(kind); W += [company.words(f) for f in N['found']] + [company.side_words(f) for f in N['sides']['found']]                                     # whoever stood here a moment ago is still here
+    W += heard.check()['found']                                                                                            # a noise that nobody hears is no noise
     H = hints(kind)
     if H and kind == 'make': W.append(f'{len(H)} hints without an answer (gate.py hints)')
     no = [i for i, d in S.items() if not d['pass']]; return write(f'{folder()}/film.json', {'kind': kind, 'hints': len(H), 'pass': not no and not W, 'why': W, 'refused': no, 'body': A['body'], 'measured': A['measured'], 'style': {k: A[k] for k in ('pass', 'asked', 'look')}, 'theatre': round(stage / max(1, n), 3), 'walks': round(walks / max(1, n), 3), 'context': K['pass'], 'sides': {'pass': N['sides']['pass'], 'asked': N['sides']['asked'], 'excused': len(N['sides']['excused'])}, 'company': {'pass': N['pass'], 'asked': N['asked'], 'excused': len(N['excused']), 'not asked': len(N['not asked'])}, 'limit': LIMIT, 'cuts': S})

@@ -110,7 +110,7 @@ def camera(T, watch):
         return out
 
     class Names(M.Camera):
-        def __init__(s): super().__init__(T, SIZE); s.mine, s.maps = {}, {}
+        def __init__(s): super().__init__(T, SIZE); s.mine, s.maps, s.last_ = {}, {}, None
 
         def map(s, Q, t):
             """(map of the names, how many times larger it was drawn, the posed bodies and the hands in it) of one layer"""
@@ -120,6 +120,7 @@ def camera(T, watch):
 
         def names(s, t):
             """-> (what is where, which layer lies on top there, [(its number, layer, how much larger it was drawn, its way into the picture, bodies, hands, its own map before anything lies over it)])"""
+            if s.last_ and s.last_[0] == t: return s.last_[1]
             z, x, y, r = s.cam(t); K, own, out = np.zeros((s.h, s.w), np.uint8), np.full((s.h, s.w), -1, np.int16), []
             for i, Q in enumerate(T.layers):
                 fig, kind = Q['kind'] == 'figure', source(Q)[0]
@@ -129,7 +130,7 @@ def camera(T, watch):
                 if fig and callable(Q['scale']): size = s.grown(Q, t)[1]; at = tuple(m_ + a + (o - a) * size for m_, a, o in zip(M._v(Q.get('move', (0, 0)), t), Q['at'], s.region(Q)))
                 q = s.matrix(z, x, y, r, Q['depth'], src, at, size); A = np.float64([[q.getScaleX(), q.getSkewX(), q.getTranslateX()], [q.getSkewY(), q.getScaleY(), q.getTranslateY()]])
                 w = cv2.warpAffine(m, A.astype(np.float32), (s.w, s.h), flags=cv2.INTER_NEAREST, borderMode=cv2.BORDER_REPLICATE if Q['kind'] == 'ground' else cv2.BORDER_CONSTANT); on = w > 0; K[on] = w[on]; own[on] = i; out.append((i, Q, src, A, bodies, hands, w))
-            return K, own, out
+            s.last_ = t, (K, own, out); return K, own, out
     return Names()
 
 
@@ -279,10 +280,11 @@ def stamp(id):
 
 def shot(id, pics=None, neckfit=True, T=None):
     """-> the answer of this question for one shot. Only in a process that never films."""
-    import cut as M, moments; worst, asked, small, sure, T_, seen = {}, 0, {}, {}, table(), looked(id) if T is None else set()
+    import cut as M, moments, traced; worst, asked, small, sure, T_, seen, F_ = {}, 0, {}, {}, table(), looked(id) if T is None else set(), {}
     with Watch() as w, L.named():
-        T = T or M.table(id); pics = pics or moments.of(T); cam = camera(T, w)
+        T = T or M.table(id); pics = pics or moments.of(T); cam = camera(T, w); news = traced.anew(T)
         for t in pics:
+            traced.figures(cam, t, T_, F_, news)                    # is there a posed body under whoever acts? The question `traced` reads it
             for p in pieces(cam, t, neckfit, T_)[0]:
                 k = p['drawing'], p['who'], p['part']
                 if p['state'] == 'named' and p['part'] == 'face': p = dict(p, state='face')
@@ -291,7 +293,7 @@ def shot(id, pics=None, neckfit=True, T=None):
                 if (p['area'] or 0) > (q['area'] or 0): q.update(p, picture=t + 1)
     words = lambda q: f"{q['part']} in the drawing {q['drawing']}" + (f", {q['box'][2] - q['box'][0]} x {q['box'][3] - q['box'][1]} points at {q['box'][0]}, {q['box'][1]}" if q['box'] else '') + (': its author has named it, and nobody has looked at it yet' if q['state'] == 'named' else ': too small here for this question' if q['state'] == 'small' else ': known by name like the face of a portrait; no question of this gate looks at faces' if q['state'] == 'face' else f": {q['by']}")
     F = [dict(who=q['who'], what=words(q), real='', **{k: q[k] for k in ('picture', 'box', 'drawing', 'part', 'state')}) for q in worst.values()]; N = [dict(who=q['who'], what=words(q), real='', **{k: q[k] for k in ('picture', 'box', 'drawing', 'part', 'state')}) for q in small.values()]
-    return {'pass': not F if asked or F else None, 'limit': SMALL, 'asked': asked, 'found': sorted(F, key=lambda f: (f['state'] != 'unknown', f['drawing'])), 'near': N, 'pictures': [t + 1 for t in pics], 'pieces': [[*k, t] for k, t in sure.items()]}
+    return {'pass': not F if asked or F else None, 'limit': SMALL, 'asked': asked, 'found': sorted(F, key=lambda f: (f['state'] != 'unknown', f['drawing'])), 'near': N, 'pictures': [t + 1 for t in pics], 'pieces': [[*k, t] for k, t in sure.items()], 'figures': list(F_.values())}
 
 
 def failed(words): return {'pass': False, 'limit': SMALL, 'asked': 0, 'found': [dict(who='?', what='nobody could look for skin here: ' + words, real='', picture=1, box=None, drawing='?', part='?', state='unknown')], 'near': []}

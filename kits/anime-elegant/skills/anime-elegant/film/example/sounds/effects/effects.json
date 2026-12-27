@@ -1,6 +1,6 @@
 [
  {"room": "fireside", "cut": "101", "until": "106", "gain": 9, "why": "a quiet room with a fire"},
  {"noise": "clock", "how": "wall", "cut": "101", "at": 0.2, "gain": 5, "length": 3.4, "fade_out": 0.6, "why": "ten o'clock"},
- {"noise": "whoosh", "how": "large", "cut": "103", "at": 0.25, "gain": 7, "why": "his name comes in"},
+ {"noise": "whoosh", "how": "large", "cut": "103", "at": 0.25, "gain": 4, "kind": "main", "why": "his name comes in"},
  {"noise": "cloth", "how": "sleeve", "cut": "104", "at": 1.0, "gain": 7, "why": "his arm goes up"}
 ]

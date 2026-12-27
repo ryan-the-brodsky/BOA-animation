@@ -2,7 +2,7 @@
 """sound.py OUT.wav [parts]: voices, music and noises of the whole film in one stereo mix that follows the shots by itself. parts: also writes voices, music and effects as files of their own.
 
 Voices stay in the middle. A room answers with a short echo, a thought with a long one, the narrator stands close and dry, outside there is no room at all: FILM/sounds/rooms.json {"thought": ["A4"], "dry": ["105"], "door": ["B2"]}, lines, or every line of a shot.
-Noises: effects.json (mix.py). Music: FILM/sounds/music/cues.json [{"file": "waltz.wav", "cut": "103", "at": 0.0, "gain": -6}], stereo or mono, 48000 a second.
+Noises: effects.json (mix.py); what happens in the picture is brought up until one hears it, rooms and wind stay down (heard.py). Music: FILM/sounds/music/cues.json [{"file": "waltz.wav", "cut": "103", "at": 0.0, "gain": -6}], stereo or mono, 48000 a second.
 Music goes 8 dB down shortly before somebody speaks and comes back slowly, noises 3 dB. At the end -16 LUFS and no peak above -2.0 dBFS (packing it for a film adds up to .4 dB; the line of the main plugin wants -1 in the finished file).
 Nobody has listened: say so when you hand over, and name the places you trust least."""
 import sys, os, json, wave, subprocess, re
@@ -51,6 +51,9 @@ def lufs(a):
     p = subprocess.run([M.FFMPEG, '-hide_banner', '-nostats', '-f', 'f32le', '-ar', str(R), '-ac', '2', '-i', '-', '-af', 'ebur128', '-f', 'null', '-'], input=a.astype('<f4').tobytes(), capture_output=True).stderr.decode(); return float(re.findall(r'I:\s+(-?[\d.]+) LUFS', p)[-1]) if abs(a).max(initial=0) > 1e-6 else -99.
 
 
+def up(y, to): q = lufs(y); return y * 10 ** ((to - q) / 20) if q > -90 else y
+
+
 def hold(y, top=10 ** (-2.0 / 20)):
     """A limiter that looks 5 ms ahead."""
     b = R // 400; p = np.abs(y).max(1); n = -(-len(p) // b); e = np.pad(p, (0, n * b - len(p))).reshape(n, b).max(1); g = np.minimum(1, top / np.maximum(e, 1e-9)); g = np.minimum.reduce([np.r_[g[i:], np.ones(i)] for i in range(3)]); x = 1.0
@@ -64,8 +67,7 @@ def save(a, f):
 
 if __name__ == '__main__':
     if len(sys.argv) < 2: sys.exit(print(__doc__) or 2)
-    import mix as FX; up = lambda y, to: y * 10 ** ((to - q) / 20) if (q := lufs(y)) > -90 else y
-    v, talk = voices(); v = up(v, -17); m = music() * duck(talk, 8.0); e = FX.mix()[:LEN]; e = np.pad(e, ((0, LEN - len(e)), (0, 0))) * duck(talk, 3.0) * 10 ** (-3 / 20); y = hold(up(v + m + e, -16)); save(y, sys.argv[1])
+    import heard; v, talk = heard.voices(); m = music() * duck(talk, 8.0); e = heard.noises(v, talk); y = hold(up(v + m + e, -16)); save(y, sys.argv[1])
     if 'parts' in sys.argv: [save(a, sys.argv[1][:-4] + f'_{n}.wav') for n, a in (('voices', v), ('music', m), ('effects', e))]
     print(f'{sys.argv[1]}  {LEN / R:.1f} s, {lufs(y):.1f} LUFS, peak {np.abs(y).max():.2f}; voices {lufs(v):.1f}, music {lufs(m):.1f}, noises {lufs(e):.1f}')
     ev = [(k, t, t + TR.L[k]['words'][-1][2]) for k, (t, c) in TR.T.items() if TR.L[k]['words']]; rms = lambda a, x, z: 20 * np.log10(np.sqrt((a[int(x * R):int(z * R)] ** 2).mean()) + 1e-9); low = sorted((round(float(rms(v, x, z) - rms(m + e, x, z)), 1), k) for k, x, z in ev if x >= 0); print('voice above everything else, the five closest (dB):', low[:5])

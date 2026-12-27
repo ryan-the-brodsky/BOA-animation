@@ -57,7 +57,7 @@ No file of a film may have the name of a program of this kit (`fan.py`, `hands.p
 - **`style.json`**: how this film differs from others. "voices" (letter of a line -> who speaks), "temper" and "acting" (who overacts how, `acting.py`), "mood", "air" and "back" (light by scene), "limits" (a battle may move more than a talk).
   Also "folders" (a cast that several films share), "same" (one person under two names), "looks" (what a checker is told about somebody), "portraits" (`"rakes": "several"`, `"mimi": "child"`), "broad", "plain", "stand_in".
 - **`meant.json`**: what looks like a fault and is meant, with its reason. The gate lets it pass and writes the reason into its answer.
-  `"105>106"` a cut that jumps, `"207"` somebody who slides, `"theatre 104"`, `"walks 301"`, `"faces 104 lady"` (also `cards`, `hands`, `handform`, `gestures`, `seams`), `"gone 103>104 guest"`, `"crossed 105>106"`, `"style film.body"`, `"loud 101"`.
+  `"105>106"` a cut that jumps, `"207"` somebody who slides, `"theatre 104"`, `"walks 301"`, `"faces 104 lady"` (also `cards`, `hands`, `handform`, `gestures`, `seams`, `speaks`, `traced`), `"gone 103>104 guest"`, `"crossed 105>106"`, `"style film.body"`, `"loud 101"`.
 - **`cast/who_is_in.json`**: who is in a drawing that is neither a portrait nor a posed body: `{"a_crowd": {"guest": ["face", "left hand"]}}`.
   Without a row its skin belongs to nobody, and the gate refuses. A row only gives a name: somebody still has to look (`cel gate eye 104 "guest left hand" "what was seen"`).
 - **`cast/arms.json`**: where the arms of such a drawing begin, bend and end, in its own units, so that the line can ask about them: `{"a_crowd": {"guest": {"right": [[-180, 60], [-240, 150], [-205, 230]], "left": null}}}`, or a word instead of a point: `"outside"`, `"covered"`. `cel hand_over grid OUT.jpg 104_020` lays the units over a picture of the film.
@@ -70,7 +70,7 @@ No file of a film may have the name of a program of this kit (`fan.py`, `hands.p
 
 A line that stands only in `script.md` has a guessed length and is mumbled, so a film has a sound from the first minute. Recorded lines: `sounds/voice/A1.wav` and `lines.json` with the time of every word, then `cel speech align` (it says which dictionary it needs). After that the lips follow the sounds: shut on m, b and p.
 
-`sounds/effects/effects.json` puts noises, rooms and recordings at their places (`mix.py`), `sounds/music/cues.json` the music, `sounds/rooms.json` says where a voice has an echo (`sound.py`). `cel sound OUT.wav` prints how loud each part is: voices at -17 LUFS, noises good at about -25, music goes down when somebody speaks. No program hears whether it sounds good.
+`sounds/effects/effects.json` puts noises, rooms and recordings at their places (`mix.py`), `sounds/music/cues.json` the music, `sounds/rooms.json` says where a voice has an echo (`sound.py`). Every noise says what it is for the ear: `"kind": "act"`, something that happens in the picture (left out: this), `"main"`, the one thing that the shot is about, or `"far"`. The mix brings it to its place under the voices, and `cel heard` names what nobody can hear all the same. `cel sound OUT.wav` prints how loud each part is; music goes down when somebody speaks. No program hears whether it sounds good.
 
 ## The gate
 
@@ -85,13 +85,15 @@ A line that stands only in `script.md` has a guessed length and is mumbled, so a
 | `faces` `cards` | an arm, a card, a title across a face |
 | `seams` | lines across a limb, paint that does not reach its line, a step where two parts meet |
 | `movement` | a body that moves for more than half of a shot |
+| `traced` | a body that moves like somebody who was filmed: no pose stands, every step is as long as the one before. And a whole figure that acts and has no posed body under the drawing |
 | `cut` | a cut that jumps; a bust that goes up like a lift |
+| `speaks` | somebody who speaks, and one sees no mouth move |
 | `drawn` | a stand-in, a brown plate, a state that a drawing does not know |
 | `coverage` | skin that nobody has named, and every arm, hand and neck that no question has really **measured** |
 
 **Nothing to ask is not passed.** Every question says whom it has measured. They look wherever a drawing changes (`moments.py`), not at three fixed pictures. Whatever is painted and was measured by nobody is "not looked at yet", and the shot is open: draw it so that it can be measured, or let somebody who has not drawn it look, large.
 
-`cel gate film` asks the film as a whole: `manner.py` (is it still this style: how much stands still, line, colour, loud moments at least 30 seconds apart), `company.py` (whoever stood here a moment ago is still here), `context.py` (no line without a cause), the cuts. `cel gate hints` lists what lies near a limit: look, then `cel gate answer 104 "what you saw"`.
+`cel gate film` asks the film as a whole: `manner.py` (is it still this style: how much stands still, line, colour, loud moments at least 30 seconds apart), `company.py` (whoever stood here a moment ago is still here), `context.py` (no line without a cause), `heard.py` (no noise that nobody hears), the cuts. `cel gate hints` lists what lies near a limit: look, then `cel gate answer 104 "what you saw"`.
 
 `python3 film/test_film.py` examines the gate itself, in two to three minutes: one planted fault for each question must be refused. Found a fault that it let through? Plant it there first, then repair the ruler.
 
@@ -114,7 +116,7 @@ Some questions of the line are off, each with its reason in `line.json`: they kn
 
 - Nobody has judged a film that was made with nothing but this kit, except the example. It has one room, two people and one loud ground.
 - `seams`, `limbs` and `necks` ask only what is painted with the shared functions of `../kit`. A body drawn by hand is open until somebody has looked.
-- `handform` cannot measure a gloved hand. It is open until somebody has looked.
+- `handform` cannot measure a gloved hand or a closed one. It is open until somebody has looked. About a hand that is inked over the bones of a posed body it only gives hints.
 - Lines without a recording have no accents: `acting.py` needs the sounds.
-- A complex movement (a dance, a fight) wants the posed figure and few, clear poses. Whether it looks traced, nobody asks yet.
+- A complex movement (a dance, a fight) wants the posed figure and few, clear poses: `systems/8-dance-stunt-fight-fall.md` of the main skill. `traced` reads joints and time, no line and no shadow.
 - It has run on Macs only.

@@ -89,6 +89,12 @@ try:
     ok("a right hand passes, long fingers are refused in words for a draughtsman", "001" not in q and q.get("002", {}).get("weight") == 2 and "too long" in q["002"]["say"], q)
     ok("what is too small in the picture is not asked", "003" not in q, q)
     ok("a hand that is named, and nobody can see it, is refused", q.get("004", {}).get("weight") == 2 and "nobody can measure it" in q["004"]["say"], q)
+    rows_2 = json.loads((f / "register" / "002.json").read_text(encoding="utf-8"))
+    rows_2[0]["parts"]["left hand"]["posed"] = True
+    (f / "register" / "002.json").write_text(json.dumps(rows_2), encoding="utf-8")
+    ok("a hand that is inked over the bones of a posed body gets a remark and no order", look(style=str(d / "kit")).get("002", {}).get("weight") == 1)
+    del rows_2[0]["parts"]["left hand"]["posed"]
+    (f / "register" / "002.json").write_text(json.dumps(rows_2), encoding="utf-8")
     kit = HERE.parents[2] / "kits" / "anime-elegant" / "skills" / "anime-elegant" / "hands.json"
     if kit.is_file():
         q = look(style="anime-elegant")

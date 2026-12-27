@@ -7,7 +7,7 @@
                  at last the newest copy that lies about, for Codex and others
   version()      which one that is, in words
   stage()        the programs of the posable figure          natural()      the recorded moments of real people
-  general(name)  a program of the main skill that this kit uses instead of a copy: 'cutsafe', 'stylekit/outlines', 'wait_turn'
+  general(name)  a program of the main skill that this kit uses instead of a copy: 'cutsafe', 'stylekit/outlines', 'gates/rotoscope'
   sounds()       its voices without words and its noises (scripts/night/sound.py)
   ruler(name)    a program of ../rulers, for the drawing code that asks one before it draws
   film()         the folder of the film that is worked on: FILM in the environment, else the folder in which one stands, or one above it, that has a style.json and scenes. From then on its drawings are found, too:
@@ -73,6 +73,7 @@ def general(name):
         f = skill() / "scripts" / f"{name}.py"
         if not f.is_file(): raise SystemExit(f"The main plugin is older than this kit, it has no scripts/{name}.py: claude plugin update boa-animation@boa-animation. In use is {version()}")
         s = importlib.util.spec_from_file_location(stem, f); m = importlib.util.module_from_spec(s); sys.modules[stem] = m; was = list(sys.path)
+        sys.path += [str(f.parent), str(skill() / "scripts")]                                                      # its neighbours are found after ours: they are looked for only while it loads
         try: s.loader.exec_module(m)
         finally: sys.path[:] = was                                                                               # some of them put their own folder first, and there lies another living.py
     return sys.modules[stem]
