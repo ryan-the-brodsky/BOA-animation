@@ -520,9 +520,11 @@ class Person:
         def way(w):
             if w is None: return None
             w = self.way(w, x) if isinstance(w, str) else unit(w); return unit(w[1] - to) if isinstance(w, tuple) else w
-        tilt = 0; palm, fing, along = way(palm), way(fing), way(along); rest = np.stack([a['g'], a['n'], a['a']], 1); N = 36; turn = np.arange(N) * 360 / N; ways = wish = None
+        exact = h.get('exact')                                        # palm and fingers are meant exactly so. Without the word a hand that holds something may go round it to where the arm has it easier: one lay on a sleeve from outside, and suddenly it reached past the arm
+        if exact and (palm is None or fing is None): raise SystemExit('%s hand: "exact" needs "palm" and "fingers". Together they say how the hand lies.' % side)
+        tilt = 0; palm, fing, along = way(palm), way(fing), None if exact else way(along); rest = np.stack([a['g'], a['n'], a['a']], 1); N = 36; turn = np.arange(N) * 360 / N; ways = wish = None
         if shape == 'pinch' and along is not None and palm is None: palm, along = along, None      # the brim of a hat, a letter: between two fingers a thing goes on where the palm looks. The index finger lies on it, the thumb under it
-        if h.get('hold') and along is None:                           # what stands somewhere stands upright, unless the chart says another way. Palm and fingers together say it too: the thing points to the thumb
+        if h.get('hold') and along is None and not exact:             # what stands somewhere stands upright, unless the chart says another way. Palm and fingers together say it too: the thing points to the thumb
             if palm is not None and fing is not None: along, wish = cross(palm, unit(fing - (fing @ palm) * palm)) * q, palm
             elif palm is None and fing is None or palm is not None and abs(palm[2]) < .6: along, wish = UP, palm
         if along is not None and h.get('hold'):                       # what is held goes through the hand slantwise, and its upper end comes out beside the thumb. If an arm cannot do that, the thing lies more square in the hand, or upside down

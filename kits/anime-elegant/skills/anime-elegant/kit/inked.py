@@ -9,7 +9,7 @@ inked(c, b, P, side, limb, dark, kind='woman', glove=None, size=1.2, nails=True,
 limb, dark: what bare_arm or wrist_limb returned. thing(c): draws what the hand holds; the fingers that close round it come after it."""
 from body import *
 import pen, whole as WH
-from grown import has, dense
+from grown import has, dense, JOINTS
 from parts import new
 
 HALF = dict(woman=.0094, small=.0096, man=.0112, big=.0126)                                                          # half a finger at its root, metres
@@ -92,6 +92,7 @@ def inked(c, b, P, side, limb, dark=(), kind='woman', glove=None, size=1.2, nail
     elif fold > .95:                                                                                                     # a closed hand: the thumb lies across the middle joints of index and middle finger, outside
         t0 = J['thumb'][0]; m1 = J['index'][1] * .5 + J['index'][2] * .5; m2 = J['middle'][1] * .45 + J['middle'][2] * .55; J['thumb'] = [t0, t0 * .50 + (m1 + a * r * 1.6) * .50 + n * r * .5, m1 + n * r * 1.45 + a * r * .9, m2 + n * r * 1.7 - a * r * .7]
     at, ang = b.at, lambda u, v: math.degrees(math.acos(max(-1, min(1, float(unit(u) @ unit(v))))))
+    JOINTS.clear(); JOINTS.update({f: [at(p) for p in q] for f, q in J.items()})
     # ---- pieces
     T = []                                                                                                             # (name, piece, polygon path, points, widths, how far it stands before the palm towards the eye, attached to the palm?)
     for f, q in J.items():

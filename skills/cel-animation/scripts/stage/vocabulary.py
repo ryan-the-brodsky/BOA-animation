@@ -4,7 +4,7 @@ import difflib
 ANGLES = 'bend lean twist'
 LEVELS = dict(
     person='who name at face pose side phase step on look eyes mouth floor soft shrug body moves short head spine hips', move='frame hold stop first stays overlap late',
-    head='turn nod tilt look eyes mouth', spine=ANGLES, hips='tilt lean turn drop shift up', hand='to off at shape hold along slant end palm fingers elbow', arm='front out bend turn palm wrist side on toward exact',
+    head='turn nod tilt look eyes mouth', spine=ANGLES, hips='tilt lean turn drop shift up', hand='to off at shape hold along slant end palm fingers elbow exact', arm='front out bend turn palm wrist side on toward exact',
     foot='to off toe heel roll way knee pointed', leg='front out bend turn foot own', shrug='left right', thing='name at turn tip box cylinder along plane flat moves with',
     camera='at to lens view wide roll size', light='sun height lamp', scene='people things camera light size on fps frames')
 LEVELS = {k: v.split() for k, v in LEVELS.items()}; LEVELS['scene'].append('open walls')

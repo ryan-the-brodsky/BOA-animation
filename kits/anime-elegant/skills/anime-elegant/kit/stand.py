@@ -75,7 +75,8 @@ def one(sc, cam, fingers): sc.skins = {n: p.mesh() for n, p in sc.people.items()
 
 def square(p):
     """What a hand holds lies square in the fist, along the knuckles: the drawn hands of this kit go round it like that. The figure of the main skill lays it slantwise by itself, as real hands do; an older one does not know the word and passes it by."""
-    return {k: {**v, 'slant': v.get('slant', 'square')} if isinstance(v, dict) and v.get('hold') and str(k).endswith(' hand') else {n: square(q) for n, q in v.items()} if k == 'moves' and isinstance(v, dict) else v for k, v in p.items()}
+    said = lambda v: {'exact': 'yes'} if 'palm' in v and 'fingers' in v and 'along' not in v else {}      # who tells palm and fingers means it: the hand does not go round the thing because the arm has it easier there. If only the way of the thing was told (`along`), human.py has found the other two, and the hand may go round (exact=None)
+    return {k: {'slant': 'square', **said(v), **v} if isinstance(v, dict) and v.get('hold') and str(k).endswith(' hand') else {n: square(q) for n, q in v.items()} if k == 'moves' and isinstance(v, dict) else v for k, v in p.items()}
 
 
 def row(job, cast):

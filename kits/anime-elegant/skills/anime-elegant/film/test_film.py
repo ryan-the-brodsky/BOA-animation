@@ -47,7 +47,7 @@ ARM = {'right hand': None, 'right arm': dict(front=20, out=10, bend=60)}
 both('909', him=ARM, then={'right arm': dict(front=20, out=10, bend=60, wrist=130)}, n=30); both('910', him={**ARM, 'right arm': dict(front=20, out=85, bend=90, turn=0)})
 both('911', him={'left hand': dict(to=(.36, -.20, 1.505), at='wrist', shape='relaxed', palm='down', elbow='down back')}, her={'at': (.42, .10)}, n=20); both('912', flip=True)
 both('913'); both('914'); both('915'); both('916'); both('917'); both('918'); both('919', him={'right hand': dict(SHOWS, to=own(-.34, .02, 1.44), elbow=own(-.52, -.30, 1.50))})
-both('920'); posed.SHOTS['920'].update(order=('gentleman',), people=[HIM])
+both('923'); both('920'); posed.SHOTS['920'].update(order=('gentleman',), people=[HIM])
 for i in ('921', '922'): cut(i, .5, [], 'the room leaves')(lambda C: C.ground(G('burst', at=(960, 480)), hold=2))
 '''
 WRONG = '''"""The gentleman without a neckcloth, and his neck stands too far back"""
@@ -55,6 +55,23 @@ import gentlemen as G, neckfit
 M, BASE = G.M, G.GENTLEMAN
 def draw(c, light='room', **k): P = G.Pal(BASE, light); G.fill(c, "-30,196! -124,290 -132,460! 222,460! 206,284 122,208 84,160!", P['coat']); neckfit.behind_the_chin(c, P, 6, 2, 6); G.head(c, P)
 '''
+
+
+OWN = '''"""Planted: fingers nearly twice as long as the back of the hand, as they were really drawn once"""
+import os
+def longer():
+    import handwork as H
+    for f in H.F4: P = H.J_(H.POSES['offer'][f]); H.POSES['offer'] = {**H.POSES['offer'], f: ' '.join(f'{x:.0f},{y:.0f}' for x, y in P[0] + (P - P[0]) * 1.7)}
+if os.environ.get('PLANTED') == 'fingers': longer()
+'''
+
+
+@contextlib.contextmanager
+def long_fingers():
+    """This question looks in a process of its own: the fault has to reach it there, too (own.py)"""
+    import handwork as H, own; was = H.POSES['offer']; os.environ['PLANTED'] = 'fingers'; own.longer()
+    try: yield
+    finally: H.POSES['offer'] = was; del os.environ['PLANTED']
 
 
 def say(ok, what, more=''):
@@ -78,13 +95,13 @@ def plants():
     import limbcheck, parts, seamcheck, tube, wear; drawn_as = lambda w: swap(parts, 'OLD', lambda o: set(o) | {w}); no = contextlib.nullcontext
     return dict(cut=('903', 'the same person, hardly larger, before the same wall: the picture jumps', no), cards=('904', 'a title across the eyes', no), movement=('905', 'somebody who sways without end', no), portraits=('906', 'an open collar, and the neck stands behind the chin', no),
         drawn=('907', 'somebody whom nobody has drawn', no), coverage=('908', 'a hand on a chair that nobody has named', no), joints=('909', 'a hand that bends 50 degrees too far in the course of a movement', no), gestures=('910', 'an upper arm held level to the side, and the forearm forwards', no), faces=('911', 'his arm lies across her mouth', no),
-        hands=('912', 'the thumb on the wrong side', no), necks=('913', 'a neck half as wide again', lambda: swap(tube, 'WIDE', lambda w: 1.5 * w)), neckform=('914', 'a neck that comes in on its way down, as it was really drawn once', lambda: drawn_as('tube')), limbs=('915', 'an arm thin as a stick', lambda: swap(wear, 'arm_scale', lambda f: lambda *a, **k: (lambda g: lambda t: .55 * g(t))(f(*a, **k)))),
+        hands=('912', 'the thumb on the wrong side', no), handform=('923', 'fingers nearly twice as long as the back of the hand, as they were really drawn once', long_fingers), necks=('913', 'a neck half as wide again', lambda: swap(tube, 'WIDE', lambda w: 1.5 * w)), neckform=('914', 'a neck that comes in on its way down, as it was really drawn once', lambda: drawn_as('tube')), limbs=('915', 'an arm thin as a stick', lambda: swap(wear, 'arm_scale', lambda f: lambda *a, **k: (lambda g: lambda t: .55 * g(t))(f(*a, **k)))),
         shoulders=('916', 'a sleeve like an egg on the shoulder, as it was really drawn once', lambda: drawn_as('sewn')), seams=('917', 'the paint of a sleeve does not reach its line', lambda: swap(seamcheck.Ear, 'plant', lambda _: seamcheck.planted('gap', 'right'))), unmeasured=('918', 'an arm that its ruler cannot measure', lambda: swap(limbcheck, 'number', lambda f: lambda d: None)), nobody=('919', 'a hand where nobody was ever recorded with it', no))
 
 
 def faults(names):
     """Films the planted shots, all in this program"""
-    d = tempfile.mkdtemp(prefix='gate-') + '/film'; ok, text = new(d); say(ok, 'a folder for the planted faults', text); open(d + '/scene9.py', 'w').write(SCENE); open(d + '/cast/wrong.py', 'w').write(WRONG); os.environ['FILM'] = d; where.film()
+    d = tempfile.mkdtemp(prefix='gate-') + '/film'; ok, text = new(d); say(ok, 'a folder for the planted faults', text); open(d + '/scene9.py', 'w').write(SCENE); open(d + '/cast/wrong.py', 'w').write(WRONG); open(d + '/own.py', 'w').write(OWN); os.environ['FILM'] = d; where.film()
     import cut as M, gate; M.load(); M.ORDER[:] = [i for i in M.ORDER if i[0] == '9']; Q = plants(); asked = {}
     for id in ('901', '902') if not names else ():
         M.make(id, 'proof'); r = json.load(open(f'{d}/out/gate/{id}.json')); say(r['pass'], f'{id} is right and passes', '; '.join(r['why'])); [asked.__setitem__(k, c['pass']) for k, c in r['checks'].items() if c.get('asked') or c['pass']]

@@ -39,11 +39,12 @@ def quiet(f, *a):
 def strangers():
     """Imports that lead nowhere, also those inside functions. The drawing code may ask a ruler only through where.ruler(): whoever draws has not loaded the rulers."""
     names = lambda d: {p.stem for p in (KIT / d).glob('*.py')}; packages = set(sys.stdlib_module_names) | {'numpy', 'skia', 'cv2', 'scipy'}; figure = {p.stem for p in Path(where.stage()).glob('*.py')}; out = []
-    for d, own in (('kit', names('kit')), ('rulers', names('kit') | names('rulers'))):
+    every = names('kit') | names('rulers') | names('film')
+    for d, own in (('kit', names('kit')), ('rulers', every), ('film', every), ('film/example', every), ('film/example/cast', every), ('film/example/places', every)):      # rulers/neckfit.py goes through a film, too
         for p in (KIT / d).glob('*.py'):
             for n in ast.walk(ast.parse(p.read_text(encoding='utf-8'))):
                 M = [a.name for a in n.names] if isinstance(n, ast.Import) else [n.module] if isinstance(n, ast.ImportFrom) and n.module else []
-                out += [f'{p.name}:{n.lineno} {m}' for m in M if m.split('.')[0] not in packages | own | (figure if p.stem in ('stand', 'human') else {'right_python'} if p.stem == 'where' else set())]
+                out += [f'{p.name}:{n.lineno} {m}' for m in M if m.split('.')[0] not in packages | own | (figure if p.stem in ('stand', 'human') else {'right_python', 'night'} if p.stem == 'where' else {'own'} if p.stem == 'test_film' else set())]
     return out
 
 
@@ -51,8 +52,8 @@ def orphans():
     """Programs that no other program imports and that no page tells anybody to start."""
     T = {p: p.read_text(encoding='utf-8') for p in KIT.rglob('*') if p.is_file() and p.suffix in ('.py', '.md')}; pages = ' '.join(t for p, t in T.items() if p.suffix == '.md'); out = []
     for p in T:
-        if p.suffix != '.py' or p.name == 'selftest.py': continue
-        by = re.compile(rf"\b(import|from)\b[^#\n]*\b{p.stem}\b|ruler\('{p.stem}'\)"); out += [p.name] if not any(by.search(t) for q, t in T.items() if q != p and q.suffix == '.py') and not re.search(rf'python3 [^`\n]*{p.stem}\.py', pages) and p.name != 'stand.py' else []
+        if p.suffix != '.py' or p.name == 'selftest.py' or 'example' in p.parts: continue                       # a film names its people and places itself
+        by = re.compile(rf"\b(import|from)\b[^#\n]*\b{p.stem}\b|ruler\('{p.stem}'\)|\('{p.stem}', \*STYLE"); out += [p.name] if not any(by.search(t) for q, t in T.items() if q != p and q.suffix == '.py') and not re.search(rf'python3 [^`\n]*{p.stem}\.py|cel {p.stem}\b|from {p.stem} import', pages) and p.name != 'stand.py' else []
     return out      # stand.py is started by body.poses in the Python process of the figure
 
 

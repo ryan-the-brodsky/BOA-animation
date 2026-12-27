@@ -60,7 +60,7 @@ def shot(people, finished=False, flow=True, stage=None, route={}):
             d = D[t]; q = dict(p); face = float(p.get('face', 0)); own = lambda v: ('own', *(round(float(x), 4) for x in V.to_own(np.array(v, float), face)))
             for s, h in d['hands'].items():
                 if s not in turned or (finished and h['fine']): continue
-                new = dict(p.get(s + ' hand') or {}, elbow=('own', *h['elbow']), palm=tuple(h['palm']) if finished else own(h['palm']), fingers=tuple(h['fingers']) if finished else own(h['fingers'])); new.pop('along', None)      # the axis of a held thing leaves the hand 36 ways to lie; palm and fingers say which one
+                new = dict(p.get(s + ' hand') or {}, elbow=('own', *h['elbow']), palm=tuple(h['palm']) if finished else own(h['palm']), fingers=tuple(h['fingers']) if finished else own(h['fingers'])); new.update(exact=None) if new.pop('along', None) is not None else None      # the axis of a held thing leaves the hand 36 ways to lie; palm and fingers say which one
                 if h.get('to'): new['to'] = ('own', *h['to']); new.update(at='wrist') if h.get('at') else None
                 q[s + ' hand'] = new
             for part, n in d['trunk'].items(): q[part] = dict(q[part] if isinstance(q.get(part), dict) else {}, **{k: tuple(v) if isinstance(v, list) else v for k, v in n.items()})
@@ -306,7 +306,7 @@ if __name__ == '__main__':
             a, g, m = A[x], G[x], b.arm[x]; h = hands[side] = dict(elbow=own(a['hint']), palm=n4(a['Gh'] @ m['n']), fingers=n4(a['Gh'] @ m['g']), fine=not t and x not in moves and a['cost'] < 1 and not any(o[0] == side and o[1] in ARM for o in st['before'])); word = dict(at='wrist') if g['skin'] else {}
             if g['skin'] or x in moves: h.update(to=own(g['to'] + np.asarray(moves.get(x, (0, 0, 0)))), **word)
             if h['fine']: continue
-            q = dict(spec[side + ' hand'] if isinstance(spec.get(side + ' hand'), dict) else {}, elbow=('own', *h['elbow']), palm=tuple(h['palm']), fingers=tuple(h['fingers'])); q.pop('along', None)
+            q = dict(spec[side + ' hand'] if isinstance(spec.get(side + ' hand'), dict) else {}, elbow=('own', *h['elbow']), palm=tuple(h['palm']), fingers=tuple(h['fingers'])); q.update(exact=None) if q.pop('along', None) is not None else None
             if 'to' in h: q.update(to=('own', *h['to']), **word)
             new[side + ' hand'] = q
         name = dict(SIDES); r = film(b, new); st['r'] = r; left = [[o[0], o[1], round(float(o[4]), 1)] for o in limits.broken(r, .3)]
@@ -434,7 +434,7 @@ if __name__ == '__main__':
         def with_(q, d):
             n = {part: dict(q[part] if isinstance(q.get(part), dict) else {}, **v) for part, v in d['trunk'].items()}
             for side, h in d['hands'].items():
-                if not h['fine']: k = n[side + ' hand'] = dict(q.get(side + ' hand') or {}, elbow=('own', *h['elbow']), palm=tuple(h['palm']), fingers=tuple(h['fingers']), **(dict(to=('own', *h['to'])) if h.get('to') else {}), **(dict(at='wrist') if h.get('at') else {})); k.pop('along', None)
+                if not h['fine']: k = n[side + ' hand'] = dict(q.get(side + ' hand') or {}, elbow=('own', *h['elbow']), palm=tuple(h['palm']), fingers=tuple(h['fingers']), **(dict(to=('own', *h['to'])) if h.get('to') else {}), **(dict(at='wrist') if h.get('at') else {})); k.update(exact=None) if k.pop('along', None) is not None else None
             return n
         def moves(D): return Move(b, dict({k: v for k, v in spec.items() if k != 'moves'}, moves={t: dict(spec['moves'][t], **with_(q, d)) for t, q, d in zip(T, Q, D)}))
         def sore(D, only=None):

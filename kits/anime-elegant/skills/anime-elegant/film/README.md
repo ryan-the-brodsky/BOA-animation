@@ -11,7 +11,7 @@ MYFILM/cel cut proof all                      films all shots; the gate looks on
 MYFILM/cel reel proof out/film.mp4            joins them with their sound
 ```
 
-`cel NAME` starts every program of this kit and of the main plugin with the right Python. `cel cut list` shows the shots and their times.
+`cel NAME` starts every program of this kit and of the main plugin with the right Python. `cel cut list` shows the shots and their times, `cel wants lady` everything that the film asks of one drawing.
 
 ## A shot
 
@@ -33,7 +33,7 @@ Name, seconds, the lines with the second at which each begins, and what one sees
 | `C.ground(source)` | what lies behind: `place('salon', 'wall', blur=5)`, `G('burst')`, `V('river')`, `flat('#2a2030')` |
 | `C.figure(who, view, at, scale, ...)` | a portrait; view: `34`, `front`, `side`. States: `mouth`, `open` (lids), `brow`, `look`, `tilt`, `blink`, and whatever the drawing knows |
 | `posed.shoot(C, 'door')` | posed people, written down in `posed.SHOTS`: camera, places, poses, moves (`posed.py`) |
-| `C.over(sheet)` | on top: `card('Name', 'a line')`, `lettering('LONDON', 200)`, `portrait('lady')` as a miniature. A card looks for a place where it covers no face |
+| `C.over(sheet)` | on top: `card('Name', 'a line')`, `lettering('LONDON', 200)`; `from medallion import portrait`: `portrait('lady')`, a miniature. A card looks for a place where it covers no face |
 | `C.lips('A1')` | the mouth of that line: shut, half, open, each at least three pictures long |
 | `C.word('A1', 'ten')`, `C.at('A1')` | the picture in which a word, a line begins |
 | `C.camera(...)`, `C.shake(a, b)` | keys of zoom and place; a blow |
@@ -55,7 +55,7 @@ No file of a film may have the name of a program of this kit (`fan.py`, `hands.p
 - **`style.json`**: how this film differs from others. "voices" (letter of a line -> who speaks), "temper" and "acting" (who overacts how, `acting.py`), "mood", "air" and "back" (light by scene), "limits" (a battle may move more than a talk).
   Also "folders" (a cast that several films share), "same" (one person under two names), "looks" (what a checker is told about somebody), "portraits" (`"rakes": "several"`, `"mimi": "child"`), "broad", "plain", "stand_in".
 - **`meant.json`**: what looks like a fault and is meant, with its reason. The gate lets it pass and writes the reason into its answer.
-  `"105>106"` a cut that jumps, `"207"` somebody who slides, `"theatre 104"`, `"walks 301"`, `"faces 104 lady"` (also `cards`, `hands`, `gestures`, `seams`), `"gone 103>104 guest"`, `"crossed 105>106"`, `"style film.body"`, `"loud 101"`.
+  `"105>106"` a cut that jumps, `"207"` somebody who slides, `"theatre 104"`, `"walks 301"`, `"faces 104 lady"` (also `cards`, `hands`, `handform`, `gestures`, `seams`), `"gone 103>104 guest"`, `"crossed 105>106"`, `"style film.body"`, `"loud 101"`.
 - **`cast/who_is_in.json`**: who is in a drawing that is neither a portrait nor a posed body: `{"a_crowd": {"guest": ["face", "left hand"]}}`.
   Without a row its skin belongs to nobody, and the gate refuses. A row only gives a name: somebody still has to look (`cel gate eye 104 "guest left hand" "what was seen"`).
 - **`known.json`**: `{"104": "her hand is being drawn anew"}`: a fault that somebody has seen and no program knows. It stands on the picture of every rough cut until the row is taken out.
@@ -77,6 +77,7 @@ A line that stands only in `script.md` has a guessed length and is mumbled, so a
 |---|---|
 | `joints` `limbs` `shoulders` `necks` `neckform` `hands` | what no body can do, and what no real drawing of this style looks like ([rulers](../rulers/README.md)) |
 | `gestures` | an arm that nobody of 55,000 recorded moments holds like that |
+| `handform` | a hand that nobody has: fingers too long for its back, like sausages, like a comb, light on the knuckles. Measured against `../hands.json` |
 | `portraits` | a neck behind the chin, too thin, too wide, like a vase; miniatures, too |
 | `faces` `cards` | an arm, a card, a title across a face |
 | `seams` | lines across a limb, paint that does not reach its line, a step where two parts meet |
@@ -108,6 +109,7 @@ Two gates of the line, `stands` and `drawings`, are off with their reason: they 
 
 - Nobody has judged a film that was made with nothing but this kit, except the example. It has one room, two people and one loud ground.
 - `seams`, `limbs` and `necks` ask only what is painted with the shared functions of `../kit`. A body drawn by hand is open until somebody has looked.
+- `handform` cannot measure a gloved hand. It is open until somebody has looked.
 - Lines without a recording have no accents: `acting.py` needs the sounds.
 - A complex movement (a dance, a fight) wants the posed figure and few, clear poses. Whether it looks traced, nobody asks yet.
 - It has run on Macs only.

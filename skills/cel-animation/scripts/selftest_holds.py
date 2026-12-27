@@ -201,5 +201,17 @@ looks = lambda **more: holds.pinched(pose.Person(woman, {"pose": "sit", "on": .4
 ok("\"along\" turns a pinching hand to where the thing goes: the brim of a hat, back to the head", looks(along="back")[1] > .6, looks(along="back"))
 ok("  without the word it looks somewhere else", looks()[1] < .5, looks())
 
+# ---- "exact": a hand that holds a sleeve from outside stays there
+import limits
+hers = {"pose": "stand", "at": (.25, .02), "face": -58, "spine": dict(bend=7, twist=9), "hips": dict(shift=(0, .05)), "left hand": dict(to=(-.06, -.0805, 1.118), hold=.072, slant="square", palm=(-.08, .985, -.15), fingers=(-.93, -.10, -.35), elbow="down out")}
+turned_ = lambda p: float(np.degrees(np.arccos(np.clip((p.G["wrist.L"] @ p.b.arm["L"]["n"]) @ unit((-.08, .985, -.15)), -1, 1))))
+told = lambda **more: pose.Person(woman, {**hers, "left hand": {**hers["left hand"], **more}})
+ok("\"exact\": palm and fingers of a holding hand stay as they are told", turned_(told(exact="yes")) < 8, f"{turned_(told(exact='yes')):.0f} degrees off")
+ok("  without the word it goes round the arm it holds", turned_(told()) > 30, f"{turned_(told()):.0f} degrees off")
+no = {**hers, "left hand": {**hers["left hand"], "exact": "yes", "palm": (.08, -.985, .15)}}
+wrong = limits.broken(pose.Person(woman, no))
+ok("  what a wrist cannot do is refused, with the degrees that are missing", any("too far (a person can" in q[5] for q in wrong), [q[5] for q in wrong])
+ok("  and nobody turns the hand secretly until it works", limits.nearest(lambda s: pose.Person(woman, s), no)[2].s["hand.L"]["palm"] == (.08, -.985, .15), limits.nearest(lambda s: pose.Person(woman, s), no)[0])
+
 print("ALL GOOD" if not bad else f"WRONG: {len(bad)}: " + "; ".join(bad))
 sys.exit(bool(bad))

@@ -55,7 +55,7 @@ def gentler(p, spec):
                 step = (lim - v) * 1.03; put(arm, n, round(a.get(n, 0) + (step if k != 'behind' else much * 1.05) * (1 if k != 'raised' else np.sign(a['front'] or 1)), 1)); continue
             h = dict(s.get(hand, p.s[hand])); a = p.b.arm[x]; Gh = p.G['wrist.' + x]; f = p.G['lowerarm01.' + x] @ a['f']; g, n = Gh @ a['g'], Gh @ a['n']
             if h.pop('elbow', None) is not None: s[hand] = h; said[plain(hand)] = h; continue                     # first let the arm find its elbow by itself
-            if h.get('palm') is None and h.get('fingers') is None and k not in ('bend', 'side', 'forearm'): continue
+            if h.get('exact') or h.get('palm') is None and h.get('fingers') is None and k not in ('bend', 'side', 'forearm'): continue      # exact: it is not turned until it works, somebody has to hear how much is missing
             from body import rot
             axis = {'bend': np.cross(f, n), 'side': n * q, 'forearm': f * q}.get(k)
             if axis is None: axis = unit(p.G['upperarm02.' + x] @ a['d']) * -q
@@ -77,7 +77,7 @@ def nearest(make, spec, tries=9):
         said.update(what); spec = new; p = make(spec)
     for part in ('fingers', 'palm'):                                  # last help: the hand chooses its own turn
         for side, x in (('left', 'L'), ('right', 'R')):
-            if any(o[0] == side and o[1] in ('bend', 'side', 'forearm', 'turn', 'behind', 'elbow') for o in broken(p)) and part in p.s.get('hand.' + x, {}):
+            if any(o[0] == side and o[1] in ('bend', 'side', 'forearm', 'turn', 'behind', 'elbow') for o in broken(p)) and part in p.s.get('hand.' + x, {}) and not p.s['hand.' + x].get('exact'):
                 from pose import key
                 spec = {key(k): v for k, v in spec.items()}; h = {k: v for k, v in spec['hand.' + x].items() if k != part}; spec['hand.' + x] = h; said[side + ' hand'] = h; p = make(spec)
     return said, not broken(p), p

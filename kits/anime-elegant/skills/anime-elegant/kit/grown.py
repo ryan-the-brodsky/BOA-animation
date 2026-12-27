@@ -7,6 +7,7 @@ Wrist and palm are one piece: the bones with their flesh, and the hollows betwee
 from body import *
 from parts import new                                                                                                 # 'hands': the straight fingers
 
+JOINTS = {}                                              # {finger: [knuckle, two joints, tip]} of the hand that was drawn last, here or by inked.py, on the canvas: film/handmap.py asks for it
 FINGERS = dict(index=1.0, middle=1.03, ring=.97, little=.84)
 PROP = dict(thumb=(.84, 1.06), index=(.80, 1.20), middle=(.80, 1.22), ring=(.80, 1.21), little=(.80, 1.14))                       # palm shorter, fingers longer: (distance of the knuckle from the wrist, length of the bones)
 HALF = dict(woman=.0080, small=.0084, man=.0094, big=.0112)                                                             # half the thickness of a finger at its root, metres
@@ -45,7 +46,7 @@ def grown(c, b, P, side, limb, dark=(), size=1.14, kind='woman', glove=None, nai
         J['thumb'] = q
     for f, v, q in (('index', .55, 0), ('middle', 1., 0), ('ring', 1., .0022), ('little', .5, .0012)):                   # a hand at ease: middle and ring finger lie together, index and little finger a little apart
         J[f] = [J[f][0]] + [p - a * ((p - J[f][0]) @ a) * v * close + a * q * size for p in J[f][1:]]
-    m0 = b.metre(W); m = m0 * size; at = b.at; see = n @ unit(b.c['at'] - W); K = {f: np.array([at(q) for q in ([k[0] + (k[1] - k[0]) * (.14 if new('hands') else .36) * min(1., max(0., see * 1.6))] if f != 'thumb' else k[:1]) + k[1:]]) for f, k in J.items()}; far = {f: float(np.mean([b.far(q) for q in k[:3]])) for f, k in J.items()}; t_ = lambda v: size * wide * v
+    m0 = b.metre(W); m = m0 * size; at = b.at; see = n @ unit(b.c['at'] - W); JOINTS.clear(); JOINTS.update({f: [at(q) for q in k] for f, k in J.items()}); K = {f: np.array([at(q) for q in ([k[0] + (k[1] - k[0]) * (.14 if new('hands') else .36) * min(1., max(0., see * 1.6))] if f != 'thumb' else k[:1]) + k[1:]]) for f, k in J.items()}; far = {f: float(np.mean([b.far(q) for q in k[:3]])) for f, k in J.items()}; t_ = lambda v: size * wide * v
     k1 = {f: J[f][0] for f in FINGERS}; lit1 = G(W + (b.J3[f'{side} little 1'] - W) * (.40 if new('hands') else .50)) - a * t_(.010); th = J['thumb'][0] * .45 + J['thumb'][1] * .55
     web = (.20 if new('hands') else .46) * min(1., max(0., see * 1.6))                                                                              # seen from the palm, the fingers begin at the webs, almost halfway up their first bone; from the back, at the knuckles
     Q = [W + g * t_(.012) + a * i * t_(.0175) + n * j * t_(.009) for i in (-1, 1) for j in (-1, 1)] + [q + n * j * t_(.0085) for q in k1.values() for j in (-1, 1)] + [k1['index'] + a * t_(.0085), k1['little'] - a * t_(.0085), lit1 + n * t_(.009), lit1 - n * t_(.007), th + n * t_(.012), th - n * t_(.006), th + a * t_(.006)]; Q += [J[f][0] + (J[f][1] - J[f][0]) * web * (.86 if f == 'little' else 1.) + a * i * t_(.0078) + n * j * t_(.0070) for f in FINGERS for i in (-1, 1) for j in (-1, 1)] if web else []; H = cv2.convexHull(np.array([at(q) for q in Q], np.float32))[:, 0].astype(float)

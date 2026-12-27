@@ -12,7 +12,7 @@
 Who asks: cut.py, before it films (a body in a pose that no person can take is not filmed at all) and while it films (the rulers look over the pen's shoulder); reel.py, which joins only what has passed; hand_over.py. There is no switch to go round it. Whoever thinks a ruler
 is wrong repairs the ruler, with a planted fault in its proof. What is MEANT stands with its reason in FILM/meant.json, and stays in the answer under `meant`:
   {"theatre 104": "a duel", "walks 301": "a train leaves the station", "105>106": "the same picture a year later", "faces 207 lady": "he leans over her to shut the window", "seams 104 lady right shoulder": "the curtain behind her has the colour of her sleeve"}
-  a question (hands, gestures, faces, cards, seams), the shot, who, and words out of the sentence if only one of several faults is meant.
+  a question (hands, handform, gestures, faces, cards, seams), the shot, who, and words out of the sentence if only one of several faults is meant.
 
 SHOT.json: {"cut", "kind", "pass", "piece": fingerprint of the film file, "why": [words], "checks": {NAME: {"pass": true, false or null (nothing there to check), "limit", "found": [...]}}}. `found` refuses, `near` lies outside the real frames, but not clearly.
   joints    the posable figure: every joint of every drawn picture of every posed body lies in the range of a person, at most 3 degrees beyond it
@@ -25,6 +25,7 @@ SHOT.json: {"cut", "kind", "pass", "piece": fingerprint of the film file, "why":
   coverage  coverage.py: every piece of skin that one sees has been asked, or somebody has looked at it; and every arm and neck that is painted has really been MEASURED by a question that is made for it. Nothing to ask is not passed
   drawn     everything that the table asks for is drawn: no grey stand-in, no brown plate, no state that the drawing does not know
   cut       cutfit.py: the cut into this shot does not jump, and nobody slides as one piece
+  handform  handform.py: has anybody such a hand? Every hand over 60 points against the measured hands of finished films: how long, how uneven, how narrow at the end its fingers are, no light on its knuckles
   seams     seamfilm.py: no line across a joint, no step in an outline where two parts meet
 MORE holds further questions: a module with check(id, T, used, kind) that answers like these, and a planted fault in test_film.py.
 film.json also asks manner.py: is the film as a whole still in this style, in time, print and loud moments? context.py: does every spoken line have a prompt and an answer or a consequence, and is everybody introduced by the time he is meant? And company.py: is somebody who stood here a moment ago gone, or suddenly there, and does left stay left?"""
@@ -43,7 +44,7 @@ ONE = 14                                                                # pictur
 MOST = 14                                                               # so many drawings of a shot are looked at when it has to be drawn again for the rulers
 WATCHED = ('joints', 'necks', 'neckform', 'limbs', 'hands', 'shoulders')      # these are asked of every drawing while a shot is filmed
 MORE = {}                                                               # {name: module}: further questions
-ASKED = ('joints', 'movement', 'necks', 'neckform', 'limbs', 'hands', 'shoulders', 'gestures', 'faces', 'cards', 'portraits', 'coverage', 'drawn', 'cut', 'seams', *MORE)      # the questions a shot has to have been asked. In one film 71 shots counted as passed whose answers were older than the last two
+ASKED = ('joints', 'movement', 'necks', 'neckform', 'limbs', 'hands', 'shoulders', 'gestures', 'faces', 'cards', 'portraits', 'coverage', 'drawn', 'cut', 'handform', 'seams', *MORE)      # the questions a shot has to have been asked. In one film 71 shots counted as passed whose answers were older than the last two
 
 
 def meant(kind, id): import cutfit; return cutfit.meant().get(f'{kind} {id}')
@@ -54,7 +55,7 @@ def let_through(id, c):
     import cutfit; said = lambda w: ' '.join(str(w.get(k, '')) for k in ('what', 'joint', 'kind'))
     for key, why in cutfit.meant().items():
         k, shot, who, *W = (key.split() + ['', ''])[:3] + key.split()[3:]
-        for w in [w for w in c[k]['found'] if str(w['who']) == who and all(x in said(w) for x in W)] if shot == str(id) and k in ('hands', 'gestures', 'faces', 'cards', 'seams') and c.get(k, {}).get('found') else ():
+        for w in [w for w in c[k]['found'] if str(w['who']) == who and all(x in said(w) for x in W)] if shot == str(id) and k in ('hands', 'handform', 'gestures', 'faces', 'cards', 'seams') and c.get(k, {}).get('found') else ():
             c[k]['found'].remove(w); c[k].setdefault('meant', []).append(dict(w, why=why)); c[k]['pass'] = not c[k]['found']
     return c
 
@@ -199,7 +200,7 @@ def seams(id, piece):
 OPEN = 'not looked at yet: '                                                                                              # a piece of skin that nobody has asked or seen: no fault is known, and it does not pass
 
 
-def only_open(why): return bool(why) and all(w.startswith((OPEN, 'seams NOT CHECKED', 'filmed again')) for w in why)
+def only_open(why): return bool(why) and all(w.startswith((OPEN, 'seams NOT CHECKED', 'filmed again', 'was never asked')) for w in why)
 
 
 def words(checks):
@@ -246,7 +247,7 @@ def unmeasured(id, c, T, eyes):
     """Nothing to ask is an answer only where nothing is. A question that runs and finds nobody by name has passed whole films. So whatever is painted and on the picture is held against the names of those whom the questions have really measured: skin out of coverage.py, sleeves out of the notes of the pen.
     What nobody has measured is open, with the reason, until it is drawn so that it can be measured, or somebody who did not draw it has looked at it large (gate.py eye, or the checkers of the line)."""
     import coverage as V; seen, arms, whole = V.looked(id), on_picture(id, eyes, True), on_picture(id, eyes)
-    of = {k: {tuple(x) for x in c[k].get('of', ())} for k in ('necks', 'limbs', 'hands')}; of['hands'] |= {tuple(x) for x in c['hands'].get('built', ())}; dumb = {(k, w['who'], w['side']): w['what'].split(look.NOBODY)[-1] for k in (*of, 'gestures') for w in c[k]['near'] if w.get('blind')}; F = []
+    of = {k: {tuple(x) for x in c[k].get('of', ())} for k in ('necks', 'limbs', 'hands')}; of['hands'] |= {tuple(x) for x in c['hands'].get('built', ())}; dumb = {(k, w['who'], w['side']): w['what'].split(look.NOBODY)[-1] for k in (*of, 'gestures', 'handform') for w in c[k]['near'] if w.get('blind')}; F = []
     no = lambda who, part, what, p=1: F.append(dict(who=who, part=part, what=what, real='', picture=p, state='unmeasured', drawing='a posed body', box=None))
     want = {(who, part): p for who, part, by, p in c['coverage'].get('pieces', ()) if by == 'the posed body'}; want.update({(who, side + ' arm'): 1 for who, side in arms if (who, side + ' arm') not in want})
     for (who, part), p in sorted(want.items()):
@@ -255,6 +256,9 @@ def unmeasured(id, c, T, eyes):
     asked = {tuple(x) for k in ('of', 'straight') for x in c['gestures'].get(k, ())}                                    # would anybody hold an arm like that? Elbow and wrist are on the picture, so it has to be asked
     for who, side in sorted(whole - asked):
         if f'{who} {side} arm' not in seen and not any(f['who'] == who and f['part'] == f'{side} arm' for f in F): no(who, f'{side} arm', f"{side} arm: nobody can say whether a person holds it like that{': ' + w if (w := dumb.get(('gestures', who, side))) else ''}")
+    form = {tuple(x) for k in ('of', 'small') for x in c['handform'].get(k, ())}                                       # has anybody such a hand? Of a small one nobody sees the fingers
+    for (who, part), p in sorted(want.items()):
+        if part.endswith('hand') and (who, part.split()[0]) not in form and f'{who} {part}' not in seen and not any(f['who'] == who and f['part'] == part for f in F): no(who, part, f"{part}: painted, and nobody has measured whether it is a hand{': ' + w if (w := dumb.get(('handform', who, part.split()[0]))) else ''}", p)
     import cardfree; faces = sorted({who for who, part, *_ in c['coverage'].get('pieces', ()) if part == 'face'} | {f['who'] for f in c['coverage']['near'] if f.get('part') == 'face'})
     if any(cardfree.is_sheet(L) for L in T.layers) and not c['cards']['asked'] and faces: no(faces[0], 'face', 'a card or a title lies on the picture, and nobody could ask whether it covers this face')
     old = [f for f in c['coverage']['found'] if f.get('state') != 'unmeasured']; c['coverage']['found'] = old + F; c['coverage']['pass'] = False if old or F else True if c['coverage']['asked'] or want else None; return c
@@ -267,8 +271,8 @@ def on_picture(id, eyes=None, half=False):
 
 def asks(id, T, path, eyes=None):
     """The questions that need the poses and the table, not the pen: {name: function}"""
-    import body, would, facefree, cardfree, neckfit, coverage, cutfit; arms = on_picture(id, eyes)
-    return dict(gestures=lambda: would.check(id, body.USED, arms), faces=lambda: facefree.check(id, body.USED, T.n), cards=lambda: cardfree.check(T, body.USED), portraits=lambda: neckfit.check(T), coverage=lambda: coverage.check(id), cut=lambda: cutfit.check(id), **{k: (lambda m: lambda: importlib.import_module(m).check(id, T, body.USED, path))(m) for k, m in MORE.items()})
+    import body, would, facefree, cardfree, neckfit, coverage, cutfit, handform; arms = on_picture(id, eyes)
+    return dict(gestures=lambda: would.check(id, body.USED, arms), faces=lambda: facefree.check(id, body.USED, T.n), cards=lambda: cardfree.check(T, body.USED), portraits=lambda: neckfit.check(T), coverage=lambda: coverage.check(id), cut=lambda: cutfit.check(id), handform=lambda: handform.check(id), **{k: (lambda m: lambda: importlib.import_module(m).check(id, T, body.USED, path))(m) for k, m in MORE.items()})
 
 
 def check(id, kind='proof', eyes=None):
