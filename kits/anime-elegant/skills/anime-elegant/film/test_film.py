@@ -228,7 +228,8 @@ def quick(M, gate):
     import collars, coverage, facelight, meanwhile, upright; f = meanwhile.file('none'); os.makedirs(os.path.dirname(f), exist_ok=True); json.dump({'pass': True, 'asked': 9, 'found': [], 'near': [], 'heads': upright.begin(), 'rulers': {'heads': 9}}, open(f, 'w'))
     r = [coverage.check('none')]
     with swap(upright, 'of', lambda _: lambda id: None): r += [collars.check('none'), facelight.check('none')]
-    say([q['pass'] for q in r] == [False] * 3 and all('nobody could' in q['found'][0]['what'] for q in r), 'a question that breaks refuses the shot, also when the answer of last time still lies there', r)
+    with swap(upright, 'of', lambda _: lambda id: dict(upright.begin(), heads=[dict(who='lady', picture=0, x=900., y=300., E=200., tilt=0., looks='left', view='34', names=None)])): r += [collars.check('none')]
+    say([q['pass'] for q in r] == [False] * 4 and all('nobody could' in q['found'][0]['what'] for q in r), 'a question that breaks refuses the shot, also when the answer of last time still lies there', r)
     from itertools import groupby; T = M.Table(dict(id='999', n=99, lines=[('A9', 0.)])); M.LINES['A9'].update(guess=True); word = [(3 * i, 3, k, 1) for i, k in enumerate(('open', 'round', 'half', 'open') * 7)] + [(84, 3, 'shut', 0)]; run = lambda v: max(len(list(g)) for k, g in groupby(v(t) for t in range(84)) if k != 'pout')
     with swap(M, 'guessed', lambda _: lambda id: word), swap(M, 'place_of', lambda _: lambda *a: (0, 0)): small, few = T.lips('A9', loudest='half', shut='pout'), T.lips('A9', few=True, shut='pout')
     say(run(small) <= 9 and run(few) <= 9 and small(84) == few(84) == 'pout' and {few(t) for t in range(84)} == {'half', 'open'}, 'a small mouth and one of three shapes: neither stands for longer than nine pictures, and the mouth in rest stays as it is', ([small(t) for t in range(87)], [few(t) for t in range(87)]))
@@ -254,7 +255,7 @@ def rules(d, M, gate):
     """What the gate does with an answer"""
     quick(M, gate)
     import moments; r, t = quiet(moments.proof); say(not r, 'moments.py: whoever is there for a moment or comes late is in one of the pictures that are looked at', t)
-    J = lambda id: json.load(open(f'{d}/out/gate/{id}.json')); import cutfit, holes; r, t = quiet(holes.proof); say(not r, 'holes.py: a cape above its skirt, a head above its collar, a lock on a hat, and eleven things that only look like it', t)
+    J = lambda id: json.load(open(f'{d}/out/gate/{id}.json')); import cutfit, holes; r, t = quiet(holes.proof); say(not r, 'holes.py: a cape above its skirt, a head above its collar, a lock on a hat, and eleven things that only look like it; the lady from six sides, dressed and without the front of her gown', t)
     p = f'{d}/out/gate/parts/928-coverage.json'; was = open(p).read(); q = json.loads(was); [x.__setitem__(0, 300) for x in q['holes']['at'].values()]; json.dump(q, open(p, 'w')); r = holes.check('928'); open(p, 'w').write(was); say(r['pass'] and len(r['near']) == 1, 'a hole of 300 points is a hint, and no more', r)
     def lags(blur, **k): T = M.Table(dict(id='999', n=12, lines=[])); T.ground(M.np.zeros((8, 8, 3), M.np.float32), blur=blur); T.figure('lady', blink=None, **k); M.stands_on(T); return T.layers[0]['depth']
     G_ = lambda i: next(L['depth'] for L in M.table(i).layers if L['kind'] == 'ground'); V = [lags(b, **k) for b in (0, 9) for k in (dict(at=(960, 540), scale=1.), dict(at=(1080, 440), scale=2.7))]; say(V == [1., .55, .55, .55] and G_('901') == 1. and G_('902') == .55, 'whoever stands in a sharp room follows the camera together with its floor; a blurred wall lags, and so does every wall behind a portrait', (V, G_('901'), G_('902')))

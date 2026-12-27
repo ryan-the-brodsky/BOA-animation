@@ -46,9 +46,10 @@ atexit.register(stop)
 
 def let_go(camera=None):
     if camera is not None: camera.store.clear(); camera.ordered.clear(); camera.bytes = 0; camera.last = camera.edged = None
-    if where.FOLDERS:                                             # what the drawing code has remembered to be quicker: whoever needs it draws it again
+    if where.FOLDERS:                                             # what the drawing code has remembered to be quicker: whoever needs it draws it again. The rulers keep theirs, they are asked next
+        drawing = tuple(d + '/' for d in where.FOLDERS if d != where.OURS[2])
         for m in list(sys.modules.values()):
-            if (getattr(m, '__file__', None) or '').startswith(tuple(where.FOLDERS)) and m is not where: [f.cache_clear() for f in list(vars(m).values()) if callable(getattr(f, 'cache_clear', None)) and getattr(f, '__module__', '') != 'where']
+            if (getattr(m, '__file__', None) or '').startswith(drawing) and m is not where: [f.cache_clear() for f in list(vars(m).values()) if callable(getattr(f, 'cache_clear', None)) and getattr(f, '__module__', '') != 'where']
     gc.collect()
     if sys.platform == 'darwin':
         try: ctypes.CDLL(None).malloc_zone_pressure_relief(None, 0)      # and macOS takes it back at once

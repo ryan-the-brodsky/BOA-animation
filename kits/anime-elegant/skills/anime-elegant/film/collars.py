@@ -96,11 +96,12 @@ def check(id, T=None, used=None, path=None, eyes=None):
     worst, of, asked, unread = {}, set(), 0, {w: [p + 1, y] for w, (p, y) in noted['unread'].items()}
     for h in noted['heads']:
         if h['E'] < LARGE or not U.back(h).shows(1.2): continue      # too small, or the picture ends under the chin
-        q, why = measure(h['names'], h['view'])
+        try: q, why = measure(h['names'], h['view'])
+        except Exception as e: worst[h['who'], 'error'] = dict(U.nobody(f"nobody could measure this collar ({type(e).__name__}: {str(e)[:80]})"), who=h['who'], picture=h['picture'] + 1); continue      # an error is a refusal and never silence
         if q is None: unread.setdefault(h['who'], [h['picture'] + 1, why]); continue
         asked += 1; of.add(h['who'])
         for w in faults(q): k = h['who'], w.split(' off')[1][:30]; worst.setdefault(k, dict(who=h['who'], what=f"{w}. The head at {h['x']:.0f}, {h['y']:.0f}", real='', picture=h['picture'] + 1, pictures=0))['pictures'] += 1
-    F = list(worst.values()); return {'pass': (not F) if asked else None, 'limit': LIES, 'asked': asked, 'of': sorted(of), 'unread': {w: v for w, v in unread.items() if w not in of}, 'small': noted['small'], 'found': F, 'near': []}
+    F = list(worst.values()); return {'pass': (not F) if asked or F else None, 'limit': LIES, 'asked': asked, 'of': sorted(of), 'unread': {w: v for w, v in unread.items() if w not in of}, 'small': noted['small'], 'found': F, 'near': []}
 
 
 # ---- the gentleman in five collars ----------------------------------------------------------------------------------------------
