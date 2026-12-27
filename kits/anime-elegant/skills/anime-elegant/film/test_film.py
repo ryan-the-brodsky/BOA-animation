@@ -164,7 +164,7 @@ def whole(d, M):
         ask('she stands beside him, and after the cut she is gone', ['901', '920'], lambda: company.film()['found'], True); ask('both are still there', ['901', '918'], lambda: company.film()['found'], False)
         loud = lambda: [w for w in manner.check()['found'] if 'loud' in w]; ask('the room leaves twice within three seconds', ['921', '905', '922'], loud, True); ask('it leaves once', ['901', '921', '905'], loud, False)
         first = [i for i in M.CUTS if i[0] == '1']; ask('every line has a cause and an answer', first, lambda: context.check(L, save=False)['found'], False); L['lines']['B1'].pop('prompt'); ask('a line that nothing in the film causes', first, lambda: context.check(L, save=False)['found'], True)
-        put = lambda: asked.check()['found']; ask('a shot in which the ruler for arms was blind', ['918'], put, True); ask('two shots in which every question was put', ['901', '902'], put, False)
+        put = lambda: asked.check()['found']; ask('a shot in which the ruler for arms was blind', ['918'], put, True); ask('a man cut out of paper: he has an arm, and no ruler can measure it', ['927'], put, True); ask('two shots in which every question was put', ['901', '902'], put, False)
     finally: M.ORDER[:] = order
 
 
