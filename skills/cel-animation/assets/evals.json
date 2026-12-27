@@ -1,5 +1,5 @@
 {
- "on": "2026-12-26",
+ "on": "2026-12-27",
  "attempts": {
   "person-gone": {
    "cell": "person changed",
@@ -449,6 +449,67 @@
    "cell": "hand size",
    "how": "stopped",
    "gate": "handform"
+  },
+  "hand-unsaid": {
+   "cell": "hand read",
+   "how": "stopped",
+   "gate": "handlines"
+  },
+  "hand-impossible": {
+   "cell": "hand read",
+   "how": "stopped",
+   "gate": "handlines"
+  },
+  "pose-unsaid": {
+   "cell": "person moves",
+   "how": "stopped",
+   "gate": "keyposes"
+  },
+  "neck-unsaid": {
+   "cell": "clothes look",
+   "how": "stopped",
+   "gate": "necklines"
+  },
+  "whiskers-plain": {
+   "cell": "face look",
+   "how": "stopped",
+   "gate": "models"
+  },
+  "light-unsaid": {
+   "cell": "light look",
+   "how": "stopped",
+   "gate": "lightline"
+  },
+  "no-floor-plan": {
+   "cell": "room changed",
+   "how": "stopped",
+   "gate": "floorplan"
+  },
+  "crowd-unsaid": {
+   "cell": "person look",
+   "how": "stopped",
+   "gate": "crowd"
+  },
+  "clock-backwards": {
+   "cell": "person moves",
+   "how": "stopped",
+   "gate": "clocks"
+  },
+  "glide-of-two": {
+   "cell": "thing moves",
+   "how": "stopped",
+   "gate": "clocks"
+  },
+  "cup-thrown": {
+   "cell": "thing moves",
+   "how": "through",
+   "gate": "",
+   "allowed": true
+  },
+  "title-flash": {
+   "cell": "writing read",
+   "how": "stopped",
+   "gate": "clocks"
   }
  }
 }
