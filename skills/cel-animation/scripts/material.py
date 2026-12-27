@@ -71,6 +71,30 @@ def sha(*what):
     return h.hexdigest()[:16]
 
 
+def decided(home, key):
+    """What a film need not be asked if it is said once for the whole series: its own about.json goes first, whatever stands there; then "about" in the nearest line.json from its folder upwards, the file that switches on the hooks (references/guard.md).
+    -> (the answer, the file in which it stands), or (None, None)"""
+    home, group = Path(home).resolve(), lambda q: q if isinstance(q, dict) else {}
+    if key in (own := group(read(home / "about.json"))):
+        return own[key], home / "about.json"
+    for d in (home, *home.parents):
+        if d in (Path.home(), Path(d.anchor)):
+            break
+        if key in (q := group(group(read(d / "line.json")).get("about"))):
+            return q[key], d / "line.json"
+    return None, None
+
+
+def allowed(home, key):
+    """May a model of another maker see this film ("watch"), may it hear its voices ("ears")? -> (its name, who allowed it and when, the file that says so), ("", why nobody may, the file), or (None, "", None) as long as nobody has decided. A name without a yes is no permission."""
+    w, f = decided(home, key)
+    if isinstance(w, str) and len(w.split()) > 2 and w.strip().lower().startswith("no"):
+        return "", w.strip(), f
+    if isinstance(w, dict) and w.get("who") and len(str(w.get("yes", "")).split()) > 1:
+        return str(w["who"]), str(w["yes"]).strip(), f
+    return None, "", None
+
+
 def readable(b):
     """Has this storyboard shots that one can count? If not, the gate "scenes" names it, and the rest of the film goes on."""
     good = lambda s: isinstance(s, dict) and all(isinstance(s.get(k), (int, float)) for k in ("first", "stop")) and isinstance(b["setups"].get(s.get("setup"), {}), dict)

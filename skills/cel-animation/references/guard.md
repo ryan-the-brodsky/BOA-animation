@@ -29,18 +29,20 @@ In Claude Code the plugin keeps the order of the work by itself. Nobody has to r
 
 The session may stand in another folder: a command that goes into the film first (`cd FILM; ...`) is found, and what a session has touched is remembered until its turn ends.
 
-**Let the program that prints ask as well.** Hooks run only in Claude Code, and only if the plugin is installed: the skill folder alone has none. In one day we forgot three checks of our own once each. Now our press asks them itself before it draws anything, in ten seconds, and going on without them costs a written reason.
+**Several films in one folder?** Its `line.json` may also hold what is decided once for all of them: `"about": {"watch": ..., "ears": ...}`, who outside may see and hear them (`outside-viewer.md`). What a film says in its own `about.json` goes first.
+
+**Let the program that prints ask as well.** Hooks run only in Claude Code, and only if the plugin is installed: the skill folder alone has none. In one day we forgot three checks. Now our press asks them itself, and going on without them costs a written reason.
 
 ## Why it is there
 
-Our test scene lay on the client's page while the line said "0 of 7 shots have passed, 5 faults". Good checks were there. Nothing forced anybody to listen.
+Our test scene lay on the client's page while the line said "0 of 7 shots have passed, 5 faults". Nothing forced anybody to listen.
 
-Three more lessons of the same day, from a film of 22 minutes:
+More lessons, from a film of 22 minutes:
 
 - **A check is worth what it finds among real faults.** 75 shots had cuffs like stickers, and twice "all done" was said too early. The question that should have seen them had found 13 of 13 planted faults. Of 62 real ones it found 2. It asked whether something is good; the new one (`cuff`) asks which line is drawn there, and finds 52 (`line.md`, "A new gate"). The question about two sides of a cut: 11 of 12 planted, 15 of 51 real. So `measured` in a question says of which kind its number is.
 - **Measure the finished thing, not the plan.** Twenty shots had lost their movement on the way into the film. The plan, which was measured, had it.
 - **Every print is laid beside the last one.** The gate `lost` names what stands still or jumps in a shot that nobody has touched.
-- **Show the place large, beside the overview.** An arm torn out of its shoulder went to the client on the review page. With one small picture of the person every checker had passed it; with both shoulders large beside it every one named it (`torn`, `joined`).
+- **Show the place large, beside the overview.** With one small picture of the person every checker had passed an arm torn out of its shoulder; with both shoulders large beside it every one named it (`torn`, `joined`).
 - **Two who see it make a fault.** One checker looks at everybody, a second one only at whoever was named, among healthy ones. On 94 sound pictures never two agreed on a false claim.
 - **Print only what is clear, from a copy of the code.** The program that prints compares its copy with what was looked at, piece by piece. The rest waits for the repair; nobody waits for the whole film.
 

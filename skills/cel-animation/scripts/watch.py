@@ -5,6 +5,7 @@ complete print, and what it says waits for your verdict beside the remarks of th
 The switch stands in FILM/about.json. Pictures and sound of the film leave the computer, so somebody has to say who may have them:
   "watch": {"who": "gemini", "yes": "who allowed it, and when"}        from now on it watches every complete print by itself
   "watch": "no, and why"                                               nobody outside may see it, and nobody asks again
+Once for a whole series: "about": {"watch": ...} in the line.json of a folder above its films. What a film says itself goes first (material.py, allowed).
 
   watch.py FILM            watch now what has not been watched as it is now (the line does it by itself)
   watch.py FILM story      what it understood of the story, and the one thing it would repair
@@ -23,29 +24,19 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
-from material import Material, Wrong, read, sha, write
+from material import Material, Wrong, allowed, read, sha, write
 
 SECONDS = 45                                                   # one piece: in a long film it forgets the seconds
 MOST, MINUTES = 12, 8                                          # remarks for each piece, as for every viewer; then a call is stopped
 TEMPLATES = HERE.parent / "assets" / "templates"
 
 
-def switch(home):
-    """-> (name of the critic, "") or ("", why nobody watches) or (None, "") if nobody has decided yet"""
-    w = (read(Path(home) / "about.json") or {}).get("watch")
-    if isinstance(w, str) and len(w.split()) > 2 and w.strip().lower().startswith("no"):
-        return "", w.strip()
-    if isinstance(w, dict) and w.get("who") and len(str(w.get("yes", "")).split()) > 1:
-        return str(w["who"]), ""
-    return None, ""
-
-
 def critic(home, name):
-    """The critic of this name. That it may see the film stands in about.json, so it need not be switched on a second time in critics.json."""
+    """The critic of this name. That it may have the film is written down already, so it need not be switched on a second time in critics.json, and a film without that file takes the usual ones."""
     f = next((d / "critics.json" for d in (Path(home), *Path(home).resolve().parents) if (d / "critics.json").is_file()), TEMPLATES / "critics.json")
     c = next((c for c in (read(f) or {}).get("critics", ()) if c.get("name") == name), None) or next((c for c in read(TEMPLATES / "critics.json")["critics"] if c["name"] == name), None)
     if c is None or c.get("how") != "command" or "clip" not in c.get("views", ()):
-        raise Wrong(f'about.json, "watch": {name!r} is no critic that can watch a clip. In {f.name} there can: ' + (", ".join(q["name"] for q in read(f)["critics"] if "clip" in q.get("views", ())) or "nobody"))
+        raise Wrong(f'{name!r} is no critic that can watch a clip. In {f.name} there can: ' + (", ".join(q["name"] for q in read(f)["critics"] if "clip" in q.get("views", ())) or "nobody"))
     return {**c, "on": True}
 
 
@@ -138,10 +129,10 @@ def run(M, name):
 def gate(M):
     """The result for the line: gates/watched.py."""
     import viewers
-    name, no = switch(M.home)
+    name, _, _ = allowed(M.home, "watch")
     if name is None:
         return {"weight": 1, "say": 'Nobody has decided whether a model of another maker may watch this film. It sees it moving and hears it, which no checker here can. Ask the client, then write into about.json: "watch": {"who": "gemini", "yes": "who allowed it, and when"} '
-                                    'or "watch": "no, and why". After a yes it watches every complete print by itself'}
+                                    'or "watch": "no, and why". After a yes it watches every complete print by itself. More films to come? Write it once for all of them, into "about" of the line.json above them'}
     if not name:
         return {"weight": 0, "say": ""}
     good, wrong = run(M, name)
@@ -170,7 +161,7 @@ def main(W):
     M = Material(W[0])
     if W[1:] == ["story"]:
         return story(M)
-    name, no = switch(M.home)
+    name, no, _ = allowed(M.home, "watch")
     if not name:
         print(f"LOOK {no or 'nobody has decided yet: ' + gate(M)['say']}")
         return int(name is None)

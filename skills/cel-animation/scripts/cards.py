@@ -22,7 +22,7 @@ The program that makes its cards is gates/NAME.py: cards(material, pieces, folde
 "reader": {"model", "effort"} in the form: this question was measured with another reader than the usual one.
 "sees": "..." in the form: what the checker writes in the first place of an answer, instead of what he sees there.
 "same": [questions that do not tell what is wrong] in the form: the cards of one piece are pictures of the same drawing at several moments. Two checkers who name the same thing on two of them are two looks, and one card goes before the judge for all.
-"ear": true in the form: the card is a sound or a clip. No small checker can hear, so outside.py sends it, but only if about.json says who may have it: "ears": {"who": "a critic of critics.json that can watch a clip",
+"ear": true in the form: the card is a sound or a clip. No small checker can hear, so outside.py sends it, but only if about.json (or once for a series the line.json above its films, "about") says who may have it: "ears": {"who": "a critic of critics.json that can watch a clip",
 "yes": "who allowed it, and when"}. Without that nothing leaves this computer: the questions wait on out/line/ask/listen.html for a person with ears. A card with "twin" (the same thing in the other order) counts only if both say the same.
 Weights: 0 healthy, 1 look, 2 fault, 3 serious. Ends with 0 = OK, 1 = LOOK, 2 = CANNOT RUN."""
 if __name__ == "__main__":                                     # the Python that has the packages

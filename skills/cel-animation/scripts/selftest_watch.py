@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
-"""The outside viewer is a switch in about.json, and the line calls it by itself (watch.py, gates/watched.py). Some seconds; the critic is a small program of this test, nothing leaves the computer."""
+"""The outside viewer is a switch in about.json, or once for a whole series in the line.json above its films, and the line calls it by itself (watch.py, gates/watched.py). Some seconds; the critic is a small program of this test, nothing
+leaves the computer."""
 if __name__ == "__main__":
     import right_python; right_python.go()
+import contextlib
+import io
 import json
 import subprocess
 import sys
@@ -11,10 +14,12 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE / "gates")]
 import filmcheck
+import line
+import outside
+import outsider
 import viewers
-import watch
 import watched
-from material import Material, Piece, Wrong, read
+from material import Material, Piece, Wrong, allowed, read
 
 bad = 0
 
@@ -73,11 +78,46 @@ with tempfile.TemporaryDirectory() as t:
     except Wrong as e:
         ok("a critic who cannot watch a clip is named", "gemini" in str(e), e)
 
-    home2 = Path(t) / "other"
-    home2.mkdir()
-    for n in "film.mp4", "shots.csv":
-        (home2 / n).write_bytes((home / n).read_bytes())
-    home = home2
+    def another(*folders):
+        new = Path(t).joinpath(*folders)
+        new.mkdir(parents=True)
+        for n in "film.mp4", "shots.csv":
+            (new / n).write_bytes((home / n).read_bytes())
+        return new
+    before, series = calls(), Path(t) / "series"
+    home = another("series", "part one", "episode 12")
+    said = lambda v: (series / "line.json").write_text(json.dumps({"guard": False, "about": v}))
+    about()
+    critics([sys.executable, str(Path(t) / "critic.py"), "{folder}", str(count)])
+    G, piece = line.table()[1]["watched"], lambda: line.pieces(Material(home), G)[0].print
+    empty = piece()
+    said({"title": "a series"})
+    ok("a line.json above the film that says nothing about it: nobody has decided, and the gate stays as it was", ask()["weight"] == 1 and calls() == before and piece() == empty, calls())
+    said({"watch": {"who": "gemini", "yes": "the client, once for all"}, "ears": {"who": "gemini", "yes": "the client, once for all"}})
+    ok("the yes of the series opens the gate again", piece() != empty)
+    q = ask()
+    ok("said once above all films: this one says nothing, and it is watched by itself", q["weight"] == 0 and calls() == before + 1 and q["numbers"]["remarks that wait"] == 2, (calls(), q))
+    with contextlib.redirect_stdout(io.StringIO()) as h:
+        line.done(home)
+    for where, text in ("line.py FILM", h.getvalue()), ("the report", (home / "out/line/report.md").read_text()):
+        ok(f"{where} says who allowed it, and in which file that stands", f'gemini may watch it and hear its voices: "the client, once for all" ({(series / "line.json").resolve()}, for every film below it)' in text, text[:600])
+    ok("the ears have the same yes, and need no second switch in critics.json", outside.listener(home)[0]["name"] == "gemini", outside.listener(home))
+    (series / "critics.json").write_text((home / "critics.json").read_text())
+    (home / "critics.json").unlink()
+    with contextlib.redirect_stdout(io.StringIO()):
+        q = outsider.look(Material(home), Material(home).pieces("sound"))
+    ok("and so has the stranger of the last look: he is asked, and what he does not answer stays open", calls() == before + 2 and "waits for ears" in q["a"]["open"], (calls(), q))
+    about(watch="no, this one is a surprise", ears="no, this one is a surprise")
+    ok("what the film says itself goes first: no", ask()["weight"] == 0 and calls() == before + 2 and outside.listener(home) == (None, "no, this one is a surprise") and "nobody outside may watch it and hear its voices" in line.lent(Material(home))[0], line.lent(Material(home)))
+    about(watch={"who": "gemini", "yes": ""}, ears={"who": "gemini"})
+    ok("half an answer in the film is no permission, whatever stands above it", ask()["weight"] == 1 and outside.listener(home)[0] is None and not line.lent(Material(home)) and calls() == before + 2, calls())
+    about()
+    (series / "critics.json").unlink()
+    ok("without a critics.json the usual critics are taken", outside.listener(home)[0]["maker"] == "Google", outside.listener(home))
+    (series / "line.json").write_text('["no", "form"]')
+    ok("a line.json of another form breaks nothing", allowed(home, "watch") == (None, "", None))
+
+    home = another("other")
     about(watch={"who": "gemini", "yes": "the test, today"})
     critics([sys.executable, "-c", "import sys; sys.stderr.write('RESOURCE_EXHAUSTED: quota exceeded'); sys.exit(1)"])
     q = ask()

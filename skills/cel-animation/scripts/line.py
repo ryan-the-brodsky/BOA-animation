@@ -22,7 +22,7 @@ A gate that is wrong about one piece: FILM/line.json {"waive": {"GATE KEY": "why
 A film with a machine of its own says there also how a repair goes: "how": {"drawing": ["first ...", "then ..."], "all": [...]}. These steps stand in the orders instead of ours; {film} {shots} {unit} {skill} are filled in.
 The stations and gates are assets/stations/*.json; a program gate is gates/NAME.py: look(material, pieces), or "run": "gates/FILE.py:FUNCTION" -> {key: {"weight": 0 to 3, "say": "one sentence", "numbers": {}, "picture": file}}.
 Words of a gate in the table: "looks at": ["charts/{key}.json"] files that open it again when they change; "quick": it takes no time, so it is measured whenever somebody asks; "empty": it also looks
-at a film without a shot; "beside": its work need not wait for the drawings; "answered with": a program, because whoever wrote it reads the answer, so neither a verdict nor a "waive" takes it away; "only with": a file of the film without which there is no such gate. A result may say "units": ["2-kitchen"], the pieces of work it is about, one order for each.
+at a film without a shot; "beside": its work need not wait for the drawings; "answered with": a program, because whoever wrote it reads the answer, so neither a verdict nor a "waive" takes it away; "only with": a file of the film without which there is no such gate; "decided": ["watch"] what may stand in the line.json above the film (material.decided) and opens it again too. A result may say "units": ["2-kitchen"], the pieces of work it is about, one order for each.
 Ends with 0 = everything passed, 1 = something is open, 2 = CANNOT RUN."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()
@@ -47,7 +47,7 @@ import mode
 import swarm
 import viewers
 import worth
-from material import Material, Piece, Wrong, read, sha, write
+from material import Material, Piece, Wrong, allowed, decided, read, sha, write
 
 TABLES, MODES = HERE.parent / "assets" / "stations", ("sketch", "normal", "high-res")
 ARMS, JUDGE, LEAST = .35, .4, .08                              # so much of a round's tokens the first look at arms, hands and necks may take; so much more their judge costs (measured: .39); with less than this left no further step begins
@@ -137,7 +137,8 @@ def pieces(M, g, shots=()):
         P = [Piece("film", [], "no shot yet")]
     for p in P if g.get("looks at") else ():
         files = {f for k in g["looks at"] for f in M.home.glob(k.replace("{key}", p.key).replace("{who}", p.about.get("who", "-")))}
-        p.print = sha(p.print, [[f.name, M._content(f)] for f in sorted(files)])
+        above = [v for k in g.get("decided", ()) for v, f in [decided(M.home, k)] if f and f.name == "line.json"]      # said once for the whole series, in a folder above
+        p.print = sha(p.print, [[f.name, M._content(f)] for f in sorted(files)], *([above] if above else []))
     return P
 
 
@@ -477,10 +478,20 @@ def standing(M, S, G):
     return rows, sorted(faults, key=lambda q: (-q[0], list(G).index(q[1]))), open_
 
 
+def lent(M):
+    """Who outside may have this film, who has allowed it, and where that stands."""
+    by = defaultdict(list)
+    for k, may in ("watch", "watch it"), ("ears", "hear its voices"):
+        who, said, f = allowed(M.home, k)
+        if f:
+            by[who, said, f].append(may)
+    return [f"{who or 'nobody outside'} may {' and '.join(may)}: \"{said}\" ({'about.json of this film' if f == M.home / 'about.json' else f'{f}, for every film below it'})" for (who, said, f), may in by.items()]
+
+
 def show(M, S, G, most=14):
     refresh(M, G)
     rows, faults, open_ = standing(M, S, G)
-    print(f"{M.about.get('title', M.home.name)}: {len(rows)} shots, mode {mode.of(M.home)[0] if M.made else 'a foreign film'}")
+    print(f"{M.about.get('title', M.home.name)}: {len(rows)} shots, mode {mode.of(M.home)[0] if M.made else 'a foreign film'}" + "".join(f"\n  {x}" for x in lent(M)))
     print("shot    " + "  ".join(s["id"][:7].ljust(7) for s in S))
     for k, r in rows.items():
         if any(c not in " +-" for c in r.values()) or len(rows) < 30:
@@ -856,7 +867,7 @@ def done(home):
     for n, g in G.items():
         R = heard(M, n, g)
         T.append(f"| {g['station']} | {n} | {g['finds']} | {next((r['by'] for r in R.values()), 'nobody')} | {len(R)} | {sum(r['weight'] > 1 for r in R.values())} |")
-    T += ["", "## Somebody with fresh eyes, who had no list"] + [f"- {x}" for x in viewers.state(M)]
+    T += ["", "## Somebody with fresh eyes, who had no list"] + [f"- {x}" for x in viewers.state(M) + (lent(M) or ["Nobody has decided whether a model of another maker may see or hear the film."])]
     T += ["", "## Let through by hand"] + ([f"- {k}: {v}" for k, v in {**waive, **off}.items()] or ["- nothing"])
     T += ["", "## Turned down by whoever looked at them large"] + ([f"- {v['gate']} {v['key']}: {v['claim'][:200]}" + (f". {v['why']}" if v["why"] else "") for v in {(v["gate"], v["key"]): v for v in cards.verdicts(M.home)}.values() if v["verdict"] == "no"] or ["- nothing"])
     T += ["", "## Questions that rest"] + ([f"- {say}" for n, (say, _) in cards.resting(M).items() if n in G] or ["- none"])
