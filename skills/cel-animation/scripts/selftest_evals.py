@@ -74,7 +74,7 @@ finally:
 print("A film with a machine of its own")
 d = Path(tempfile.mkdtemp(prefix="own-machine-"))
 try:
-    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=320x180:r=24:d=4", "-pix_fmt", "yuv420p", str(d / "film.mp4")], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=320x180:r=24:d=4", "-pix_fmt", "yuv420p", "-qp", "0", str(d / "film.mp4")], check=True)
     (d / "about.json").write_text(json.dumps({"title": "own", "movie": "film.mp4"}), encoding="utf-8")
     (d / "shots.csv").write_text("shot,first,stop,scene,who,says,what,place\n001,0,48,one,tom,,,bar\n002,48,96,one,tom,,,bar\n", encoding="utf-8")
     code, said = quiet(line.main, ["gate", str(d)])
@@ -113,6 +113,19 @@ try:
     code, said = quiet(swarm.make, d / "out" / "swarm", {**swarm.USUAL, "level": "light"})
     asked = {(b["person"], b["picture"], b["kind"]) for b in read(d / "out/swarm/asked.json") or ()}
     ok("they get his arm, his hand and his neck, by his own name", code == 0 and {("tom", n, k) for n in ("001_024", "002_024") for k in ("arm", "hand", "neck")} <= asked | {("tom", x, b["kind"]) for b in read(d / "out/swarm/asked.json") for x in b["also"]}, (said, asked))
+    (d / "out/swarm/answers").mkdir(exist_ok=True)
+    (d / "out/swarm/answers/r1.json").write_text("{}")
+    (d / "out/swarm/faults.csv").write_text("state,picture,also,person,side,checkers,signs,judge\nFAULT,001_024,,tom,left,2,a hose,so it is\n", encoding="utf-8")
+    hear = lambda: quiet(line.main, ["round", str(d), "free", "only=swarm"])[1]
+
+    def swarm_():
+        now = {p.key: p.print for p in Material(d).pieces("person")}
+        return {k: r["weight"] for k, r in line.results(Material(d), "swarm").items() if r["print"] == now.get(k)}
+    said = hear()
+    first = swarm_()
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=s=320x180:r=24:d=4", "-vf", "negate=enable='lt(t,2)'", "-pix_fmt", "yuv420p", "-qp", "0", str(d / "film.mp4")], check=True)
+    said = hear()
+    ok("a fault that was found stands, and when that shot is drawn anew it is open: the old answer says nothing about the new drawing", first.get("001-tom") == 2 and "001-tom" not in swarm_() and "002-tom" in swarm_(), (first, swarm_(), said[-500:]))
     quiet(who.to_swarm, M, ["002"])
     ok("a shot that is asked again leaves the others in the book", {r["picture"] for r in swarm.rows(d / "out" / "swarm")} == {"001_024", "002_024"} and set(read(d / "out/swarm/joints.json")) == {"001_024", "002_024"}, swarm.rows(d / "out" / "swarm"))
     (d / "register" / "002.json").unlink()

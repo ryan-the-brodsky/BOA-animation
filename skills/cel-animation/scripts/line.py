@@ -403,9 +403,15 @@ def kept(M, G, shots):
     if mine := [n for n, g in G.items() if g["kind"] == "narrow" and any(c["seen"] or c.get("pages") for c in book.get(n, {}).values())]:
         enter(M, G, mine, [s["shot"] for s in M.shots() if not shots or s["shot"] in shots])
     if "swarm" in G and read(d / "asked.json") and (d / "faults.csv").exists():
-        R = results(M, "swarm")
-        new = swarm.told(d, [p for p in pieces(M, G["swarm"], shots) if there(M, G["swarm"], p) and R.get(p.key, {}).get("print") != p.print], G["swarm"]["back"])
-        R.update({k: r for k, r in new.items() if not r["by"].startswith("nobody")})      # whom nobody was asked about stays open
+        R, P, f = results(M, "swarm"), [p for p in pieces(M, G["swarm"]) if there(M, G["swarm"], p)], d / "prints.json"
+        told = {k: r for k, r in swarm.told(d, P, G["swarm"]["back"]).items() if not r["by"].startswith("nobody")}      # whom nobody was asked about stays open
+        then, last = read(f) or {}, max([a.stat().st_mtime for a in (d / "answers").glob("*.json")] or [0])
+        if not f.exists() or f.stat().st_mtime < last:         # new answers hold for the pictures that lie there now. What is drawn anew afterwards is open again, whatever was said about it before
+            here = {r["picture"] for r in swarm.rows(d)}
+            now = {(n.rpartition("_")[0], b["person"]) for b in read(d / "asked.json") if b["picture"] in here for n in (b["picture"], *b["also"])}
+            then.update({p.key: p.print for p in P if p.key in told and (p.key not in then or (p.shots[0], p.about["who"]) in now)})
+            write(f, then)
+        R.update({p.key: told[p.key] for p in P if p.key in told and then.get(p.key) == p.print and R.get(p.key, {}).get("print") != p.print and (not shots or p.shots[0] in shots)})
         write(M.out / "gates" / "swarm.json", R, indent=0)
 
 
