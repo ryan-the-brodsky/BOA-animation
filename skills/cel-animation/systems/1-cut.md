@@ -10,7 +10,7 @@ The commonest fault: to cut because a picture has stood long. A picture that is 
 2. A floor plan: who stands left, who right, on which side the camera stays (the line).
 3. The **key picture**, the one that tells the scene. Then play the scene in the wide picture, in your head, and cut only where it fails.
 4. Two people, up to two minutes: 3 to 5 **set-ups**. Three people: 4 to 6. Each has a letter and comes back as the same picture.
-5. Fill in the form, run `board.py check`, repair, and read `board.py plan` aloud.
+5. Fill in the form, run `board.py check`, repair, and read `board.py plan` aloud. What the drawers need of you (hands, key poses, necks, light, the people of a crowd) the line asks for, with its form.
 
 ![The four shots of the example: three set-ups, the first one comes back](pictures/1-four-shots.jpg)
 
@@ -33,15 +33,14 @@ The commonest fault: to cut because a picture has stood long. A picture that is 
 
 ## What the program tests
 
-- **Another picture:** same main person means a head 1.5 times larger or smaller, or 1.25 times and 30 degrees round. Never nearly the same piece of the same painting, whoever stands in it.
-- **Another painting:** professional films stay in the same painting on 1 cut in 20, we did on up to 4 in 10. That is what a client means by "the cut does not change the composition". A place has a painted side for each direction (`painting`, page 5). To go nearer in the same one is for ACTION.
-- **Feet:** whole shoes with ground under them, or a cut above the knee.
-- **Hair:** over a whole person 6 to 12 percent of the picture stays free; a close head is free or clearly cut. Hair that touches the edge is neither (`night.py check`, [room]).
-- **Length:** on average 5 to 8 seconds in calm talk, 4 to 7 in a quarrel or comedy, 2 to 5 in action. None under 2 except LOOK, ACTION, BLOW. Longer is no fault while something new comes in it. In a scene over a minute one of 8 or more. And they differ: a 2 second look beside a 12 second talk.
+It says the number and what to do. Before you plan it is good to know:
+
+- **Another picture:** the main person's head 1.5 times larger or smaller, or 1.25 times and 30 degrees round; never nearly the same piece of the same painting. Professional films stay in the same painting on 1 cut in 20: a place has a painted side for each direction (`painting`, page 5).
+- **Length:** on average 5 to 8 seconds in calm talk, 4 to 7 in a quarrel or comedy, 2 to 5 in action, none under 2 except LOOK, ACTION, BLOW. They differ: a 2 second look beside a 12 second talk.
 - **Homes:** over 40 seconds at least 4 of 10 cuts go back to a picture we know. No A, B, A, B, A. The whole place is seen in the first three shots.
-- **Life:** something new every 2 to 4 seconds, one thing at a time (`alive`), and not only in faces: a body changes too (`bend`, page 4). `check` adds up how long nothing moves: aim at 15 %, it speaks up at 30.
-- **Camera:** it stands. It moves to `follow`, to `reveal`, or for one `push` at the turn: 3 seconds or more, 15 percent or less, still at both ends. At most one moving shot in 8, never two in a row.
-- **Close shots:** one or two in a scene, at the turn.
+- **Life:** something new every 2 to 4 seconds, one thing at a time (`alive`), and not only in faces.
+- **Camera:** it stands. It moves to `follow`, to `reveal`, or for one `push` at the turn. At most one moving shot in 8. Close shots: one or two in a scene, at the turn.
+- **A body that flows** (`fluid`: a dance, a leap): 24 to 120 pictures, once in a scene, the shots beside it calm. Longer ones become two: first near and calm, then the room and the turns.
 
 ## The form
 
@@ -49,9 +48,9 @@ The commonest fault: to cut because a picture has stood long. A picture that is 
 
 | Where | Fields |
 |---|---|
-| Scene | `scene`, `sentence`, `from the bible` (if there is one: `tone`, `drawing`, `unlike`), `kind` (talk, quarrel, comedy, action), `heat` (quiet, talk, tense, wild: how still may it be), `people` (how many), `key`, `line`, `beats` [{first, name}], `states` (page 2), `lines` [{who, first, stop, text, file, off, over}], `sounds` [{sound, how, at, for, loud, pan}], `music` [{music, from, to, hits, leave, how, loud}] (page 6); `meant` {words of one message: why this scene is an exception} |
-| `setups`, by letter | `place`, `painting` (its painted side, a file in `places/`; without it the place itself), `what`, `angle` on the floor plan (0 to 180 is our side of the line), `heads` {who: height of the head as a share of the picture}, `camera` [x, y, width] in the painting; `master` (whole place), `close`, `aside` (cutaway), `favours`; and the rows `people`, `things`, `light`, `effects` of the film machine |
-| `shots` | `first`, `stop`, `setup`, `reason`, `because`, `alive` [[picture, what one sees]], `on`, `move`; `people` and `things`: only what differs from the set-up |
+| Scene | `scene`, `sentence`, `from the bible` (if there is one: `tone`, `drawing`, `unlike`), `kind` (talk, quarrel, comedy, action), `heat` (quiet, talk, tense, wild: how still may it be), `people` (how many), `key`, `line`, `beats` [{first, name}], `states` (page 2), `lines` [{who, first, stop, text, file, off, over}], `sounds` [{sound, how, at, for, loud, pan}], `music` [{music, from, to, hits, leave, how, loud}] (page 6); `places`, `crowds`; `meant` {words of one message: why this scene is an exception} |
+| `setups`, by letter | `place`, `painting` (its painted side, a file in `places/`; without it the place itself), `what`, `angle` on the floor plan (0 to 180 is our side of the line), `heads` {who: height of the head as a share of the picture}, `camera` [x, y, width] in the painting; `master` (whole place), `close`, `aside` (cutaway), `favours`; the rows `people`, `things`, `light`, `effects` of the film machine; `hands`, `crowd` for all its shots |
+| `shots` | `first`, `stop`, `setup`, `reason`, `because`, `alive` [[picture, what one sees]], `on`, `move`; `people` and `things`: only what differs from the set-up; `hands`, `poses`, `crowd`, `fluid` |
 
 Pictures count from the start of the scene, inside rows of `people` and `things` from the start of the shot.
 

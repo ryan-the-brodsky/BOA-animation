@@ -20,6 +20,7 @@ Each picture is right, so nobody who looks at one sees these faults: a ball is t
 
 - **Everybody and every important thing** gets a start: `posture` (stands, sits, kneels, crouches, lies), both hands, `wears`, `marks` (wounds, dirt: on the person's own left or right), and whatever your story needs. A thing too: `"door": {"is": "shut"}`.
 - **Every change** says from what to what, on which picture of the scene, and because of what. A cause is something the viewer sees or hears.
+- Once for everybody: `neck` (shut, lies, open or none, and how) and `model` (the real picture from which hair, beard and headdress of another time are taken, or `plain`).
 - `meanwhile`: what happened between two scenes, if somebody begins differently from how the last scene ended.
 
 **What breaks stays broken.** A window is smashed, and four shots later it is whole again. Everything that breaks, vanishes, is moved, gets wet, torn, dirty, burnt, or bleeds gets a mark, with the shot from which it holds:
@@ -43,20 +44,7 @@ A shot says only what changes: `"things": [{"thing": "bag", "held": [["meet", "r
 
 ## What the programs compare
 
-| Test | Who |
-|---|---|
-| Somebody stands as if on another floor. Who really does: `posture` "stands on the stairs" | `board.py check` |
-| Everybody in a picture has a state; `from` is what the ledger says at that moment | `board.py check` |
-| What broke is still broken, what is gone does not come back | `board.py check`, `marks` |
-| One thing is not in two people's hands | `board.py check` |
-| Somebody is suddenly there; something changed unseen; a word in `state` (hat, badge) jumps at a cut | `board.py check` |
-| The next scene begins as the last one ended, or `meanwhile` says why | `board.py film` |
-| Posture in the ledger = height of the hips in the drawing | `board.py film` |
-| Somebody or something is gone or stands elsewhere, seen from whatever side, in metres; one thing with two drawings; another hour | `world` (page 0) |
-| A thing, a light, dust that comes, moves or changes, and nothing says why | `itself` (page 0) |
-| What somebody holds is in the picture with its holder | `board.py check` |
-| Two hands on one thing, a thing that jumps | `night.py check`: `jumps` |
-| Somebody sat before the cut and stands after it; a movement is cut off | `night.py check`: `posture`, `unfinished` |
+All of this: `board.py check` and `film` before the drawing, `night.py check` and the gates of `cel line list` after it. Somebody really stands on another floor? `posture` "stands on the stairs".
 
 `board.py plan FILE` prints the state at the end of every shot. Give that line to whoever draws or reads the shot.
 

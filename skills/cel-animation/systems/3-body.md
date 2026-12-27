@@ -62,9 +62,9 @@ Say what the body DOES, not its angles: this hand lies there, the eyes look ther
 - A hand does not reach? Then the person leans, steps or sits nearer. Bones never stretch.
 - How do people do it? `python scripts/natural.py show GESTURE`: from recordings.
 
-## The five questions for every hand
+## Every hand
 
-A reader answers them from the picture, without saying "good" or "bad": **Whose hand is it? Left or right? Do we see back or palm? Where does the thumb point? What does it hold, and what carries the weight?** Then compare the answers with what was ordered. `swarm.py` does it for the whole film (page 7).
+What it does, and which side of it one sees, stands in the order. Drawn, it goes to a reader who answers from the picture alone: **whose hand is it, left or right, back or palm, where does the thumb point, what does it hold, and what carries the weight?** `swarm.py` asks that for the whole film (page 7).
 
 ## Look at it, large
 
