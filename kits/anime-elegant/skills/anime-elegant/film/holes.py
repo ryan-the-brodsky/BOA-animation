@@ -7,11 +7,11 @@
 
   a hole     a piece of a figure's drawing that is empty, shut in on all sides, larger than SMALL points of the finished picture, and nobody stands before it. Most of them are right: an arm on a hip, the air between two legs, a ribbon beside a neck. What tells them apart is the body under the drawing:
              named is only a hole that lies where a posed body has flesh (arms, shoulders, neck, trunk, all a little slimmer than they are painted) or inside the face of a portrait. What is framed by hair is a gap, for hair hangs free
-  two pieces a gap right through the trunk, with something painted above it and below it. It is open at both sides, so it is no hole: a cape, and a skirt that begins below it
+  two pieces a gap right through the trunk or the neck, with something painted above it and below it: a cape, and a skirt that begins below it; a head that floats above its collar. It is open at both sides, so it is no hole. However small somebody stands, it is a fault
   a lock     hair that lies ON a hat or a bonnet: an island of hair above the face, with cloth all round it. A loose lock that is drawn last lies on whatever she wears that day
 
 Of a drawing without a posed body nobody knows where its flesh is, and its holes are not asked about: `traced` asks why there is no body. coverage.py paints the moments of a shot in names anyway, and this looks at the same pictures.
-Meant so? FILM/meant.json: {"holes 104": "a glass: one sees through it"}, for the whole shot, or for one person {"holes 104 lady": "her feather stands free of her turban"}."""
+Meant so? FILM/meant.json: {"holes 104": "a glass: one sees through it"}, for the whole shot, or for one person {"holes 104 lady": "the feather on her hat stands free"}."""
 import json, math, os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'kit')); sys.dont_write_bytecode = True
 import where
@@ -62,20 +62,21 @@ def judge(w, before, S, names, k=2.):
 
 
 def parted(w, before, F, k=2.):
-    """Is somebody in two pieces? From the shoulders down to a little below the hips, row by row: does one see the room across the middle of the trunk, and is something painted above it and below it? F: flesh()
-    -> [(points, middle, who and part, sure?)]. Not sure: the trunk leaves the picture before anything is painted again. That is a cape without a dress, or somebody behind a table that is painted into the wall"""
+    """Is somebody in two pieces? Along the trunk, from the shoulders to a little below the hips, and along the neck, from inside the collar up into the head, row by row: does one see the room right across, and is something painted on both sides of this gap? F: flesh()
+    -> [(points, middle, who and part, sure?)]. However small somebody stands, two rows are a fault. Not sure: the trunk leaves the picture before anything is painted again. That is a cape without a dress, or somebody behind a table that is painted into the wall"""
     out = []; h, b = w.shape
-    for who, part, P, _ in F:
-        if part != 'trunk': continue
-        L, R = np.asarray(P[:3], float), np.asarray(P[:2:-1], float); axis = (L[2] + R[2] - L[0] - R[0]) / 2; n = int(1.3 * np.hypot(*axis))
-        if n < 24: continue
-        s = np.linspace(0, 1.3, n); side = lambda Q: np.stack([np.interp(s, (0, .55, 1), Q[:, i]) for i in (0, 1)], 1) + np.maximum(0, s - 1)[:, None] * axis; l, r = side(L), side(R)      # both sides of the trunk; at 1 are the hips
-        x, y = np.round(l[:, None] + (r - l)[:, None] * np.linspace(.2, .8, 25)[None, :, None]).astype(int).transpose(2, 0, 1); on = (x >= 0) & (y >= 0) & (x < b) & (y < h); full = np.zeros(on.shape, bool); full[on] = (w[y[on], x[on]] > 0) | before[y[on], x[on]]
-        gap, cloth, out_ = ((q.mean(1) >= .5) for q in (on & ~full, full, ~on)); e = np.flatnonzero(np.diff(np.r_[0, gap, 0]))
+    for who, part, P, r in F:
+        P = np.asarray(P, float)
+        if part == 'trunk': down = .3 * (P[2] + P[3] - P[0] - P[5]) / 2; L, R, at, edge, least, few = [*P[:3], P[2] + down], [*P[:2:-1], P[3] + down], (0, .55, 1, 1.3), .2, .5, 24      # at 0 the shoulders, at 1 the hips. The middle of its width is asked, for an arm may hang before the rest
+        elif part == 'neck': d = P[1] - P[0]; q = .9 * r * np.array([-d[1], d[0]]) / max(1e-6, float(np.hypot(*d))); L, R, at, edge, least, few = [P[0] - .35 * d + q, P[1] + .25 * d + q], [P[0] - .35 * d - q, P[1] + .25 * d - q], (0, 1), 0., .78, 5
+        else: continue
+        L, R = np.array(L), np.array(R); n = int(np.hypot(*np.diff((L + R) / 2, axis=0).T).sum())
+        if n < few: continue
+        s = np.linspace(0, at[-1], n); l, r_ = (np.stack([np.interp(s, at, Q[:, i]) for i in (0, 1)], 1) for Q in (L, R)); x, y = np.round(l[:, None] + (r_ - l)[:, None] * np.linspace(edge, 1 - edge, 25)[None, :, None]).astype(int).transpose(2, 0, 1); on = (x >= 0) & (y >= 0) & (x < b) & (y < h); full = np.zeros(on.shape, bool); full[on] = (w[y[on], x[on]] > 0) | before[y[on], x[on]]
+        gap, cloth, off = (on & ~full).mean(1) >= least, full.mean(1) >= .5, (~on).mean(1) >= .5; e = np.flatnonzero(np.diff(np.r_[0, gap, 0]))
         for a, z in zip(e[::2], e[1::2]):
-            if s[a] >= 1 or not cloth[:a].any() or not (cloth[z:].any() or z < n and s[z] < 1 and out_[z]): continue
-            m = solid(w.shape, [(who, part, [*l[a:z], *r[a:z][::-1]], 0)]) > 0; m &= (w == 0) & ~before; q = int(m.sum() * k * k)
-            if q >= SMALL: out.append((q, tuple(np.argwhere(m).mean(0)[::-1]), (who, part), bool(cloth[z:].any())))
+            if z - a < max(2, .1 * n if part == 'neck' else 0) or s[a] >= 1 or not cloth[:a].any() or not (cloth[z:].any() or part == 'trunk' and z < n and s[z] < 1 and off[z]): continue
+            m = solid(w.shape, [(who, part, [*l[a:z], *r_[a:z][::-1]], 0)]) > 0; m &= (w == 0) & ~before; m.any() and out.append((int(m.sum() * k * k), tuple(np.argwhere(m).mean(0)[::-1]), (who, part), bool(cloth[z:].any())))
     return out
 
 
@@ -94,34 +95,34 @@ def on_hat(w, before, k=2., face=0):
 
 
 def see(cam, t, best):
-    """Every figure of picture t, for coverage.py. best: {'asked': so many, 'at': {who, part and drawing: [points, in words, sure?]}}"""
+    """Every figure of picture t, for coverage.py. best: {'asked': so many, 'at': {who, part and drawing: [points, in words, is it a fault? None: that depends on its size]}}"""
     import coverage as V, cut as M; K, own, D = cam.names(t); k = 1920 / cam.w
     for i, Q, src, A, got, _, w in D:
         if Q['kind'] != 'figure' or w is None or (w > 0).sum() < 400: continue
         name = V.source(Q)[0]; over = own > i; F = flesh(cam, Q, src, A, t, got); p = V.portrait(cam, Q, src, A, t) if not F else None
-        def put(who, part, a, at, say, sure=True):
+        def put(who, part, a, at, say, sure=None):
             if (key := f'{who}|{part}|{name}') not in best['at'] or a > best['at'][key][0]: best['at'][key] = [a, dict(who=who, what=f'{say}: {a} points at {int(at[0] * k)}, {int(at[1] * k)} in the drawing {name}', real='', picture=t + 1, pictures=cam.T.n), sure]
         skin = w == L.N['skin']; round_ = lambda mid, r: cv2.circle(np.zeros(w.shape, np.uint8), tuple(int(v) for v in mid), int(r), 1, -1) > 0; heads = [(who, (chin + crown) / 2, V.far(chin, crown)) for who, part, (chin, crown), _ in V.bodies_on(cam, Q, src, A, t, got) if part == 'face']
         for who, mid, r in heads or [(Q['who'] if isinstance(Q['who'], str) else name, None, 0)]:                       # of several people everybody is asked for himself
             for a, at in on_hat(np.where(round_(mid, 1.3 * r), w, 0) if len(heads) > 1 else w, over, k, int((skin & (round_(mid, .6 * r) if r else p[0] if p else False)).sum())): put(who, 'hat', a, at, 'a lock of hair lies on the hat')
         if not F and p is None: continue
-        best['asked'] += 1; two = parted(w, over, F, k); [put(*q, a, at, 'in two pieces, and the room shows between them' if sure else 'the clothes end above the edge of the picture, and below them one sees the room', sure) for a, at, q, sure in two]
+        best['asked'] += 1; two = parted(w, over, F, k); [put(*q, a, at, ('in two pieces, and the room shows between them' if q[1] == 'trunk' else 'the head floats above the body, and the room shows between them') if sure else 'the clothes end above the edge of the picture, and below them one sees the room', sure) for a, at, q, sure in two]
         for a, at, q in judge(w, over, solid(w.shape, F) if F else p[0].astype(np.uint8), [f[:2] for f in F] or [(Q['who'], 'face')], k): q in [z[2] for z in two] or put(*q, a, at, f'the room shows through ({q[1]})')
 
 
 def check(id, T=None, used=None, path=None, eyes=None):
-    import coverage; B = coverage.noted(id, 'holes', RULER) or {}; F, H = ([d for a, d, sure in B.get('at', {}).values() if (sure and a >= REFUSE) == no] for no in (True, False)); B or F.append(dict(who='this shot', what='nobody could look for holes', real='', picture=1, pictures=1))
+    import coverage; B = coverage.noted(id, 'holes', RULER) or {}; F, H = ([d for a, d, sure in B.get('at', {}).values() if (a >= REFUSE if sure is None else sure) == no] for no in (True, False)); B or F.append(dict(who='this shot', what='nobody could look for holes', real='', picture=1, pictures=1))
     return {'pass': (not F) if F or H or B['asked'] else None, 'limit': REFUSE, 'asked': B.get('asked', 0), 'found': F, 'near': H}
 
 
 def proof():
     """Drawn here for the purpose: what is wrong is named, and what only looks like it is not"""
     ok = True; N = L.N; a = np.zeros((200, 200), np.uint8); none = np.zeros(a.shape, bool); a[40:160, 40:160] = N['cloth']; b = a.copy(); b[90:102, 90:102] = 0; hair = b.copy(); hair[60:130, 60:98] = np.where(b[60:130, 60:98] > 0, N['hair'], 0); F, arm = [('somebody', 'trunk', [(140, 60), (130, 104), (134, 140), (66, 140), (70, 104), (60, 60)], 0)], [('somebody', 'arm', [(50, 50), (50, 150)], 6)]
-    two = a.copy(); two[96:112] = 0; legs = a.copy(); legs[142:158, 80:120] = 0; bust = a.copy(); bust[96:] = 0
+    two = a.copy(); two[96:112] = 0; small = [('a guest', 'neck', [(100, 40), (100, 28)], 4)]; guest = np.zeros(a.shape, np.uint8); guest[40:120, 80:120] = N['cloth']; guest[34:44, 96:104] = N['skin']; cv2.ellipse(guest, (100, 22), (9, 13), 0, 0, 360, N['skin'], -1); off = guest.copy(); off[35:40] = 0; off[40:44, 96:104] = N['cloth']; legs = a.copy(); legs[142:158, 80:120] = 0; bust = a.copy(); bust[96:] = 0
     face, low, crown = ((c, r, a_, z) for c, r, a_, z in (((100, 120), (46, 56), 0, 360), ((100, 78), (62, 44), 0, 360), ((100, 52), (70, 34), 180, 360))); hat = np.zeros((200, 200), np.uint8); [cv2.ellipse(hat, *q[:2], 0, *q[2:], N[m], -1) for q, m in ((face, 'skin'), (low, 'hair'), (crown, 'cloth'))]; lock, lip, thin = hat.copy(), hat.copy(), hat.copy(); lock[30:44, 84:112] = N['hair']; cap = np.where((lock == N['hair']) & (np.arange(200)[:, None] > 60) & (np.arange(200)[None] < 142), N['cloth'], lock).astype(np.uint8); lip[150:156, 80:96] = N['hair']; thin[40:43, 70:120] = N['hair']
-    J = lambda w, F=F, over=none: len(judge(w, over, solid(w.shape, F), [f[:2] for f in F])); P = lambda w, over=none, h=200: [q[3] for q in parted(w[:h], over[:h], F)]
+    J = lambda w, F=F, over=none: len(judge(w, over, solid(w.shape, F), [f[:2] for f in F])); P = lambda w, over=none, h=200, F=F: [q[3] for q in parted(w[:h], over[:h], F)]
     for name, got, want in (('a hole in the trunk', J(b), 1), ('no hole', J(a), 0), ('the hole, and somebody stands before it', J(b, over=~none), 0), ('the hole, framed by hair', J(hair), 0), ('the hole beside the body: air', J(b, arm), 0),
-                            ('a cape, and a skirt that begins below it', P(two), [True]), ('the same, and a table stands before it', P(two, ~none), []), ('one piece', P(a), []), ('the air between two legs', P(legs), []), ('a bust', P(bust), []), ('a cape, and nothing down to the edge of the picture: a hint', P(two, h=110), [False]),
+                            ('a cape, and a skirt that begins below it', P(two), [True]), ('the same, and a table stands before it', P(two, ~none), []), ('one piece', P(a), []), ('the air between two legs', P(legs), []), ('a bust', P(bust), []), ('a cape, and nothing down to the edge of the picture: a hint', P(two, h=110), [False]), ('the head of a small guest floats above its collar', P(off, F=small), [True]), ('it sits on its neck', P(guest, F=small), []),
                             ('a lock on a hat', len(on_hat(lock, none)), 1), ('a lock on a cap that hides her hair', len(on_hat(cap, none, face=8000)), 1), ('the hat alone', len(on_hat(hat, none)), 0), ('a moustache', len(on_hat(lip, none)), 0), ('a thin line of hair under the ribbon', len(on_hat(thin, none)), 0)): ok &= got == want; print(('  ' if got == want else '  WRONG ') + f'{name}: {got}')
     print('PROOF OK' if ok else 'PROOF FAILED'); return 0 if ok else 1
 

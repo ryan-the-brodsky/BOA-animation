@@ -88,7 +88,7 @@ A line that stands only in `script.md` has a guessed length and is mumbled, so a
 | `traced` | a body that moves like somebody who was filmed: no pose stands, every step is as long as the one before. And a whole figure that acts and has no posed body under the drawing |
 | `cut` | a cut that jumps; a bust that goes up like a lift |
 | `speaks` | somebody who speaks, and one sees no mouth move |
-| `holes` | the room shows through somebody: a sleeve that does not meet its shoulder, a skirt that begins below its cape. And a lock of hair that lies on a hat. Under 400 points it is a hint |
+| `holes` | the room shows through somebody: a sleeve that does not meet its shoulder, a skirt that begins below its cape, a head that floats above its collar. And a lock of hair that lies on a hat. A hole under 400 points is a hint |
 | `drawn` | a stand-in, a brown plate, a state that a drawing does not know |
 | `coverage` | skin that nobody has named, and every arm, hand and neck that no question has really **measured** |
 

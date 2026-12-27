@@ -29,7 +29,7 @@ SHOT.json: {"cut", "kind", "pass", "piece": fingerprint of the film file, "why":
   seams     seamfilm.py: no line across a joint, no step in an outline where two parts meet
   speaks    speaks.py: whoever speaks and is in the picture has a mouth that one sees move
   traced    traced.py: nobody moves like somebody who was filmed, and a posed body lies under every whole figure that acts
-  holes     holes.py: the room does not show through somebody (a sleeve that does not meet its shoulder, a skirt that begins below its cape), and no lock of hair lies on a hat
+  holes     holes.py: the room does not show through somebody (a sleeve that does not meet its shoulder, a skirt that begins below its cape, a head that floats above its collar), and no lock of hair lies on a hat
 MORE holds further questions: a module with check(id, T, used, path, eyes) that answers like these, a planted fault in test_film.py and a row in reel.py, PLAIN.
 A ruler that sees or refuses more than before counts up RULER in its file (FILE says which one). Each answer keeps the number of the ruler that gave it: what a duller one has passed counts as never asked, and is asked once more. Without that every improvement would reach only the shots that are filmed after it.
 film.json also asks manner.py: is the film as a whole still in this style, in time, print and loud moments? context.py: does every spoken line have a prompt and an answer or a consequence, and is everybody introduced by the time he is meant? company.py: is somebody who stood here a moment ago gone, or suddenly there, and does left stay left? heard.py: can one hear every noise that lies in the mix? And asked.py: in how many shots was each question really put?"""
