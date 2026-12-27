@@ -85,6 +85,7 @@ try:
     ok("a plan with it passes: nothing to do is an answer too, if it says why", asked() == (True, {}), asked())
     t = page("motion", "shot", "101")
     ok("the drawer's order begins with it as well, and says what the plan has taken out of it", head(t) == "## First of all: the bible of this film" and '- Scene "1-stop", Plain talk: nothing: two people tell each other the truth.' in t and "Say it in the plan" not in t, t[:900])
+    ok("one page for all faults of a kind says it for each storyboard, not for one that is called like the gate", "boards/SCENE.json" in page("plan", "kind", "board") and "boards/board.json" not in page("plan", "kind", "board"), page("plan", "kind", "board")[:900])
     ok("whoever makes the sound is not sent there", "bible of this film" not in page("sound", "scene", "1-stop"))
 
     print("Planted faults, one at a time")
@@ -129,6 +130,10 @@ try:
     (own / "shots.csv").write_text("shot,first,stop,scene\n1,0,48,1\n2,48,96,2\n")
     (own / "about.json").write_text(json.dumps({"movie": "film.mp4"}))
     ok("of a file nobody has planned anything here: no gate", asked(own) == (False, {}))
+    (own / "register").mkdir()
+    M = Material(own)
+    R = line.look(M, "frombible", line.table()[1]["frombible"])[1]
+    ok("a film with a machine of its own that does not say where its plan stands has not passed", asked(own)[0] and len(R) == 2 and all('"plan"' in str(r.get("open")) for r in R.values()), R)
     (own / "about.json").write_text(json.dumps({"movie": "film.mp4", "plan": "script.md"}))
     table = "# A script\n\n## From the bible\n\n| Scene | Tone | What drawing does here | Unlike the scene before |\n|---|---|---|---|\n| 1 | Plain talk | nothing: they tell each other the truth | |\n"
     (own / "script.md").write_text(table + "\n## Scene 1\n| 2 | Plain talk | this row belongs to another table | |\n")

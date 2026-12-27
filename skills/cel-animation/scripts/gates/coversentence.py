@@ -1,6 +1,6 @@
 """Cards for the question "coversentence": the shots over which a narrator speaks, with the shot before and the one after, each as what one sees and hears in it (and one picture, if it is drawn), and below, apart, the narrator's sentence. Cover the
 sentence and look at the picture: if nothing is missing, the sentence goes. Only for films with a narrator (material.narrated).
-Why it exists: a reader who knew nothing wrote down for each of 35 texts of a narrator what they would have missed without it. For 26 of them it was nothing: they had just seen it. "The voice talks into the one place that should be silent."
+Why it exists: a reader who knew nothing wrote down for each of 35 texts of a narrator what they would have missed without it. For 26 of them it was nothing: they had just seen it.
 What the plan quotes of the narrator is taken out of the shots, or the checker would read the sentence twice."""
 import re
 

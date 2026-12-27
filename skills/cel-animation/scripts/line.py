@@ -777,7 +777,7 @@ def told(M, st, mine):
     return ["What the bible of the film says about them:"] + [f"  {x}" for x in r.stdout.splitlines() if x.strip()][:60] if r and r.returncode < 2 and r.stdout.strip() else []
 
 
-def begins_with(M, st, mine, u):
+def begins_with(M, st, mine, unit, u):
     """The order of a planner and of a drawer begins with the bible of the film, if it has one: nobody reads a page because it would be good to. Then what the plan has taken out of it for these scenes."""
     page = bible.first_page(M.home)
     if st["who"] not in ("planner", "drawer") or page is None or not page.is_file():
@@ -785,7 +785,7 @@ def begins_with(M, st, mine, u):
     said = bible.parts(M) if M.made or M.about.get("plan") else {}
     T = ["## First of all: the bible of this film", f"Read {page} from beginning to end, before anything else: why this film exists, which tones it has, what drawing does in each of them. Every scene is measured against it."]
     T += [f"- Scene \"{c}\", {q['tone']}: {str(q.get('drawing') or '').rstrip('.')}." + (f" Unlike the scene before: {str(q['unlike']).rstrip('.')}." if q.get("unlike") else "") for c in dict.fromkeys(s["scene"] for s in mine) if (q := said.get(c, {})).get("tone")]
-    return T + ([f"Say it in the plan before anything else, short, {bible.where(M, u)}. A plan without it is refused."] if st["id"] == "plan" else []) + [""]
+    return T + ([f"Say it in the plan before anything else, short, {bible.where(M, u if unit == 'scene' else 'SCENE')}. A plan without it is refused."] if st["id"] == "plan" else []) + [""]
 
 
 def order(M, S, G, st, unit, u, F, helpers):
@@ -801,8 +801,8 @@ def order(M, S, G, st, unit, u, F, helpers):
     names, sh = " ".join(s["shot"] for s in mine), lambda f: shlex.quote(str(f))      # a folder with a space in its name: the commands have to run as they stand there
     at = lambda q: next((f for f in (HERE / x / f"{q[1]}.py" for x in ("", "night", "stage", "places", "soft", "toon")) if f.exists()), HERE / f"{q[1]}.py")      # as the program cel of the film finds them
     cel = (lambda q: f"{sh(M.home / 'cel')} {q[1]}") if (M.home / "cel").exists() else lambda q: f"python3 {sh(at(q))}"
-    fill = lambda t: re.sub(r"\{cel\} (\w+)", cel, t).replace("{film}", sh(M.home)).replace("{unit}", "SCENE" if unit == "film" else str(u)).replace("{sides}", ", ".join(sides) or "none").replace("{charts}", ", ".join(takes) or "none yet").replace("{shots}", "SHOT" if unit == "film" else names).replace("{skill}", sh(HERE.parent))
-    T = [f"# {st['title']}: {UNIT.get(unit, unit) + ' ' if u != 'things' else ''}{u}" if unit != "film" else f"# {st['title']}: the whole film", "", f"You are the {st['who']}. Film: {M.home}. {st['does']}", "", *begins_with(M, st, mine, u), "## What has to be put right"]
+    fill = lambda t: re.sub(r"\{cel\} (\w+)", cel, t).replace("{film}", sh(M.home)).replace("{unit}", "SCENE" if unit == "film" else st.get("unit", "shot").upper() if unit == "kind" else str(u)).replace("{sides}", ", ".join(sides) or "none").replace("{charts}", ", ".join(takes) or "none yet").replace("{shots}", "SHOT" if unit == "film" else names).replace("{skill}", sh(HERE.parent))
+    T = [f"# {st['title']}: {UNIT.get(unit, unit) + ' ' if u != 'things' else ''}{u}" if unit != "film" else f"# {st['title']}: the whole film", "", f"You are the {st['who']}. Film: {M.home}. {st['does']}", "", *begins_with(M, st, mine, unit, u), "## What has to be put right"]
     for n, (w, g, k, r) in enumerate(sorted(F, key=lambda q: -q[0]), 1):
         T.append(f"{n}. {'' if w > 1 else '(only a remark) '}{r['say'] or G[g]['finds']}  [{g} {k}]" + (f"\n   Look at it: {r['picture']}" if r.get("picture") else ""))
     T += ["", "## What the film wants here"] + ([] if mine or (M.home / "bible" / "film.md").exists() else [f"Nothing is written about it yet. The film is called \"{M.about.get('title', M.home.name)}\". Its scenes so far: {', '.join(dict.fromkeys(s['scene'] for s in M.shots())) or 'none'}. "

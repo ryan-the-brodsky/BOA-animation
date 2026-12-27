@@ -42,10 +42,10 @@ def sheet(file, rows, words):                                  # what a checker 
 C.sheet = sheet
 try:
     ok("a film without a narrator: there is nothing to ask", not Material(film).pieces("narrated"))
-    board(line("teller", 150, 200, "He looked at his watch. It was a present from his mother."), line("mother", 210, 230, "Ben?", off="on the telephone"), line("old Tom", 480, 520, "The last stop."), line("narrator", 500, 620, "She stood up, and she went home."))
+    board(line("teller", 150, 200, "He looked at his watch. It was a present from his mother."), line("mother", 210, 230, "Ben?", off="on the telephone"), line("radio", 240, 260, "Rain tomorrow."), line("old Tom", 480, 520, "The last stop."), line("narrator", 500, 620, "She stood up, and she went home."))
     M = Material(film)
     P = {p.about["who"]: p for p in M.pieces("narrated")}
-    ok("a narrator is called so, or speaks, is never seen and has no cast file. A voice from off the picture is none, and Ann is none", set(P) == {"teller", "narrator", "old Tom"}, P)
+    ok("a narrator is called so, or speaks, is never seen and has no cast file. A voice from off the picture is none, a radio is none, and Ann is none", set(P) == {"teller", "narrator", "old Tom"}, P)
     ok("a text belongs to every shot over which it runs", P["teller"].shots == ["101", "102"] and P["teller"].about["near"] == ["101", "102", "103"] and P["narrator"].shots == ["104"], [(p.shots, p.about["near"]) for p in P.values()])
     ok("a key is one word of a command", all(" " not in p.key for p in P.values()), [p.key for p in P.values()])
     Q = cards.program("coversentence").cards(M, list(P.values()), work)

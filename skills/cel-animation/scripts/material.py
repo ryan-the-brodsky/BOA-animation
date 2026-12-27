@@ -260,7 +260,7 @@ class Material:
         whom the line does not say from where ("off")."""
         S, out = self.shots(), []
         seen = {w for s in S for w in s["people"]}
-        tells = lambda q: q["who"].lower() in TELLER or self.made and not q.get("off") and q["who"] not in seen and not (self.home / "cast" / f"{q['who']}.json").exists()
+        tells = lambda q: q["who"].lower() in TELLER or self.made and not q.get("off") and q["who"].lower() != "radio" and q["who"] not in seen and not (self.home / "cast" / f"{q['who']}.json").exists()
         B = {f.stem: b for f, b in self.boards() if readable(b)} if self.made else {}
         for name, b in B.items():
             mine = [(i, s["begins at"], s["begins at"] + s["n"]) for i, s in enumerate(S) if s["scene"] == name and "begins at" in s]

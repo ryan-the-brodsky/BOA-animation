@@ -180,7 +180,7 @@ def parts(M):
     "plan": "script.md", and there it is a table, ## From the bible, with the columns Scene, Tone, What drawing does here, Unlike the scene before."""
     if M.made:
         return {f.stem: q if isinstance(q := b.get(PART) if isinstance(b, dict) else None, dict) else {} for f, b in M.boards()}
-    f = M.home / str(M.about.get("plan"))
+    f = M.home / str(M.about.get("plan") or "script.md")
     m = re.search(rf"^#+ *{PART}[^\n]*\n(.*?)(?=^#|\Z)", f.read_text(encoding="utf-8"), re.M | re.S | re.I) if os.path.isfile(f) else None
     rows = [[c.strip() for c in x.strip().strip("|").split("|")] for x in (m[1] if m else "").splitlines() if x.strip().startswith("|")]
     said = {plain(r[0]): dict(zip(ASKS, r[1:])) for r in rows if len(r) > 1}
@@ -189,7 +189,7 @@ def parts(M):
 
 def where(M, scene):
     """Where a plan says it, and in which form."""
-    return f"at the top of {M.home / 'boards' / f'{scene}.json'}: \"{PART}\": {json.dumps(ASKS)}" if M.made else f"in {M.home / str(M.about.get('plan'))}, under \"## From the bible\", a table with a row for each scene: | Scene | Tone | What drawing does here that a camera could not | Unlike the scene before |"
+    return f"at the top of {M.home / 'boards' / f'{scene}.json'}: \"{PART}\": {json.dumps(ASKS)}" if M.made else f"in {M.home / str(M.about.get('plan') or 'script.md')}, under \"## From the bible\", a table with a row for each scene: | Scene | Tone | What drawing does here that a camera could not | Unlike the scene before |"
 
 
 def by_the_bible(page, said):
