@@ -40,7 +40,7 @@ def state():
         if i in S and say not in S[i][kind]: S[i][kind].append(say)
     old, new = M.stale('proof'), newer(order)
     import names; out['film'] += [f'a program is broken: {names.say(f, r)}' for f, L in names.film().items() for r in L]
-    for i in order:
+    for i in old:
         if os.path.exists(f := f'{FILM}/out/proof/{i}.broke'): add(i, 'open', 'could not be drawn: ' + open(f, encoding='utf-8').read())
     for i, w in old.items(): add(i, 'open', f'drawn anew and not filmed ({w})')
     for i in new: add(i, 'open', 'filmed anew, and the line has not seen it')

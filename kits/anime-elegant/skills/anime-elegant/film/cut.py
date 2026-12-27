@@ -649,7 +649,7 @@ def side_by_side(cmd, ids, k, anew=()):
     broken = names.film(); os.environ['CEL_NAMES'] = 'asked'; [print(f'BROKEN {names.say(f, r)}', flush=True) for f, L in broken.items() for r in L]; no = {i: w for i in ids if broken and (w := names.stands_on(i, broken))}      # before anything is drawn, and not an hour later at the end of a log
     for i, w in no.items(): broke(i, cmd, w); print(f'{i} BROKE: {w}', flush=True)
     old = stale(cmd); fresh = [i for i in ids if cmd != 'draft' and not anew and i not in old and gate.released(i, cmd)[0]]; ids, all_ = [i for i in ids if i not in fresh and i not in no], len(ids)
-    if fresh: print(f"{len(fresh)} stand as they were filmed: {' '.join(fresh)}", flush=True)
+    if fresh: [broke(i, cmd) for i in fresh]; print(f"{len(fresh)} stand as they were filmed: {' '.join(fresh)}", flush=True)
     def one(i): p = subprocess.run([sys.executable, '-B', os.path.abspath(__file__), cmd, i, *anew], capture_output=True, text=True); s = p.stdout.strip().splitlines(); print(s[-1] if s and not p.returncode else f'{i} BROKE: ' + (p.stderr.strip().splitlines() or s or ['?'])[-1][:300], flush=True); return p.returncode or 'REFUSED' in (s or [''])[-1]
     with ThreadPoolExecutor(k) as pool: bad = len(no) + sum(map(bool, pool.map(one, ids)))
     print(f'{all_ - bad} of {all_} pass'); return int(bool(bad))
