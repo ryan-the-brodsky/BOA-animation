@@ -19,8 +19,7 @@ Films dress a designed body, not an anatomical one.
 
 ## Weight
 
-- One leg carries: the hip goes out over it, the shoulders tilt against it, the chest turns a little against the pelvis. In 80 of 100 of our poses both tilted the SAME way: the pose had the answer built in, and our own code wrote zeros over it. Pass a number for lean or twist only when somebody chose one.
-- The pit of the neck stands over the inner ankle of that leg.
+- One leg carries, and the trunk answers: happens by itself for every posed figure (`contrapposto`), with the pit of the neck over the inner ankle of that leg. `answer=0` for somebody at attention. Pass a number for lean or twist only when somebody chose one.
 - Whoever bends, bends through the whole back, hips go back, knees give. A fold at the waist reads as a hinge.
 - Every box of the body shows the camera two faces, each at a slightly different angle.
 - No two sides alike: one edge of a leg long and simple, the other with the bends.
@@ -52,7 +51,7 @@ In studios a correction is a stage of its own: another person, early, on a sheet
 
 ## The face
 
-A face grows out of the neck. A dark patch from the ear to the jaw, closed by one unbroken jaw line, turns it into a mask. Shade there at a third of its strength; the line starts at the chin and runs out before it reaches the ear (longer and very thin on a pale face). More than half of the real heads we measured had no shade on the face at all.
+A face grows out of the neck: the line of the jaw starts at the chin and runs out before the ear, and shade on the cheek has a third of its strength. In the kit `anime-elegant` that happens by itself, with everything else that won for a head (`kit/skull.py`); its `decisions.md` has the marks.
 
 ## What it brought
 
@@ -63,6 +62,8 @@ Old against new, blind judges, 24 to 80 pairs each, quality / style:
 | Two theatre shots staged in depth | **+8 to +14 / +8 to +16** |
 | A picture drawn anew | +5 to +35 |
 | Trunk answers the hips | +1 / +1 |
+| Broader sleeves on a posed coat | 0; -1 / 0 |
+| One shadow over ear, jaw, neck and collar (112 pairs) | 0 |
 | Room and person through one camera | +1 / +1 (+6 where they were 13 degrees apart) |
 | Camera closer, feet cut | 0 (+6 for one man alone) |
 | Slim limbs, one shade, fewer folds | -1 each |

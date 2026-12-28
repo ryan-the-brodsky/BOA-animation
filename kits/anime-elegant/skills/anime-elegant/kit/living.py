@@ -151,9 +151,26 @@ def turned(v, a, b):
     k = k / s_; return v * c + np.cross(k, v) * s_ + k * (k @ v) * (1 - c)
 
 
-def read(pose):
+ANSWER = dict(lean=11., twist=9., bend=2., hlean=-7., hturn=-6., htilt=3., tilt=-4.)        # what the figure's own pose on one leg has built in, for the left leg: the pelvis sinks on the other side, the trunk goes back over the leg that carries, the chest turns against the pelvis
+
+
+def answered(pose, who=None):
+    """Whoever stands on one leg: the same pose, its trunk answers its hips. Nobody has to write it. For a long time this file wrote a 0 for every word that a scene had left out, over the pose, and 80 of 100 people of a film stood like boards on two legs.
+    What a scene says stands, but for one thing: a trunk that goes the way of its pelvis, or a 0. The pit of the neck stands over the inner ankle of the leg that carries. pose['answer'] says how much: 1 by itself, .6 for somebody of 60 and older, 0 for whoever stands to attention or holds somebody else"""
+    from people import PEOPLE
+    d = PEOPLE.get(who, {}); much = pose.get('answer', 1. if d.get('age', 30) < 60 else .6)
+    if pose.get('pose') != 'contrapposto' or not much: return pose
+    x = 1 if pose.get('side', 'left') == 'left' else -1; s, h, k = (dict(pose.get(n) or {}) for n in ('spine', 'hips', 'head')); size = d.get('height', 1.8) / 1.8; A = {n: v * much * (x if n not in ('bend', 'htilt') else 1 / much) for n, v in ANSWER.items()}
+    for n in ('lean', 'turn', 'tilt'): h.setdefault(n, A['h' + n])
+    if (s.get('lean', 0.) + h['lean']) * x < 2 * much: s['lean'] = A['lean']; s['twist'] = s.get('twist') or A['twist']
+    s.setdefault('twist', A['twist']); s.setdefault('bend', A['bend']); k.setdefault('tilt', A['tilt']); foot = (pose.get(('left' if x > 0 else 'right') + ' foot') or {}).get('to'); foot = foot[1] * (size if foot[0] == 'own size' else 1.) if isinstance(foot, (tuple, list)) and isinstance(foot[0], str) else .055 * x * size
+    if 'shift' not in h: h['shift'] = (round(max(-.10, min(.10, foot - size * (.022 * x + .0074 * s['lean'] + .0098 * h['lean']))), 4), 0.)      # so many metres a degree moves the root of the neck of somebody of 1.80, measured on the figure
+    return dict(pose, spine=s, hips=h, head=k)
+
+
+def read(pose, who=None):
     """The numbers of the trunk and the head of a pose."""
-    s, h, k = pose.get('spine', {}), pose.get('hips', {}), pose.get('head', {}); g = pose.get('shrug', 0); base = (.056, -.011) if pose.get('pose') == 'contrapposto' else (0., 0.); base = (base[0] * (1 if pose.get('side', 'left') == 'left' else -1), base[1])
+    pose = answered(pose, who or WHO); s, h, k = pose.get('spine', {}), pose.get('hips', {}), pose.get('head', {}); g = pose.get('shrug', 0); base = (0., 0.)
     return dict(face=float(pose.get('face', 0)), at=tuple(map(float, pose.get('at', (0, 0))[:2])), shift=tuple(map(float, h.get('shift', base))), drop=float(h.get('drop', 0)), hlean=float(h.get('lean', 0)), htilt=float(h.get('tilt', 0)), hturn=float(h.get('turn', 0)),
                 bend=float(s.get('bend', 0)), lean=float(s.get('lean', 0)), twist=float(s.get('twist', 0)), shrug=(float(g.get('left', 0)), float(g.get('right', 0))) if isinstance(g, dict) else (float(g), float(g)), turn=float(k.get('turn', 0)), nod=float(k.get('nod', 0)), tilt=float(k.get('tilt', 0)))
 

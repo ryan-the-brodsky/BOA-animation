@@ -61,6 +61,17 @@ def backwards(b):
     return out
 
 
+def one_leg(b):
+    """Whoever stands on one leg, and nobody has said more than that: the trunk answers the hips, the pit of the neck stands over the inner ankle of the leg that carries. At attention (answer 0) neither tilts. What is wrong with that, in words"""
+    out = []; up = lambda p, n: 100 * float(p.G[n][2, 0])                 # per cent by which his left side stands higher
+    for side, q, e in (('left', 1, '.L'), ('right', -1, '.R')):
+        p, a = (Person(b, {'pose': 'contrapposto', 'side': side, 'spine': dict(bend=4), **k}) for k in ({}, dict(answer=0))); h, c = q * up(p, 'root'), q * up(p, 'spine01'); off = 100 * float(p.P['neck01'][0] - p.P['foot' + e][0]) * q + 2.2 * p.k
+        if not (h > 8 and c < -3): out.append('on his %s leg the hips tilt by %.0f and the shoulders by %.0f per cent, not against each other' % (side, h, c))
+        if abs(off) > 1.: out.append('on his %s leg the pit of the neck stands %.1f cm beside the ankle' % (side, off))
+        if abs(up(a, 'root')) > .5 or abs(up(a, 'spine01')) > .5: out.append('at attention he is not straight')
+    return out
+
+
 def order(names=('man', 'boy of 6', 'heavy woman')):
     """The same body, whoever was made before it in the same program."""
     seen = {}
@@ -74,6 +85,7 @@ def main():
     a = sys.argv[1:]; n = int(a[0]) if a and a[0].isdigit() else 200; only = a[a.index('--who') + 1] if '--who' in a else None; r = np.random.default_rng(7); ok = True
     known = bodies.TYPES; same = order(); ok &= same; print('the same body in every order: ' + ('yes' if same else 'NO'))
     behind = backwards(B.Body(name='man', locked=True, **bodies.TYPES['man'])); ok &= not behind; print('every foot lies before its shin: ' + ('NO, ' + ', '.join(behind) if behind else 'yes'))
+    leans = [w for n in ('man', 'heavy woman', 'boy of 6') for w in one_leg(B.Body(name=n, locked=True, **bodies.TYPES[n]))]; ok &= not leans; print('on one leg the trunk answers the hips: ' + ('NO, ' + '; '.join(leans) if leans else 'yes'))
     if '--people' in a: import runpy; known = {k: bodies.person(k, v) for k, v in runpy.run_path(a[a.index('--people') + 1])['PEOPLE'].items()}
     for who, t in known.items():
         if only and who != only: continue

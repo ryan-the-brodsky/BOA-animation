@@ -207,9 +207,9 @@ STILL = {'spine': dict(bend=0, lean=0, twist=0), 'head': dict(turn=0, nod=0, til
 def base(name, sp):
     o = 'R'; s = sp.get('side', 'L'); s = {'left': 'L', 'right': 'R'}.get(s, s); o = 'R' if s == 'L' else 'L'; x = 1 if s == 'L' else -1; p = {}
     if name == 'stand': p = {'foot.L': dict(to=own(.105, .0), toe=9), 'foot.R': dict(to=own(-.105, .0), toe=9), 'hips': dict(tilt=3), 'spine': dict(bend=0)}
-    elif name == 'contrapposto':                                      # side = the leg that carries
-        p = {'foot.' + s: dict(to=own(.055 * x, 0), toe=10), 'foot.' + o: dict(to=own(-.20 * x, .12), toe=28), 'hips': dict(lean=-7 * x, turn=-6 * x, tilt=3, shift=(.045 * x, 0)),
-             'spine': dict(lean=11 * x, twist=9 * x, bend=2), 'head': dict(tilt=-4 * x), 'carry': s, 'arm.' + s: dict(out=6, bend=14), 'arm.' + o: dict(out=14, bend=24)}
+    elif name == 'contrapposto':                                      # side = the leg that carries. The pelvis sinks on the other side, and the trunk answers it: back over the leg, the chest against the pelvis. answer: how much, 1 by itself, .6 for somebody old or stiff, 0 at attention
+        a = x * float(sp.get('answer', 1)); p = {'foot.' + s: dict(to=own(.055 * x, 0), toe=10), 'foot.' + o: dict(to=own(-.20 * x, .12), toe=28), 'hips': dict(lean=-7 * a, turn=-6 * a, tilt=3, shift=(.045 * x, 0)),
+             'spine': dict(lean=11 * a, twist=9 * a, bend=2), 'head': dict(tilt=-4 * a), 'carry': s, 'arm.' + s: dict(out=6, bend=14), 'arm.' + o: dict(out=14, bend=24)}
     elif name == 'walk':
         t = sp.get('phase', 0) % 1; step = sp.get('step', .74) * .5; p = {'moving': True, 'hips': dict(turn=-7 * np.cos(2 * np.pi * t), lean=4 * np.sin(2 * np.pi * t) * -1, tilt=5)}
         for k, off in (('L', 0.), ('R', .5)):
@@ -279,6 +279,8 @@ class Person:
         root = self.at + self.R @ np.array([shift[0], -shift[1], 0]) * 1.; up = h.get('up'); auto = up is None
         planted = [x for x in SIDES if 'to' in sp.get('foot.' + x, {}) and not sp.get('seat')]
         root[2] = self.floor + (up * self.k if not auto else b.J['root'][2])
+        if raw.get('pose') == 'contrapposto' and 'shift' not in raw.get('hips', {}) and 'to' in sp.get('foot.' + sp['carry'], {}):      # the pit of the neck stands over the inner ankle of the leg that carries, whatever this trunk does
+            self.trunk(root); q = 1 if sp['carry'] == 'L' else -1; want = self.ankle(sp['carry'])[0] - self.R @ [.022 * q * self.k, 0, 0]; side = self.R @ [1., 0, 0]; root = root + side * float(np.clip((want - self.P['neck01']) @ side, -.10, .10))
         if 'bend' in raw.get('spine', {}): sp['own bend'] = True
         if sp.get('settle') or sp.get('seat'):
             root[2] = 1.

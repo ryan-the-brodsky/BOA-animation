@@ -24,10 +24,10 @@ LEFT = []
 
 
 # ---- for whoever asks ----------------------------------------------------------------------------------------------------------
-def complete(p):
+def complete(p, who=None):
     """A pose as somebody wrote it -> the numbers with which living.py draws it: trunk and head in full, directions as numbers of the room."""
     import living as V
-    r = V.read(p); f = r['face']; q = {k: v for k, v in p.items() if k not in TIMING}; n4 = lambda v: round(float(v), 4)
+    r = V.read(p, who); f = r['face']; q = {k: v for k, v in p.items() if k not in TIMING}; p.get('pose') == 'contrapposto' and q.update(answer=0); n4 = lambda v: round(float(v), 4)
     q.update(face=n4(f), at=tuple(n4(v) for v in r['at']), spine=dict(bend=n4(r['bend']), lean=n4(r['lean']), twist=n4(r['twist'])), head=dict({k: v for k, v in p.get('head', {}).items() if k in ('look', 'eyes', 'mouth')}, turn=n4(r['turn']), nod=n4(r['nod']), tilt=n4(r['tilt'])),
              hips=dict(shift=(n4(r['shift'][0]), n4(r['shift'][1])), drop=n4(r['drop']), lean=n4(r['hlean']), tilt=n4(r['htilt']), turn=n4(r['hturn'])), shrug=dict(left=n4(r['shrug'][0]), right=n4(r['shrug'][1])))
     for s in ('left', 'right'):
@@ -45,7 +45,7 @@ def shot(people, finished=False, flow=True, stage=None, route={}):
     import living as V, numpy as np; from people import PEOPLE; KEEP = where.kept('human')
     ask, keys, out = [], {}, {}; clean = lambda p: {k: v for k, v in p.items() if k not in TIMING}; name = lambda *x: hashlib.sha1(json.dumps([VERSION, *x], sort_keys=True, default=float).encode()).hexdigest()[:16]
     for who, M in people.items():
-        Q = [(float(t) if not flow else int(t), clean(M[t] if finished else complete(M[t]))) for t in sorted(M, key=float)]
+        Q = [(float(t) if not flow else int(t), clean(M[t] if finished else complete(M[t], who))) for t in sorted(M, key=float)]
         for L in [Q] if finished and flow or stage else [[(0, q)] for _, q in Q]:
             k = name(*(['stage', ONWARD, stage[who]] if stage else ['row', FLOW] if finished and flow else []), who, PEOPLE.get(who), L); k = name('route', ROUTED, route[who], k) if who in route else k; keys.setdefault(who, []).append(k)
             if not os.path.exists(f'{KEEP}/{k}.json') and all(a['key'] != k for a in ask): ask.append(dict(key=k, who=who, row=L, stage=stage and stage[who], route=route.get(who)))
