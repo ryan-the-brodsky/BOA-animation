@@ -292,6 +292,8 @@ def main(d):
     r = list(csv.DictReader(open(d / "ch1.csv")))
     check("changed: finds the one shot in which a cup was added, its pictures and the place", c == 1 and len(r) == 1 and [r[0][q] for q in ("first", "stop", "changed", "first_changed", "last_changed")] == ["40", "88", "26", "40", "65"]
           and abs(int(r[0]["x"]) - 455) < 40 and (d / "ch1.jpg").exists(), s)
+    m = re.search(r"small shapes ([\d.]+) > ([\d.]+), edges ([\d.]+) > ([\d.]+) %", s)
+    check("changed: says how busy the old and the new picture are, as information: the one with the cup has more edges", m and float(m[4]) > float(m[3]), s)
     c, s = ask("drawings", d / "cup.mp4", d / "ch1-only.jpg", f"only={d / 'ch1.csv'}")
     check("drawings: shows only the changed stretch, with half a second after it", c == 0 and re.search(r"1[5-9] drawings in 38 frames", s), s)
     c, s = ask("changed", clean, d / "lost.mp4", d / "ch2.csv", d / "ch2.jpg")

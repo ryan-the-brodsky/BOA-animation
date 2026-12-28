@@ -55,6 +55,7 @@ def runs_out(K):
 
 def fold(c, K, ln, sh, w=0., side=1, a=.05, b=.75):
     """A fold as it is drawn: a line, and on one side of it a wedge of shadow, wide where the fold leaves the edge or the crease, running out into one point. (Pointed at both ends it is a leaf.) w: its width in points."""
+    if new('bareline'): w = 0.
     K = runs_out(K)
     m = K[len(K) // 2]; d = unit(m - K[0]); n = np.array([-d[1], d[0]]) * side; w = min(w, .24 * float(np.hypot(*np.diff(K, axis=0).T).sum())) if new('whole') else w      # never broader than a quarter of its length: on an arm that comes towards us the wedges became dark islands
     o = 1.2 if new("whole") and a <= .05 else .5                                                                      # a fold that comes out of an edge: its broad end lies far enough behind that edge, or it is cut off square in the open cloth

@@ -22,6 +22,7 @@ python3 look.py proof                                  planted faults and four t
 | `seamcheck.py` | lines across a limb, steps, double outlines, a bite out of the line at a wrist, holes, one looks through somebody. And gaps: a stripe of something else between a line and its paint, or a line that stands alone in the air beside it, anywhere on a figure | joints that show that they were put together |
 | `would.py` | does anybody hold an arm like that? Asked of 55,000 recorded moments of real people | an elbow that points where nobody carries it, although the joint allows it |
 | `facefree.py` | nobody's arm lies across the face of somebody else | a sleeve before a lady's mouth, passed by all others |
+| `fewcheck.py` | rows: seven strokes and more that are alike and evenly spaced, in hair or cloth. It also counts folds, strokes and lights in the hair, shapes of shade, colours of the line; numbers are hints and refuse nothing. What is a row says so: `pen.repeats('pleats')`, `pen.gathered('the cuff')` | small repeated details that read as made by a machine |
 | `look.py` | draws each picture once and asks all of them, and the joints of the posable figure | |
 
 **Where the ranges come from.** 17 necks, 9 arms, 9 puffed sleeves and 19 coat shoulders of real frames, traced by hand under a grid. The traced lines are not in here, only what they allow: `../outlines.json`. Necks and arms are measured with `scripts/stylekit/outlines.py` of the main plugin; what stands here is only what a painted neck or arm needs besides. With so few frames every seventh new real neck would lie outside, too. So a ruler refuses only what lies a quarter of the range beyond its end; what is nearer it calls `near`.
@@ -32,5 +33,6 @@ python3 look.py proof                                  planted faults and four t
 - `handside.py` asks hands that come from a sheet (`handwork.py`, `grasp.py`). Hands inked from their own joints cannot be on the wrong side.
 - A figure from head to foot hides small faults from `seamcheck.py`. Ask an arm nearer, as its proof does. A fold that curls round is only found where no other fold crosses it.
 - `would.py` does not ask an arm that is nearly straight, or one that nobody was recorded with.
+- `fewcheck.py` does not see a dense comb of hair whose strokes differ in length: that is only a number. A drawing with an ink of its own it cannot hear.
 - They go over pictures. What moves, and how, is asked by the gate of a film.
 - None of them knows whether it is a good drawing. Look at it large.

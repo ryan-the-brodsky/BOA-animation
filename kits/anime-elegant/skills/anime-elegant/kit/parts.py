@@ -15,6 +15,7 @@ LOOK = int(os.environ.get('BOA_LOOK', '2'))       # 2 = the newer handwriting: m
 OLD = set(os.environ.get('BOA_OLD', 'eye,brow,nose,mark,lash,comb,simple,tone,meye,cast,ifan,elder,thick,weave,vform,vplane,vbrow,vear,lidp,ceye,deye,hang').split(','))
 SEX = 'm'            # whose face is being drawn, set by face34, facefront, faceside: the simple nose and the lash tips won for the women (a young lady 5 of 5, a lady 3) and lost for the men (three men: 0, 2 and 2 of 5)
 def new(part): return LOOK > 1 and (part not in OLD or part in os.environ.get('BOA_TRY', '').split(',') or SEX == 'w' and part in ('mark', 'lash') and 'w' + part not in OLD)
+OLD |= {'bareline'}          # waits for its test, off: a fold is a line without a wedge of shade. BOA_TRY=bareline (../decisions.md)
 if new('hand'): import pen; pen.HAND = float(os.environ.get('BOA_HAND', .8))
 if new('solid'): import pen; pen.SOLID = True
 if new('exact'): import pen; pen.EXACT = True

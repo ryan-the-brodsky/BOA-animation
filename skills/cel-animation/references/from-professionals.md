@@ -32,7 +32,7 @@ Films dress a designed body, not an anatomical one.
 
 ## Shade
 
-One shape for the whole person, as if they were one simple column; not a stripe on every limb. Places that are always dark: under jaw, lapel, hem, in the crook, in the fork. Blur first, then cut hard. Leaving the shade away needs an outline that carries the form by itself; ours lost 5 to 8 points.
+Few shapes, joined along the form; not a stripe on every limb, and not one straight band over everybody: laid by a program that lost, 10 of 48. Places that are always dark: under jaw, lapel, hem, in the crook, in the fork. Blur first, then cut hard. Leaving the shade away needs an outline that carries the form by itself; ours lost 5 to 8 points.
 
 ## Small is another drawing
 
