@@ -74,7 +74,7 @@ A line that stands only in `script.md` has a guessed length and is mumbled, so a
 
 ## The gate
 
-`cel cut proof` and `cel cut make` ask while they paint, and there is no switch. The answers lie in `out/gate/104.json`.
+`cel cut proof` and `cel cut make` ask while they paint, and there is no switch. (`BOA_JOIN=1` lays one shadow over ear, jaw, neck and collar of everybody, `oneshade.py`: off, because judges saw no gain, and nothing asks for it.) The answers lie in `out/gate/104.json`.
 
 | Question | Refused is |
 |---|---|

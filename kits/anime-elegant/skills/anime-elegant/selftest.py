@@ -8,6 +8,7 @@
 2. every file of the kit can be read, holds no private path, and finds what it imports; no program lies here that nobody starts
 3. every ruler refuses its planted faults and accepts the right drawings; four faults that were really drawn once, drawn again with the code of that day, are refused
 4. somebody new out of three lines has a whole head, a neck and a body; every way to draw a hand draws, with only the drawing code loaded, and a closed fan held from the back has a whole outline
+   and the step that lays one shadow over a whole head is there, and off
 5. cloth: a ribbon behind somebody who runs keeps its length, arrives last and turns over; the line of a coat from behind lies on the edge of its paint
 6. the time sheet gives a gesture few drawings and then rest
 7. the demo sheets are drawn in a small size, the pictures are no blanks, and the rulers say OK to every figure on them
@@ -130,8 +131,31 @@ def heads():
         """How much of the last quarter of a jaw, before the ear, is drawn"""
         s = skia.Surface(200, 200); c = s.getCanvas(); c.clear(skia.ColorWHITE); c.translate(20, 180); f(c); a = 255 - s.makeImageSnapshot().toarray()[..., 0].astype(int); return int(a[:50].sum() // 255), int(a[110:].sum() // 255)
     a, b = line_of(lambda c: skull.near(c, C, '#000000', 1.6, who=dict(M=G.M))), line_of(lambda c: parts.cline(c, C, '#000000', 1.6)); say(a[0] == 0 and a[1] > 20 and b[0] > 20, 'the line of the jaw begins at the chin and runs out before the ear: the face grows out of the neck', (a, b))
+    def inked_in(comb):      # how many strokes the pen makes inside the hair
+        n, was = [0], skull.ink; skull.ink = lambda *a, **k: (n.__setitem__(0, n[0] + 1), was(*a, **k))[1]
+        try: skull.grows(skia.Surface(900, 900).getCanvas(), parts.Pal(G.GENTLEMAN, 'room'), [dict(m, **({'comb': comb} if comb else {})) for m in G.HE['hair']]); return n[0]
+        finally: skull.ink = was
+    pen.PAPER = True
+    try: said = inked_in(None), inked_in('blades'), inked_in('few'), inked_in('combed')
+    finally: pen.PAPER = False
+    say(said[0] == said[1] < .75 * said[2] and said[2] < said[3], f'hair is a few blades unless somebody says otherwise: {said[0]} strokes, {said[2]} and {said[3]} with the finer combs', said)
     curl = "150,140 190,40 260,10 310,70 290,180", (100, 150, 160, 150, 90); e = skull.lock(*curl, tied=True)[1:3]; raw = [np.stack([80 * np.cos(v) * (1 - .5 * v / 6), 80 * np.sin(v)], 1) for v in (np.linspace(0, 6, 72),)][0]; loop = np.stack([np.interp(np.linspace(0, 3, 40), (0, 1, 2, 3), K) for K in ((0, 60, 60, 20), (0, 40, 0, 60))], 1); short = skull.untangled(loop); long = lambda K: float(np.hypot(*np.diff(K, axis=0).T).sum())
     say(all(np.allclose(skull.untangled(k), k) for k in (*e, raw)) and len(short) == 40 and long(short) < .75 * long(loop), 'a curl has no loop in its middle', (long(short), long(loop)))
+
+
+ONE = '''import sys; sys.dont_write_bytecode = True; sys.path[:0] = sys.argv[1:3]
+import numpy as np, skia, cut, gentlemen as G, oneshade
+def drawn(paint):
+    s = skia.Surface(700, 800); c = s.getCanvas(); c.clear(0xffffffff); c.translate(300, 280); c.scale(2, 2); paint(c, G.draw, 'room', {}); return s.toarray()[..., :3].astype(int)
+a, b = drawn(cut.paint_figure), drawn(lambda c, f, l, st: f(c, l, **st)); d = b.sum(2) - a.sum(2); print(int((d > 30).sum()), oneshade.NOTE)'''
+
+
+def one_shade():
+    """The step that lays one shadow over ear, jaw, neck and collar (film/oneshade.py): there, and off"""
+    print('one shade'); out = {}
+    for on in '01':
+        p = subprocess.run([sys.executable, '-B', '-c', ONE, str(KIT / 'film'), str(KIT / 'kit')], capture_output=True, text=True, env={**os.environ, 'BOA_JOIN': on, 'FILM': str(KIT / 'film/example')}); out[on] = p.stdout.strip().splitlines()[-1:] or [p.stderr[-600:]]
+    say(out['0'] == ['0 []'] and out['1'][0].endswith('[]') and int(out['1'][0].split()[0]) > 400, 'without BOA_JOIN every point is as it was drawn; with it the shadow of the head goes on over the neckcloth', out)
 
 
 def cloth():
@@ -189,5 +213,5 @@ def demo():
 
 if __name__ == '__main__':
     if sys.argv[1:] not in ([], ['--quick']): print(__doc__); sys.exit(2)
-    t0 = time.time(); files(); rulers(); heads(); '--quick' in sys.argv or hands(); cloth(); movement(); demo()
+    t0 = time.time(); files(); rulers(); heads(); '--quick' in sys.argv or hands(); one_shade(); cloth(); movement(); demo()
     print(f"\n{'BAD: ' + str(len(bad)) + ' of these are not true' if bad else 'OK: all true'}, {time.time() - t0:.0f} s"); sys.exit(1 if bad else 0)

@@ -357,6 +357,9 @@ def paint_figure(c, f, light, st):
         finally: parts.STARK = False
 
 
+if os.environ.get('BOA_JOIN', '0') != '0': import oneshade; paint_figure = oneshade.over(paint_figure)      # one shadow over ear, jaw, neck and collar: off, judges saw no gain (oneshade.py)
+
+
 GRAIN = {}
 SAMPLE = skia.SamplingOptions(skia.FilterMode.kLinear, skia.MipmapMode.kLinear)
 MODES = dict(over=skia.BlendMode.kSrcOver, whole=skia.BlendMode.kSrcOver, screen=skia.BlendMode.kScreen, mul=skia.BlendMode.kMultiply, add=skia.BlendMode.kPlus)

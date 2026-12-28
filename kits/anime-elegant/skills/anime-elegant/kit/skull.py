@@ -8,7 +8,7 @@ Numbers are thousandths of the head, as in face34.py and facefront.py: 0 the top
 A MASS of hair is dict(groups=[...]): everything that lies in one direction from the parting, from below to above. behind=True: it lies behind face and neck. A GROUP is
     (spine from the root to the tip, full width along it, how far its shadow falls on what lies below, where the light crosses its two edges or None, how it ends: a key of ENDS, and if it turns away from the light: where its shade begins on the two edges)
 The root lies in the parting or under another group. Never two neighbours alike: 10 to 30 wide for a lock that got loose, 40 to 70 for a middle one, 90 to 150 for a wide one, and three or four on a side.
-COMBS, comb='...' of a mass: 'few' large locks with one or two lines (what everybody gets); 'combed' and 'smooth' many fine lines, for black or dark blue hair, where one hardly sees them; 'wild' short and uncombed; 'locks' three to five large locks beside a bald skull, one flat shade for all.
+COMBS, comb='...' of a mass: 'blades' (what everybody gets): few large locks, at most one line in each, one long light and one short; 'few' has twice as many lines and lights; 'combed' and 'smooth' many fine lines, for black or dark blue hair, where one hardly sees them; 'wild' short and uncombed; 'locks' three to five large locks beside a bald skull, one flat shade for all.
 
 What blind judges paid for (+4.3 / +3.1, decisions.md), and what this file therefore does by itself: features that turn with the skull, the far eye two thirds of the near one, an outline that breaks at brow, socket and cheekbone; planes in half tones instead of an empty cheek;
 hair in few large locks out of one parting, one line of the skull over both halves; ONE shade over everything that turns away from the light, its edge in long teeth along the hair. That last step was the largest. What lost: many even comb lines ("ruled, engraved"), a light with teeth ("pasted zigzag"), a cluster of fine lights ("airbrush"), a hair patch with a soft edge.
@@ -222,6 +222,10 @@ def kind(M): return 'old' if M.get('old') else 'woman' if M.get('lips') else 'ma
 def tone(P, S2, who): return blend(P['skin'], S2, who.get('pale', PALE[kind(who['M'])]))
 
 
+def marked(c, view):
+    """Called when the outline of a face has just been set as the edge of what follows. Does nothing: film/oneshade.py listens here"""
+
+
 def plane(c, K, P, S2, who):
     """A piece of shade inside a face. A large one on cheek and jaw comes out pale, all others as they are"""
     b = pen.path(K).getBounds(); fill(c, K, tone(P, S2, who) if b.height() > 38 and b.bottom() > 34 else S2)
@@ -287,7 +291,7 @@ def face34(c, P, who, look, open, mouth, brow, wide=0, small=1.0, wet=0, sway=0.
     if SM.now(c): x0, x1, y_ = M['mouth']; tip = min(q(M['nose'])); return SM.face(c, P, dict(M, shade="470,180! 470,1040! 460,1040! 460,180!"), '34', [C], S, q, [(q(M[e]['up']), q(M[e]['lo']), s) for e, s in (('near', 1), ('far', -1))], [q(s) for s in M['brows']], (F._x((x0 + x1) / 2), F._y(y_), (x1 - x0) * .118), (tip[0], tip[1], 1), look, open, mouth, brow, None)
     fill(c, S, P['skin'])
     with inside(c, S):
-        [fill(c, K, S2) for K in thrown(who, sway)]; band(c, C[chin:], S2, who.get('band', BAND))
+        marked(c, '34'); [fill(c, K, S2) for K in thrown(who, sway)]; band(c, C[chin:], S2, who.get('band', BAND))
         if parts.hard(P): fill(c, [(x + 92 * .236 * (1 - parts.hard(P)), y, k) for x, y, k in q(M['shade'])], S2)                                  # the hard light of a villain
         if who.get('cheek'): plane(c, q(who['cheek']), P, S2, who)
         for s in who.get('soft', ()): fill(c, q(s), blend(P['skin'], S2, .5))                                                                 # age and bone: planes in a half tone, never many lines
@@ -306,7 +310,7 @@ def facefront(c, P, who, look, open, mouth, brow, wide=0, small=1.0, wet=0, sway
     if SM.now(c): x0, x1, y_ = M['mouth']; return SM.face(c, P, dict(M, shade="400,180! 400,1040! 390,1040! 390,180!"), 'front', [A[2:] + B[-2:1:-1]], S, lambda s: down(f(s)), [(f(M[e]['up']), f(M[e]['lo']), 1 if e == 'righteye' else -1) for e in ('lefteye', 'righteye')], [f(s) for s in M['brows']], (F._x((x0 + x1) / 2), F._y(y_), (x1 - x0) * .118), (F._x(9), F._y(748), -.7), look, open, mouth, brow, None)
     fill(c, S, P['skin'])
     with inside(c, S):
-        [fill(c, K, S2) for K in thrown(who, sway, 0.)]                                                                                         # no shade along this jaw: from the front it is an edge before the ear, a mask (facelight.py)
+        marked(c, 'front'); [fill(c, K, S2) for K in thrown(who, sway, 0.)]                                                                                         # no shade along this jaw: from the front it is an edge before the ear, a mask (facelight.py)
         if parts.hard(P): fill(c, [(x + 92 * .236 * (1 - parts.hard(P)), y, k) for x, y, k in down(f(M['shade']))], S2)
         if who.get('cheek'): plane(c, down(f(who['cheek'])), P, S2, who)
         for s in who.get('soft', ()): fill(c, down(f(s)), blend(P['skin'], S2, .5))
