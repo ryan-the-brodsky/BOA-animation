@@ -15,6 +15,7 @@ LOOK = int(os.environ.get('BOA_LOOK', '2'))       # 2 = the newer handwriting: m
 OLD = set(os.environ.get('BOA_OLD', 'eye,brow,nose,mark,lash,comb,simple,tone,meye,cast,ifan,elder,thick,weave,vform,vplane,vbrow,vear,lidp,ceye,deye').split(','))
 SEX = 'm'            # whose face is being drawn, set by face34, facefront, faceside: the simple nose and the lash tips won for the women (a young lady 5 of 5, a lady 3) and lost for the men (three men: 0, 2 and 2 of 5)
 def new(part): return LOOK > 1 and (part not in OLD or part in os.environ.get('BOA_TRY', '').split(',') or SEX == 'w' and part in ('mark', 'lash') and 'w' + part not in OLD)
+OLD |= {'bareline', 'oneshade'}          # wait for their test, off: a fold is a line without a wedge of shade; a person has one tone of shade. BOA_TRY=bareline (../decisions.md)
 if new('hand'): import pen; pen.HAND = float(os.environ.get('BOA_HAND', .8))
 if new('solid'): import pen; pen.SOLID = True
 if new('exact'): import pen; pen.EXACT = True
@@ -98,6 +99,8 @@ class Pal(dict):
             self[k] = mul(a, lit, e); self[k + '2'] = mul(b, sh, e); self[k + '3'] = mul(d, sh, e)
             if LOOK > 1 and k in ('skin', 'ear', 'face'): self[k + '2'] = near_hue(self[k], self[k + '2']); self[k + '3'] = near_hue(self[k], self[k + '3'], 24, 6)
             l = v[3] if len(v) > 3 else None; self[k + '_'] = mul(l, [max(.45, (x + y) / 2) for x, y in zip(lit, sh)]) if l else blend(self[k + '3'], '#140d16', .62)
+        if new('oneshade'):                                        # waits for its test: the darkest tone of every material becomes its shadow, so a person has one shade
+            for k in base: self[k + '3'] = self[k + '2']
         if new('tone') and light in LIGHTS2:
             for k in list(self): self[k] = in_the_light(k, self[k])
 

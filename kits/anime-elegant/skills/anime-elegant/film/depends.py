@@ -116,7 +116,7 @@ def bare(n):
         if isinstance(q, (ast.FunctionDef, ast.ClassDef, ast.AsyncFunctionDef)):
             if isinstance(q.body[0], ast.Expr) and isinstance(q.body[0].value, ast.Constant) and isinstance(q.body[0].value.value, str): q.body = q.body[1:] or [ast.Pass()]
             for d in q.decorator_list:
-                if isinstance(d, ast.Call) and isinstance(d.func, ast.Name) and d.func.id == 'cut' and len(d.args) > 3: d.args[3] = ast.Constant('')
+                if isinstance(d, ast.Call) and isinstance(d.func, ast.Name) and d.func.id == 'cut' and len(d.args) > 3: d.args[3] = ast.Constant(''); d.keywords = [k for k in d.keywords if k.arg not in ('detail', 'folds')]      # address.py
     return n
 
 
@@ -293,6 +293,7 @@ def proof():
                                  ('a patch that acts by being loaded', {'patch.py': K['patch.py'].replace('return 3', 'return 4')}, ('uses.py',)), ('a data file', {'cast/table.json': '{"x": 2}'}, ('data.py',)),
                                  ('a new function that nobody uses', {'kit.py': kit + 'def new(c): return 1\n'}, ('dyn.py',)), ('the pose of one shot', {'scene1.py': scene.replace('a=STANDS', 'a=STANDS + 1')}, ('posed.py:SHOTS[door]', 'shot 101')),
                                  ('the pose of a shot that nobody films', {'scene1.py': scene.replace('a=2', 'a=3')}, ('posed.py:SHOTS[hall]',)), ('what is said about a shot', {'scene1.py': scene.replace('she waits', 'she is waiting')}, ()),
+                                 ('where the drawing of a shot goes', {'scene1.py': scene.replace('"she waits"', '"she waits", detail="the eyes: they stop"')}, ()),
                                  ('one shot itself', {'scene1.py': scene.replace('kit.fist(1)', 'kit.fist(2)')}, ('shot 102',)), ('a patch for the whole film', {'own.py': 'import kit\nkit.TONE = 7\n'}, tuple(a))):
             b = signs(**new); t = tuple(u for u in a if a[u] != b[u]); ok = set(t) == set(turns); bad += not ok; print('  ok   ' if ok else '  WRONG', what, '->', ('everybody' if len(t) == len(a) else ', '.join(t)) or 'nobody', '' if ok else f'(wanted {turns})'); os.path.exists(d + '/own.py') and os.remove(d + '/own.py')
     finally: PLACES = None; TEXTS.clear(); forget(); shutil.rmtree(d)

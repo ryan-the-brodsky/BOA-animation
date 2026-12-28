@@ -40,7 +40,7 @@ def main(folder, title):
     skill = where.skill(); shutil.copytree(HERE / 'example', d, dirs_exist_ok=True, ignore=shutil.ignore_patterns('__pycache__', 'out'))
     write = lambda n, t: (d / n).write_text(t if isinstance(t, str) else json.dumps(t, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
     write('about.json', {'title': title, 'style': str(HERE.parent), 'checkers': {'level': 'light', 'tokens': 300000, 'at_once': 3}, 'special': ['The style is quiet: a drawing stands while only lips and lids move. That is meant.']})
-    write('line.json', {'guard': GUARD, 'off': OFF}); write('cel', CEL % (HERE, sys.executable, os.environ.get('PYTHONPATH', ''))); (d / 'cel').chmod(0o755)
+    write('simple.json', {'old': []}); write('line.json', {'guard': GUARD, 'off': OFF}); write('cel', CEL % (HERE, sys.executable, os.environ.get('PYTHONPATH', ''))); (d / 'cel').chmod(0o755)
     print(f'{d}: ready, with the main plugin {where.version()}'); sys.stdout.flush()
     if subprocess.run([sys.executable, '-B', str(skill / 'scripts/start.py'), 'machine'], cwd=d).returncode: print(f'FIRST what is missing. The packages, once: python3 {skill}/scripts/start.py machine setup {d}'); return 1
     print(f'Next: {d}/cel cut look 102, then {d}/cel cut proof all. How a film is made: {HERE}/README.md'); return 0

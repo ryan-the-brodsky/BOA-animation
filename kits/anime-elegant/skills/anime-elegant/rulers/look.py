@@ -16,6 +16,7 @@ What it asks, and which ruler knows more about it:
   gestures    would.py          does anybody hold an arm like that? Asked of the recorded arms of real people
   faces       facefree.py       nobody's arm lies across the mouth, nose or eyes of somebody else
   seams       seamcheck.py      no joint shows that it was put together from parts
+  few         fewcheck.py       no row of strokes that are alike and evenly spaced; how many folds, strokes of hair and shapes of shade there are is counted and only a hint
 
 The answer in OUT.json: {"pass", "pictures": {name: {ruler: {"pass", "asked", "found", "near"}}}}. `found` refuses. `of`: whom this question has measured. `near`: somebody was painted and the question could not measure it (blind), or it lies outside the real frames, but not clearly: the ranges come from 17 necks and 11 arms, and in a sample as small as that every seventh new real neck would lie outside, too. So a refusal needs a quarter of the range beyond its end. pass null: nothing of that kind was drawn, which is not the same as right.
 What no ruler here sees: whether it is a good drawing. Look at it large."""
@@ -23,7 +24,7 @@ import importlib.util, json, os, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [p for p in (HERE, os.path.join(os.path.dirname(HERE), 'kit')) if p not in sys.path]; sys.dont_write_bytecode = True
 if __name__ == '__main__': import where; where.python()
 import numpy as np
-ASKED = ('joints', 'necks', 'neckform', 'limbs', 'shoulders', 'hands', 'gestures', 'faces', 'seams')
+ASKED = ('joints', 'necks', 'neckform', 'limbs', 'shoulders', 'hands', 'gestures', 'faces', 'seams', 'few')
 JOINT = 3.                                                                 # degrees beyond the range of a person: so much is the error of the model
 NEEDS = dict(upper=(0, 1), elbow=(1,), fore=(1, 2), wrist=(2,))            # which joints of an arm (shoulder, elbow, wrist) must be on the picture for this width to be seen
 MARGIN = 60                                                                # pixels: so far outside the picture nothing of it is seen
@@ -145,7 +146,9 @@ def ask(name, paint, only=ASKED):
     """Draws one picture and asks. -> ({ruler: answer}, [all numbers in words], the drawing)"""
     import skia, body, pen
     seams, ear, S = 'seams' in only, None, None; body.USED.clear(); f = skia.Surface(1920, 1080); c = f.getCanvas(); c.clear(0)
-    with Eyes() as E:
+    import contextlib, fewcheck; few = fewcheck.Watch() if 'few' in only else contextlib.nullcontext()
+    with Eyes() as E, few as W:
+        if W: W.canvas = c
         pen.PAPER, pen.BASE = True, 1.0                                    # as kit/body.py paints a still
         try:
             if seams:
@@ -158,6 +161,7 @@ def ask(name, paint, only=ASKED):
     im = f.toarray(colorType=skia.kRGBA_8888_ColorType); used = dict(body.USED); R['joints'] = joints(used)
     if 'gestures' in only: import would; R['gestures'] = would.check(name, used, E.painted)
     if 'faces' in only: import facefree; R['faces'] = facefree.check(name, used, STILL)
+    if W: R['few'] = fewcheck.verdict(fewcheck.count(W))
     if seams: R['seams'] = seamcheck.verdict(im, S, ear.wrong)
     return {k: R[k] for k in ASKED if k in only and k in R}, E.told, im
 
@@ -222,9 +226,9 @@ def bent():
 
 
 def proofs():
-    import neckcheck, limbcheck, shouldercheck, handside, would, facefree, seamcheck
+    import neckcheck, limbcheck, shouldercheck, handside, would, facefree, seamcheck, fewcheck
     bad = []
-    for m in (neckcheck, limbcheck, shouldercheck, handside, would, facefree, seamcheck): print(f'--- {m.__name__}', flush=True); m.proof() and bad.append(m.__name__)
+    for m in (neckcheck, limbcheck, shouldercheck, handside, would, facefree, seamcheck, fewcheck): print(f'--- {m.__name__}', flush=True); m.proof() and bad.append(m.__name__)
     print('--- joints'); bent() and bad.append('joints')
     print('--- faults that were really drawn once'); known() and bad.append('known faults')
     print('ALL PROOFS OK' if not bad else 'PROOF FAILED: ' + ', '.join(bad)); return 1 if bad else 0

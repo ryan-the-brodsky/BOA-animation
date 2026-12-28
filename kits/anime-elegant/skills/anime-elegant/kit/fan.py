@@ -25,13 +25,14 @@ def open_fan(c, b, P, at, U, V, R, lean=-6., wide=122., n=13, band=(.70, .79), f
     """front: what lies on the fan and throws its shadow there."""
     lit, sh, dk, ln = HA.tones(P, 'ivory'); red, red2, *_ = HA.tones(P, 'ribbon'); gilt, *_, gl = HA.tones(P, 'gilt'); B = blades(b, at, U, V, R, lean, wide, n); S = [path(outline(X)) for X in B]
     p = paint(ln); p.setStyle(skia.Paint.kStroke_Style); p.setStrokeWidth(CON * 2); p.setStrokeJoin(skia.Paint.kRound_Join); [c.drawPath(s, p) for s in S]                      # the contour round the whole fan: what the blades do not cover again
-    for i, (X, s) in enumerate(zip(B, S)):
+    for i, (X, s) in enumerate(zip(B, S)):                                 # the ribs are a row because a fan is one (rulers/fewcheck.py)
         c.drawPath(s, paint(lit)); last = i == n - 1
         with inside(c, s):
             if not last: area(c, [(*X(.26, 1), 1), (*X(.70, .52), 0), (*X(1.02, .16), 1), (*X(1.02, 1.3), 1), (*X(.26, 1.3), 1)], sh)
             for m, x0, x1 in ((red, -1.2, 1.2), (red2, .42, 1.2)):
                 if m is red or not last: area(c, [(*X(band[0], x0), 1), (*X(band[1], x0), 1), (*X(band[1], x1), 1), (*X(band[0], x1), 1)], m)
-        if i: inn(c, [(*X(r, -1), 0) for r in ((.055,) if i % 2 == 0 else ()) + (.13, .30, .5, .7, .88)] + [(*X(.965, -1), 0), (*X(1., 0), 0)], ln, INN * .72, .12, .05, .2)
+        if i:
+          with repeats('ribs of the fan'): inn(c, [(*X(r, -1), 0) for r in ((.055,) if i % 2 == 0 else ()) + (.13, .30, .5, .7, .88)] + [(*X(.965, -1), 0), (*X(1., 0), 0)], ln, INN * .72, .12, .05, .2)
     if front is not None:
         for s in S:
             with inside(c, s): c.drawPath(moved(front, 7, 9), paint(sh))

@@ -44,6 +44,20 @@ Time and joints were judged by rulers and by a person:
 | a time sheet as in anime: one movement for one shot, drawings held | 42 %, then 38 %, and a person accepted it | yes |
 | what the posed body says about joints refuses the shot | 348 of 673 drawings had a joint more than 3 degrees beyond a person, afterwards none | yes |
 
+## Few, clear, uneven: promising, not proven
+
+Counted by hand in ten professional pictures, against ours of the same subjects: strokes in the hair up to 16, ours up to 107; folds of a dress 4 and 28, ours 45 and 55; folds with a shade of their own none, ours up to 15; the largest bundles 5 or 6 strokes, uneven.
+One shot, one round, old against new, three judge models with four looks each:
+
+| The change | For the new one | Kept? |
+|---|---|---|
+| everything drawn anew: line, folds, hair, shade | 9 of 12, the three models disagree | not proven |
+| only line and gathered folds (29 folds became 50) | 10 of 12, one model split | promising; the ruler asks where folds start and not how many |
+| only hair and shade | 1 of 12: flat, spiky, no longer pinned up; 37 strokes had become 8 | no. The number of strokes refuses nothing |
+| one shade for the whole person, by itself | not judged | prepared, switched off: `BOA_TRY=oneshade` (one tone of shade; nothing joins its shapes yet), `BOA_TRY=bareline` (no wedge along a fold) |
+
+An earlier round had given slim limbs, one shade and fewer folds -1 each. So only the row refuses (`film/few.py`), and the plan of a shot has to name its address (`film/address.py`).
+
 ## What no critic saw
 
 A person saw each of these at one glance, after critics and programs had passed it. So each has become something that measures.

@@ -2060,6 +2060,18 @@ def same(args):
                 "two held pictures that changed places, or changes smaller than about 20 pixels of a 1920 wide picture. It does not listen to the sound.", film)
 
 
+def busy(im):
+    """How much goes on in a picture? -> (small shapes on ten thousand points, part of it that is edge in %, part of it that is large and calm in %). Only for two versions of the SAME shot: between different shots the numbers say nothing."""
+    im = cv2.resize(im, (854, max(2, round(854 * im.shape[0] / im.shape[1]))), interpolation=cv2.INTER_AREA)
+    s = cv2.bilateralFilter(cv2.bilateralFilter(im, 7, 22, 5), 7, 22, 5)
+    q = (cv2.cvtColor(s, cv2.COLOR_BGR2LAB) // np.array([10, 8, 8], np.uint8)).astype(np.int32)
+    paint, n, small, large = q[..., 0] * 10000 + q[..., 1] * 100 + q[..., 2], q.shape[0] * q.shape[1], 0, 0
+    for v in np.unique(paint):                                 # joined points of nearly one paint
+        a = cv2.connectedComponentsWithStats((paint == v).astype(np.uint8), connectivity=4)[2][1:, 4]
+        small, large = small + int(((a >= 12) & (a < 250)).sum()), large + int(a[a >= n * .004].sum())
+    return small / n * 1e4, 100 * float((cv2.Canny(cv2.cvtColor(s, cv2.COLOR_BGR2GRAY), 40, 100) > 0).mean()), 100 * large / n
+
+
 def changed(args):
     """Two versions of one film: which shots do not look the same any more? Frame numbers are those of the new version."""
     pos, opt = options(args, ("shots", "top", "from", "to", "offset", "fps", "near"))
@@ -2124,6 +2136,12 @@ def changed(args):
         B.notes.append(f"the old version has {A.count} pictures, the new one {B.count}. Behind the place where something was put in or taken out, everything looks changed: go piece by piece with from=, to= and offset= (new number minus old number)")
     total, many = sum(r["changed"] for r in G), len(G)
     rows = [f"{r['first']}-{r['stop'] - 1}: {r['changed']} pictures, {r['first_changed']} to {r['last_changed']}, most at {r['strongest']}, x {r['x']} y {r['y']}" for r in G[:12]]
+    if G:                                                      # information, no judgement: a new version may well be the busier one and the better one
+        F = [r["strongest"] for r in G[:12]]
+        old, now = A.grab([f - k for f in F], 854), B.grab(F, 854)
+        for i, f in enumerate(F):
+            (a, b, c), (x, y, z) = busy(old[f - k]), busy(now[f])
+            rows[i] += f". How busy, old > new: small shapes {a:.1f} > {x:.1f}, edges {b:.1f} > {y:.1f} %, large calm areas {c:.0f} > {z:.0f} %"
     line = f"{many} of {seen} shots look{'s' * (many == 1)} different: {total} of {len(N)} pictures. {'It is' if many == 1 else 'They are' if many <= n else f'The {n} with the most are'} on {jpg}: old and new." if G else f"no shot looks different ({len(N)} pictures compared)."
     return tell(G, line, rows, "whether a change is better, and whether it was meant. Ask at every shot: did somebody work on it? If nobody did, a shared part has changed. It misses changes smaller than about 30 pixels of a 1920 wide picture, and it does not listen to the sound.", B,
                 [f"All {many} are in {out}."] if many > len(rows) else [])

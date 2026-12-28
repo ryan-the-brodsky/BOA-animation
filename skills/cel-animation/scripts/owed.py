@@ -636,7 +636,7 @@ def lines(M, st, unit, u, mine):
                 continue
             Q = poses_of(c.shots[i], who) or poses_of(c.setup(i), who)
             if (big := (c.setup(i).get("heads") or {}).get(who, 0)) >= FILLS:
-                N.append(f"- The head of {who} fills {c.name(i)} ({big:.0%} of its height): draw a face for this size. Two lights in the eye, the fold of the lid, the edge of the lip, a second shade, loose hairs. A face made for a smaller picture and blown up is an evenly lit mask with a helmet, and lost against the smaller one.")
+                N.append(f"- The head of {who} fills {c.name(i)} ({big:.0%} of its height): draw a face for this size. Two lights in the eye, the fold of the lid, the edge of the lip. A face made for a smaller picture and blown up is an evenly lit mask with a helmet, and lost against the smaller one.")
             P += [pose_line(M, c, i, who, k, p, len(Q)) for k, p in enumerate(Q, 1)]
             seat |= sits(c, i, who) and waits(M, c, i, who)
             if (size := large(M, c, i, who)) is not None and size < LARGE:

@@ -5,7 +5,7 @@
     ink(c, row, 6, colour)                    -> one stroke that swells and tapers like a pen
     fill(c, row, colour), shade(c, base, row, colour): flat paint, shadow only inside the base
 """
-import functools, struct
+import contextlib, functools, struct
 import math, random
 import numpy as np, skia
 import where; where.general('cutsafe')                                   # every cut of two shapes is measured, in the whole kit: it takes the place of skia.Op. The program is that of the main plugin
@@ -43,6 +43,8 @@ def _tangents(P, closed):
 
 
 SEEN = 1.0           # how near the camera comes to what is drawn, at its nearest (film/cut.py): so much larger is it in the finished picture
+NOTES = None         # rulers/fewcheck.py looks over the pen's shoulder: called with (canvas, points, width, colour) for every stroke
+AGAIN = []           # what is drawn many times because it IS there many times: repeats()
 WARP = None          # points (n, 2) -> points: bends every shape once, at the moment it is drawn, while it is set (parts.bust). line() stays straight, whoever reckons with its points
 
 
@@ -161,7 +163,7 @@ def ink(c, P, w=5, colour='#24121f', start=0.22, end=0.35, thin=0.12, weight=0.2
     if PAPER: w = onpaper(c, w)
     q = line(P, closed) if not isinstance(P, np.ndarray) else P
     if len(q) < 3: return
-    q = bent(q)
+    q = bent(q); NOTES is None or NOTES(c, q, w, colour)
     d = np.gradient(q, axis=0); l = np.hypot(d[:, 0], d[:, 1]); l[l == 0] = 1; d /= l[:, None]
     nrm = np.stack([-d[:, 1], d[:, 0]], 1)
     s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(q, axis=0).T))]); L = s[-1] or 1; s = s / L
@@ -184,6 +186,19 @@ def ink(c, P, w=5, colour='#24121f', start=0.22, end=0.35, thin=0.12, weight=0.2
     A = q + nrm * h; B = q - nrm * h
     p = polygon(A, B, evenodd=True) if closed else polygon(np.concatenate([A, B[::-1]]))
     c.drawPath(p, paint(colour))
+
+
+@contextlib.contextmanager
+def repeats(what, why=''):
+    """with repeats('pleats'): ...   Many alike things in a row read as made by a machine, and rulers/fewcheck.py refuses them. What really is a row (a fringe, balusters, buttons, pleats, a comb, rain, a crowd) says so here and passes."""
+    AGAIN.append((str(what), str(why)))
+    try: yield
+    finally: AGAIN.pop()
+
+
+def gathered(at):
+    """with gathered('the band of the cuff'): ...   Folds that lie close together because one thing pulls them: the drawing names it"""
+    return repeats('gathered', at)
 
 
 def fill(c, P, colour, alpha=None, blend=None):

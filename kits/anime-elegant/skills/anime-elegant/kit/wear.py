@@ -440,6 +440,7 @@ def sliver(K, n, dark, wide):
 
 def crease(c, K, ln, sh, w=0., side=1, a=.05, b_=.75, later=None, dark=None):
     """A crease in thin cloth: a line, and on one side of it a pointed wedge of shadow (coats.fold). later: a list that keeps both, to be painted together."""
+    if new('bareline'): w = 0.
     K = [np.asarray(p, float) for p in K]; m = K[len(K) // 2]; d = unit(K[-1] - K[0]); n = np.array([-d[1], d[0]]) * side
     V = [(*K[0], 1), (*m, 0), (*K[-1], 1), (*(K[-1] * .4 + m * .6 + n * w * .8), 0), (*(m * .6 + K[0] * .4 + n * w), 0)]
     if later is not None: later.append((V if w else None, [(*p, 0) for p in K], a, b_)); return

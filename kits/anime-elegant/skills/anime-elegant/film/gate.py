@@ -12,7 +12,7 @@
 Who asks: cut.py, before it films (a body in a pose that no person can take is not filmed at all) and while it films (the rulers look over the pen's shoulder); reel.py, which joins only what has passed; hand_over.py. There is no switch to go round it. Whoever thinks a ruler
 is wrong repairs the ruler, with a planted fault in its proof. What is MEANT stands with its reason in FILM/meant.json, and stays in the answer under `meant`:
   {"theatre 104": "a duel", "walks 301": "a train leaves the station", "105>106": "the same picture a year later", "faces 207 lady": "he leans over her to shut the window", "seams 104 lady right shoulder": "the curtain behind her has the colour of her sleeve", "holes 108": "the wall shows through a carafe"}
-  a question (hands, handform, gestures, faces, cards, seams, speaks, traced, holes, twice, collars, facelight), the shot, who, and words out of the sentence if only one of several faults is meant. For holes the shot alone is enough.
+  a question (hands, handform, gestures, faces, cards, seams, speaks, traced, holes, twice, collars, facelight, few), the shot, who, and words out of the sentence if only one of several faults is meant. For holes the shot alone is enough.
 
 SHOT.json: {"cut", "kind", "pass", "piece": fingerprint of the film file, "why": [words], "checks": {NAME: {"pass": true, false or null (nothing there to check), "limit", "found": [...]}}}. `found` refuses, `near` lies outside the real frames, but not clearly.
   joints    the posable figure: every joint of every drawn picture of every posed body lies in the range of a person, at most 3 degrees beyond it
@@ -32,6 +32,8 @@ SHOT.json: {"cut", "kind", "pass", "piece": fingerprint of the film file, "why":
   holes     holes.py: the room does not show through somebody (a sleeve that does not meet its shoulder, a skirt that begins below its cape, a head that floats above its collar), and no lock of hair lies on a hat
   twice     twice.py: a drawing is the same when it is drawn a second time; else somebody jumps whenever a state comes back
   collars   collars.py: the collar sits on the neck, on EVERY head of the finished picture, whoever drew it: shut, turned down or open with a clear corner; never like a pillow that stands off
+  few       few.py: no row of strokes that are alike and evenly spaced; how many folds, strokes of hair and shapes of shade a person has is counted, and only a hint
+  address   address.py: the plan names the ONE place that gets the drawing, and what pulls every group of folds. Shots older than these two questions get hints
   facelight facelight.py: every face is lit as far as the ear, whoever drew it and in whatever light; a mask only for a villain, with its reason in the table
 MORE holds further questions: a module with check(id, T, used, path, eyes) that answers like these, a planted fault in test_film.py and a row in reel.py, PLAIN.
 A ruler that sees or refuses more than before counts up RULER in its file (FILE says which one). Each answer keeps the number of the ruler that gave it: what a duller one has passed counts as never asked, and is asked once more. Without that every improvement would reach only the shots that are filmed after it.
@@ -51,7 +53,7 @@ ONE = 14                                                                # pictur
 # style.json {"limits": {"6": {"body": .70, "film": .60}}} holds for one scene, measured on real scenes of its kind.
 MOST = 14                                                               # so many drawings of a shot are looked at when it has to be drawn again for the rulers
 WATCHED = ('joints', 'necks', 'neckform', 'limbs', 'hands', 'shoulders')      # these are asked of every drawing while a shot is filmed
-MORE = {k: k for k in ('speaks', 'traced', 'holes', 'twice', 'collars', 'facelight')}       # {name: module}: further questions
+MORE = {k: k for k in ('speaks', 'traced', 'holes', 'twice', 'collars', 'facelight', 'few', 'address')}       # {name: module}: further questions
 FILE = {**dict.fromkeys(('joints', 'movement', 'drawn'), 'gate'), **dict.fromkeys(('necks', 'neckform'), 'neckcheck'), 'limbs': 'limbcheck', 'hands': 'handside', 'shoulders': 'shouldercheck', 'gestures': 'would', 'faces': 'facefree', 'cards': 'cardfree', 'portraits': 'neckfit', 'cut': 'cutfit', 'seams': 'seamcheck', 'coverage': 'coverage', 'handform': 'handform', **MORE}      # the file that asks a question
 ASKED = ('joints', 'movement', 'necks', 'neckform', 'limbs', 'hands', 'shoulders', 'gestures', 'faces', 'cards', 'portraits', 'coverage', 'drawn', 'cut', 'handform', 'seams', *MORE)      # the questions a shot has to have been asked. In one film 71 shots counted as passed whose answers were older than the last two
 
@@ -243,10 +245,11 @@ def words(checks): return [w for _, w in reasons(checks)]
 
 
 def before(id, kind):
-    """Called by cut.py when the first picture has been drawn: by then the pose program has worked out every pose of the shot. A shot with a joint beyond the range of a person is not filmed."""
+    """Called by cut.py when the first picture has been drawn: by then the pose program has worked out every pose of the shot. A shot with a joint beyond the range of a person is not filmed, nor one whose plan does not say where the drawing goes."""
     import body; j = joints(body.USED)
-    if j['pass'] is not False: return None
-    c = dict(joints=j); return write(f'{folder()}/{id}.json', {'cut': id, 'kind': kind, 'pass': False, 'piece': None, 'why': words(c), 'checks': c})
+    import address; a = address.check(id)
+    if j['pass'] is not False and a['pass'] is not False: return None
+    c = {k: q for k, q in dict(joints=j, address=a).items() if q['pass'] is False}; return write(f'{folder()}/{id}.json', {'cut': id, 'kind': kind, 'pass': False, 'piece': None, 'why': words(c), 'checks': c})
 
 
 def stricter(c, old, piece):
