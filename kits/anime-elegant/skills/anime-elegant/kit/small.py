@@ -2,7 +2,7 @@
 This is another drawing on the same head: eyes large and a little low, one iris that touches both lids, one light, one lash line that is thick at its outer end; a brow of one stroke; one short line for the nose; one line or one dark shape for the mouth; one shade under the hair;
 the hair one band of shade, one of light and a few lines. For one woman it was the largest single step of all, +10 / +11 among the same real frames; for sixteen other heads a small gain, and none of them lost (decisions.md).
 
-Nobody calls it. face34, facefront and faceside ask now(c) and hand over, and so does up.py for the hair: whoever is drawn on this construction has his small head already, with his own numbers.
+Nobody calls it. face34, facefront, faceside and skull.py ask now(c) and hand over: whoever is drawn on this construction has his small head already, with his own numbers.
 The size is that of the finished picture: with the camera at its nearest (pen.SEEN), and with the largest head that somebody who walks towards us has in the shot (Body.head), so that nobody changes his face on the way."""
 import math
 from parts import *
@@ -64,18 +64,6 @@ def face(c, P, M, view, contour, whole, at, eyes, brows, lips_at, nose, look, op
         a, z = U[0], U[-1]; w = abs(z[0] - a[0]) / 2 * 1.16 * G['eye']; mid = (min(q[1] for q in U) + max(q[1] for q in D)) / 2; v = o[min(n, 1)]; eye(c, P, (a[0] + z[0]) / 2, mid + G['up'], w, out, look, 0. if v < .16 else max(.24, min(1.05, v / .80) * G['lid']), view == 'side'); lift.append(max(0., .16 * w - 1.6))
     for K, l in zip(brows, (lift * 2)[:len(brows)]): brow_(c, P, K, brow, G['brow'] * (1.25 if M.get('thick') else 1.), l, P[M['browcol']])
     return whole
-
-
-def hair(c, shape, P, K, points, corners, wedge, base='hair', dark='hair2', line_='hair_', light=.50):
-    """up.mass for a small head: one band of shade, one of light, and of the many locks every second, broader"""
-    fill(c, shape, P[base])
-    with inside(c, shape):
-        for d in K.get('D', ()): fill(c, corners(d), mix(P[dark], P[base], .30))
-        S = sorted(K.get('S', ()), key=lambda s: -s[1])[:2]
-        for k, h in S: ink(c, points(k), 1.7 * h, mix(P[base], P['shine'], light), .45, .45, .05, weight=0)
-        locks = list(K.get('W', ()))[::2]
-        for q in locks: c.drawPath(wedge(points(q[0]), 1.25 * q[1], q[2] if len(q) > 2 else 1), paint(mix(P[dark], P[base], .30)))
-        for q in locks: ink(c, points(q[0]), W * 1.0, P[line_], .10, .40, .30, weight=0)
 
 
 def strung(c, L, P): ink(c, [(*p, 0) for p in L[::max(1, len(L) // 8)]], 2.3, mix(P['pearl'], P['pearl2'], .35), .05, .05, .9, weight=0)      # a string of pearls: one light line

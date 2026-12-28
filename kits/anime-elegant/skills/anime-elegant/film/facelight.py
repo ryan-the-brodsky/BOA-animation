@@ -90,12 +90,12 @@ def sheet(out, I):
 
 
 # ---- the heads of this kit ------------------------------------------------------------------------------------------------------
-HEADS = dict([(f'{sex}, {view}', (view, sex)) for view in ('front', 'side') for sex in ('man', 'woman')] + [('the gentleman', ('34', 'man')), ('the lady', ('34', 'woman'))])
+HEADS = dict([(f'{sex}, {view}', (view, sex)) for view in ('front', 'side') for sex in ('man', 'woman')] + [('the gentleman', ('34', 'man')), ('the lady', ('34', 'woman')), ('the gentleman, front', ('front', 'man')), ('the lady, front', ('front', 'woman'))])
 
 
 def drawn(name, light='candle', stark=False, scale=1.6):
     """One head -> (its map of names, its brightness, the Head)"""
-    import demo, gentlemen, ladies, neckfit as NF, parts, skia; from parts import surface; view, sex = HEADS[name]; whole = (gentlemen if sex == 'man' else ladies).draw if view == '34' else None
+    import demo, gentlemen, ladies, neckfit as NF, parts, skia; from parts import surface; view, sex = HEADS[name]; m = gentlemen if sex == 'man' else ladies; whole = (m.draw if view == '34' else m.draw_front) if name.startswith('the ') else None
     def draw(c, light, P=None): whole(c, light) if whole else demo.bald(view, sex, light)(c, P)
     def named(c, light='room', **k): draw(c, light, None if whole else L.Named(gentlemen.GENTLEMAN if sex == 'man' else ladies.LADY))
     names, u = L.sheet(named, U_BOX, scale); s = surface(names.shape[1], names.shape[0]); c = s.getCanvas(); c.clear(skia.ColorSetRGB(120, 110, 105)); c.scale(scale, scale); c.translate(-U_BOX[0], -U_BOX[1]); parts.STARK = stark

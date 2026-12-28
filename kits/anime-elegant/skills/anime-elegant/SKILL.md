@@ -21,7 +21,7 @@ Before the first drawing read `STYLE.md`, then `python3 SKILLS/stylekit.py show 
 
 ## A still
 
-1. Draw with the code in `kit/`; its [page](kit/README.md) has the first lines to copy. A new person is a new list of numbers, never a new construction. `python3 KIT/kit/demo_people.py OUT.png` shows what it can do, `python3 KIT/kit/demo.py OUT.png` its heads.
+1. Draw with the code in `kit/`; its [page](kit/README.md) has the first lines to copy. A new person is three lines: [what is different](kit/README.md#a-person-is-what-is-different). `python3 KIT/kit/demo_people.py OUT.png` shows what it can do, `python3 KIT/kit/demo.py OUT.png` its heads.
 2. `python3 KIT/rulers/look.py FILE.py` for everybody who is drawn with this kit ([what it asks](rulers/README.md)), `python3 SKILLS/stylekit.py still KIT PICTURES` for finished pictures with a painted ground, `python3 SKILLS/heads.py check KIT` for a new head.
 3. Then look at it yourself, large: necks, shoulders, hands.
 

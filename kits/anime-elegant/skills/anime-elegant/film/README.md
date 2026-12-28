@@ -45,7 +45,7 @@ Name, seconds, the lines with the second at which each begins, and what one sees
 
 ## People, places, effects
 
-- **A person:** copy `kit/ladies.py` or `kit/gentlemen.py` to `cast/NAME.py` and change numbers and colours. `draw()` is the portrait, `M` its measures, `BASE` its colours, `posed(c, b, P)` the whole figure; [its clothes lie in layers](../kit/README.md#clothes-lie-in-layers). Without `M` no ruler can ask its neck, and the gate says so. The collar of a coat wants a colour of its own in `BASE`, `collar`: painted in that of the coat, nobody can tell it from the sleeve beside it.
+- **A person:** three lines in `cast/NAME.py` say [what is different](../kit/README.md#a-person-is-what-is-different) from the lady or the gentleman. In whatever way it is drawn, the file holds `draw()`, the portrait, `M`, its measures, `BASE`, its colours, and `posed(c, b, P)`, the whole figure; [its clothes lie in layers](../kit/README.md#clothes-lie-in-layers). Without `M` no ruler can ask its neck, and the gate says so. The collar of a coat wants a colour of its own in `BASE`, `collar`: painted in that of the coat, nobody can tell it from the sleeve beside it.
 - **A place:** `places/NAME.py` with a function `NAME(view, blur)` that returns a picture (BGR, 0 to 1). It is painted once and kept until something changes on which it stands. Until somebody has painted it a grey stand-in is shown. Nothing to show at all yet? `C.ground(label(fade('#8f97a6', '#23262e'), 'her face in the dark window'))` is a card that says what one has to see. It holds the place in a rough cut, and the gate counts it as not drawn.
 - **A world that moves, an effect:** a function `NAME(t, w, h, ...)` in a module that `style.json` names under "worlds" or "graphic".
 - **Something the kit draws otherwise:** `own.py` is loaded before everything else.
@@ -81,7 +81,7 @@ A line that stands only in `script.md` has a guessed length and is mumbled, so a
 | `joints` `limbs` `shoulders` `necks` `neckform` `hands` | what no body can do, and what no real drawing of this style looks like ([rulers](../rulers/README.md)) |
 | `gestures` | an arm that nobody of 55,000 recorded moments holds like that |
 | `handform` | a hand that nobody has: fingers too long for its back, like sausages, like a comb, light on the knuckles. Measured against `../hands.json`. A left hand on the right arm, a thumb thinner than the fingers |
-| `portraits` | a neck behind the chin, too thin, too wide, like a vase; miniatures, too |
+| `portraits` | a neck behind the chin, too thin, too wide, like a vase; hair with a blurred edge, eyes and outline that do not turn with the head, a front view like a mirror; miniatures, too |
 | `faces` `cards` | an arm, a card, a title across a face |
 | `seams` | lines across a limb, paint that does not reach its line, a step where two parts meet |
 | `movement` | a body that moves for more than half of a shot, or again and again after the same pause, like a clock. A dance, a run, a leap may ask to be [fluid](fluid.md), once in a scene: then a shot that has become a western film, or only hops, is refused |

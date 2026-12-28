@@ -34,6 +34,12 @@ Judged blind among real frames unless it says otherwise. "5 of 5" are looks at o
 | a head drawn for small figures instead of the portrait made small | eyes too fine, lines that become dirt | +10 / +11 for the first woman, the largest single step in her picture; sixteen other heads together +1 / +1, not decided, none lost | yes, under 90 points |
 | portraits: a heavier dark lash line, a darker iris, one clear light in the eye | 14 of 14 judges asked for it | -3 / -3 | no |
 | the figure takes on the tone of the room | 29 of 30 judges asked for it | -1 / -1: nothing | no |
+| heads built from the skull: few large locks out of one parting, one shade with long teeth over all that turns away from the light, features that turn with the head, half tones on the cheek, a wound neckcloth | in one film heads built like that won 5 to 8 | the lady and the gentleman, 32 pairs: +4.3 / +3.1 | yes, `skull.py`: everybody new is made with it |
+| the same heads with many even comb lines and clusters of fine light | on dark blue hair it had won | -2 / -5: "engraved, ruled, airbrush" | no |
+| the same heads, light on the hair as one shape with teeth; a new nose, lips and lashes for the lady | the judges had asked for one crisp light | +3 / +1; "pasted zigzag". The old nose, lashes and mouth of the lady came back, and then she won | no |
+| a palette whose lit and shaded planes lie nearer to each other | measured: shade of real skin has .80 to .88 of the lit side, ours .65 | the same heads with it 2 / 4 lower | no |
+| sleeves as broad as on real half figures | ours are half as broad | two rounds: 0 / 0 and -1 / 0: "balloon, boneless bag" | no, `hang` |
+| one shadow over ear, jaw, neck and collar | real frames have it at 24 of 62 joints, ours at 2 of 61 | 0 / 0 (112 pairs), pale women and children 4 to 5 lower | no |
 | portraits: chin up, tired lids open, one quiet tone behind the head | named in most looks | each alone about +1, together +2.5 / +2.5. A dark room dimmed once more: -5. A room full of daylight dimmed: -2 / -3 | yes, where the ground is neither |
 
 Time and joints were judged by rulers and by a person:
@@ -55,6 +61,7 @@ A person saw each of these at one glance, after critics and programs had passed 
 | a hump at the back of every neck | `outlines.py`: bulge, and the course of the two lines |
 | people like puppets that hinge at the shoulders | first answered with more movement, which was wrong; then `bodyshare.py` |
 | more movement than this style has | `bodyshare.py`, and it refuses: `film.body` |
+| people who stand on one leg like a board: the program for movement had written zeros over the pose | nobody has to see it: `kit/living.py`, `answered` |
 | seams at the joints | `rulers/seamcheck.py` |
 | a cape that floats above its skirt, heads that float above their collars, a lock of hair that lies on a bonnet | `film/holes.py` |
 | fingers far too long, a left hand on the right arm, thumbs thinner than the fingers | `film/handform.py`, `rulers/handside.py` |

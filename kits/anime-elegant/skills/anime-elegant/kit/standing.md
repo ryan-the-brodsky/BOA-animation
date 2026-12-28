@@ -12,7 +12,7 @@ What brought one standing woman from 30 / 44 marks under real frames to +7 / -8,
 | 6. The darkest tones lifted (*) | +7 / +10 |
 | 7. No edge of light round her (*) | +4 / +5 |
 
-**Pose:** `contrapposto`, `side` is the leg that carries, that hip 3.5 cm out, the trunk leant 3 degrees back over it, the head tilted 2. The two hands do two different things and one of them holds something; the elbow bends, so the thing is a hand's breadth nearer than the arm can reach.
+**Pose:** `contrapposto`, `side` is the leg that carries. Hip, trunk and head answer each other by themselves, on every body. The two hands do two different things and one of them holds something; the elbow bends, so the thing is a hand's breadth nearer than the arm can reach.
 **Hands** from measured shapes, never new ones, and through the ruler before anybody judges. A hand that lies on wood throws a small hard shadow; a hand on a chair that only hovered there cost 13.
 **Shade** on dark cloth is .5 to .7 of its light side and nearly its hue.
 

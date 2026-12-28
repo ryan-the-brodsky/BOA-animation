@@ -15,7 +15,7 @@
   cut.py make 105 | all           the real thing, 1920 x 1080. A shot in a pose that no person can take is not filmed
                                   Several shots are filmed side by side, each in a program of its own: at_once=3
   cut.py stale proof [-v]         shots that are not filmed as they stand in the table now; -v: what has changed (depends.py)
-proof and make film only what is old: a shot is old when something it stands on has changed, line by line. If only a program has changed, a few pictures are drawn and compared first, and what still shows the same is not filmed again. `proof 105 anew` films it in any case"""
+proof and make film only what is old: a shot is old when something it stands on has changed, line by line. If only a program has changed, a few pictures are drawn and compared first, and what still shows the same is not filmed again, unless it was refused. `proof 105 anew` films it in any case"""
 import sys, os, re, bisect, json, math, time, hashlib, importlib, inspect, random, subprocess, wave
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'kit')); sys.dont_write_bytecode = True
 import where
@@ -685,7 +685,7 @@ def spared(id, kind):
     if any(k in OWN or 'SHOTS[' in k for k in w): return None
     try: a = same(id, kind) if w else f'{id} stands as it was filmed'; g = None if 'differs' in a or 'cannot' in a else gate.later(id, kind)
     except Exception as e: a, g = f'{id} could not be compared ({type(e).__name__}: {str(e)[:120]})', None
-    if g is not None and g['checks'].get('facelight', {}).get('pass') is False and 'same' in piece(id, kind)[1]: print(f'{a}, but the light on a face is an old one: it is filmed anew', flush=True); return None      # it had only been signed as looking the same
+    if g is not None and not g['pass'] and 'same' in piece(id, kind)[1]: print(f'{a}, but it was refused before the program changed: it is filmed anew', flush=True); return None      # it had only been signed as looking the same. A cure can be a hair thin (paint that reaches its line again), and the comparison does not see it
     if g is None or not g['pass'] and any('film it again' in x for x in g['why']) or gate.unasked(g): print(a + ('' if g is None else ', but the gate wants to look on once more while it is filmed'), flush=True); return None
     return f'{a}{" (" + ", ".join(w[:3]) + " is new)" if w else ""}, nothing is filmed, {time.time() - t0:.0f} s, gate: ' + ('passes' if g['pass'] else 'REFUSED ' + '; '.join(g['why'][:3]))
 

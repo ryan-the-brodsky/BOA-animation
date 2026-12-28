@@ -15,6 +15,7 @@ python3 look.py proof                                  planted faults and four t
 |---|---|---|
 | `neckcheck.py`, `neckruler.py` | width, foot and corner of a bare neck, no hump; and how its two lines run: the throat straight down from behind the chin, the nape only wider and never in again, no knee. `neckcheck.py men`: how far a man's nape stands behind the chin | necks that bulge at the back |
 | `neckfit.py` | the neck of a portrait, and of a man in a collar: it begins under the chin, is as wide as real ones, does not point backwards, and no dark hole gapes between chin and skin | portraits say nothing about their necks by themselves. Nobody asked them, and all of them counted as passed |
+| `headcheck.py` | the head of a portrait: hair with an edge and no blurred patch, a far eye narrower than the near one, an outline that breaks at brow, socket and cheekbone, a front view that is no mirror. `neckfit.py` asks it along | a grey streaked patch beside a bald skull, named by every judge in every round |
 | `limbcheck.py`, `limbruler.py` | how wide an arm is at four places, no steps and humps, an elbow with a corner, no arm that begins with a cut in the middle of the gown | arms like ribbons |
 | `shouldercheck.py` | a sleeve begins at the strap and rises from the line of the shoulder; a coat has one line from the collar into the arm, with a corner | sleeves that look tacked on |
 | `handside.py` | palm or back, thumb on the right side, pointing where the posed hand points | hands that looked wrong, and nobody could say why |

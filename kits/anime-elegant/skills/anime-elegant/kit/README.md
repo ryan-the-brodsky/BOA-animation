@@ -9,24 +9,17 @@ python3 demo_people.py people.png     a lady and a gentleman: three-quarter view
 
 `python3 ../rulers/look.py demo_people.py` asks the [rulers](../rulers/README.md) about any such file. Look at the two sheets before you read any code. The first pose of a person takes some seconds, afterwards it is remembered.
 
-## A head is a list of numbers
+## A person is what is different
 
-A head is a set of places in thousandths of its height: 0 is the top of the hair, 1000 the chin. `axis()` puts eyes, nose, mouth and chin on one line that turns with the head.
+The lady and the gentleman have nobody's face. Somebody of your own begins as one of them, and says only what is different:
 
 ```python
-import skia
-import pen
-from parts import Pal
-from face34 import face34, axis, MAN
-import gentlemen
-
-person = axis(dict(MAN, mouth=(-58, 92, 858), fold=6.0), 'man', far=108)      # everybody else keeps the numbers of MAN
-s = skia.Surface.MakeRasterN32Premul(960, 960); c = s.getCanvas(); c.clear(pen.col('#cfc6bb'))
-c.translate(480, 440); c.scale(2, 2); pen.PAPER = True
-face34(c, Pal(gentlemen.GENTLEMAN, 'room'), person, open=.8, mouth='half', look=(.2, 0))
+from ladies import *                                  # the whole of cast/anna.py
+HER = other(SHE, M=dict(mouth=(60, 190, 852)), lines=("194,656 222,670 262,670", "188,760 208,792 214,828"))
+M, BASE, draw, posed, behind = person('anna', HER, dict(LADY, hair=['#8d8a88', '#625e60', '#454145', '#252228']), age=60, height=1.60)
 ```
 
-Start a new person from `gentlemen.py` or `ladies.py`: change the numbers, never the construction. Then ask `heads.py check` with twelve marks on your drawing, and look at it large.
+That is her portrait, her neck, her body, her dress and her back. From the front she needs one line more, in `cast/anna_front.py`: `M, BASE, draw = person_front('anna')`. Places are thousandths of the head: 0 is the top of the hair, 1000 the chin. The first lines of `skull.py` say what each number is. Everything for which blind judges paid happens in there by itself: features that turn with the skull, an outline with brow, socket and cheekbone, hair in few large locks out of one parting, a jaw that runs out before the ear. `headcheck.py` asks every portrait of a film.
 
 ## A posed person is a pose, a palette and one call
 
@@ -54,8 +47,8 @@ A cape, an apron, an open coat is drawn **over** a dress, and the dress goes on 
 | `where.py` | the only file that knows a path: finds the main plugin and says its version, keeps finished poses |
 | `pen.py`, `parts.py`, `whole.py` | the pen and its law for the line, with the measured cuts of the main plugin (`cutsafe.py`); units, palettes, eye, brow, nose; one skin is one shape |
 | `face34.py`, `facefront.py`, `faceside.py`, `mouths.py`, `small.py` | the head in three views, the speaking mouths as one set; and the other drawing of all of them for a head under 90 points, which takes its place by itself |
-| `up.py` | hair, pinned up or combed: one mass, wedges of shadow along the comb, a broken shine |
-| `ladies.py`, `gentlemen.py` | a lady and a gentleman with nobody's face: the middle numbers, as examples of people made from the same heads |
+| `skull.py` | **the head of a portrait and of a posed body**, built from the skull: `person`, `other`, locks of hair |
+| `ladies.py`, `gentlemen.py` | a lady and a gentleman with nobody's face: `SHE` and `HE` are all their numbers |
 | `people.py`, `stand.py`, `human.py`, `living.py` | bodies; the figure poses and this measures; no pose that a person cannot take. `living.py` is the time sheet of this style: few drawings, then rest. Only a film needs it |
 | `body.py` | one person in one picture: joints, rings, shadows, where the head sits |
 | `shade.py` | the light of a shot as one shape with a hard edge, on the wall and on the people. In a still: `with on_people(c, light, (0, 0), [b]):` round the figures |
@@ -63,6 +56,7 @@ A cape, an apron, an open coat is drawn **over** a dress, and the dress goes on 
 | `tube.py`, `throat.py` | the bare neck, on posed bodies and in portraits. Do not change it without `rulers/neckcheck.py` |
 | `wear.py`, `sewn.py`, `skirt.py`, `dress.py` | gowns, bare and gloved arms, puffed sleeves that are sewn on, the quiet skirt of whoever stands, a skirt on somebody who sits |
 | `coats.py`, `cravat.py` | a tail coat with waistcoat and breeches, and the neckcloth at its throat |
+| `cloth.py` | a sleeve, a fold, an outline of cloth over a few points of a drawing in which nobody is posed: `Drawn`, `fold`, `hewn` |
 | `behind.py`, `seat.py`, `floor.py` | people from behind, against the light; a chair; the shade under everybody who stands, which lays itself (`open=True` in a shot: open ground in the sun) |
 | `streamer.py` | cloth that streams behind a run or in the wind: the ends of a sash, a hair ribbon, a sword knot, a pennant |
 | `give.py`, `inked.py`, `handwork.py`, `grasp.py`, `grown.py`, `hands.py`, `fan.py` | how a hand gets to the end of an arm, and six ways to draw one |

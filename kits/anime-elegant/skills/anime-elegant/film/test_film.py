@@ -64,7 +64,7 @@ one('902', sheet=card('A name', 'and a word'), says=['A9'])
 one('903', scale=2.8)
 one('904', sheet=lettering('A TITLE HERE', 210, at=(1010, 520)))
 one('905', n=60, who='gentleman', view='mantel', tilt=lambda t: 5 * math.sin(t / 3))
-one('906', who='wrong'); one('907', who='nobody'); one('925', who=mute, says=['A9'])
+one('906', who='wrong'); one('945', who='streaked', view='mantel'); one('907', who='nobody'); one('925', who=mute, says=['A9'])
 @cut('908', .5, [], 'a hand that nobody has named')
 def _(C): C.ground(place('salon', 'mantel', blur=9)); C.figure(coverage.on_a_chair, at=(960, 540), scale=2.4, blink=None)
 ARM = {'right hand': None, 'right arm': dict(front=20, out=10, bend=60)}
@@ -145,6 +145,15 @@ def draw(c, light='room', **k): P = G.Pal(BASE, light); G.fill(c, "-30,196! -124
 '''
 
 
+
+STREAKED = '''"""The gentleman, and somebody has painted him a grey patch with a soft edge at the temple, as the side hair of bald men was really drawn once"""
+import gentlemen as G, skia
+from parts import oval, col
+M, BASE = G.M, G.GENTLEMAN
+def draw(c, light='room', **k): G.draw(c, light, **k); p = skia.Paint(AntiAlias=True, Color=col(G.Pal(BASE, light)['hair_'])); p.setMaskFilter(skia.MaskFilter.MakeBlur(skia.kNormal_BlurStyle, 7.)); c.drawPath(oval(66, -40, 30, 38), p)
+'''
+
+
 PROFILE = '''"""A gentleman from the side. masked: he lights himself, as all profiles were lit once: the shade begins before his ear"""
 import gentlemen, faceside as FS, parts
 from parts import *
@@ -195,7 +204,7 @@ def swap(m, name, f):
 def plants():
     """{question: (shot, what is wrong in it, how it gets in: nothing if the scene already says it; the question that has to refuse it, if that is not its name; a word of its sentence, if it knows several faults)}"""
     import limbcheck, parts, seamcheck, tube, wear; drawn_as = lambda w: swap(parts, 'OLD', lambda o: set(o) | {w}); no = contextlib.nullcontext
-    return dict(holes=('928', 'an eye of light in her coat', no), bare=('940', 'a gown without its front', no, 'holes', 'bare skin'), beat=('941', 'a head that tips every half second', no, 'movement', 'like a clock'), cape=('929', 'a cape, and a skirt that begins below it', no, 'holes', 'two pieces'), head=('933', 'a head without a neck floats above her cape', no, 'holes', 'head floats'), lock=('930', 'a lock of hair on her cap', no, 'holes', 'lock of hair'), twice=('934', 'a drawing function that remembers', no), traced=('926', 'a movement in which no pose stands and every step is like the one before', no), flat=('927', 'a whole figure that acts, and no posed body lies under it', no, 'traced'), cut=('903', 'the same person, hardly larger, before the same wall: the picture jumps', no), cards=('904', 'a title across the eyes', no), movement=('905', 'somebody who sways without end', no), portraits=('906', 'an open collar, and the neck stands behind the chin', no),
+    return dict(holes=('928', 'an eye of light in her coat', no), bare=('940', 'a gown without its front', no, 'holes', 'bare skin'), beat=('941', 'a head that tips every half second', no, 'movement', 'like a clock'), cape=('929', 'a cape, and a skirt that begins below it', no, 'holes', 'two pieces'), head=('933', 'a head without a neck floats above her cape', no, 'holes', 'head floats'), lock=('930', 'a lock of hair on her cap', no, 'holes', 'lock of hair'), twice=('934', 'a drawing function that remembers', no), traced=('926', 'a movement in which no pose stands and every step is like the one before', no), flat=('927', 'a whole figure that acts, and no posed body lies under it', no, 'traced'), cut=('903', 'the same person, hardly larger, before the same wall: the picture jumps', no), cards=('904', 'a title across the eyes', no), movement=('905', 'somebody who sways without end', no), portraits=('906', 'an open collar, and the neck stands behind the chin', no), patch=('945', 'a blurred patch of hair at his temple', no, 'portraits', 'blurred edge'),
         drawn=('907', 'somebody whom nobody has drawn', no), card=('938', 'an empty card that says what one has to see', no, 'drawn', 'empty card'), coverage=('908', 'a hand on a chair that nobody has named', no), moments=('924', 'the same hand, in the picture for half a second only', no), joints=('909', 'a hand that bends 50 degrees too far in the course of a movement', no), gestures=('910', 'an upper arm held level to the side, and the forearm forwards', no), faces=('911', 'his arm lies across her mouth', no),
         hands=('912', 'the thumb on the wrong side', no), handform=('923', 'fingers nearly twice as long as the back of the hand, as they were really drawn once', long_fingers), necks=('913', 'a neck half as wide again', lambda: swap(tube, 'WIDE', lambda w: 1.5 * w)), swapped=('931', 'a left hand on the right arm', no, 'handform', 'of a right hand'), comb=('944', 'four fingers that bend alike and lie side by side', no, 'handform', 'a comb'), thin=('932', 'a thumb thinner than the fingers', no, 'handform', 'thin thumb'), told=('932', 'the wrong way round, in a drawing that says itself what its hand is', no, 'handform', 'swapped'), short=('932', 'fingers half as long as they should be', no, 'handform', 'too short'), neckform=('914', 'a neck that comes in on its way down, as it was really drawn once', lambda: drawn_as('tube')), speaks=('925', 'somebody who speaks with a mouth that the drawing does not draw', no), frozen=('939', 'an open mouth that stands while the voice goes on', no, 'speaks', 'one open mouth'), limbs=('915', 'an arm thin as a stick', lambda: swap(wear, 'arm_scale', lambda f: lambda *a, **k: (lambda g: lambda t: .55 * g(t))(f(*a, **k)))),
         shoulders=('916', 'a sleeve like an egg on the shoulder, as it was really drawn once', lambda: drawn_as('sewn')), collars=('935', 'a collar like a pillow, on somebody in a drawing of two', no), facelight=('936', 'a drawing that lights its own head: a face like a mask', no), profile=('942', 'a profile whose shade begins before the ear', no, 'facelight'), seams=('917', 'the paint of a sleeve does not reach its line', lambda: swap(seamcheck.Ear, 'plant', lambda _: seamcheck.planted('gap', 'right'))), unmeasured=('918', 'an arm that its ruler cannot measure', lambda: swap(limbcheck, 'number', lambda f: lambda d: None)), nobody=('919', 'a hand where nobody was ever recorded with it', no))
@@ -203,7 +212,7 @@ def plants():
 
 def faults(names):
     """Films the planted shots, all in this program"""
-    d = tempfile.mkdtemp(prefix='gate-') + '/film'; ok, text = new(d); say(ok, 'a folder for the planted faults', text); open(d + '/scene9.py', 'w').write(SCENE); open(d + '/cast/wrong.py', 'w').write(WRONG); open(d + '/own.py', 'w').write(OWN); open(d + '/cast/profile_side.py', 'w').write(PROFILE); [json.dump(q, open(f'{d}/cast/{n}.json', 'w')) for n, q in (('who_is_in', WHO), ('arms', ARMS))]; open(d + '/script.md', 'a').write(SAID); os.environ['FILM'] = d; where.film()
+    d = tempfile.mkdtemp(prefix='gate-') + '/film'; ok, text = new(d); say(ok, 'a folder for the planted faults', text); open(d + '/scene9.py', 'w').write(SCENE); open(d + '/cast/wrong.py', 'w').write(WRONG); open(d + '/cast/streaked.py', 'w').write(STREAKED); open(d + '/own.py', 'w').write(OWN); open(d + '/cast/profile_side.py', 'w').write(PROFILE); [json.dump(q, open(f'{d}/cast/{n}.json', 'w')) for n, q in (('who_is_in', WHO), ('arms', ARMS))]; open(d + '/script.md', 'a').write(SAID); os.environ['FILM'] = d; where.film()
     import cut as M, gate; M.load(); M.ORDER[:] = [i for i in M.ORDER if i[0] == '9']; Q = plants(); asked = {}
     for id in ('900', '901', '902') if not names else ():
         M.make(id, 'proof'); r = json.load(open(f'{d}/out/gate/{id}.json')); say(r['pass'], f'{id} is right and passes', '; '.join(r['why'])); [asked.__setitem__(k, c['pass']) for k, c in r['checks'].items() if c.get('asked') or c['pass']]
@@ -229,7 +238,7 @@ def quiet(f):
 
 def quick(M, gate):
     """What needs no piece of film: half a minute"""
-    for m, what in (('coverage', 'a hand on a chair is refused, posed bodies and portraits are asked'), ('collars', 'the gentleman of this kit in five collars, and two people in one drawing'), ('facelight', 'six heads from three sides in every light of the kit, each also lit like a villain')):      # in programs of their own: they exchange the palettes
+    for m, what in (('coverage', 'a hand on a chair is refused, posed bodies and portraits are asked'), ('collars', 'the gentleman of this kit in five collars, and two people in one drawing'), ('facelight', 'eight heads from three sides in every light of the kit, each also lit like a villain')):      # in programs of their own: they exchange the palettes
         p = subprocess.run([sys.executable, '-B', f'{HERE}/{m}.py', 'proof'], capture_output=True, text=True); say(p.returncode == 0 and 'PROOF OK' in p.stdout, f'{m}.py: {what}', p.stdout + p.stderr)
     import collars, coverage, facelight, meanwhile, upright; f = meanwhile.file('none'); os.makedirs(os.path.dirname(f), exist_ok=True); json.dump({'pass': True, 'asked': 9, 'found': [], 'near': [], 'heads': upright.begin(), 'rulers': {'heads': 9}}, open(f, 'w'))
     r = [coverage.check('none')]
@@ -349,6 +358,9 @@ def old(d):
         with told(file, a, b): r = M.stale('proof'); say(' '.join(r) == want, f"changed: {what}. Old: {' '.join(r) or 'nothing'}", r)
     j = M.piece('102', 'proof')[1]
     with told('ladies', 'LADY = ', 'LADY = LADIES = '): t = M.spared('102', 'proof') or ''; say('nothing is filmed' in t and M.piece('102', 'proof')[1]['drawing'] == j['drawing'], 'a new program that draws the same: compared, signed, not filmed again', t)
+    p_, f_ = f'{d}/out/gate/parts/102-seams.json', f'{d}/out/gate/102.json'; was_, sure = open(p_).read(), open(f_).read(); json.dump(dict(json.loads(was_), found=[dict(kind='gap', who='lady', joint='right knee', picture=1)], **{'pass': False}), open(p_, 'w'))
+    with told('ladies', 'LADY = ', 'LADY = LADIES = '), contextlib.redirect_stdout(None): t = M.spared('102', 'proof')
+    open(p_, 'w').write(was_); open(f_, 'w').write(sure); say(t is None, 'the same for a shot that was refused: it is filmed again, for a cure can be a hair thin', t)
     was = ladies.LADY['hair']; ladies.LADY['hair'] = ['#4a6f9a', '#2f4f7a', '#1f355a', '#0f1a30']
     with told('ladies', 'LADY = ', 'LADY = ALL = '), contextlib.redirect_stdout(None): t = M.spared('102', 'proof')
     say(t is None, 'a new program that draws something else: it wants to be filmed', t)

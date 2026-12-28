@@ -7,7 +7,7 @@
 1. the main plugin is found, its version is said, and how to install it if it is not there
 2. every file of the kit can be read, holds no private path, and finds what it imports; no program lies here that nobody starts
 3. every ruler refuses its planted faults and accepts the right drawings; four faults that were really drawn once, drawn again with the code of that day, are refused
-4. every way to draw a hand draws, with only the drawing code loaded, and a closed fan held from the back has a whole outline
+4. somebody new out of three lines has a whole head, a neck and a body; every way to draw a hand draws, with only the drawing code loaded, and a closed fan held from the back has a whole outline
 5. cloth: a ribbon behind somebody who runs keeps its length, arrives last and turns over; the line of a coat from behind lies on the edge of its paint
 6. the time sheet gives a gesture few drawings and then rest
 7. the demo sheets are drawn in a small size, the pictures are no blanks, and the rulers say OK to every figure on them
@@ -111,6 +111,29 @@ def hands():
     q = look.ask('fan', functools.partial(D.draw, 'fan'), ('hands', 'seams'))[0]; say(all(r['pass'] is True for r in q.values()), 'a closed fan held from the back: right side of the hand, whole outline', q)
 
 
+def heads():
+    """Somebody new out of three lines, and what she has without a word: skull.py"""
+    print('heads')
+    import headcheck, neckfit, skull, small, tube, pen, parts, numpy as np, skia, ladies as L, gentlemen as G, people, types
+    r, text = quiet(headcheck.proof); say(r == 0 and 'PROOF OK' in text, 'headcheck: a blurred patch, eyes of one width, a cheek like a ruler and a mirror are refused, the heads of the kit pass', text)
+    M, B, draw, posed, behind = L.person('anna', L.other(L.SHE, M=dict(mouth=(60, 190, 865)), lines=("188,760 208,792 214,828",)), dict(L.LADY, hair=['#8d8a88', '#625e60', '#454145', '#252228']), age=60, height=1.60); her = types.ModuleType('anna'); her.M, her.BASE, her.draw = M, B, draw
+    N = G.person('karl', G.HE, dict(G.GENTLEMAN, coat=['#5a4438', '#3b2c25', '#271c18', '#120c0a']), age=24)[1]
+    say(people.PEOPLE['anna']['height'] == 1.60 and people.PEOPLE['anna']['sex'] == 'f' and tube.MODEL['anna'] is M and M['near'] == L.M['near'] and B['shine'] != L.LADY['shine'] and N['collar'] != G.GENTLEMAN['collar'] and L.SHE['M']['mouth'] != M['mouth'], 'three lines are a person: body, neck, the rest of her face, the light on grey hair, the collar of a brown coat; and the lady stays who she is', (people.PEOPLE['anna'], B['shine']))
+    q, why = neckfit.measure(her); F = neckfit.faults(q, '34') if q else [why]; say(not F, 'the rulers for portraits pass her', F)
+    def drawn(size, mouth='shut', who=her):
+        s = skia.Surface(320, 320); c = s.getCanvas(); c.clear(skia.ColorWHITE); c.translate(140, 150); c.scale(size / 236, size / 236); pen.PAPER, was = True, pen.BASE; pen.BASE = 1.
+        try: who.draw(c, 'room', mouth=mouth); return small.now(c), s.makeImageSnapshot().toarray()[..., :3].astype(int)
+        finally: pen.PAPER, pen.BASE = False, was
+    import mouths; S = {m: drawn(180, m)[1] for m in ('shut', *mouths.SET['34'])}; mute = [m for m in ('half', 'open', 'wide', 'laugh') if m in S and (np.abs(S[m] - S['shut']).max(2) > 40).sum() < 12]; say(drawn(70)[0] and not drawn(180)[0] and not mute, 'she speaks, and far away she has the small head', mute)
+    C = pen.row("0,0 60,-20 110,-60 140,-110 150,-160"); who = dict(M=L.M)
+    def line_of(f):
+        """How much of the last quarter of a jaw, before the ear, is drawn"""
+        s = skia.Surface(200, 200); c = s.getCanvas(); c.clear(skia.ColorWHITE); c.translate(20, 180); f(c); a = 255 - s.makeImageSnapshot().toarray()[..., 0].astype(int); return int(a[:50].sum() // 255), int(a[110:].sum() // 255)
+    a, b = line_of(lambda c: skull.near(c, C, '#000000', 1.6, who=dict(M=G.M))), line_of(lambda c: parts.cline(c, C, '#000000', 1.6)); say(a[0] == 0 and a[1] > 20 and b[0] > 20, 'the line of the jaw begins at the chin and runs out before the ear: the face grows out of the neck', (a, b))
+    curl = "150,140 190,40 260,10 310,70 290,180", (100, 150, 160, 150, 90); e = skull.lock(*curl, tied=True)[1:3]; raw = [np.stack([80 * np.cos(v) * (1 - .5 * v / 6), 80 * np.sin(v)], 1) for v in (np.linspace(0, 6, 72),)][0]; loop = np.stack([np.interp(np.linspace(0, 3, 40), (0, 1, 2, 3), K) for K in ((0, 60, 60, 20), (0, 40, 0, 60))], 1); short = skull.untangled(loop); long = lambda K: float(np.hypot(*np.diff(K, axis=0).T).sum())
+    say(all(np.allclose(skull.untangled(k), k) for k in (*e, raw)) and len(short) == 40 and long(short) < .75 * long(loop), 'a curl has no loop in its middle', (long(short), long(loop)))
+
+
 def cloth():
     print('cloth')
     import numpy as np, skia, pen, whole, behind as BH, streamer as SM, demo_people as D, ladies; from parts import Pal
@@ -120,15 +143,32 @@ def cloth():
     for t in range(4, 28, 2):
         s = skia.Surface(1920, 1080); c = s.getCanvas(); c.clear(0); SM.flies(c, b, way, t, P, **W); a = s.toarray(colorType=skia.kRGBA_8888_ColorType); on = a[..., 3] > 250; tones |= {k for k in ('ribbon', 'ribbon2') if (np.abs(a[on][:, :3].astype(int) - [int(P[k][i:i + 2], 16) for i in (1, 3, 5)]).max(1) < 3).sum() > 60}
     say(tones == {'ribbon', 'ribbon2'}, 'it is painted, and one sees its light and its dark side', tones)
-    A, C, area, con = [], [], BH.area, BH.con; BH.area = lambda c, K, *a, **k: (A.append(K), area(c, K, *a, **k))[1]; BH.con = lambda c, K, *a, **k: (k.get('closed') or C.append(K), con(c, K, *a, **k))[1]
-    try: D.draw('gentleman, from behind', skia.Surface(1920, 1080).getCanvas())
-    finally: BH.area, BH.con = area, con
-    R = [np.concatenate(r) for r in (whole.rings(BH.path(BH.R0(K)), .5) for K in A) if r]; far = max(min(float(np.sqrt(((np.asarray(pen.line(BH.R0(K), step=1.))[:, None, :2] - r[None]) ** 2).sum(2)).min(1).max()) for r in R) for K in C); say(len(C) > 8 and far < 1.2, f'a coat from behind: its {len(C)} contours lie on the edge of their paint, at most {far:.1f} points beside it', far)
+    import cloth as CL, limbcheck, types; s = skia.Surface(900, 700); c = s.getCanvas(); c.clear(0); G_ = Pal(__import__('gentlemen').GENTLEMAN, 'room'); q = CL.Drawn((400, 200), (440, 400), (600, 460), 260, 'coat', round=True); q.cuff(c, G_); q.paint(c, G_, 'coat', neck=(300, 150)); a = s.toarray(colorType=skia.kRGBA_8888_ColorType); on = np.flatnonzero(a[300, :, 3] > 128); wide = (on[-1] - on[0]) / 260 if len(on) else 0
+    who = lambda y: dict(what='sleeve', b=types.SimpleNamespace(J={'left knee': (0, y), 'right knee': (0, y)})); say(.5 < wide < .95 and limbcheck.hangs(who(1500), {'upper': 1.5}, 'upper') and not limbcheck.hangs(who(700), {'upper': 1.5}, 'upper') and not limbcheck.hangs(who(1500), {'upper': 2.2}, 'upper'), f'a sleeve over three points of a drawing is {wide:.2f} of a head broad; the ruler lets that pass on a half figure, not on a whole one, and no balloon', wide)
+    def beside(M, paint):      # how many contours a program draws, and how far they lie beside the edge of their paint
+        A, C, area, con = [], [], M.area, M.con; M.area = lambda c, K, *a, **k: (A.append(K), area(c, K, *a, **k))[1]; M.con = lambda c, K, *a, **k: (k.get('closed') or C.append(K), con(c, K, *a, **k))[1]
+        try: paint(skia.Surface(1920, 1080).getCanvas())
+        finally: M.area, M.con = area, con
+        R = [np.concatenate(r) for r in (whole.rings(BH.path(BH.R0(K)), .5) for K in A) if r]; return len(C), max(min(float(np.sqrt(((np.asarray(pen.line(BH.R0(K), step=1.))[:, None, :2] - r[None]) ** 2).sum(2)).min(1).max()) for r in R) for K in C)
+    n, far = beside(BH, lambda c: D.draw('gentleman, from behind', c)); say(n > 8 and far < 1.2, f'a coat from behind: its {n} contours lie on the edge of their paint, at most {far:.1f} points beside it', far)
+    import coats as CO; n, far = beside(CO, lambda c: CO.tail(c, D.body_of('gentleman, three-quarter view'), 1, G_)); say(n == 3 and far < 1.2, f'the skirt of a coat from in front, both sides and the hem: at most {far:.1f} points beside it', far)
+
+
+def one_leg():
+    """The trunk answers the hips, of whoever stands on one leg, still or in a movement, and nobody has written it"""
+    import living, numpy as np, demo_people as D; from body import Body, poses
+    base = {'pose': 'contrapposto', 'side': 'left', 'face': -20, **D.hangs_('left', .24, .84), **D.hangs_('right', .24, .84)}; high = lambda b, w: 100 * float((b.J3[f'left {w}'] - b.J3[f'right {w}'])[2])      # cm by which his left side stands higher
+    def stands(way, **words):
+        pose = {**base, **words}; k = {'moves': living.alive({1: pose}, 24, life=0)} if way == 'moves' else pose; b = Body(poses(dict(fingers=True, camera=D.CAM, light=D.LIGHT, people=[dict(who='gentleman', **k)])), 'gentleman'); a = np.radians(-20); left = np.array([np.cos(a), np.sin(a), 0])
+        return round(high(b, 'hip'), 1), round(high(b, 'shoulder'), 1), round(100 * float((b.J3['neck'] - b.J3['left ankle']) @ left), 1)
+    V = {f'{way}, {what}': stands(way, **w) for way, what, w in (('still', 'only a bend is told', dict(spine=dict(bend=2))), ('moves', 'only a bend is told', dict(spine=dict(bend=2))), ('moves', 'zeros written over it', dict(spine=dict(bend=2, lean=0, twist=0))), ('moves', 'leant the way of the hips', dict(spine=dict(bend=2, lean=-4))))}
+    A = stands('moves', spine=dict(bend=0, lean=0, twist=0), hips=dict(lean=0, tilt=0), answer=0)
+    say(all(h > 1.5 and s < -1.2 and abs(n + 2.2) < 1.5 for h, s, n in V.values()) and abs(A[0]) < .3 and abs(A[1]) < .6, 'on one leg the trunk answers the hips by itself, and the neck stands over the ankle; only who is told `answer=0` stands like a board', (V, A))
 
 
 def movement():
     """living.py, the time sheet of this style. Only its numbers are asked here; film/test_film.py asks whole films."""
-    print('movement'); import living, demo_people as D
+    print('movement'); import living, demo_people as D; one_leg()
     rest = {**D.STAND, **D.hangs_('left', .22, .84), **D.hangs_('right', .22, .84)}; up = {**rest, 'left hand': D.POSES['lady, long gloves and a fan'][1]['left hand']}
     T = living.alive({1: rest, 20: up, 60: rest}, 84).times; still = living.alive({1: rest}, 48).times; hold = max(b - a for a, b in zip(T, T[1:]))
     say(len(T) <= 14 and hold >= 24 and len(still) == 1, f'a gesture and back again: {len(T)} drawings for 84 pictures, held for {hold} of them; somebody who does nothing: {len(still)} drawing', T)
@@ -149,5 +189,5 @@ def demo():
 
 if __name__ == '__main__':
     if sys.argv[1:] not in ([], ['--quick']): print(__doc__); sys.exit(2)
-    t0 = time.time(); files(); rulers(); '--quick' in sys.argv or hands(); cloth(); movement(); demo()
+    t0 = time.time(); files(); rulers(); heads(); '--quick' in sys.argv or hands(); cloth(); movement(); demo()
     print(f"\n{'BAD: ' + str(len(bad)) + ' of these are not true' if bad else 'OK: all true'}, {time.time() - t0:.0f} s"); sys.exit(1 if bad else 0)

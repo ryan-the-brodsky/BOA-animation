@@ -444,8 +444,8 @@ def planted(kind, side):
 
 # kind, and places for it in kit/demo_people.py, the next one if somebody has posed the first anew
 PLANTED = (('hole', ('lady, three-quarter view', 'left'), ('lady, a gesture', 'left')), ('end', ('lady, sitting', 'left'), ('lady, three-quarter view', 'left')), ('step', ('lady, three-quarter view', 'left'), ('lady, sitting', 'left')), ('double', ('lady, three-quarter view', 'left'), ('lady, a gesture', 'left')),
-           ('gap', ('gentleman, sitting', 'left'), ('gentleman, a gesture', 'left')), ('hook', ('gentleman, sitting', 'left'), ('gentleman, three-quarter view', 'left')))
-QUIET = 'gentleman, from behind', 'right', ['#23402f', '#17291f', '#101c16', '#090f0c']      # a right arm in a dark coat, and its paint ends a hair before the ink. Such a coat stood in a film, the ruler cried, and nobody could see anything
+           ('gap', ('gentleman, sitting', 'left'), ('gentleman, a gesture', 'left')), ('hook', ('gentleman, sitting', 'right'), ('gentleman, three-quarter view', 'left')))
+QUIET = 'gentleman, from behind', 'right', ['#23402f', '#17291f', '#101c16', '#090f0c']      # a right arm in a dark coat, and its paint ends a hair before the ink. Such a coat stood in a film, the ruler cried, and nobody could see anything. He stands here as he stood there (answer=0)
 NEARER = 2.4          # a figure from head to foot hides small faults: the proof looks at one arm, so many times as large, the way a closer shot shows it
 
 
@@ -470,9 +470,9 @@ def proof():
             print(f"{'found ' if F else 'not at'}  {n}, {side} arm: {kind}, planted  [{say(F)}]", flush=True)
             if F: break
         else: bad += 1; print(f'MISSED  {kind}, planted')
-    import demo_people as D; n, side, dark = QUIET; was = D.COLOURS['gentleman']; D.COLOURS['gentleman'] = dict(was, coat=dark, collar=dark); me.Ear.plant = planted('hair', side)
+    import demo_people as D; n, side, dark = QUIET; was, stood = D.COLOURS['gentleman'], D.POSES[n]; D.COLOURS['gentleman'] = dict(was, coat=dark, collar=dark); D.POSES[n] = stood[0], {**stood[1], 'answer': 0}, stood[2]; me.Ear.plant = planted('hair', side)
     try: F = [f for k in (1., NEARER) for f in look.ask(n, nearer(n, side, k), ('seams',))[0]['seams']['found']]
-    finally: me.Ear.plant = None; D.COLOURS['gentleman'] = was
+    finally: me.Ear.plant = None; D.COLOURS['gentleman'], D.POSES[n] = was, stood
     bad += bool(F); print(f"{'quiet ' if not F else 'ALARM '}  {n}, {side} arm in a dark coat: its paint ends a hair before the ink  {say(F)}")
     print('PROOF OK' if not bad else f'PROOF FAILED: {bad} wrong'); return 1 if bad else 0
 

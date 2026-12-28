@@ -7,6 +7,7 @@ width   across the neck just below the chin, in E (24 real men, three-quarter vi
 front   dark cloth between chin and skin: it reads as a hole, not as a neck. In real frames a cravat there is light, or the collar is shut
 axis    where the middle of the neck stands, behind the tip of the chin: ten real men in three-quarter view .18 to .44, the middle .30. More than that is a neck that points backwards
 form    a bare neck that is drawn with throat.py hands over its outlines, and neckcheck.py asks them as it asks a posed body: foot, corner, slope, no hump, no vase
+head    headcheck.py: hair with a blurred edge, features that do not turn with the skull, a front view like a mirror
 gap     from the neck (or what is wound round it) to the edge of the collar, on the far and the near side (three real ones: .10 and .17, .12 and .10; an open standing collar with a cravat .29 and .26)
 
 A portrait is a file with M (kit/face34.py: MAN or WOMAN, put on its axis) and draw(c, light, ...). M says whether it is a man or a woman; style.json may say more: "portraits": {"tim": "child", "guests": "several"}. A child's neck is
@@ -20,8 +21,9 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [p for p in (H
 import where
 if __name__ == '__main__': where.python()
 import functools, hashlib, importlib, inspect, json, numpy as np
-import labels as L
+import headcheck, labels as L
 from pen import row
+RULER = 2                                                         # goes up whenever this file refuses more than before (film/gate.py)
 N = L.N; K = 3.; BOX = (-260, -190, 330, 420)
 ACT = {'mouth', 'brow', 'look', 'open', 'blink', 'lids', 'tilt', 'dx', 'dy', 'lean', 'nod', 'wide', 'small', 'wet', 'tear', 'blush', 'grimace', 'ask', 'burn', 'sweat', 'steam', 'hope', 'curls', 'wind', 'glint', 'low'}
 MEN = dict(far=(-.28, .12), width=(.66, 1.12)); WOMEN = dict(far=(-.30, .16), width=(.44, .80))      # women: neckruler.py, 17 frames
@@ -102,7 +104,7 @@ def under_the_chin(m, cx, cy, px):
 def measure(who, view='34', **st):
     h = head(who, view)
     if h is None: return None, 'this drawing does not say where its chin and eyes are'
-    import throat; throat.LAST = None; c, e, E, man = h; f = module(who, view).draw; ok = inspect.signature(f).parameters; m, u = L.sheet(f, BOX, K, **{k: v for k, v in st.items() if k in ok or any(p.kind == p.VAR_KEYWORD for p in ok.values())}); cx, cy = u(*c); px = E * K; out = dict(form=form(who) if view == '34' else [], E=E, man=man, child=kin().get(who) in ('child', 'girl'))
+    import throat; throat.LAST = None; c, e, E, man = h; f = module(who, view).draw; ok = inspect.signature(f).parameters; m, u = L.sheet(f, BOX, K, **{k: v for k, v in st.items() if k in ok or any(p.kind == p.VAR_KEYWORD for p in ok.values())}); cx, cy = u(*c); px = E * K; out = dict(form=(form(who) if view == '34' else []) + headcheck.faults(module(who, view), view, **{k: v for k, v in st.items() if k != 'light'}), E=E, man=man, child=kin().get(who) in ('child', 'girl'))
     m = plain(m); best = under_the_chin(m, cx, cy, px)
     if best is None: return out, 'no neck to be seen'
     out.update(best); out['dark'] = dark(who, view)
