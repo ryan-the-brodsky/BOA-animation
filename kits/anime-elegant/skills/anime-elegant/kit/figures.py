@@ -16,6 +16,8 @@ from dress import seated
 
 tube.MODEL.setdefault('lady', ladies.M)                                                                                  # the neck begins behind the chin of the head that is worn
 
+on_floor = lambda c, b, *_, **k: floor.stands(c, b, gown=not k.get('feet'))      # its old name, for drawings that still call it: once for each drawing, whoever asks first
+
 
 def far_arm(b):
     """The arm on the far side of a body that stands turned: its shoulder is farther from us by 5 cm or more. None: both are equally near."""
