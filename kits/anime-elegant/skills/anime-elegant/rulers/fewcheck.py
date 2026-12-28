@@ -100,9 +100,10 @@ def named(col, P, memo):
     if col in T: k = T[col]
     else:
         D = [(max(abs(a - b) for a, b in zip(v, col)), k) for k, v in T['all']]; d, k = min(D)
-        if 'hair' in P and 'shine' in P:
-            a, z, v = (np.array(x, float) for x in (rgb(P['hair']), rgb(P['shine']), col)); t = float((v - a) @ (z - a) / max(1., (z - a) @ (z - a)))
-            if .1 < t < 1.1 and np.abs(a + t * (z - a) - v).max() < 6: return 'hair', 'light'
+        for to, tone in (('shine', 'light'), ('hair2', 'shade')):         # a tone between two of the hair's own; by its nearest colour it would be the line of the skin
+            if 'hair' not in P or to not in P: continue
+            a, z, v = (np.array(x, float) for x in (rgb(P['hair']), rgb(P[to]), col)); t = float((v - a) @ (z - a) / max(1., (z - a) @ (z - a)))
+            if .1 < t < 1.1 and np.abs(a + t * (z - a) - v).max() < 6: return 'hair', tone
         if d > 24: return k, ''
     b = k.rstrip('23_+'); return b, 'light' if b == 'shine' else 'line' if k.endswith('_') else 'shade' if k[-1] in '23' else 'lit'
 
