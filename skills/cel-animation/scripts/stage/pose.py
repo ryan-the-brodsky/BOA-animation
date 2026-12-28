@@ -280,7 +280,7 @@ class Person:
         planted = [x for x in SIDES if 'to' in sp.get('foot.' + x, {}) and not sp.get('seat')]
         root[2] = self.floor + (up * self.k if not auto else b.J['root'][2])
         if raw.get('pose') == 'contrapposto' and 'shift' not in raw.get('hips', {}) and 'to' in sp.get('foot.' + sp['carry'], {}):      # the pit of the neck stands over the inner ankle of the leg that carries, whatever this trunk does
-            self.trunk(root); q = 1 if sp['carry'] == 'L' else -1; want = self.ankle(sp['carry'])[0] - self.R @ [.022 * q * self.k, 0, 0]; side = self.R @ [1., 0, 0]; root = root + side * float(np.clip((want - self.P['neck01']) @ side, -.10, .10))
+            self.trunk(root); q = 1 if sp['carry'] == 'L' else -1; want = self.ankle(sp['carry'])[0] - self.R @ [.022 * q * self.k, 0, 0]; side = self.R @ [1., 0, 0]; self.poise = float(np.clip((want - self.P['neck01']) @ side, -.10, .10)) if raw.get('poise') is None else raw['poise']; root = root + side * self.poise      # poise: move.py says 0. Made new for every pose of a movement the pelvis slid under each gesture: the chest arrived before the hand. Kept from the first pose it lay 2 cm off, and an elbow stood out
         if 'bend' in raw.get('spine', {}): sp['own bend'] = True
         if sp.get('settle') or sp.get('seat'):
             root[2] = 1.

@@ -19,7 +19,7 @@ Films dress a designed body, not an anatomical one.
 
 ## Weight
 
-- One leg carries, and the trunk answers: happens by itself for every posed figure (`contrapposto`), with the pit of the neck over the inner ankle of that leg. `answer=0` for somebody at attention. Pass a number for lean or twist only when somebody chose one.
+- One leg carries, and the trunk answers: happens by itself for every posed figure (`contrapposto`), in a still also with the pit of the neck over the inner ankle of that leg. `answer=0` for somebody at attention. Pass a number for lean or twist only when somebody chose one.
 - Whoever bends, bends through the whole back, hips go back, knees give. A fold at the waist reads as a hinge.
 - Every box of the body shows the camera two faces, each at a slightly different angle.
 - No two sides alike: one edge of a leg long and simple, the other with the bends.

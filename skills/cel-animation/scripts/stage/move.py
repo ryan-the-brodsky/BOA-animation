@@ -74,6 +74,7 @@ class Move:
                 if s.get('pose') == 'walk' or (last['s'].get('pose') == 'walk' and 'at' not in m and self.foot_state(p, x[-1])): now = self.foot_state(p, x[-1]); s['at'] = tuple(np.array(p.at[:2]) + (st['to'] - now['to'])[:2]); more = p.s[x]
                 else: more = {key(k): v for k, v in s.items()}.get(x, {})
                 s = {k: v for k, v in s.items() if key(k) != x}; s[x] = dict({k: v for k, v in more.items() if k in ('heel', 'roll', 'knee')}, to=tuple(st['to']), way=tuple(Z(st['yaw']) @ [0, -1, 0]))
+            if s.get('pose') == 'contrapposto': s['poise'] = 0.        # see pose.py
             self.add(s, f, stop=stop or bool(hold), first=first, overlap=over); self.keys[-1]['late'] = late
             if hold: self.keys.append(dict(self.keys[-1], frame=float(f + hold)))
         if len(self.keys) < 2: raise SystemExit('A movement needs at least two poses.')
