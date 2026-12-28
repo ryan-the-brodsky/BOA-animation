@@ -55,7 +55,7 @@ def untangled(E):
     """The inner edge of a curl crosses itself and makes a small loop in the middle. It turns round where it crosses, and has as many points as before"""
     E, i = E.copy(), 0
     while i < len(E) - 3:
-        r, q, s = E[i + 1] - E[i], E[i + 2:-1] - E[i], E[i + 3:] - E[i + 2:-1]; k = r[0] * s[:, 1] - r[1] * s[:, 0]; k = np.where(np.abs(k) < 1e-9, np.inf, k); hit = np.flatnonzero((np.abs((q[:, 0] * s[:, 1] - q[:, 1] * s[:, 0]) / k - .5) < .5001) & (np.abs((q[:, 0] * r[1] - q[:, 1] * r[0]) / k - .5) < .5001))
+        r, q, s = E[i + 1] - E[i], E[i + 2:-1] - E[i], E[i + 3:] - E[i + 2:-1]; k = r[0] * s[:, 1] - r[1] * s[:, 0]; k = np.where(np.abs(k) < 1e-9, np.nan, k); hit = np.flatnonzero((np.abs((q[:, 0] * s[:, 1] - q[:, 1] * s[:, 0]) / k - .5) < .5001) & (np.abs((q[:, 0] * r[1] - q[:, 1] * r[0]) / k - .5) < .5001))
         if len(hit): j = i + 2 + int(hit[-1]); E[i + 1:j + 1] = E[i] + r * float((q[hit[-1], 0] * s[hit[-1], 1] - q[hit[-1], 1] * s[hit[-1], 0]) / k[hit[-1]]); i = j
         i += 1
     return E
