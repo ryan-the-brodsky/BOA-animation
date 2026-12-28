@@ -1,5 +1,5 @@
 {
- "on": "2026-12-27",
+ "on": "2026-12-28",
  "attempts": {
   "person-gone": {
    "cell": "person changed",
@@ -547,6 +547,21 @@
    "cell": "person moves",
    "how": "stopped",
    "gate": "keyposes"
+  },
+  "picture-unsaid": {
+   "cell": "light look",
+   "how": "stopped",
+   "gate": "pictureplan"
+  },
+  "embrace-unsaid": {
+   "cell": "person touch",
+   "how": "stopped",
+   "gate": "specials"
+  },
+  "hat-unsaid": {
+   "cell": "clothes look",
+   "how": "stopped",
+   "gate": "garments"
   }
  }
 }
