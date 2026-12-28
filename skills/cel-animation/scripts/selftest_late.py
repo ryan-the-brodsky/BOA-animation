@@ -15,6 +15,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE / "gates")]
+import attempts
 import filmcheck
 import line
 import material
@@ -216,7 +217,11 @@ def asked(work):
     R = look(gate.shots)
     f.write_text(whole)
     ok("planted: the storyboard says he sits, the drawing stands", "says that ben sits" in R.get("102", {}).get("say", "") and R["102"]["weight"] == 2, R.get("102"))
-    C = look(gate.cuts, lambda S: S["104"].update(people=[p for p in S["104"]["people"] if p["who"] != "ben"], says=[]))
+    b = json.loads(whole)
+    attempts.one_picture(b)                                    # the first picture comes back at the end, and nobody has said that he went
+    f.write_text(json.dumps(b))
+    C = look(gate.cuts, lambda S: S["104"].update(camera=S["101"]["camera"], people=[p for p in S["104"]["people"] if p["who"] != "ben"], says=[]))
+    f.write_text(whole)
     ok("planted: somebody is missing when the wide picture comes back after two other places", "ben was there" in C.get("103-104", {}).get("say", ""), C)
 
     F = lambda change: (lambda T: (change({s["shot"]: s for s in T["shots"]}), machine.Film(home, T))[1])(json.loads(json.dumps(table)))

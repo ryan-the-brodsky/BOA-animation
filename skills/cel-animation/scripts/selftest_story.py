@@ -171,7 +171,7 @@ see("she stands already after the cut", "posture_cut", 3, "another posture", tab
 def sides(R):
     P = R["103"]
     P["people"], P["place"], P["camera"] = copy.deepcopy(R["104"]["people"][1:2]) + copy.deepcopy(R["104"]["people"][:1]), "stop_wide", R["104"]["camera"]
-    P["people"][0].update(stands=[1207, 1905]), P["people"][0].pop("leaves", 0), P["people"][1].update(stands=[2633, 1905])
+    P["people"][0].update(stands=[1207, 1275]), P["people"][0].pop("leaves", 0), P["people"][1].update(stands=[2150, 1905])
 see("he is on the left and she on the right", "posture_cut", 2, "changed sides", table=sides)
 import camera, pictures, slant
 stage, small = pictures.Stage(), []

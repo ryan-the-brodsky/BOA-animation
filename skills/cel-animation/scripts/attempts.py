@@ -84,6 +84,31 @@ def thing(h, name, heads=.42, colour="e8e2d4", box="-40, -90, 40, 0", grip=-45, 
     (h / "things" / f"{name}.py").write_text(text.format(heads=heads, colour=colour, box=box, grip=grip) if text is not BEAM else text, encoding="utf-8")
 
 
+def side_by_side(table):
+    """The film table of the example, its last shot as it was when the questions were examined: both whole, side by side, from the first camera. The film itself stages that shot in depth (board.py, staging); an exam keeps its pictures, or its old numbers say nothing."""
+    first, last = (next(r for r in table["shots"] if r["shot"] == n) for n in ("101", "104"))
+    last["camera"] = first["camera"]
+    for q in last["people"]:
+        for k in ("face", "away", "in_front_of", *["changes"] * (q["who"] == "ann")):
+            q.pop(k, None)
+        q["stands"] = next(p["stands"] for p in first["people"] if p["who"] == q["who"])
+    return table
+
+
+def one_picture(b):
+    """The same for its storyboard: the attempts change people, things and light of the last shot, and all of that has to lie in one picture."""
+    last = b["shots"][3]
+    last["setup"], last["alive"] = "A", [e for e in last["alive"] if "her face" not in e[1]]
+    b["setups"].pop("D")
+    b["setups"]["A"]["stage"] = "every attempt needs both of them and the ground in one picture"
+    for q in last["people"]:
+        q.pop("face", None)
+    last["people"][0].pop("changes")
+    b["states"]["start"]["ben"].pop("where")
+    b["states"]["changes"] = [c for c in b["states"]["changes"] if c["what"] != "where"]
+    b["sounds"] = [q for q in b["sounds"] if q["sound"] != "step"]
+
+
 def film(home, example):
     """The example film with a cup in it, small and without the breathing of the bodies: so one attempt takes seconds."""
     shutil.copytree(example, home, ignore=shutil.ignore_patterns("out"))
@@ -93,6 +118,7 @@ def film(home, example):
     about = json.loads((home / "about.json").read_text(encoding="utf-8"))
     (home / "about.json").write_text(json.dumps({**about, "frame": [960, 540]}), encoding="utf-8")
     b = read(home)
+    one_picture(b)
     for u in b["setups"].values():
         for q in u["people"]:
             q["lives"] = False
@@ -413,6 +439,42 @@ def same_picture_again(b, h):
     b["shots"].insert(3, {**copy.deepcopy(b["shots"][3]), "stop": 520})
     b["shots"][4].update(first=520, setup="D", reason="SEE", because="closer")
     b["shots"][4].pop("move")
+
+
+def in_depth(b, near=.18, far=.09, words=("ann", "ben")):
+    """The last shot staged anew: one near and large, the other far behind the wall."""
+    b["setups"]["D"] = {**copy.deepcopy(b["setups"]["A"]), "master": False, "heads": {"ann": near, "ben": far}, "camera": [1700, 750, 2100], "near": words[0], "far": words[1], "cut": "the lower edge cuts one at the thighs, the wall covers the other to the knees"}
+    b["setups"]["D"].pop("stage")
+    b["setups"]["D"]["things"] = []                            # the cup on the ground lies below this picture
+    b["setups"]["D"]["people"][1].update(stands=[1765, 1275], away=2.1, in_front_of="back")
+    b["shots"][3]["setup"] = "D"
+    says(b, 300, "ben", "where", "beside the sign", "on his way home over the field", "he has said what he had to say")
+
+
+@fault("person still", "the whole place comes back, and once more both stand in it side by side", by="board")
+def stage_again(b, h):
+    b["setups"]["A"].pop("stage")
+    b["setups"]["A"]["camera"] = [1920, 1090, 3800]            # another camera than the one of the finished film: it is planned again
+
+
+@fault("shot again", "two rows of whole people, and under both of them the same reason", by="board")
+def same_reason_twice(b, h):
+    new(b).update(camera=[1920, 1090, 3800], stage="every attempt needs ann and ben and the ground in one picture")
+
+
+@fault("person size", "the plan says she is near, and her head is the smaller one", by="board")
+def near_is_the_smaller(b, h):
+    in_depth(b, words=("ben", "ann"))
+
+
+@allowed("person size", "she is near and large, he is far behind the wall, and the plan says so")
+def staged_in_depth(b, h):
+    in_depth(b)
+
+
+@allowed("person still", "the two of them stand in a row a second time, seen from farther away, and this time the row is the joke")
+def row_with_its_reason(b, h):
+    new(b).update(camera=[1920, 1090, 3800], stage="now they stand like two posts of the bus stop, and that is the joke")
 
 
 # -------------------------------------------------------------------- in front and behind, large and small, on the ground

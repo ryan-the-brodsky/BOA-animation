@@ -510,6 +510,33 @@
    "cell": "writing read",
    "how": "stopped",
    "gate": "clocks"
+  },
+  "stage-again": {
+   "cell": "person still",
+   "how": "stopped",
+   "gate": "board"
+  },
+  "same-reason-twice": {
+   "cell": "shot again",
+   "how": "stopped",
+   "gate": "board"
+  },
+  "near-is-the-smaller": {
+   "cell": "person size",
+   "how": "stopped",
+   "gate": "board"
+  },
+  "staged-in-depth": {
+   "cell": "person size",
+   "how": "through",
+   "gate": "",
+   "allowed": true
+  },
+  "row-with-its-reason": {
+   "cell": "person still",
+   "how": "through",
+   "gate": "",
+   "allowed": true
   }
  }
 }

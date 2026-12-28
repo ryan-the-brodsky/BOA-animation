@@ -24,7 +24,7 @@ from material import Material, Wrong, read
 
 SIX = ("up", "down", "in", "out", "front", "back")             # as the person has it. in: towards the middle of the own body; front: away from the chest
 WAIST, FILLS = .30, .70                                        # a head smaller than this part of the picture: one sees the body to the waist or farther; a head larger than that fills the picture
-ROW, FLAT, SHOULDER = .12, 1.3, .5                             # gaps between people that differ by less are equal; heads that differ by less stand in one plane; metres from shoulder to shoulder
+ROW, FLAT, SHOULDER = .12, board.DEPTH, .5                           # gaps between people that differ by less are equal; heads that differ by less stand in one plane; metres from shoulder to shoulder
 LAPS = {"covered": "something lies over it or stands before it: a table, a desk, the back of a chair, an armrest, somebody in front. The hands lie on that or hold something on it", "below": "it lies under the edge of the picture, which ends at the waist, and the hands come up into it",
         "above": "the camera stands higher than the heads and looks down on it", "side": "one sees them from the side, or turned so far that the near thigh covers the other one, and the body leans", "open": "from the front with both thighs: the hardest view there is, only where the stiffness is the point, and the plan says why"}
 HAND, LARGE, SMALL = .8, 1 / 12, .06                           # a hand against its head; a hand higher than this part of the picture gets a line of its own; smaller heads belong to the place (gates/idle.py)
@@ -475,12 +475,12 @@ def rows(M, c):
 
 
 def planes(M, c):
-    """Depth instead of a row, the largest gain of all in blind rounds: over the shoulder of one, near, dark and cut by the edge, to the other. Named when every set-up of a scene with two people and more has them all in one plane"""
+    """Depth instead of a row, the largest gain of all in blind rounds: over the shoulder of one, near, dark and cut by the edge, to the other. Named when every set-up of a scene with two people and more has them all in one plane, each with a reason or as a close shot: a single one without is refused already (board.py, staging)"""
     U = {k: list(h.values()) for k, u in c.b["setups"].items() if len(h := {w: v for w, v in (u.get("heads") or {}).items() if isinstance(v, (int, float)) and v > 0}) > 1}
     if len(U) < 3 or any(max(h) >= FLAT * min(h) for h in U.values()) or any(c.b["setups"][k].get("favours") for k in U) or "one plane" in (c.b.get("meant") or {}):
         return []
     S = [i for i, s in enumerate(c.shots) if s.get("setup") in U and not ready(M, c, i)]
-    return [([c.names[i] for i in S], f"set-ups {', '.join(U)}: two people and more, and everywhere all of them in one plane. In one of them a shoulder or the back of a head at the edge, near, dark, out of focus (\"heads\": the near one 1.3 times as large and more); meant so: \"meant\": {{\"one plane\": \"...\"}} at the top")] if S else []
+    return [([c.names[i] for i in S], f"set-ups {', '.join(U)}: two people and more, and everywhere all of them in one plane. In one of them a shoulder or the back of a head at the edge, near, dark, out of focus (\"heads\": the near one {FLAT} times as large and more); meant so: \"meant\": {{\"one plane\": \"...\"}} at the top")] if S else []
 
 
 def missing(M, c):
@@ -607,13 +607,17 @@ def lines(M, st, unit, u, mine):
     """The part of an order that the storyboard has written: for whoever draws a person, a pose, a movement or a place. Nothing for the planner, whose words they are."""
     if st["who"] != "drawer" or not M.made or unit == "film":
         return []
-    C, H, P, W, N, L, small, seat, known = {}, [], [], [], [], [], {}, False, set()
+    C, H, P, W, N, L, D, small, seat, known = {}, [], [], [], [], [], [], {}, False, set()
     for s in mine:
         c = C.setdefault(s["scene"], scene(M, s["scene"]))
         if not c.ok or s["shot"] not in c.names:
             continue
         i = c.names.index(s["shot"])
-        room = c.setup(i).get("place")
+        room, U = c.setup(i).get("place"), c.setup(i)
+        if unit != "person" and U.get("near") and U.get("far"):
+            D.append(f"- {c.name(i).capitalize()} is staged in depth. Near and large: {said(U['near'])}. Far: {said(U['far'])}. {said(U.get('cut', '')).capitalize()}.")
+        if unit != "person" and c.shots[i].get("whole"):
+            D.append(f"- {c.name(i).capitalize()}, seen from head to foot: {said(c.shots[i]['whole'])}.")
         L += place_line(M, c, room, unit != "place")
         if unit == "place":
             v = crowd_of(M, c, i)[0]
@@ -646,7 +650,7 @@ def lines(M, st, unit, u, mine):
         T += ["Hands. Left is always the person's own left. What is not named here is not in the picture, and nobody draws it:", *H] + ["- Small, one closed outline with a thumb and no gaps between the fingers: " + "; ".join(f"{w} in {', '.join(n)}" for w, n in small.items()) + "."] * bool(small)
     if P:
         T += ["Key poses, for the grey figure first (degrees: 0 looks at us, -90 to the left edge, 90 to the right one). Is the weight over that foot, does the hand hold what it holds? Then draw:", *P]
-    for of in N, W, L:
+    for of in D, N, W, L:
         T += list(dict.fromkeys(of))
     return ["", "## What the plan says for the drawing", *T, *[SITS] * seat, *[CROWD] * bool(W)] if T or seat else []
 

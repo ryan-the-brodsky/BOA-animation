@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cv2
 import numpy as np
 import plans                                                   # noqa: F401  it finds the other programs
+from attempts import side_by_side
 from material import Material, card, sudden
 
 
@@ -91,7 +92,7 @@ class Stage:
     def __init__(self):
         self.home = Path(tempfile.mkdtemp(prefix="stage-")) / "film"
         shutil.copytree(plans.HERE.parent.parent / "assets" / "example-film", self.home)
-        self.table = json.loads((self.home / "film.json").read_text())
+        self.table = side_by_side(json.loads((self.home / "film.json").read_text()))
         R = {r["shot"]: r for r in self.table["shots"]}
         ann, ben, up = R["101"]["people"][0], R["101"]["people"][1], R["104"]["people"][0]
         away = {**ben, "mirror": True}

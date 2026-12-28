@@ -48,7 +48,7 @@
   "hand size": {"real": 38, "impossible": "the hands of the stage are cut out of a solid, twenty with names", "measured by": ["body", "handform"], "asked in": ["swarm"]},
   "hand read": {"real": 31, "measured by": ["asked", "handlines"], "asked in": ["doing", "doinggrey", "deed"]},
   "thing cause": {"real": 31, "measured by": ["itself"], "asked in": ["why", "whatisthis"]},
-  "person still": {"real": 28, "measured by": ["alive", "stands", "asked"], "asked in": ["staging"]},
+  "person still": {"real": 28, "measured by": ["board", "alive", "stands", "asked"], "asked in": ["staging"]},
   "face read": {"real": 25, "measured by": ["faces"], "asked in": ["feeling", "oneface"]},
   "person cause": {"real": 25, "measured by": ["idle", "parts"], "asked in": ["staging", "why", "whyseen"]},
   "shot pace": {"real": 24, "measured by": ["visible", "board", "glimpse", "timing"], "asked in": ["retell"]},

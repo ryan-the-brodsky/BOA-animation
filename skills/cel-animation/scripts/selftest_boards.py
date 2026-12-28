@@ -9,7 +9,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
-import board, chart
+import attempts, board, chart
 
 FILM = HERE.parent / "assets" / "example-film"
 bad = []
@@ -61,7 +61,7 @@ def upright(folder):
     """A head that the upper edge cuts, known from the height in the cast file before anybody is drawn."""
     home = Path(folder) / "upright"; (home / "cast").mkdir(parents=True); (home / "boards").mkdir()
     (home / "cast" / "ben.json").write_text(json.dumps({"body": {"who": "man", "height": 1.8}}), encoding="utf-8")
-    b = json.loads((FILM / "boards" / "1-stop.json").read_text(encoding="utf-8")); u = b["setups"]["A"]; x, y = next(q["stands"] for q in u["people"] if q["who"] == "ben")
+    b = json.loads((FILM / "boards" / "1-stop.json").read_text(encoding="utf-8")); attempts.one_picture(b); u = b["setups"]["A"]; x, y = next(q["stands"] for q in u["people"] if q["who"] == "ben")
     crown = y - 1800; u["camera"] = [x, crown + 115 + 3600 * 9 / 32, 3600]; said = words(b, home / "boards"); ok("found: the upper edge cuts half a head", "upper edge cuts 50 % of the head of ben" in said, said)
     up = float(said.split("Camera ")[1].split(" points")[0]) if "Camera " in said else 0
     u["camera"][1] -= up; ok("the camera that the program proposes shows the whole head", up and "upper edge" not in words(b, home / "boards"))
@@ -75,8 +75,8 @@ def upright(folder):
 
 
 def boards(folder):
-    clean = json.loads((FILM / "boards" / "1-stop.json").read_text(encoding="utf-8"))
-    ok("the board of the example has no fault", "FAULT" not in words(clean, folder) and "REFUSED" not in words(clean, folder), words(clean, folder))
+    example = json.loads((FILM / "boards" / "1-stop.json").read_text(encoding="utf-8")); clean = copy.deepcopy(example); attempts.one_picture(clean)      # in clean the first picture comes back at the end: many of these faults need the same picture twice
+    for b in example, clean: ok("the board of the example has no fault" + ", nor with the first picture once more at the end" * (b is clean), "FAULT" not in words(b, folder) and "REFUSED" not in words(b, folder), words(b, folder))
     S = lambda b, i: b["shots"][i]
     plant = {
         "a cut without a reason": (lambda b: S(b, 1).update(reason="VARIETY"), "no reason from the list"),
@@ -114,13 +114,14 @@ def boards(folder):
     b = copy.deepcopy(clean); b["setups"]["B"]["people"][0]["from"] = 9999; b["shots"][1]["alive"] = b["shots"][1]["alive"][:0]; hot, cold = copy.deepcopy(b), copy.deepcopy(b); hot["heat"], cold["heat"] = "tense", "quiet"
     ok("the same quiet shot is a fault in a tense scene and none in a quiet one", words(hot, folder).count("nothing new") > words(cold, folder).count("nothing new"), words(cold, folder))
     ok("a door that one hears is no question", "changed on picture" not in words((lambda b: (b["states"]["start"].update(door={"is": "shut"}), b["states"]["changes"].append({"at": 330, "who": "door", "what": "is", "from": "shut", "to": "open", "because": "wind"}), b["setups"]["A"].update(things=[{"thing": "door"}]), b["sounds"].append({"sound": "door", "at": 330}), b)[-1])(copy.deepcopy(clean)), folder))
-    ok("the board of the example leaves no question how somebody got there", "How did that happen" not in words(clean, folder), words(clean, folder))
+    ok("the board of the example leaves no question how somebody got there", "How did that happen" not in words(clean, folder) + words(example, folder), words(example, folder))
     # an exception with a reason, a long picture, a camera that goes along
     b = copy.deepcopy(clean); b["setups"]["A"].update(camera=[1920, 1000, 3300]); said = words(b, folder); number = said.split('"camera": [')[1].split("]")[0] if '"camera": [' in said else "0,0,0"
     low = copy.deepcopy(b); low["setups"]["A"].update(camera=[float(x) for x in number.split(",")]); ok("the camera that the program proposes shows the shoes", "edge cuts" in said and "edge cuts" not in words(low, folder), said)
     b["meant"] = {"edge cuts the feet": "the puddle he stands in is seen in the next picture"}; said = words(b, folder); ok("an exception of the scene with a reason is no fault, and is printed", "MEANT" in said and "FAULT" not in said and "puddle" in said, said)
     b["meant"] = {"edge cuts the feet": "fine"}; ok("\"fine\" is no reason", "REFUSED" in words(b, folder))
     another_hat(clean, Path(folder) / "hat" / "boards")
+    no_theatre(example, folder)
     # nobody talks himself past the check: an empty word, one letter, a word that is in every message, an event without words
     spoilt = copy.deepcopy(clean); S(spoilt, 1).update(because="", reason="VARIETY"); S(spoilt, 2).update(stop=330); S(spoilt, 3).update(first=330)
     for key in ("", "a", "the", " .  "):
@@ -165,6 +166,61 @@ def boards(folder):
     two["states"]["start"]["ann"]["posture"] = "lies"
     before = board.ledger(clean)[1](1e9)
     ok("found: she stands at the end of one scene and lies at the start of the next", any("scene before" in x for x in board.ledger(two, before)[0]))
+
+
+def no_theatre(clean, folder):
+    """Two people whole and side by side, somebody whole who only stands there, near and far that are not true: planted, and beside each of them the same scene staged well."""
+    home = Path(folder) / "staged"; (home / "boards").mkdir(parents=True); f = home / "boards" / "1-stop.json"; wide = {**clean["setups"]["A"], "place": "square", "painting": "square", "master": False}; wide.pop("hands", 0)
+    def said(b, where="", level="FAULT"):
+        f.write_text(json.dumps(b), encoding="utf-8"); board.shape(b, f); return [f"{x[1]}: {x[2]}" for x in board.staging(home, b) if x[0] == level and where in f"{x[1]}: {x[2]}"]
+    def scene(n, **setups):
+        """The example, then n shots of four seconds that go to and fro between two faces. E, F: further set-ups, in the shots that name them: E={"shots": {5: {...}}, "heads": ...}"""
+        b = copy.deepcopy(clean); at = b["shots"][-1]["stop"]
+        for i in range(n): b["shots"].append({"first": at + 96 * i, "stop": at + 96 * (i + 1), "setup": "CB"[i % 2], "reason": "SEE", "because": "the other face", "alive": []})
+        for k, u in setups.items():
+            u = copy.deepcopy(u); S = u.pop("shots"); b["setups"][k] = {**copy.deepcopy(wide), **u}
+            for i, more in S.items(): b["shots"][i - 1].update({"setup": k, **more})
+        return b
+    ok("the example itself: the whole place once, then faces, then depth", not said(clean), said(clean))
+    one = {"heads": {"ben": .1}, "people": [wide["people"][1]]}
+    # the stage
+    row = lambda **more: scene(4, E={"shots": {6: {}}, **more}); q = said(row(), "a stage"); ok("found: two people whole, side by side, beside the one picture of the whole place", len(q) == 1 and q[0].startswith("6 E") and '"near": "ann", "far": "ben", "cut": "the left edge' in q[0] and "that was shot 1" in q[0], q)
+    b = copy.deepcopy(clean); b["shots"][3]["setup"] = "A"; q = said(b, "a stage"); ok("found: the whole place comes back, and they stand there once more", len(q) == 1 and q[0].startswith("4 A"), q)
+    ok("one picture of the whole place is no fault", not said(row(heads={"ann": .3, "ben": .1}, near="ann", far="ben", cut="the left edge cuts ann at the chest")), said(row(heads={"ann": .3, "ben": .1}, near="ann", far="ben", cut="the left edge cuts ann at the chest")))
+    b = clean | {"setups": {**clean["setups"], "A": {**clean["setups"]["A"], "master": False}}}; ok("found: a stage that is not the whole place, in the first shot", len(said(b, "a stage")) == 1, said(b))
+    ok("the one who does not speak is proposed as near, and whom the shot is about before that", '"near": "ben"' in said(b := row() | {"lines": [{"who": "ann", "first": 740, "stop": 800, "text": "So."}]}, "a stage")[0] and '"near": "ann"' in said({**b, "shots": [*b["shots"][:5], {**b["shots"][5], "on": "ann"}, *b["shots"][6:]]}, "a stage")[0], said(b))
+    parade = "the guard marches past in step, and only the row is funny"
+    ok("a parade with its reason passes", not said(row(stage=parade)), said(row(stage=parade)))
+    ok("found: \"fine\" is no reason for a row", len(said(row(stage="fine"), "in a sentence why")) == 1, said(row(stage="fine")))
+    two = scene(6, E={"shots": {6: {}}, "stage": parade}, F={"shots": {8: {}}, "stage": "ann and ben march past in step and only the row is funny", "camera": [1900, 1078, 3000]}); ok("found: the same reason under two rows, with other names in it", len(q := said(two)) == 1 and q[0].startswith("set-up F: the same reason for a row as in set-up E"), q)
+    three = scene(6, **{k: {"shots": {i: {}}, "stage": w} for k, i, w in (("E", 6, parade), ("F", 8, "the guests wait for the soup and nobody dares to sit"), ("G", 10, "all the children show their teeth to the dentist"))}); ok("asked: three rows in ten shots, each with its reason", not said(three) and len(said(three, "has the scene become a stage", "LOOK")) == 1, (said(three), said(three, level="LOOK")))
+    ok("found: somebody tiny on the horizon makes no depth of a stage", len(said(row(heads={"ann": .1, "ben": .1, "carl": .05}), "a stage: ann and ben")) == 1, said(row(heads={"ann": .1, "ben": .1, "carl": .05})))
+    q = row(heads={"ann": .1, "ben": .1, "carl": .07}, near="ann, ben", far="carl", cut="the fence covers carl to the waist"); q["shots"][5]["whole"] = "ann and ben lift the trunk onto the cart"; ok("asked: somebody is far away, and the other two still stand side by side", not said(q) and len(said(q, "ann and ben still stand side by side", "LOOK")) == 1, (said(q), said(q, level="LOOK")))
+    ok("found: the second head is not in the form, though it is in the picture", said(row(heads={"ann": .1}), "a stage"), said(row(heads={"ann": .1})))
+    # depth
+    deep = dict(heads={"ann": .25, "ben": .1}, near="ann", far="ben", cut="the left edge cuts ann at the hip, the counter covers ben to the waist"); ok("near and far, and what cuts them: no word", not said(row(**deep)), said(row(**deep)))
+    ok("found: by the words she is near, by the heads he is", len(said(row(**{**deep, "heads": {"ann": .1, "ben": .25}}), "whoever is near has a head 1.35 times as large")) == 1, said(row(**{**deep, "heads": {"ann": .1, "ben": .25}})))
+    ok("found: near, but hardly larger", said(row(**{**deep, "heads": {"ann": .22, "ben": .2}}), "whoever is near"), said(row(**{**deep, "heads": {"ann": .22, "ben": .2}})))
+    ok("found: two people to the waist and nobody has said who is near", said(row(heads={"ann": .25, "ben": .1}), "no depth said: ann and ben are in one picture, and \"near\", \"far\" and \"cut\" are missing"), said(row(heads={"ann": .25, "ben": .1})))
+    ok("found: two people to the waist, equally large", said(row(heads={"ann": .24, "ben": .25}), "no depth: ann and ben are equally large"), said(row(heads={"ann": .24, "ben": .25})))
+    ok("found: near is somebody who is not there, one who is near and far, and \"yes\" in \"cut\"", said(row(**{**deep, "near": "carl"}), "names nobody") and said(row(**{**deep, "far": "ann"}), "cannot be near and far") and said(row(**{**deep, "cut": "yes"}), "which edge or which thing"))
+    ok("found: an edge that cuts her in the words, and by the camera she is whole in the picture", said(row(near="ann", far="ben", cut="the left edge cuts ann at the hip, the counter covers ben to the waist", heads={"ann": .1, "ben": .07}), "by the camera ann is whole in it"), said(row(near="ann", far="ben", cut="the left edge cuts ann at the hip, the counter covers ben to the waist", heads={"ann": .1, "ben": .07})))
+    ok("two faces that fill the picture are asked nothing", not said(row(heads={"ann": .5, "ben": .52}, close=True)) and not said(row(heads={"ann": .32, "ben": .34})), said(row(heads={"ann": .5, "ben": .52}, close=True)))
+    ok("found: \"close\" over a picture in which one sees them to the knees", said(row(heads={"ann": .2, "ben": .2}, close=True), "\"close\" is a picture with heads of 0.3"), said(row(heads={"ann": .2, "ben": .2}, close=True)))
+    ok("a back at the edge that has no head in the picture may be near", not said(row(heads={"ben": .2}, people=[wide["people"][1], {"who": "ann", "take": "ann-back", "stands": [400, 4200], "away": .4}], near="ann, only her shoulder", far="ben", cut="the left edge leaves only the shoulder of ann")))
+    # somebody whole
+    ok("found: somebody from head to foot who only stands there", len(said(scene(4, E={"shots": {6: {}}, **one}), "6 E: from head to foot one sees ben")) == 1, said(scene(4, E={"shots": {6: {}}, **one})))
+    ok("found: \"he stands there and waits\" is no action", said(scene(4, E={"shots": {6: {"whole": "he stands there and waits"}}, **one}), "not 'he stands there and waits'"))
+    leap = lambda **more: scene(4, E={"shots": {6: {"whole": "ben leaps over the puddle", **more}}, **one}); ok("a leap passes, and so does a cut on movement and a body that flows", not said(leap()) and not said(scene(4, E={"shots": {6: {"reason": "ACTION"}}, **one})) and not said(scene(4, E={"shots": {6: {"fluid": "he dances for joy"}}, **one})), said(leap()))
+    ok("found: a leap of two seconds", said(leap(stop=784), "for 2.0 s: a whole person needs 2.5 s"), said(leap(stop=784)))
+    ok("feet below the picture, or behind a wall: nobody asks for an action", not said(scene(4, E={"shots": {6: {}}, **one, "camera": [2600, 500, 3780]})) and not said(scene(4, E={"shots": {6: {}}, **one, "cut": "the wall covers ben to the waist"})), said(scene(4, E={"shots": {6: {}}, **one, "camera": [2600, 500, 3780]})))
+    eight = scene(4, E={"shots": {5: {"whole": "ben leaps over the puddle"}, 7: {"whole": "ben slips and falls on his back"}}, **one}); q = said(eight); ok("found: two whole people in eight shots", len(eight["shots"]) == 8 and len(q) == 1 and "too many whole people: 2 of 8 shots" in q[0], q)
+    ok("  one in eight, and two in sixteen, pass", not said(leap()) and not said(scene(12, E={"shots": {5: {"whole": "ben leaps over the puddle"}, 7: {"whole": "ben slips and falls on his back"}}, **one})))
+    # what was drawn before anybody asked
+    old = Path(folder) / "old film"; shutil.copytree(FILM, old, ignore=shutil.ignore_patterns("*.mp4", "out")); b = copy.deepcopy(clean); b["shots"][3]["setup"] = "A"; T = json.loads((old / "film.json").read_text(encoding="utf-8")); a, z = T["shots"][0], T["shots"][3]; z["camera"] = a["camera"]; (old / "film.json").write_text(json.dumps(T), encoding="utf-8")
+    told = lambda: [x for x in board.staging(old, b)]; q = told(); ok("drawn before this was asked: one word for the scene, and nothing is refused", len(q) == 1 and q[0][0] == "LOOK" and "shot 4: a stage" in q[0][2], q)
+    b["setups"]["A"]["camera"] = [1920, 1078, 3700]; q = told(); ok("  with another camera it is planned again, and refused", [x[0] for x in q] == ["FAULT"], q); b["setups"]["A"]["camera"] = a["camera"]
+    (old / "takes" / "ben-looks-up.json.gz").unlink(); q = told(); ok("  and so when a drawing of it is to be made again", [x[0] for x in q] == ["FAULT"], q)
 
 
 def another_hat(clean, folder):
