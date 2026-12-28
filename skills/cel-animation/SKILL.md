@@ -90,6 +90,7 @@ Length, deadline, whose voices, whether paid services are allowed, how much of t
 | "Like that series" | `references/look-study.md`, `references/look.md` |
 | A style to keep, like anime | `styles/README.md`; its gate: `stylekit.py film KIT MOVIE` |
 | People move like puppets, or shimmy | `cel living FILM`, `references/living.md` |
+| Whole people look like cardboard, or stand without weight | `references/from-professionals.md`, `references/bodies-in-3d.md` |
 | Something looks wrong, and why? | `scripts/faults.py find "what you see"` |
 | Before a difficult action | `scripts/faults.py before "she takes the glass"`, `scripts/natural.py show GESTURE` |
 | Your own drawing code: hands and arms, a view drawn over the model, soft paint, a cartoon with a brush | `references/arms-and-hands.md`, `assets/kit`; `references/drawn-over.md`, `references/clean-up.md`; `references/soft-renderer.md`; `scripts/toon/Toon.md` |
