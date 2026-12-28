@@ -3,6 +3,8 @@
   limbcheck.py FILE.py [NAME ...] [--json OUT] [-v]     every arm of these pictures (what FILE.py has to hold: look.py). Ends with 1 if one is refused
   limbcheck.py proof                                    it must refuse seven spoilt arms and a glove that begins in the middle of the skirt, and accept the right ones
 
+ONE RULE FOR SLEEVES (the same words stand in kit/cloth.py). HALF FIGURES near the lens (both knees lie below the picture) have the broad sleeve of cloth.BROAD, it was read off half figures: up to a tenth over it passes. WHOLE FIGURES have slim ones, and the limits of limbruler.py.
+
 What is taken: the shape that is filled with colour, not the bones. What it cannot see: hands, arms behind a body or a thing, legs, whether a gesture makes sense (would.py asks that).
 """
 import math
@@ -72,6 +74,12 @@ def begins(d, shapes, on=None):
             c = a[(along >= m) & (along <= m + step / 2)]
             if len(c) > 3: worst = max(worst, float(np.percentile(c, 97) - np.percentile(c, 3)) / step)
     return worst
+
+
+HALF = dict(upper=.77, elbow=.64, fore=.54, wrist=.44)                                               # cloth.BROAD and a tenth, in heads (hair to chin)
+def hangs(d, t, k):
+    """A sleeve broader than those of whole figures, on somebody whose knees are not in the picture: as broad as half figures in real frames have it?"""
+    J = d['b'].J; return d['what'] == 'sleeve' and k in HALF and LIMIT['sleeve', k][1] < (t.get(k) or 0) <= HALF[k] * 236 / EYES and all(s + ' knee' in J and float(J[s + ' knee'][1]) > 1080 for s in ('left', 'right'))
 
 
 def faults(t, what):

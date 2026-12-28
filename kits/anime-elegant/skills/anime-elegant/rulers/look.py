@@ -98,6 +98,7 @@ class Eyes:
             if t is None: s.cannot('limbs', LC.blind(d), d['who'], d['side']); continue
             s.measured('limbs', d['who'], d['side']); s.told.append(f'arm {d["who"]}, {d["side"]}, {d["what"]}: {show(t)}')
             for words, allowed, k in LC.faults(t, d['what']):
+                if LC.hangs(d, t, k): continue
                 if s.sees(d['b'], d['side'], NEEDS.get(k, (0, 1, 2)), -.4 * float(t[k]) * 104 * d['b'].u * s.zoom if k in NEEDS else MARGIN): s.say('limbs', (d['who'], d['side'], k), f'{d["side"]}: {words}', wider(allowed, BROAD.get(d['who'])) if k in NEEDS else allowed, t[k])
         for d in HS.SEEN:
             q = HS.numbers(d['b'], d['side']); s.measured('hands', getattr(d['b'], 'who', '?'), d['side']); s.told.append(f'hand {d["side"]} ({d["pose"]}): {show(q)}, drawn {d["turn"]:.0f}')

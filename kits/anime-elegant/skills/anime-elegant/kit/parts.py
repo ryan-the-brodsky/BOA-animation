@@ -12,7 +12,7 @@ HEAD = 236.0
 LOOK = int(os.environ.get('BOA_LOOK', '2'))       # 2 = the newer handwriting: measured flesh, eyes without make-up, flatter brows, plain mouths. 1 = as before, for comparing
 # Parts of LOOK 2 that stay in the old drawing. Blind comparisons of whole faces, four people, five looks each: LOOK 2 with its new eyes, brows and noses lost to the old look 6 to 14 ('eyelid contours, brows and nose less decisive');
 # with the OLD eyes, brows and noses on the new jaw, chin, neck shadow, hair and colours it won 14 to 6. So: eye, brow, nose stay old. For tests BOA_OLD=... names other parts: socket, white, wedge, mouth, curls, shine, stub, jawk, fold.
-OLD = set(os.environ.get('BOA_OLD', 'eye,brow,nose,mark,lash,comb,simple,tone,meye,cast,ifan,elder,thick,weave,vform,vplane,vbrow,vear,lidp,ceye,deye').split(','))
+OLD = set(os.environ.get('BOA_OLD', 'eye,brow,nose,mark,lash,comb,simple,tone,meye,cast,ifan,elder,thick,weave,vform,vplane,vbrow,vear,lidp,ceye,deye,hang').split(','))
 SEX = 'm'            # whose face is being drawn, set by face34, facefront, faceside: the simple nose and the lash tips won for the women (a young lady 5 of 5, a lady 3) and lost for the men (three men: 0, 2 and 2 of 5)
 def new(part): return LOOK > 1 and (part not in OLD or part in os.environ.get('BOA_TRY', '').split(',') or SEX == 'w' and part in ('mark', 'lash') and 'w' + part not in OLD)
 if new('hand'): import pen; pen.HAND = float(os.environ.get('BOA_HAND', .8))

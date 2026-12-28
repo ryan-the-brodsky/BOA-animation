@@ -1,7 +1,7 @@
 """coats.py: a tail coat, breeches, stockings, buckled shoes. Everything in points of the frame."""
 from wear import *
 from pen import _area
-import pen, whole
+import pen, whole, cloth as CL
 from parts import new
 
 
@@ -169,6 +169,7 @@ class Sleeve:
         """laid: the body lies over this arm and carries the seam (body_over). plain: put together as before `sewn`, with a line all round. So is a sleeve that ends in a lace."""
         s.plain = plain or abs(t1 - 1.80) < .004; s.laid_, s.calm, s.made = laid, calm, (off, bag); s.b, s.side, s.kind, s.t1, s.off = b, side, side + ' arm', t1, lambda t: off + bag * math.exp(-((t - 1) / .15) ** 2); S, E = b.J[side + ' shoulder'], b.J[side + ' elbow']; m = b.metre(b.J3[side + ' shoulder']); o = hangs(b, side); d = unit(E - S); s.n = n = np.array([d[1], -d[0]]) * o; s.cm = m / 100
         if slim_(): s.off = drawn_width(b, s.kind)
+        if not plain: s.off = CL.hung(b, s.kind, s.off)                                                                    # off (`hang`): broad sleeves on half figures brought nothing here
         s.folded = t1 > 1.4 and (over_itself(b, side) or slim_() and float(unit(E - S) @ unit(b.J[side + ' wrist'] - E)) < -.74)      # under 42 degrees the two halves of the pointed sleeve no longer cross in ONE notch: its inner edge made a knot
         s.into, s.raised = n, (n @ b.rt) * o <= 0      # raised: the arm goes up beyond the shoulder
         if s.folded: s.fold_over(N, off, bag); return
@@ -227,7 +228,7 @@ class Sleeve:
             p, q, r, t = s.bent(.55, f), s.bent(.80, f), s.bent(1.48, f), s.bent(1.20, f); M = np.stack([q - p, r - t], 1)
             if abs(np.linalg.det(M)) < 1e-6: return s.bent(1., f)
             x = p + (q - p) * np.linalg.solve(M, r - p)[0]; e = x - E; l = float(np.hypot(*e)); return E + e * min(1., k * w / max(l, 1e-6))
-        tip, notch = meet(1, .62), meet(0, .62); s.tip, s.notch = tip, notch; o = lambda t: unit(s.bent(t, 0) - s.bent(t, 1)); T1, T2 = np.linspace(.22, .76, 5), np.linspace(1.26, s.t1, 4)
+        tip, notch = meet(1, .62 + (.16 * CL.half(s.b) if new('hang') and not s.plain else 0)), meet(0, .62); s.tip, s.notch = tip, notch; o = lambda t: unit(s.bent(t, 0) - s.bent(t, 1)); T1, T2 = np.linspace(.22, .76, 5), np.linspace(1.26, s.t1, 4)
         X_, H_ = zip(*((.22, 0), (.36, .1), (.47, .75), (.545, -.15), (.63, .65), (.71, -.2), (.79, .5), (.88, .3), (1., 0)))                      # the upper arm with its two steps, and the forearm: the notch is where they cross, and beyond it neither has an outline
         hi_ = float(np.clip(np.hypot(*(notch - s.bent(.22, 0))) / s.cm / 24, .25, 1.)) if new('whole') else 1.; U = [s.bent(t, 0) + o(t) * hi_ * float(np.interp(t, X_, H_)) * s.cm for t in np.linspace(.22, 1.06, 57)]; V = [s.bent(t, 0) for t in np.linspace(s.t1, .96, 57)]; hit = crossing_of(U, V); tn, tm = 1., 1.2
         if hit: s.notch = notch = hit[0]; tn = float(np.linspace(.22, 1.06, 57)[hit[1]]); tm = float(np.linspace(s.t1, .96, 57)[hit[2]]) + .05
@@ -504,12 +505,12 @@ def tail(c, b, s, P, m='coat', low=-.02, swing=0., edge=88., inside_=False, wais
         i = min((0, 1), key=lambda i: np.hypot(*(up[.05][i] - q[0]))); d = up[.05][i] - q[0]
         if waist and -d @ b.rt * (1 if i else -1) > -1.5 * cm: return np.concatenate([[b.ends('trunk', waist, .016)[i], b.ends('trunk', waist * .62 + .05, .024)[i]], q[1:]])
         return q if inside_ or np.hypot(*d) > 7 * cm else np.concatenate([[up[.17][i]], q + np.array([1, .6, .25, .1, 0, 0, 0])[:, None] * d])
-    e0, e1 = join(e0), join(e1)
-    K = [(*p, 0) for p in e0[:-1]] + [(*e0[-1], 1), (*e1[-1], 1)] + [(*p, 0) for p in e1[:-1][::-1]]; K[0] = (*e0[0], 1); K[-1] = (*e1[0], 1); area(c, K, dk if inside_ else sh)
+    e0, e1 = join(e0), join(e1); low_ = (*((e0[-1] + e1[-1]) / 2 + (0, .6 * cm)), 0)      # the hem hangs a little: its paint as well as its line, or the room shines between the two
+    K = [(*p, 0) for p in e0[:-1]] + [(*e0[-1], 1), low_, (*e1[-1], 1)] + [(*p, 0) for p in e1[:-1][::-1]]; K[0] = (*e0[0], 1); K[-1] = (*e1[0], 1); area(c, K, dk if inside_ else sh)
     with inside(c, R0(K)):
         m_ = lambda k, a: S[k][int(a * 11)]; area(c, [(*m_(0, .62), 1), (*m_(3, .55), 0), (*m_(6, .62), 1), (*(m_(6, 1.) + (m_(6, 1.) - m_(6, 0)) * .5), 1), (*(m_(0, 1.) + (m_(0, 1.) - m_(0, 0)) * .5), 1)], dk)
         if not inside_: ink(c, [(*p, 0) for p in front], 3.6 * b.u ** .5, P['gold_'], .01, .01, .95, weight=0); ink(c, [(*p, 0) for p in front], 2.2 * b.u ** .5, P['gold'], .01, .01, .95, weight=0)
-    con(c, [(*p, 0) for p in e0], ln, CON, .1, .02); con(c, [(*p, 0) for p in e1], ln, CON, .1, .02); con(c, [(*e0[-1], 0), (*((e0[-1] + e1[-1]) / 2 + (0, .6 * cm)), 0), (*e1[-1], 0)], ln, CON, .02, .02); inn(c, [(*m_(1, .35), 0), (*m_(3, .40), 0), (*m_(6, .33), 0)], ln)
+    con(c, [(*p, 0) for p in e0], ln, CON, .1, .02); con(c, [(*p, 0) for p in e1], ln, CON, .1, .02); con(c, [(*e0[-1], 0), low_, (*e1[-1], 0)], ln, CON, .02, .02); inn(c, [(*m_(1, .35), 0), (*m_(3, .40), 0), (*m_(6, .33), 0)], ln)
 
 
 def hips(c, b, P, m='breeches', top=.40, contour=True):
