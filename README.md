@@ -26,7 +26,15 @@ claude plugin marketplace add ryan-the-brodsky/BOA-animation && claude plugin in
 codex plugin marketplace add ryan-the-brodsky/BOA-animation && codex plugin add boa-animation@boa-animation
 ```
 
-To get the newest version later: `claude plugin marketplace update boa-animation && claude plugin update boa-animation@boa-animation`, or `codex plugin marketplace upgrade boa-animation`.
+### Stay up to date
+
+This plugin changes often, and marketplaces like this one do not update by themselves until you say so.
+
+- **Claude Code, once and for all:** `/plugin`, tab Marketplaces, `boa-animation`, turn on auto-update. New versions then arrive in the background and load at the next start.
+- **Claude Code, by hand:** the same menu, "Update marketplace". That brings the plugin and its kits.
+- **Codex:** `codex plugin marketplace upgrade boa-animation`.
+
+Without auto-update, Claude Code tells you when there is a new version, at most once a day. For that the plugin asks GitHub for the newest commit and sends nothing about you or your film. `BOA_NEWS=off` in your environment turns it off.
 
 Any other agent that reads skills: copy the folder `skills/cel-animation` to where it looks for them.
 

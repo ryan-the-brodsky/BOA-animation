@@ -215,10 +215,13 @@ def real():
 def table():
     """What Claude Code reads."""
     H, me = json.loads((PLUGIN / "hooks/hooks.json").read_text()), json.loads((PLUGIN / ".claude-plugin/plugin.json").read_text())["name"]
-    cmd = [h["command"] for E in H["hooks"].values() for m in E for h in m["hooks"]]
+    every = [h for E in H["hooks"].values() for m in E for h in m["hooks"]]
+    news = [h for h in every if "news.sh" in h["command"]]              # selftest_news.py
+    cmd = [h["command"] for h in every if h not in news]
     m = H["hooks"]["SubagentStop"][0]["matcher"]
     there = {f.stem for f in (PLUGIN / "agents").glob("*.md")}
     return [("every hook calls the guard, and with a word it knows", all(re.fullmatch(r'sh "\$\{CLAUDE_PLUGIN_ROOT\}/hooks/guard\.sh" (start|before|changed|handin|end)', c) for c in cmd) and len(cmd) == 5, cmd),
+            ("two more ask for a new version: one tells without the network, one asks in the background", [(" tell" in h["command"], h.get("async", False)) for h in news] == [(True, False), (False, True)], news),
             ("the helpers of the plugin are meant, by the name Claude Code gives them", all(re.search(m, f"{me}:{w}") for w in ("drawer", "planner", "sound-maker")) and not re.search(m, f"{me}:drawing-checker") and {"drawer", "planner", "sound-maker"} <= there, (m, there))]
 
 
