@@ -115,7 +115,7 @@ void contour(const int16_t *o, const int16_t *who, const float *far, int H, int 
     for (int64_t i = 0; i < (int64_t)H * W; i++) e[i] = 0;
     for (int ax = 0; ax < 2; ax++) { int64_t d = ax ? 1 : W; for (int j = ax ? 0 : 1; j < H; j++) for (int i = ax; i < W; i++) {
         size_t a = (size_t)j * W + i, b = a - d; float za = isfinite(far[a]) ? far[a] : 1e3f, zb = isfinite(far[b]) ? far[b] : 1e3f;
-        if (who[o[a]+1] != who[o[b]+1] || ((o[a] >= 100 || o[b] >= 100) && fabsf(za - zb) > .014f)) e[za < zb ? a : b] = 1; } }
+        if (who[o[a]+1] != who[o[b]+1] || ((o[a] >= 400 || o[b] >= 400) && fabsf(za - zb) > .014f)) e[za < zb ? a : b] = 1; } }
 }
 
 /* count[front * K + behind]: points at which one owner covers another, side by side (first table) and one above the other (second) */

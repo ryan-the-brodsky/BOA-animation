@@ -162,7 +162,7 @@ def geometry(sc, looks, drags):
         vo = np.zeros(len(v)); [np.maximum.at(vo, f[:, k], off) for k in range(3)]; cloth = vo > .0065; v = _smooth(v, f, cloth, 7); nn = B.normals(v, f); v = v + nn * vo[:, None]
         packs = [(v, nn, f, cls)] + [(a, b, t, np.full(len(t), NR['hair'])) for a, b, t, _ in _hair(p, look, v, None, drag)]
         if kind == 'skirt' or 'coat' in look: packs += [(a, b, t, np.full(len(t), NR['skirt'])) for a, b, t, _ in _skirt(p, look, drag)]
-        for a, b, t, k in packs: V.append(a); N.append(b); T.append(t + n); O.append(100 + 32 * i + k); n += len(a)
+        for a, b, t, k in packs: V.append(a); N.append(b); T.append(t + n); O.append(stage.FOLK + 32 * i + k); n += len(a)
     f = 4000.; V.append(np.array([[-f, -f, 0], [f, -f, 0], [f, f, 0], [-f, f, 0]])); N.append(np.tile(B.UP, (4, 1))); T.append(np.array([[0, 1, 2], [0, 2, 3]]) + n); O.append(np.zeros(2, int))
     return np.concatenate(V), np.concatenate(N), np.concatenate(T), np.concatenate(O).astype('i4'), np.arange(n)
 
@@ -244,7 +244,7 @@ def extract(sc, cam, buf, scale, head_px, looks=None):
     """Everything the pen needs for one drawing, for each person."""
     o, z = buf['owner'], np.where(np.isfinite(buf['far']), buf['far'], 1e3).astype('f4'); shade = G.dark(buf); out = {}
     for i, (name, p) in enumerate(sc.people.items()):
-        base = 100 + 32 * i; mine = (o >= base) & (o < base + 32); q = {'shapes': {}, 'shadow': {}, 'lines': []}
+        base = stage.FOLK + 32 * i; mine = (o >= base) & (o < base + 32); q = {'shapes': {}, 'shadow': {}, 'lines': []}
         if not mine.any(): out[name] = q; continue
         ys, xs = np.nonzero(mine); y0, y1, x0, x1 = max(0, ys.min() - 4), ys.max() + 5, max(0, xs.min() - 4), xs.max() + 5; cut = np.s_[y0:y1, x0:x1]; k = np.where(mine[cut], o[cut] - base, -1); d = np.where(mine[cut], z[cut], 1e3); at = np.array([x0, y0]); s1 = head_px / 110.; look = (looks or {}).get(name, {}); k, trim = _sewn(p, look, k, d, cam, scale, at); sh = shade[cut] & (k >= 0)
         q['whole'] = None; shift = lambda ps: [[round(v + at[j % 2] / scale, 1) for j, v in enumerate(p_)] for p_ in ps]

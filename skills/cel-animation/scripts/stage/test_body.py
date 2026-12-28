@@ -72,6 +72,27 @@ def one_leg(b):
     return out
 
 
+def room():
+    """The room of the stage: 130 things, a lamp in its own shade, a crop, a search that gives up. What is wrong, in words"""
+    import contextlib, io, tempfile, time; from pathlib import Path; import stage as G; out = []; cam = dict(camera=dict(at=(0, -4, 1.4), to=(0, 0, 1), lens=40))
+    def seen(d, **k):
+        sc = G.Scene({**cam, **d}, {}); sc.build(); c = sc.look(); b = G.shoot([c], sc.light, sc.geometry(cam=c))[0]; return sc, c, b
+    posts = [dict(name='post %d' % i, box=(.05, .05, .8), at=((i % 40 - 20) * .12, 2 + i // 40 * .3)) for i in range(130)]; sc, c, b = seen(dict(people=[dict(who='man')], things=posts))
+    if {G.name(sc, o) for o in range(1, 131)} != {p['name'] for p in posts} or G.name(sc, G.FOLK) != "man's " + G.plain(B.PARTS[0]) or not (b['owner'] >= G.FOLK).any(): out.append('130 things are not told apart from people')
+    lamp = dict(people=[dict(who='woman', at=(.5, 0))], light=dict(lamp=(-.4, -.3, 1.55))); dark = lambda *T: float(G.dark(seen(dict(lamp, things=list(T)))[2], .12).mean()); bare, shade, wall = dark(), dark(dict(name='lamp', box=(.2, .2, .3), at=(-.4, -.3, 1.4))), dark(dict(name='chest', box=(1.2, .9, 1.7), at=(-.4, -.3)))
+    if abs(shade - bare) > .05 or wall < bare + .2: out.append('a lamp in its own shade: %.2f of the picture is dark, %.2f without the shade, %.2f inside a chest' % (shade, bare, wall))
+    bad = {'who': 'woman', 'left hand': dict(to=('own', .2, .4, 1.3), shape='flat', palm='up', fingers='back', elbow='up')}; old = limits.LONG, limits.ENOUGH; text = io.StringIO()
+    try:
+        limits.LONG, limits.ENOUGH = -2, -1; b = B.Body(name='woman', locked=True, **bodies.TYPES['woman'])
+        with contextlib.redirect_stdout(text): said, ok, _ = limits.nearest(lambda s: Person(b, s), bad, who='her')
+        if ok or 'looking for the nearest pose that works for her' not in text.getvalue(): out.append('a search that takes too long says nothing or does not end')
+    finally: limits.LONG, limits.ENOUGH = old
+    with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()) as text:
+        import cv2; _, n = G.glance(dict(cam, people=[bad], crop=(400, 0, 1200, 900)), Path(d), 'x', {}); im = cv2.imread(d + '/x-try.jpg')
+    if not n or 'joint' not in text.getvalue() or im is None or abs(im.shape[1] / im.shape[0] - 800 / 900) > .01: out.append('--try does not name the joint, or does not cut the picture')
+    return out
+
+
 def order(names=('man', 'boy of 6', 'heavy woman')):
     """The same body, whoever was made before it in the same program."""
     seen = {}
@@ -86,6 +107,7 @@ def main():
     known = bodies.TYPES; same = order(); ok &= same; print('the same body in every order: ' + ('yes' if same else 'NO'))
     behind = backwards(B.Body(name='man', locked=True, **bodies.TYPES['man'])); ok &= not behind; print('every foot lies before its shin: ' + ('NO, ' + ', '.join(behind) if behind else 'yes'))
     leans = [w for n in ('man', 'heavy woman', 'boy of 6') for w in one_leg(B.Body(name=n, locked=True, **bodies.TYPES[n]))]; ok &= not leans; print('on one leg the trunk answers the hips: ' + ('NO, ' + '; '.join(leans) if leans else 'yes'))
+    wrong = room(); ok &= not wrong; print('many things, a lamp, a crop, a search that ends: ' + ('NO, ' + '; '.join(wrong) if wrong else 'yes'))
     if '--people' in a: import runpy; known = {k: bodies.person(k, v) for k, v in runpy.run_path(a[a.index('--people') + 1])['PEOPLE'].items()}
     for who, t in known.items():
         if only and who != only: continue

@@ -37,7 +37,7 @@ def main():
         if exe: V, N, T, O, caster = geo; import os; os.environ['STAGE_BLENDER'] = '1'; others.append(('Blender', blend.run(exe, [(geo, [cam])], sc.light)[0][0])); os.environ.pop('STAGE_BLENDER')
         V, N, T, O, caster = geo; o = plain.shoot(cam, sc.light, V, N, T, caster, True); q = o.pop('tri'); o['owner'] = np.where(q >= 0, O[q.clip(0)], -1); others.append(('numpy', o))
         for name, b in others:
-            both = (a['owner'] == b['owner']) & (a['owner'] > 0) & (a['owner'] != stage.FLOOR); own = 100 * (a['owner'] != b['owner']).mean(); far = float(np.percentile(np.abs(a['far'] - b['far'])[both], 99.9)) * 1000; body = both & (a['owner'] >= 100); lit = 100 * ((a['lit'] < .12) != (b['lit'] < .12))[body].mean(); good = own < .05 and far < 2 and lit < (1 if name == 'Blender' else 2)
+            both = (a['owner'] == b['owner']) & (a['owner'] > 0) & (a['owner'] != stage.FLOOR); own = 100 * (a['owner'] != b['owner']).mean(); far = float(np.percentile(np.abs(a['far'] - b['far'])[both], 99.9)) * 1000; body = both & (a['owner'] >= stage.FOLK); lit = 100 * ((a['lit'] < .12) != (b['lit'] < .12))[body].mean(); good = own < .05 and far < 2 and lit < (1 if name == 'Blender' else 2)
             print('  against %-8s other owner %.4f percent, distance within %.2f mm, other side of the shadow edge %.2f percent of the points on people   %s' % (name, own, far, lit, 'passed' if good else 'NOT PASSED')); ok &= good
     return loops(sc, a) and ok
 

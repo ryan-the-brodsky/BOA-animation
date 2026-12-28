@@ -17,7 +17,7 @@ def three(name, p, ppm, exe=None, feet='bare'):
     for q in people: q.pop('look')
     d = dict(people=people, size=(W, H), camera=dict(at=(0, -far, high / 2 - .05), to=(0, 0, high / 2 - .05), view=float(2 * np.degrees(np.arctan(3 * gap / 2 / far)))), light=dict(sun='left front', height=48)); sc = G.Scene(d, {}); sc.build(); cam = sc.look()
     big = dict(cam); big.update(W=W * 2, H=H * 2, f=cam['f'] * 2); buf = G.shoot([big], sc.light, sc.geometry(cam=cam, tall=1000), exe)[0]; im = cv2.resize(G.two_tone(sc, buf), (W, H), interpolation=cv2.INTER_AREA); b = sc.people[sc.names[0]].b
-    own = np.zeros((H, W), bool) | (cv2.resize((buf['owner'] >= 100).astype('u1') * 255, (W, H), interpolation=cv2.INTER_AREA) > 100); im[~own] = np.where(np.abs(im[~own].astype(int).sum(1, keepdims=True)) > 500, 250, im[~own]); V = b.V[b.skin]; top, chin = b.H + (V[:, 2].min() if feet == 'bare' else 0), b.V[5296, 2]; m = bodies.measure(b); h = m['head']; row = lambda z: int(round(H - (z + .05) * ppm)); n = 0
+    own = np.zeros((H, W), bool) | (cv2.resize((buf['owner'] >= G.FOLK).astype('u1') * 255, (W, H), interpolation=cv2.INTER_AREA) > 100); im[~own] = np.where(np.abs(im[~own].astype(int).sum(1, keepdims=True)) > 500, 250, im[~own]); V = b.V[b.skin]; top, chin = b.H + (V[:, 2].min() if feet == 'bare' else 0), b.V[5296, 2]; m = bodies.measure(b); h = m['head']; row = lambda z: int(round(H - (z + .05) * ppm)); n = 0
     while top - n * h > -.6 * h:
         y = row(max(top - n * h, 0)); line = im[y]; line[~own[y]] = (90, 90, 230) if n < 2 else (190, 190, 215); n += 1
         if n < 9: cv2.putText(im, str(n), (3, y + int(h * ppm / 2)), 0, .36 * ppm / 240, (150, 150, 190), 1, cv2.LINE_AA)

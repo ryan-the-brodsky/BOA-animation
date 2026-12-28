@@ -9,8 +9,8 @@ The commonest fault: to cut because a picture has stood long. Then it is staged 
 1. One sentence: what is this scene about? Then its **beats**: the moments at which something changes for somebody.
 2. A floor plan: who stands left, who right, on which side the camera stays (the line).
 3. The **key picture**, the one that tells the scene. Then play the scene in the wide picture, in your head, and cut only where it fails.
-4. Two people, up to two minutes: 3 to 5 **set-ups**. Three people: 4 to 6. Each has a letter and comes back as the same picture.
-5. **No theatre.** Two people in a picture stand in depth: one near and large, cut by the edge, the one whose feeling it is, not the speaker; the other far, a third to a half as large, behind a thing. Whole people side by side: once in a scene, as the picture of the place. Groups stand in overlapping knots.
+4. Two people, up to two minutes: 3 to 5 **set-ups**. Three people: 4 to 6. Each has a letter and comes back.
+5. **No theatre.** Two people in a picture stand in depth: one near and large, cut by the edge, the one whose feeling it is, not the speaker; the other far, a third to a half as large, behind a thing. Whole people side by side: once a scene, for the place. Groups overlap in knots; two may face each other across a gap that tells.
 6. Fill in the form, run `board.py check`, repair, and read `board.py plan` aloud. What drawers need (hands, poses, laps, necks, light) the line asks for, with its form.
 
 ![A stage, and the same moment in depth](pictures/1-stage-and-depth.jpg)

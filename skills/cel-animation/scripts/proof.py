@@ -167,12 +167,12 @@ def paint(q, t, box, k):
     side = big["fwd"] * .22 + big["right"] * .14 - np.array([0, 0, 1.])      # nearly from above: the shadow lies under the foot and says whether it touches the ground
     b, = G.shoot([big], dict(sun=tuple(side / np.linalg.norm(side))), geo)
     o, lit, far = b["owner"].astype(int), b["lit"], np.where(np.isfinite(b["far"]), b["far"], 99.)
-    colour = np.tile(np.array(SKIN, "f4"), (100 + 32 * len(q["names"]), 1))
+    colour = np.tile(np.array(SKIN, "f4"), (G.FOLK + 32 * len(q["names"]), 1))
     colour[0] = FLOOR
     for i, w in enumerate(q["who"]):
         top = np.array(TOPS[i % len(TOPS)], "f4")
         for c, name in enumerate(D.CLASSES):
-            colour[100 + 32 * i + c] = top if name in ("top", "sleeve.L", "sleeve.R") else top * .72 if name in ("bottom", "legs", "skirt") else (96, 90, 88) if name in ("hair", "shoe.L", "shoe.R") else SKIN
+            colour[G.FOLK + 32 * i + c] = top if name in ("top", "sleeve.L", "sleeve.R") else top * .72 if name in ("bottom", "legs", "skirt") else (96, 90, 88) if name in ("hair", "shoe.L", "shoe.R") else SKIN
     im = np.where(o[..., None] >= 0, colour[o.clip(0)], np.array(BACK, "f4"))
     im *= np.where(o > 0, .72 + .30 * np.clip(lit * 1.2 + .1, 0, 1), np.where((o == 0) & (lit <= .05), .70, 1.))[..., None]
     edge = np.zeros(o.shape, "f4")

@@ -72,6 +72,6 @@ What it does, and which side of it one sees, stands in the order. Drawn, it goes
 
 `chart.py large FILE [PICTURE ...]` shows head and hands bigger than your own. Neck between jaw and collar? Both eyes at the same point? Five fingers, thumb on the right side? Sleeve grows out of the shoulder? A repair goes into the pose or the person file, never over the picture.
 
-**Not possible yet:** two people who hold each other. For a hug, choose a view in which one covers the other, or draw it by hand.
+**Two people:** hands on the other's shoulder or face work. For a whole hug, choose a view in which one covers the other, or draw it by hand.
 
 More: `references/arms-and-hands.md`, `references/bodies-in-3d.md`, `references/natural-poses.md`. Tests: `scripts/stage/test_body.py`.

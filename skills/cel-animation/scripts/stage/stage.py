@@ -1,5 +1,5 @@
 """The stage: real bodies in a room, seen by the camera of a shot and lit by its light. How to use it: Stage.md
-    python stage.py SCENE.py [--out FOLDER] [--plain] [--quick]      python stage.py names"""
+    python stage.py SCENE.py [--out FOLDER] [--plain] [--quick]      python stage.py SCENE.py --try [NAME,NAME]      python stage.py names"""
 import argparse, json, os, runpy, sys, time
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
@@ -16,7 +16,8 @@ SIZE = (1600, 900)
 OWN_PROPORTIONS = 'warned'                                            # 'refused': a scene that changes a body is not drawn
 BEYOND = 'refused'                                                    # a pose that no joint can take: 'refused' (not drawn, the nearest one is told) or 'warned'. A scene with its own body= is only warned
 SAID = set(); NEAREST = '--nearest' in sys.argv
-FLOOR = 0                                                             # owners: 0 floor, 1.. things, 100 + 32 * person + part
+FLOOR = 0                                                             # owners: 0 floor, 1.. things, FOLK + 32 * person + part
+FOLK = 400                                                            # also in fast.c, stage_blender.py. With 100 things and more a thing had the number of a person, and the stage fell over
 # a mannequin in a plain suit: head and hands, shirt, trousers; each in the light and in the shadow (blue, beige, green, violet)
 TONES = [(((214, 210, 196), (118, 114, 104)), ((180, 176, 164), (94, 90, 82)), ((146, 142, 132), (70, 66, 60))), (((192, 208, 220), (98, 112, 124)), ((154, 174, 190), (72, 86, 100)), ((122, 140, 156), (52, 62, 74))),
          (((200, 214, 200), (108, 120, 108)), ((168, 182, 168), (84, 96, 84)), ((136, 150, 136), (62, 72, 62))), (((214, 202, 212), (120, 108, 118)), ((184, 170, 182), (94, 82, 92)), ((152, 138, 150), (70, 60, 68)))]
@@ -67,9 +68,17 @@ def inside(th, Q):
     return np.zeros(len(Q))
 
 
+def holds_lamp(t, light):
+    """Is this small thing the lamp itself, its shade or its foot? The light comes out of it, so it throws no shadow: else the whole room is dark."""
+    if 'lamp' not in light or t['kind'][0] == 'plane' or max(t['kind'][1]) > .8: return False
+    q = (np.array(light['lamp'], float) - t['at']) @ t['R']; k, s = t['kind']
+    far = np.array([*(np.abs(q[:2]) - np.array(s[:2]) / 2), -q[2], q[2] - s[2]]) if k == 'box' else np.array([np.hypot(*q[:2]) - s[0] / 2, -q[2], q[2] - s[1]]); return bool(far.max() < .10)
+
+
 class Scene:
     def __init__(self, d, cast, folder='.'):
         self.d, self.cast = d, cast; self.things = [thing(t) for t in d.get('things', [])]; self.light = direction(d.get('light')); self.size = tuple(d.get('size', SIZE)); self.folder = folder; self.words = vocabulary.check(d)
+        if len(self.things) >= FOLK: raise SystemExit('%d things: the stage knows at most %d. Put what stands together into one box.' % (len(self.things), FOLK - 1))
         names = []; self.specs = []
         for p in d.get('people', []):
             n = p.get('name', p.get('who', 'person'));
@@ -109,6 +118,12 @@ class Scene:
                 if needs(s): people[n] = Person(b, s, others=people, camera=at)
         self.people = people; return people
 
+    def alone(self, i, spec):
+        """Only this person in another pose, everybody else as they stand: a search asks this up to ten times."""
+        n = self.names[i]; return Person(self.body(spec), spec, others={k: p for k, p in self.people.items() if k != n}, camera=self.eye())
+
+    def eye(self): at = self.d.get('camera', {}).get('at', (0, -5, 1.5)); return at if not isinstance(at[0], str) else None
+
     def look(self):
         c = dict(self.d.get('camera', {})); at, to = c.pop('at', (0, -5, 1.5)), c.pop('to', None)
 
@@ -128,10 +143,10 @@ class Scene:
         for i, (name, p) in enumerate(self.people.items()):
             v = p.mesh(); self.skins[name] = v; lv = levels
             if lv is None: q = R.project(cam, v[p.b.skin]); q = q[q[:, 2] > .1]; lv = 2 if len(q) and np.ptp(q[:, 1]) > tall else 1
-            v, nn, f, part = B.fine(p.b, v, lv); add(v, nn, f, 100 + 32 * i + part)
+            v, nn, f, part = B.fine(p.b, v, lv); add(v, nn, f, FOLK + 32 * i + part)
         for i, t in enumerate(self.things):
             for f in t['F']:
-                q = t['P'][f]; nn = B.unit(np.cross(q[1] - q[0], q[2] - q[0])); k = len(f); add(q, np.tile(nn, (k, 1)), np.array([[0, a, a + 1] for a in range(1, k - 1)]), 1 + i, t['kind'][0] != 'plane' or not self.d.get('open walls'))
+                q = t['P'][f]; nn = B.unit(np.cross(q[1] - q[0], q[2] - q[0])); k = len(f); add(q, np.tile(nn, (k, 1)), np.array([[0, a, a + 1] for a in range(1, k - 1)]), 1 + i, (t['kind'][0] != 'plane' or not self.d.get('open walls')) and not holds_lamp(t, self.light))
         f = 4000.; add(np.array([[-f, -f, 0], [f, -f, 0], [f, f, 0], [-f, f, 0]]), np.tile(B.UP, (4, 1)), np.array([[0, 1, 2], [0, 2, 3]]), FLOOR, False)
         return np.concatenate(V), np.concatenate(N), np.concatenate(T), np.concatenate(O), np.concatenate(caster)
 
@@ -209,7 +224,7 @@ def regions(buf, K):
 
 def numbers(sc, cam, buf, scale, edge=.12, light=True):
     """Everything that can be measured in the picture. light=False: without shadows."""
-    box = regions(buf, 101 + 32 * max(1, len(sc.names)))
+    box = regions(buf, FOLK + 1 + 32 * max(1, len(sc.names)))
 
     def cut(a, z):
         """The part of the picture in which owners a to z lie: owners, shadow, its corner."""
@@ -222,7 +237,7 @@ def numbers(sc, cam, buf, scale, edge=.12, light=True):
         if far[y, x] > q[2] - slack: return True
         o = owner[y, x]; return 'behind ' + name(sc, o)
     for i, (n, p) in enumerate(sc.people.items()):
-        V = sc.skins[n]; base = 100 + 32 * i; e = {'who': sc.specs[i].get('who'), 'joints': {}, 'head': {}, 'parts': {}}
+        V = sc.skins[n]; base = FOLK + 32 * i; e = {'who': sc.specs[i].get('who'), 'joints': {}, 'head': {}, 'parts': {}}
         for j, bone in JOINTS.items(): q = R.project(cam, p.P[bone]) ; e['joints'][j] = r1(q)
         for s, sn in (('.L', 'left '), ('.R', 'right ')):
             for f in ('thumb', 'index', 'middle', 'ring', 'little'): e['joints'][sn + f + ' tip'] = r1(R.project(cam, V[p.b.marks[f + ' tip' + s]]))
@@ -292,8 +307,8 @@ def hand_frame(p, s):
 def name(sc, o):
     if o < 0: return 'nothing'
     if o == FLOOR: return 'the floor'
-    if o < 100: return sc.things[o - 1]['name']
-    return sc.names[(o - 100) // 32] + "'s " + plain(B.PARTS[(o - 100) % 32])
+    if o < FOLK: return sc.things[o - 1]['name']
+    return sc.names[(o - FOLK) // 32] + "'s " + plain(B.PARTS[(o - FOLK) % 32])
 
 
 def fronts(sc, owner, far, scale):
@@ -381,8 +396,8 @@ def looks_wrong(sc, cam, buf, scale):
     """What is right in the room and looks wrong in this picture: limbs that point at the camera, elbows that bend inward, forearms behind their hand. short='yes' (or the name of the limb) in the pose: the first is meant so."""
     out = []; owner = buf['owner']; H, W = owner.shape; size = lambda z: cam['f'] / (1 if cam['ortho'] else max(float(z), .05))
     for i, (n, p) in enumerate(sc.people.items()):
-        base = 100 + 32 * i; sp = sc.specs[i]; mv = sp.get('moves'); sp = min(((m['frame'], m) for m in mv) if isinstance(mv, list) else mv.items(), key=lambda q: abs(q[0] - sc.frame))[1] if mv else sp; short = sp.get('short', sc.specs[i].get('short', '')); short = ' '.join(short) if isinstance(short, (list, tuple)) else str(short); at = {k: R.project(cam, p.P[k]) for k in ('neck01', 'root', *(b + s for s in ('.L', '.R') for _, a, c, _ in LIMBS for b in (a, c)))}
-        count = regions(buf, 101 + 32 * max(1, len(sc.names)))[base + 1:base + 33, 4]; stump = set()
+        base = FOLK + 32 * i; sp = sc.specs[i]; mv = sp.get('moves'); sp = min(((m['frame'], m) for m in mv) if isinstance(mv, list) else mv.items(), key=lambda q: abs(q[0] - sc.frame))[1] if mv else sp; short = sp.get('short', sc.specs[i].get('short', '')); short = ' '.join(short) if isinstance(short, (list, tuple)) else str(short); at = {k: R.project(cam, p.P[k]) for k in ('neck01', 'root', *(b + s for s in ('.L', '.R') for _, a, c, _ in LIMBS for b in (a, c)))}
+        count = regions(buf, FOLK + 1 + 32 * max(1, len(sc.names)))[base + 1:base + 33, 4]; stump = set()
         for s, side in (('.L', 'left '), ('.R', 'right ')):
             for limb, a, c, do in LIMBS:
                 A, C = at[a + s], at[c + s]
@@ -407,9 +422,9 @@ def looks_wrong(sc, cam, buf, scale):
 
 # ---------------------------------------------------------------- pictures
 def two_tone(sc, buf, edge=.12, line=True):
-    o, shade = buf['owner'], dark(buf, edge); col = np.full((101 + 32 * max(1, len(sc.names)), 2, 3), 236, 'u1'); col[1] = (222, 222, 222), (168, 166, 164); col[2:2 + len(sc.things)] = (204, 204, 200), (134, 132, 128)
+    o, shade = buf['owner'], dark(buf, edge); col = np.full((FOLK + 1 + 32 * max(1, len(sc.names)), 2, 3), 236, 'u1'); col[1] = (222, 222, 222), (168, 166, 164); col[2:2 + len(sc.things)] = (204, 204, 200), (134, 132, 128)
     for i in range(len(sc.names)):
-        for k in range(32): col[101 + 32 * i + k] = TONES[i % len(TONES)][CLOTH[k]]
+        for k in range(32): col[FOLK + 1 + 32 * i + k] = TONES[i % len(TONES)][CLOTH[k]]
     im = fast.tones(o, shade, col); im = col[o + 1, shade.astype('i1')] if im is None else im
     if line: im[contour(buf)] = (40, 38, 36)
     return im
@@ -417,11 +432,11 @@ def two_tone(sc, buf, edge=.12, line=True):
 
 def contour(buf, parts=False):
     """Pixels on an edge: another person or thing, or a jump in depth."""
-    o, z = buf['owner'], buf['far']; n = np.arange(-1, max(100, int(o.max()) + 1)); who = (np.where(n >= 100, 100 + (n - 100) // 32 * 4 + CLOTH[(n - 100) % 32], n) if not parts else n).astype('i2'); e = fast.contour(o, who, z)
+    o, z = buf['owner'], buf['far']; n = np.arange(-1, max(FOLK, int(o.max()) + 1)); who = (np.where(n >= FOLK, FOLK + (n - FOLK) // 32 * 4 + CLOTH[(n - FOLK) % 32], n) if not parts else n).astype('i2'); e = fast.contour(o, who, z)
     if e is not None: return e
     who = who[o + 1]; e = np.zeros(o.shape, bool); z = np.where(np.isfinite(z), z, np.float32(1e3)).astype('f4')
     for ax in (0, 1):
-        a = [slice(None)] * 2; b = [slice(None)] * 2; a[ax], b[ax] = slice(1, None), slice(None, -1); a, b = tuple(a), tuple(b); jump = np.abs(z[a] - z[b]); body = (o[a] >= 100) | (o[b] >= 100)
+        a = [slice(None)] * 2; b = [slice(None)] * 2; a[ax], b[ax] = slice(1, None), slice(None, -1); a, b = tuple(a), tuple(b); jump = np.abs(z[a] - z[b]); body = (o[a] >= FOLK) | (o[b] >= FOLK)
         m = (who[a] != who[b]) | (body & (jump > .014)); near = z[a] < z[b]; e[a] |= m & near; e[b] |= m & ~near
     return e
 
@@ -487,6 +502,25 @@ def bible(folders):
     return {}
 
 
+def crop_of(sc, cam):
+    """The part of the picture that is meant (`crop`), in its points; without one the whole"""
+    c = sc.d.get('crop') or (0, 0, cam['W'], cam['H']); x0, y0, x1, y1 = (int(round(v)) for v in c)
+    if not (0 <= x0 < x1 <= cam['W'] and 0 <= y0 < y1 <= cam['H']): raise SystemExit('crop=(left, top, right, bottom) in points of the picture of %d x %d, not %s' % (cam['W'], cam['H'], tuple(c)))
+    return x0, y0, x1, y1
+
+
+def glance(d, out, stem, cast, names=()):
+    """--try: the bodies only, in seconds. Which joint breaks and by how much, without a search for a better pose; where every head lies; a small grey picture. Most tries of a scene go into hands, five to ten for a picture."""
+    t = time.time(); lost = vocabulary.check(d); [print('  !', n) for n in lost]; sc = Scene(d, cast); sc.build(); cam = sc.look(); x0, y0, x1, y1 = crop_of(sc, cam); bad = 0
+    if odd := [n for n in names if n not in sc.names]: raise SystemExit('Nobody is called %s here. There are: %s' % (', '.join(odd), ', '.join(sc.names)))
+    for n, p in sc.people.items():
+        if names and n not in names: continue
+        V = p.mesh(); c, h = (R.project(cam, V[p.b.marks[k]]) - [x0, y0, 0] for k in ('crown', 'chin')); long = float(np.hypot(*(c - h)[:2])); L = limits.broken(p, 1.5) if hasattr(p.b, 'goal') else []; bad += len(L)
+        print('%s: head %.0f points high, %.0f %% of the picture; crown %.0f %.0f, chin %.0f %.0f%s' % (n, long, 100 * long / (y1 - y0), *c[:2], *h[:2], '' if c[2] > 0 else ', BEHIND THE CAMERA')); [print('  ! joint:', b[5]) for b in L]; [print('  ! ', x) for x in p.notes]
+    k = 960 / (x1 - x0); small = dict(cam); small.update(W=max(1, int(cam['W'] * k)), H=max(1, int(cam['H'] * k)), f=cam['f'] * k); buf = shoot([small], sc.light, sc.geometry(cam=small, tall=2000))[0]; f = out / (stem + '-try.jpg'); out.mkdir(parents=True, exist_ok=True)
+    cv2.imwrite(str(f), two_tone(sc, buf)[int(y0 * k):int(y1 * k), int(x0 * k):int(x1 * k)], [1, 85]); B.keep(BODIES.values()); print('%s: %s, %s, %.1f seconds' % (stem, f, '%d joints too far' % bad if bad else 'every joint can do it', time.time() - t)); return sc, bad
+
+
 def picture(d, out, stem, cast, blender=None, quick=False, only=False):
     """One scene. only: the numbers, no picture and no light."""
     lost = vocabulary.check(d); lost and print('%s: words that do nothing' % stem); [print('  !', n) for n in lost]
@@ -494,12 +528,12 @@ def picture(d, out, stem, cast, blender=None, quick=False, only=False):
     quick = quick or only
     t = time.time(); sc = Scene(d, cast); sc.build(); no = beyond(sc)
     if no and BEYOND == 'refused' and not NEAREST and strict(sc, {n.split(': ')[0] for n in no}): print('%s: NOT DRAWN, a joint cannot do this.' % stem); [print('  !', n) for n in no]; print('  (--nearest draws the nearest pose instead)'); return sc, None
-    if no and NEAREST: [print('  !', n) for n in no]; sc.build([limits.nearest(lambda s, i=i: sc.build([s if j == i else q for j, q in enumerate(sc.specs)])[n], sc.specs[i])[2].told for i, n in enumerate(sc.names)])
+    if no and NEAREST: [print('  !', n) for n in no]; sc.build([limits.nearest(lambda s, i=i: sc.alone(i, s), sc.specs[i], who=n)[2].told for i, n in enumerate(sc.names)])
     cam = sc.look(); geo = sc.geometry(cam=cam, tall=1000 if quick else 500); scale = 1 if quick else 2; big = dict(cam); big.update(W=cam['W'] * scale, H=cam['H'] * scale, f=cam['f'] * scale); views = [] if only else side_views(sc)
-    bufs = shoot([big] + [c for _, c in views], None if only else sc.light, geo, blender); del geo; notes = warnings(sc) + looks_wrong(sc, cam, bufs[0], scale); res = dict(size=[cam['W'], cam['H']], warnings=notes, camera={k: ([round(float(x), 6) for x in v] if isinstance(v, np.ndarray) else v) for k, v in cam.items()}, light={k: v for k, v in sc.light.items() if k in ('sun', 'lamp')}); res.update(numbers(sc, cam, bufs[0], scale, light=not only))
+    bufs = shoot([big] + [c for _, c in views], None if only else sc.light, geo, blender); del geo; notes = warnings(sc) + looks_wrong(sc, cam, bufs[0], scale); res = dict(size=[cam['W'], cam['H']], **({'crop': list(crop_of(sc, cam))} if d.get('crop') else {}), warnings=notes, camera={k: ([round(float(x), 6) for x in v] if isinstance(v, np.ndarray) else v) for k, v in cam.items()}, light={k: v for k, v in sc.light.items() if k in ('sun', 'lamp')}); res.update(numbers(sc, cam, bufs[0], scale, light=not only))
     out.mkdir(parents=True, exist_ok=True);
     if only: (out / (stem + '.json')).write_text(json.dumps(res, separators=(',', ':'))); print('%s: %s, %.1f seconds' % (stem, out / (stem + '.json'), time.time() - t)); [print('  !', n) for n in notes if n not in lost]; B.keep(BODIES.values()); return sc, res
-    tone = two_tone(sc, bufs[0]); cv2.imwrite(str(out / (stem + '-view.png')), cv2.resize(tone, (cam['W'], cam['H']), interpolation=cv2.INTER_AREA)); (out / (stem + '.json')).write_text(json.dumps(res, separators=(',', ':')))
+    tone = two_tone(sc, bufs[0]); x0, y0, x1, y1 = crop_of(sc, cam); cv2.imwrite(str(out / (stem + '-view.png')), cv2.resize(tone, (cam['W'], cam['H']), interpolation=cv2.INTER_AREA)[y0:y1, x0:x1]); (out / (stem + '.json')).write_text(json.dumps(res, separators=(',', ':')))
     sheet(sc, cam, bufs[0], tone, list(zip(views, bufs[1:])), notes, out / (stem + '-sheet.jpg'), stem); print('%s: %s, %.1f seconds' % (stem, out / (stem + '-sheet.jpg'), time.time() - t))
     for n in notes:
         if n not in lost: print('  !', n)
@@ -519,20 +553,19 @@ def beyond(sc, slack=1.5):
         out += ['%s: %s' % (n, x[5]) for x in b]
         if getattr(sc.people[n], 'told', None) is None: continue
         i = sc.names.index(n)
-        def make(s): return sc.build([s if j == i else q for j, q in enumerate(sc.specs)])[n]
-        said, ok, _ = limits.nearest(make, sc.specs[i]); sc.build(); out.append('   the nearest pose that works for %s: %s' % (n, said) if ok else '   nothing near it works for %s; the best try: %s' % (n, said))
+        said, ok, _ = limits.nearest(lambda s: sc.alone(i, s), sc.specs[i], who=n); out.append('   the nearest pose that works for %s: %s' % (n, said) if ok else '   nothing near it works for %s; the best try: %s' % (n, said))
     return out
 
 
 def main():
-    a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); a.add_argument('scene', nargs='+'); a.add_argument('--out'); a.add_argument('--people'); a.add_argument('--only', help='of a file with several scenes only those with this in the name'); a.add_argument('--plain', action='store_true', help='without Blender'); a.add_argument('--nearest', action='store_true', help='draw the nearest possible pose when a joint cannot do what is asked'); a.add_argument('--quick', action='store_true', help='half as fine, faster'); a.add_argument('--numbers', action='store_true', help='only NAME.json, no picture and no shadows: for programs, every drawing of a movement in a tenth of a second'); q = a.parse_args(); cast = known(q.people, q.scene[0])
+    a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); a.add_argument('scene', nargs='+'); a.add_argument('--out'); a.add_argument('--people'); a.add_argument('--only', help='of a file with several scenes only those with this in the name'); a.add_argument('--try', dest='glance', nargs='?', const='all', metavar='NAME,NAME', help='seconds: which joints break, where every head lies, a small grey picture; no search'); a.add_argument('--plain', action='store_true', help='without Blender'); a.add_argument('--nearest', action='store_true', help='draw the nearest possible pose when a joint cannot do what is asked'); a.add_argument('--quick', action='store_true', help='half as fine, faster'); a.add_argument('--numbers', action='store_true', help='only NAME.json, no picture and no shadows: for programs, every drawing of a movement in a tenth of a second'); q = a.parse_args(); cast = known(q.people, q.scene[0])
     if q.scene == ['names']:
         print('people: ' + ', '.join(list(cast) + list(bodies.TYPES))); print('poses: stand, contrapposto, walk, sit, kneel, crouch, all fours, lie on the back, lie on the side, lean back, lean side'); print('resting poses for a chart, "pose": "NAME": ' + '; '.join(json.loads((HERE / 'rests.json').read_text(encoding='utf-8')))); print('hands: ' + '; '.join(SHAPES) + '; hold=DIAMETER'); print('places on the body (most with left or right): ' + ', '.join(sorted({plain(k).replace('left ', '').replace('right ', '') for k in B.Body().marks}))); return
     exe = None if q.plain else blend.find()
     if not exe and not q.plain: print(blend.HINT)
     for s in q.scene:
         ds, path = load(s); cast = known(q.people, s)
-        for i, (stem, d) in enumerate((k, v) for k, v in ds.items() if not q.only or q.only in k): i and turn.next_please(); picture(d, Path(q.out) if q.out else path.parent, stem, cast, exe, q.quick, q.numbers)
+        for i, (stem, d) in enumerate((k, v) for k, v in ds.items() if not q.only or q.only in k): i and turn.next_please(); glance(d, Path(q.out) if q.out else path.parent, stem, cast, () if q.glance == 'all' else q.glance.split(',')) if q.glance else picture(d, Path(q.out) if q.out else path.parent, stem, cast, exe, q.quick, q.numbers)
 
 
 if __name__ == '__main__': main()

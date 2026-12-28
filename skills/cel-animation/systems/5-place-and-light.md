@@ -40,7 +40,7 @@ How: `scripts/night/Night.md`, in gouache `scripts/toon/Toon.md`. Finished: `ass
 
 ## Light
 
-- One main light for a place and hour. The shade on people falls on the same side as on walls; chart and place both know the side.
+- One main light for a place and hour; with several, one leads, and the plan says which. A floor plan knows one floor: who stands on stairs or a gallery, and how high, is said in the shot. The shade on people falls on the same side as on walls; chart and place both know the side.
 - Shade is one calm shape with one edge, never spots.
 - A scene has a colour of its own, and the next scene differs in it: one sees the change of place before one understands it.
 - People are the lightest or darkest thing in the picture. Squint, or make the picture small and grey: who is it about?

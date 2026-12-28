@@ -1,6 +1,7 @@
 """How far a joint of a healthy grown-up goes, in degrees, and what to do when a pose asks for more. The usual ranges of the clinics (AAOS), a little more where weight presses or both joints of a chain help; from memory.
 0 is the person standing with hanging arms, palms to the thighs, looking straight on."""
 import copy
+import time
 import numpy as np
 from body import SIDES, unit, twist_of
 
@@ -67,17 +68,29 @@ def gentler(p, spec):
     return s, said
 
 
-def nearest(make, spec, tries=9):
+LONG, ENOUGH = 5, 20                                                  # seconds: after the first the search says what it looks for, after the second it gives up with the best it has found
+
+
+def nearest(make, spec, tries=9, who=''):
     """The nearest pose that works: (changed parts, True when all joints are inside). make: description -> posed person."""
-    said = {}; p = make(spec)
+    said = {}; p = make(spec); begun, told, best = time.time(), False, None; bad = lambda q: sum(o[4] for o in broken(q))
+
+    def late():
+        nonlocal told
+        t = time.time() - begun
+        if t > LONG and not told: told = True; print('  looking for the nearest pose that works%s: %s' % (' for ' + who if who else '', '; '.join(o[5] for o in broken(p)[:3])), flush=True)
+        return t > ENOUGH
     for _ in range(tries):
         if not broken(p): return said, True, p
+        if best is None or bad(p) < bad(best[1]): best = dict(said), p
+        if late(): return best[0], False, best[1]
         new, what = gentler(p, spec)
         if not what: break
         said.update(what); spec = new; p = make(spec)
     for part in ('fingers', 'palm'):                                  # last help: the hand chooses its own turn
+        if late(): break
         for side, x in (('left', 'L'), ('right', 'R')):
             if any(o[0] == side and o[1] in ('bend', 'side', 'forearm', 'turn', 'behind', 'elbow') for o in broken(p)) and part in p.s.get('hand.' + x, {}) and not p.s['hand.' + x].get('exact'):
                 from pose import key
                 spec = {key(k): v for k, v in spec.items()}; h = {k: v for k, v in spec['hand.' + x].items() if k != part}; spec['hand.' + x] = h; said[side + ' hand'] = h; p = make(spec)
-    return said, not broken(p), p
+    return (said, True, p) if not broken(p) else (said, False, p) if best is None or bad(p) <= bad(best[1]) else (best[0], False, best[1])

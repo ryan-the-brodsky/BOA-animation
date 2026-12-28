@@ -337,7 +337,7 @@ def bodies(marks):
             if isinstance(f, str): q = marks.get(f, {}).get('at', p['at']); f = float(np.degrees(np.arctan2(q[0] - p['at'][0], -(q[1] - p['at'][1]))))
             row.append(dict(who=p.get('who', 'man' if i % 2 else 'woman'), name=n, at=tuple(p['at'][:2]), face=f, pose={'sits': 'sit', 'lies': 'lie on the back'}.get(p.get('posture'), 'stand')))
         sc = S.Scene(dict(people=row), {}); sc.build(); V, N, F, O, _ = sc.geometry(levels=0); out = {}
-        for i, (n, p) in enumerate(marks.items()): z = np.array([0, 0, p['at'][2] if len(p['at']) > 2 else 0.]); own = O - 100 - 32 * i; out[n] = [(lambda u: (V[u[0]] + z, u[1].reshape(-1, 3)))(np.unique(F[(own >= 0) & (own < 32) & (S.CLOTH[own.clip(0, len(S.CLOTH) - 1)] == k)], return_inverse=True)) for k in (0, 1, 2)]
+        for i, (n, p) in enumerate(marks.items()): z = np.array([0, 0, p['at'][2] if len(p['at']) > 2 else 0.]); own = O - S.FOLK - 32 * i; out[n] = [(lambda u: (V[u[0]] + z, u[1].reshape(-1, 3)))(np.unique(F[(own >= 0) & (own < 32) & (S.CLOTH[own.clip(0, len(S.CLOTH) - 1)] == k)], return_inverse=True)) for k in (0, 1, 2)]
         return out
     except Exception as e: print('grey people are dolls:', type(e).__name__, e, file=sys.stderr); return None
 

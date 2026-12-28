@@ -28,10 +28,10 @@ def mesh(name, V, T, own, smooth):
 
 def geometry(z):
     V, T, O, cast = z['V'], z['T'], z['O'], z['cast']; made = []
-    for k in np.unique(np.where(O >= 100, 100 + (O - 100) // 32, O)):
-        f = (np.where(O >= 100, 100 + (O - 100) // 32, O) == k); ix, inv = np.unique(T[f], return_inverse=True); ob = mesh('o%d' % k, V[ix], inv.reshape(-1, 3), O[f], bool(k >= 100)); made.append(ob)
+    for k in np.unique(np.where(O >= 400, 400 + (O - 400) // 32, O)):
+        f = (np.where(O >= 400, 400 + (O - 400) // 32, O) == k); ix, inv = np.unique(T[f], return_inverse=True); ob = mesh('o%d' % k, V[ix], inv.reshape(-1, 3), O[f], bool(k >= 400)); made.append(ob)
         ob.visible_shadow = bool(cast[ix].any())
-        if k >= 100: ob.shadow_terminator_geometry_offset = .15
+        if k >= 400: ob.shadow_terminator_geometry_offset = .15
     return made
 
 

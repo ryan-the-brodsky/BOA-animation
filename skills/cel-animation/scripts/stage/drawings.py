@@ -46,7 +46,7 @@ def run(G, d, out, stem, cast, blender=None, quick=False, only=False):
             say = G.warnings(s, moving=True) + (G.looks_wrong(s, cam, b, size) if any(abs(s.frame - m) < step for m in marks) else []); q = G.numbers(s, cam, b, size, light=not only); q['warnings'] = say; res['drawings'][str(s.frame)] = q
             for w in say: notes.setdefault(w.split(' goes ')[0] + ' goes into ' + w.split(' into ', 1)[1] if ' goes ' in w and ' into ' in w else ''.join(c for c in w if not c.isdigit()), []).append((s.frame, w))
             if only: s.skins = {}; continue
-            e = G.contour(b, True); ink = np.where(e, 0, np.where(G.dark(b) & (b['owner'] >= 0), 225, 255)).astype('u1'); cv2.imwrite(str(folder / ('%04d.png' % s.frame)), ink, [cv2.IMWRITE_PNG_COMPRESSION, 5]); im = G.two_tone(s, b); m = b['owner'] >= 100; ys, xs = np.nonzero(m)
+            e = G.contour(b, True); ink = np.where(e, 0, np.where(G.dark(b) & (b['owner'] >= 0), 225, 255)).astype('u1'); cv2.imwrite(str(folder / ('%04d.png' % s.frame)), ink, [cv2.IMWRITE_PNG_COMPRESSION, 5]); im = G.two_tone(s, b); m = b['owner'] >= G.FOLK; ys, xs = np.nonzero(m)
             if len(xs): q = np.array([xs.min(), ys.min(), xs.max(), ys.max()]); box = q if box is None else np.r_[np.minimum(box[:2], q[:2]), np.maximum(box[2:], q[2:])]
             small.append(im)
     (out / (stem + '.json')).write_text(json.dumps(res, separators=(',', ':'))); says = ['%s: %s' % (('picture %d' % v[0][0] if len(v) == 1 else 'pictures %d to %d' % (v[0][0], v[-1][0])), max(v, key=lambda q: len(q[1]))[1]) for v in notes.values()]; lost = res['warnings']
