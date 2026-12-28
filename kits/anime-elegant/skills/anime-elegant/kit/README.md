@@ -66,6 +66,6 @@ A cape, an apron, an open coat is drawn **over** a dress, and the dress goes on 
 
 - **It was written for a film and copied, not rewritten.** Lines are long, and the many comments say which fault a line cures.
 - **The drawn hands** (`handwork.py`, `grasp.py`): their proportions were read off fourteen hands in television anime under a grid; to be drawn anew before this is offered to others. The first choice is always `inked`, the hand of the posed body itself.
-- **The switches.** `BOA_LOOK=2` is the newest hand and the default. The names in `OLD` (`parts.py`) are parts that lost in blind rounds and stay off; `BOA_OLD=name,name` switches others off, to compare. We kept them, because a part that lost for one face may win for yours.
+- **The switches.** `BOA_LOOK=2` is the newest hand and the default. The names in `OLD` (`parts.py`) are parts that lost in blind rounds and stay off; `BOA_OLD=name,name` switches others off, to compare (`blades`: the finer hair instead of few large locks). We kept them, because a part that lost for one face may win for yours.
 - **Heads look left.** Whoever looks right is posed with `Body(..., mirror=True)` and drawn inside `with mirrored(c)`.
 - Front and side views are weaker than three-quarter: fewer stills to measure them on.

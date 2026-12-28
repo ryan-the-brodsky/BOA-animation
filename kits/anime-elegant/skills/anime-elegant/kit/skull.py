@@ -10,7 +10,7 @@ A MASS of hair is dict(groups=[...]): everything that lies in one direction from
 The root lies in the parting or under another group. Never two neighbours alike: 10 to 30 wide for a lock that got loose, 40 to 70 for a middle one, 90 to 150 for a wide one, and three or four on a side.
 COMBS, comb='...' of a mass: 'blades' (what everybody gets): few large locks, at most one line in each, one long light and one short; 'few' has twice as many lines and lights; 'combed' and 'smooth' many fine lines, for black or dark blue hair, where one hardly sees them; 'wild' short and uncombed; 'locks' three to five large locks beside a bald skull, one flat shade for all.
 
-What blind judges paid for (+4.3 / +3.1, decisions.md), and what this file therefore does by itself: features that turn with the skull, the far eye two thirds of the near one, an outline that breaks at brow, socket and cheekbone; planes in half tones instead of an empty cheek;
+What blind judges paid for (+4.3 / +3.1, with the comb 'few'; decisions.md), and what this file therefore does by itself: features that turn with the skull, the far eye two thirds of the near one, an outline that breaks at brow, socket and cheekbone; planes in half tones instead of an empty cheek;
 hair in few large locks out of one parting, one line of the skull over both halves; ONE shade over everything that turns away from the light, its edge in long teeth along the hair. That last step was the largest. What lost: many even comb lines ("ruled, engraved"), a light with teeth ("pasted zigzag"), a cluster of fine lights ("airbrush"), a hair patch with a soft edge.
 rulers/headcheck.py asks every portrait of a film."""
 import functools
