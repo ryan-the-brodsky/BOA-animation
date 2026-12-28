@@ -5,6 +5,7 @@
   "author": { "name": "ryan-the-brodsky", "url": "https://github.com/ryan-the-brodsky" },
   "homepage": "https://github.com/ryan-the-brodsky/BOA-animation/tree/main/kits/anime-elegant",
   "repository": "https://github.com/ryan-the-brodsky/BOA-animation",
+  "license": "MIT",
   "keywords": ["animation", "anime", "style", "2d", "drawing", "skia"],
   "dependencies": ["boa-animation"]
 }

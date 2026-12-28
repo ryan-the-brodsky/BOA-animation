@@ -6,6 +6,7 @@
   "author": { "name": "ryan-the-brodsky", "url": "https://github.com/ryan-the-brodsky" },
   "homepage": "https://github.com/ryan-the-brodsky/BOA-animation",
   "repository": "https://github.com/ryan-the-brodsky/BOA-animation",
+  "license": "MIT",
   "keywords": ["animation", "cel-animation", "2d", "storyboard", "cartoon", "film", "skia"],
   "extensions": {
     "com.openai": {

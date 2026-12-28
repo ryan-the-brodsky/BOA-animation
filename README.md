@@ -140,4 +140,4 @@ After a change, run every `selftest*.py` in `scripts/` and in `kits/`. Every pus
 
 ## Whose work is in it
 
-See [CREDITS.md](skills/cel-animation/CREDITS.md). A licence has not been chosen yet, so please ask before you pass it on.
+See [CREDITS.md](skills/cel-animation/CREDITS.md). The plugin has the [MIT licence](LICENSE). The bodies, recorded movements and grips made by others keep their own terms; the recorded movements may not be sold as data.
