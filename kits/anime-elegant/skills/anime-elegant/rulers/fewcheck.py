@@ -299,10 +299,10 @@ def proof():
     r = still(own_ink); say(r['pass'] is None, f"a drawing with an ink of its own is not asked: {r['pass']}"); comb = [[(9 * i, 0), (9 * i + 1, 30), (9 * i, 60)] for i in range(8)]; say([q['n'] for q in lines({'hair': comb})] == [8] and not lines({'cuff': comb}, ['cuff']), 'its strokes can be asked as points')
     import demo_people as D
     for n, f in D.PICTURES.items(): r = still(f); say(r['pass'], f"{n}: {'; '.join(w['what'] for w in r['found']) or 'passes'}")
-    import gentlemen, parts; was = parts.OLD; tones = lambda: (lambda P: len({P['coat2'], P['coat3']}))(parts.Pal(gentlemen.GENTLEMAN, 'room')); n = lambda: (sum(q['bands'] for f in D.PICTURES.values() for q in still(f)['numbers'].values()), tones()); a = n()
-    try: parts.OLD = was - {'bareline', 'oneshade'}; b = n()
+    import parts; was = parts.OLD; n = lambda: sum(q['bands'] for f in D.PICTURES.values() for q in still(f)['numbers'].values()); a = n()
+    try: parts.OLD = was - {'bareline'}; b = n()
     finally: parts.OLD = was
-    say({'bareline', 'oneshade'} <= was and b[0] < a[0] and (a[1], b[1]) == (2, 1), f'the two switches that wait for their test are off; switched on, folds with a shade of their own go from {a[0]} to {b[0]}, tones of shade from {a[1]} to {b[1]}')
+    say('bareline' in was and b < a, f'the switch that waits for its test is off; switched on, folds with a shade of their own go from {a} to {b}')
     print('PROOF OK' if ok else 'PROOF FAILED'); return 0 if ok else 1
 
 

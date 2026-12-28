@@ -54,7 +54,9 @@ One shot, one round, old against new, three judge models with four looks each:
 | everything drawn anew: line, folds, hair, shade | 9 of 12, the three models disagree | not proven |
 | only line and gathered folds (29 folds became 50) | 10 of 12, one model split | promising; the ruler asks where folds start and not how many |
 | only hair and shade | 1 of 12: flat, spiky, no longer pinned up; 37 strokes had become 8 | no. The number of strokes refuses nothing |
-| one shade for the whole person, by itself | not judged | prepared, switched off: `BOA_TRY=oneshade` (one tone of shade; nothing joins its shapes yet), `BOA_TRY=bareline` (no wedge along a fold) |
+| one shade for the whole person, by itself, drawn by hand on one shot | 10 of 12 for the picture | whoever draws decides |
+| the same, laid by a program on four other shots | 10 of 48 for the picture, 9 of 48 for the drawing: a straight band that does not follow the form, and the shadows under fringe, collar and jaw were gone | no. Join small shades along the form, keep what throws a shadow |
+| a fold is only a line, without a wedge of shade | not judged by itself | prepared, switched off: `BOA_TRY=bareline` |
 
 An earlier round had given slim limbs, one shade and fewer folds -1 each. So only the row refuses (`film/few.py`), and the plan of a shot has to name its address (`film/address.py`).
 

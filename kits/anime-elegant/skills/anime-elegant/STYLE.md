@@ -43,7 +43,7 @@ Taken apart from 26 step by step lessons, and a few more for hands, cloth and ol
 5. **Shadow and shine:** three to six designed shapes, never a soft cloud, joined wherever they can meet. Shine, if there is any, is one to three patches that follow the round of the skull. ([shine](https://www.clipstudio.net/oekaki/archives/152927))
 6. **Neck and shoulders:** slimmer than real. The throat runs straight down from behind the chin, never outwards; the nape begins under the lobe of the ear, gets only wider and never comes in again; then one corner, and the shoulder line falls at 11 to 35 degrees. Of a man one sees a light strip of nape behind the shadow of the jaw.
 7. **Hands:** the palm is a trapezoid, the finger bases lie on an arc, fingers are half of the hand, the thumb has a root of its own. ([hands](https://www.clipstudio.net/oekaki/archives/149736)) In about 15 of 100 stills one sees a hand at all. Show one when it does something the story needs.
-8. **Colour:** flat base, one shadow, light last.
+8. **Colour:** flat base, one tone of shadow, also under fringe, chin and collar; light last.
 9. **Mouths while speaking:** three drawings, each for three pictures. The phrase begins on the half open mouth, never late. Shut on m, b and p.
 
 ## Few, clear, uneven
@@ -55,7 +55,7 @@ We counted ten professional pictures and our own of the same subjects. Ours had 
 3. **Hair is a few large blades,** of unequal width, that follow the skull. Few does not mean spiky or flat: what is pinned up stays pinned up, what is combed stays combed, what is loose falls. A drawing with 8 strokes that had lost its hairdo lost against one with 37.
 4. **A wrinkle is a line,** without a shade of its own along it. It starts where something pulls: elbow, armpit, waist, cuff, a body that leans. The plan names the cause. How many there are matters less. Gathered cloth is naturally several strokes close together, long and short.
 5. **Uneven.** Neighbours differ in length, bend and distance. No row, no comb, no brow or lock that is the other one turned over. What really is a row (pleats, a fringe, buttons) says so: `with pen.repeats('pleats')`. A gather names its pull: `with pen.gathered('the band of the cuff')`.
-6. **One shade for the whole person,** one shape if it can be, instead of a small one under every edge. This one waits for its own test.
+6. **Join the shades.** Many small ones that touch nothing are the fault. Join them into few that follow the form: cheekbone, ear, jaw. Never one straight band across the person. Keep the shadow that something throws: under the fringe, the chin, the collar, the brim of a hat. It gives volume. Whoever draws decides it; the ruler only tells the number.
 
 Poses may be learned from people and from anime: where the weight is, what touches, how far a body leans. Nothing is ever traced, and nothing is drawn again with the original in view: the original names what is missing, and the next drawing is our own.
 
@@ -91,7 +91,7 @@ Take the trick, never a character, a pose, a logo or a lettering.
 
 ## What we do not know yet
 
-- Whether one shade for the whole person is better. Nobody has judged it by itself.
+- When joined shades help. By hand on one shot they did; laid by a program on four they did harm.
 - Whether strangers accept it. In the last blind round it lay under the weakest tenth of real frames.
 - Hands and women's eyes, the two things that give us away first.
 - Side views rest on few stills: fewer than six for most numbers, too few to refuse anybody.
