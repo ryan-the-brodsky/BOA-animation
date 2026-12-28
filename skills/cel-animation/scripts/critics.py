@@ -739,9 +739,41 @@ def report(argv):
         rows += [f"REFUTED, {len(out)}. Read those of grade 3 yourself, the second look can be wrong too:"] + [line(r) for r in sorted(out, key=order)[:8]]
     lost = [j["job"] for j in missing(D, P["jobs"]) + missing(D, P["jobs2"])]
     look = [gap_line(g) for g in P["gaps"]] + ([f"no answer yet from {', '.join(lost)}"] if lost else []) + P["moved"] + odd
+    rows += [q] if (q := put_together([f["fault"] for f in F])) else []
     never = [v for v in VIEWS if v not in {j["view"] for j in P["jobs"]} | {g["view"] for g in P["gaps"]}]
     return fc.tell(look, f"{len(F)} findings of {len({f['critic'] for f in F})} critic(s) are {len(keep) + len(out)} different ones: {len(keep)} for the artist ({D / 'artist.csv'}), {len(out)} refuted ({D / 'refuted.csv'}).", look + rows,
                    (f"Not in this budget: {', '.join(never)}. " if never else "") + MEASURE)
+
+
+# ------------------------------------------------------------------ one drawing, or put together out of parts?
+# In some thousand answers of blind judges 47 of 100 faults named on people drawn by a program said, in ever new words, that they are PUT TOGETHER: the hair sits on the skull like a cap, the face is a mask, the sleeve is hung on. Of finished series 20. No single one of these words helps the artist, their share does
+PUT = {"pasted": r"past(?:ed|es)\b|glued|stuck[- ]on|stick(?:er|s? on)|laid (?:on|over)|patch|added on|attached|tacked|stamped|dropped (?:in|on)|sits? (?:on|over) (?:the|his|her|its) (?:head|skull|face)",
+       "cut out": r"cut-?\s?outs?|paper|cardboard|\bcard\b|flat plate|\bslabs?\b|\bplates?\b|\bpanels?\b|plank|board\b", "cap": r"\bcaps?\b|helmet|\bwigs?\b|\bshell\b|hairpiece", "mask": r"\bmask",
+       "jointed": r"hing(?:e|ed|es)\b|jointed|puppet|\bdolls?\b|mannequin|segment|separate (?:pieces|parts|shapes|blocks|objects)|assembled|modular|bolted|plugged|screwed|stacked",
+       "apart": r"detach|disconnect|not connect|do(?:es)? not (?:join|connect|grow|meet|belong|attach)|unconnected|float(?:s|ing)?\b|hover|\bseam|no transition|without (?:any )?(?:transition|root)", "tube": r"\btubes?\b|\bpipes?\b|\bhose|cylinder|sausage|balloon|inflated"}
+JOINTS = {"the hair on the head": r"\bhair|fringe|\blocks?\b|curls?|\bbun\b|parting|\bfur\b|\bmane\b", "beard or brow on the skin": r"moustache|mustache|beard|whisker|\bbrows?\b", "the face on the neck and collar": r"\bjaw|cheek|\bneck|\bchin|collar", "the arm at the shoulder": r"\barms?\b|sleeve|elbow|shoulder",
+          "the hand on the arm": r"\bhands?\b|finger|wrist|thumb|cuff|\bpaws?\b", "the legs on the trunk": r"torso|waist|\bhips?\b|\blegs?\b|\bboots?\b|\bfeet\b|\bfoot\b|trunk|knee", "the clothes on the body": r"coat|dress|skirt|jacket|uniform|waistcoat|trousers|cloth", "the figure in its surroundings": r"background|\bwall|\bfloor|\broom|ground|figures? (?:sits?|stands?)"}
+FINISHED, LEAST_SAID = 20, 8                                   # of 100 faults named on frames of finished series; fewer sentences than this say nothing
+
+
+def says_put(t):
+    """Does this sentence say that something is put together? What a professional would do instead does not count"""
+    t = re.split(r"\b(?:a|the) (?:professional|pro|studio|master)s? (?:would|draws?)|\bshould\b", str(t).lower())[0]
+    return t if any(re.search(r, t) for r in PUT.values()) else ""
+
+
+def put_together(ours, real=()):
+    """One line for the report of every ranking and every blind round, or "" if too little was said. ours: what judges have written about your pictures, as a list, or {version: list}; real: about finished frames in the same looks"""
+    G = {k: [t for t in L if str(t).strip()] for k, L in (ours if isinstance(ours, dict) else {"": ours}).items()}
+    G = {k: L for k, L in G.items() if len(L) >= LEAST_SAID}
+    if not G:
+        return ""
+    of = lambda L: round(100 * sum(bool(says_put(t)) for t in L) / len(L))
+    R = [t for t in real if str(t).strip()]
+    hit = [p for L in G.values() for t in L if (p := says_put(t))]
+    at = Counter(k for t in hit for k, r in JOINTS.items() if re.search(r, t)).most_common(3)
+    return (f"Put together out of parts instead of drawn as one: so say {', '.join(f'{k} ' * bool(k) + str(of(L)) for k, L in G.items())} of 100 judgements ({sum(map(len, G.values()))} read); frames of finished series {FINISHED}" + (f", the real ones of this round {of(R)}" if len(R) >= LEAST_SAID else "") + "."
+            + (" Most often: " + ", ".join(f"{k} {v}" for k, v in at) + "." if at else ""))
 
 
 # ------------------------------------------------------------------ the judges

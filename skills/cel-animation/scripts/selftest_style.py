@@ -367,6 +367,7 @@ def main():
             q = json.loads(f.read_text(encoding="utf-8"))
             by[tuple(sorted(n for k, n in q["set"] if k == "real"))].add(q["judge"])
         say(code == 0 and "BETTER" in text and "Judged by" in text and "quota of short is empty" in text and "12 looks" in text and all("stranger" in v or v == {"short"} for v in by.values()), "PLANTED: the allowance ends in the middle of a round: the next one takes over, and asks both versions of that look himself", (text, by))
+        say("so say before 100, after 0 of 100 judgements (24 read); frames of finished series 20, the real ones of this round" in text, "and by itself it says how often the judges called each version put together out of parts, and the real frames beside them", text[-700:])
         code, text = ask("place", "one", d / "old")
         say(code == 2 and "never mixed" in text, "a round is never mixed with an older one", text)
         code, text = run(blind, "place", kit, "dry", d / "old", "--dry", "--looks", 1)

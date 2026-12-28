@@ -78,6 +78,10 @@ def main(d):
         check(f"the time of the reset is read from '{text}'", sure and abs((t - datetime.now()).total_seconds() / 60 - far - 1) < .2, t)
     t, sure = cr.reset_time("You can use it again at 5:10 PM", datetime(2026, 1, 1, 18, 0))
     check("a time of day that is over means tomorrow", sure and (t.day, t.hour, t.minute) == (2, 17, 10), t)
+    said = ["Hair sits on the skull like a cap. A professional would draw strands.", "The sleeve is hinged at the shoulder", "a mask-like face, pasted on the neck", "the hand floats beside the cuff", "weak composition", "the line is uneven; a professional would never paste", "too little contrast", "eyes too large"]
+    line, real = cr.put_together(said), cr.put_together({"old": said, "new": said[4:] * 2, "few": said[:3]}, ["a flat sky"] * 9 + ["a cut-out tree"])
+    check("four of eight say it in four different words; what a professional would do instead does not count", "so say 50 of 100 judgements (8 read); frames of finished series 20." in line and "the hair on the head 1" in line and "the arm at the shoulder 1" in line, line)
+    check("two versions beside each other and beside the real frames of the round; too few sentences say nothing", "so say old 50, new 0 of 100 judgements (16 read)" in real and "the real ones of this round 10" in real and "few" not in real and not cr.put_together(said[:7]), real)
     check("nothing said means an hour, and says that it is a guess", not cr.reset_time("quota exceeded")[1])
 
     film, tool, tale = d / "lift.mp4", d / "fake.py", d / "story.txt"

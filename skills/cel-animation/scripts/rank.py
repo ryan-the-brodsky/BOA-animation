@@ -315,9 +315,11 @@ def state(M):
     B = book(M)
     if not B.get("order"):
         return []
+    import critics
     now = prints(M)
     new = sum(B["prints"].get(s) != p for s, p in now.items())
-    return [f"The shots were ranked in blind pairs on {B['when']}. The weakest: {', '.join(q[0] for q in B['order'][:6])}." + (f" Against the best of {B['measure']} they won {B['against'][0]} of {B['against'][1]} pairs." if B["against"][1] else " No earlier film lay among them, so this says nothing about how good the film is.") + (f" {new} shots have changed since." if new else "")]
+    put = critics.put_together([q[2] for L in B["why"].values() for q in L])
+    return [f"The shots were ranked in blind pairs on {B['when']}. The weakest: {', '.join(q[0] for q in B['order'][:6])}." + (f" Against the best of {B['measure']} they won {B['against'][0]} of {B['against'][1]} pairs." if B["against"][1] else " No earlier film lay among them, so this says nothing about how good the film is.") + (f" {new} shots have changed since." if new else ""), *([put] if put else [])]
 
 
 def sums(M):

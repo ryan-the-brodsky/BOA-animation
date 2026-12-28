@@ -111,6 +111,7 @@ try:
     ok("three are named, as hints, with the reason and the station that repairs it", [k for k, r in R.items() if r["weight"] and not k.startswith("place")] == order[:3] and all(r["weight"] == 1 and "grey card without a window" in r["say"] and r["back"] == "place" for k, r in R.items() if k in order[:3]), R)
     ok("the room is named: all its shots are down there, so nobody looks for faults in people", "place-kitchen" in R and "of the 4 shots that play in kitchen" in R["place-kitchen"]["say"] and not any(k.startswith("place-") and k != "place-kitchen" for k in R), [k for k in R if k.startswith("place")])
     ok("a sheet, and the best five for the next film", (film / "out/line/rank/sheet.jpg").exists() and len(list((film / "out/line/rank/best").glob("*.jpg"))) == 5 and "No earlier film lay among them" in said, said)
+    ok("and one line says how often the lookers called it put together out of parts, beside the share of finished series, and at which joint", "so say 100 of 100 judgements (24 read); frames of finished series 20. Most often: the figure in its surroundings 24." in said and rank.state(Material(film))[-1].startswith("Put together"), said[-900:])
     ok("now it is not time any more", not rank.due(Material(film)) and "there is a ranking" in quiet(rank.make, Material(film))[1])
 
     third = movie(work / "films" / "third", [v - 30 for v in LIGHT])

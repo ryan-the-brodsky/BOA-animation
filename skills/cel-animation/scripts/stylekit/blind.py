@@ -114,6 +114,12 @@ class Round:
         if s.judges and not s.judges.now():
             stop("no critic can be asked: none is on, or none has quota left (reading.py critics check). With --dry the pages are written for a reader whom you ask yourself.")
         s.counts, s.gate, s.faces, s.number = {}, threading.RLock(), {}, 0      # who counts here, and why; the pictures as one glance sees them
+        s.said = {}                                            # {version of ours, or "real": [the fault that a judge has named, ...]}
+
+    def put(s):
+        """How often did they say that a picture is put together out of parts? One line, by itself, under every round"""
+        if q := cr.put_together({k: L for k, L in s.said.items() if k != "real"}, s.said.get("real", ())):
+            print(q)
 
     # -- the pictures
     def glance(s, f):
@@ -227,6 +233,12 @@ def marks(X, j):
     return {name: (j["quality_order"].index(i) + 1, j["style_order"].index(i) + 1, P[i]["quality"] - mid[0], P[i]["style"] - mid[1], P[i]["fault"], n) for i, (k, name, _) in enumerate(X, 1) if k == "ours"}
 
 
+def hear(R, X, j, version=""):
+    for p in j.get("pictures", []):
+        if 1 <= p.get("n", 0) <= len(X):
+            R.said.setdefault("real" if X[p["n"] - 1][0] == "real" else version, []).append(p.get("fault", ""))
+
+
 # ---------------------------------------------------------------- two and more versions of the same pictures
 def compared(R, pictures, versions, looks, who=None):
     """pictures: {name: (kind, {version: file})}. -> {(name, look): (judge, {version: (gap in quality, gap in style)})}. In one question lie two different pictures in the same version and six real frames, or one and seven; the next version of these two lies among the same six, in another order"""
@@ -249,6 +261,8 @@ def compared(R, pictures, versions, looks, who=None):
     out = {}
     for i, judge, L in R.run(J, who):
         A = [marks(X, j) for X, j in L]
+        for v, (X, j) in zip(versions, L):
+            hear(R, X, j, v)
         if None not in A:
             for n in A[0]:
                 out[n, i] = judge, {v: a[n][2:4] for v, a in zip(versions, A)}
@@ -288,6 +302,7 @@ def ab(a):
                 learn(R, n, F[base][n], F[v][n][0], d, m, G[K[0]][0], v)
     if max(collections.Counter(k[0] for k in G).values(), default=0) < least:
         print(f"This judge needs {least} looks and more before a difference of 5 marks is safe.")
+    R.put()
     print("Write the result into decisions.md, also when the change lost.")
     return 0
 
@@ -363,6 +378,7 @@ def place(a):
                 J.append([(X, ASK["place"].format(called=R.called, n=len(X), leave=LEAVE))])
     out = collections.defaultdict(list)
     for _, _, L in R.run(J):
+        hear(R, *L[0])
         for n, q in (marks(*L[0]) or {}).items():
             out[n].append(q)
     if not out:
@@ -375,6 +391,7 @@ def place(a):
     A = np.array([x[:4] for L in out.values() for x in L], float)
     n = next(iter(out.values()))[0][5]
     print(f"All of yours: place {A[:, 0].mean():.1f} in quality, {A[:, 1].mean():.1f} in style. The middle of a set of {n} is {(n + 1) / 2:.1f}. Gap to the real frames {A[:, 2].mean():+.1f} / {A[:, 3].mean():+.1f}")
+    R.put()
     return 0
 
 
@@ -393,6 +410,8 @@ def cue(a):
         found += [j] * hit
         print(f"{name:24s} " + (f"FOUND, {j.get('certainty')} %: [{j.get('kind')}] {j.get('first')}\n      would pass: {j.get('smallest_change')}" if hit else "not found, the critic pointed at a real frame"))
     print(f"Found in {len(found)} of {all_} looks; one in six would be pure chance. First cue: " + ", ".join(f"{k} {v}" for k, v in collections.Counter(j.get("kind") for j in found).most_common()))
+    R.said = {"": [str(j.get("first", "")) for j in found]}
+    R.put()
     return 0
 
 
@@ -408,7 +427,9 @@ def pair(a):
             new = X[j["better"] - 1][0] == "new"
             n, w = n + 1, w + new
             print(f"  {'new' if new else 'old'} {j.get('sure')} %: {j.get('why')}   worse in: {j.get('worse_in')}")
+            R.said.setdefault("", []).append(str(j.get("worse_in", "")))
     print(f"The new version is better in {w} of {n}. " + ("Decided." if n >= 10 and abs(w - n / 2) >= .3 * n else "Not decided: a coin would do that too."))
+    R.put()
     return 0
 
 

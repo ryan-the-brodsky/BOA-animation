@@ -36,8 +36,8 @@ More than the make does. Measured on 22 December 2026: 37 scenes, 84 known fault
 | large + clip + cuts | 76 | 75 | 75 |
 | all four | 79 | 82 | 78 |
 
-Nobody alone is above 60. All further viewers together added one fault. Clip and small drawings find stiff bodies, the large drawing finds arms and hands, only the cuts find what changes across a cut.
-The questions were written after the client had complained: the first column says that old faults stay caught, not that new ones are found.
+Nobody alone is above 60. Clip and small drawings find stiff bodies, the large drawing arms and hands, only the cuts what changes across a cut.
+The questions came after the client's complaints: the first column says that old faults stay caught, not that new ones are found.
 
 ## Budgets
 
@@ -57,9 +57,11 @@ If nobody can watch a clip, the nine take its place. `extremes` (first, last and
 Every finding from grade 2 on goes to a critic of another maker, who sees the enlarged drawing, the cut or the movement, and tries to refute it. Why: a false alarm costs an artist an hour and can spoil a good drawing. With one maker only, a fresh critic does it.
 What stands goes to the artist. What is refuted goes to you: read those of grade 3 yourself, because the second look can be wrong as well.
 
+Every report also says how many of 100 judgements call a picture put together out of parts (a mask, a cap, hinged), and at which joints. Finished series have 20.
+
 ## When a critic refuses
 
-In the middle of an afternoon one maker's quota was empty: error 429, "Resets in 3h21m". So:
+One maker's quota is empty: error 429, "Resets in 3h21m". Then:
 
 - Nobody is asked twice. The time of the reset is noted in `critics.json` and shown, and until then no plan counts on that critic.
 - Its work goes to the next critic in `who`, for the **same kind of picture**. Another kind is another check.
@@ -68,7 +70,7 @@ In the middle of an afternoon one maker's quota was empty: error 429, "Resets in
 ## What no critic finds
 
 Measure it: heights at a table, the same chair and the same distance across a cut, length of the arms (`assets/kit/elbows.py`), slow glides (`filmcheck.py stiff`), lines and shadows beside the approved sheet (`scripts/lookcheck.py`).
-And ask precisely. No reader reported a body that rose like a lift until the page asked what had pushed it. Then all five who saw movement did.
+And ask precisely. No reader reported a body that rose like a lift until the page asked what had pushed it.
 
 ## How each model does
 
@@ -78,7 +80,6 @@ From the same measurement, with the pages of this skill:
 |---|---|---|
 | Codex (GPT-6.3 Astra) | large drawing: arms and hands | five or six remarks for each drawing; a fault on one of four clean scenes |
 | Gemini Hydrogen | clips: stiff bodies, dead listeners | one or two remarks on every clean clip; its quota ends suddenly |
-| Gemini Neon | about the same as Hydrogen | the same |
 | Claude Opus | nine drawings, cuts | slow if it opens pictures one by one |
 
 **Sound, and a viewer who knows nothing:** `references/outside-viewer.md`.
