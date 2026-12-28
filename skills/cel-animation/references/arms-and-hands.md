@@ -2,7 +2,7 @@
 
 The fault that viewers name first is an arm that sticks up from nowhere. This page is about never drawing one, and about finding the ones that are already there.
 
-This is how arms and hands are built. For a single fault ask the library: `python scripts/faults.py before "she picks up the phone"` before you draw, `find "looks like a paw"` when something looks odd, `ask hands arms` for the questions to a reader.
+For a single fault ask the library: `python scripts/faults.py before "she picks up the phone"` before you draw, `find "looks like a paw"` when something looks odd, `ask hands arms` for the questions to a reader.
 
 Contents: [the way of every hand](#the-way-of-every-hand) · [the test](#the-test) · [thumbs](#thumbs) · [palm or back](#palm-or-back) · [arm, shoulder and chest are one body](#arm-shoulder-and-chest-are-one-body) · [building the limb](#building-the-limb) · [hands, measured](#hands-measured) · [which way an elbow bends](#which-way-an-elbow-bends) · [the scooping hand](#the-scooping-hand) · [the neck](#the-neck) · [two people who look awkward together](#two-people-who-look-awkward-together) · [moving it](#moving-it) · [tentacles, tails, ropes](#tentacles-tails-ropes) · [holding, passing, touching](#holding-passing-touching) · [edges of the picture](#edges-of-the-picture) · [finding bad arms by measuring](#finding-bad-arms-by-measuring) · [blind readers](#blind-readers)
 
