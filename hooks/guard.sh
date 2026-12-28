@@ -48,4 +48,8 @@ for f in $found; do
   said=$(printf '%s' "$in" | "$py" -B "$here/../skills/cel-animation/scripts/guard.py" "$event" "$f")
   [ -z "$said" ] || { printf '%s\n' "$said"; exit 0; }      # one answer to one call
 done
+# Somebody works on a film, and the guard has nothing to say at the end of the turn: the moment for a word about a new version, once for each
+[ "$event" = end ] || exit 0
+sh "$here/news.sh" tell
+sh "$here/news.sh" ask > /dev/null 2>&1 < /dev/null &
 exit 0

@@ -61,15 +61,15 @@ u = User("old copy")
 ok("before anybody has asked, nothing is said", u.run("tell") == "")
 ok("asking shows nothing", u.run("ask") == "")
 said = u.run("tell")
-ok("a newer version is told, with the way to get it", "new version" in said and "Update marketplace" in said and "BOA_NEWS=off" in said, said)
-ok("not twice a day", u.run("tell") == "")
+ok("a newer version is told, with the way to get it", "new version" in said and "Update marketplace" in said and len(said) < 220, said)
+ok("not twice", u.run("tell") == "")
 u.run("ask")
 ok("GitHub is asked once a day", len(u.asked()) == 1, u.asked())
 ok("and only for the newest commit, without a password", "ls-remote" in u.asked()[0] and "credential.helper= " in u.asked()[0] and str(work) not in u.asked()[0], u.asked())
 u.later(25)
-ok("the next day it is told again", u.run("tell") != "")
-u.run("ask")
-ok("and asked again", len(u.asked()) == 2)
+ok("the next day the same version is not told again", u.run("tell") == "")
+u.run("ask", NEWEST="d" * 40)
+ok("but asked again, and the version after it is told, once", len(u.asked()) == 2 and u.run("tell") != "" and u.run("tell") == "")
 u.later(25)
 u.put("c" * 12)
 ok("after an update the old answer is not told", u.run("tell") == "")
@@ -98,6 +98,30 @@ for k in SILENT:
     quiet = not u.asked()
     u.run("ask")
     ok(f"{k} keeps it quiet", quiet and u.run("tell", **{k: "off" if k == "BOA_NEWS" else "1"}) == "")
+
+
+def turn(u, folder, event="end"):
+    """The end of a turn, through the hook that Claude Code really calls."""
+    e = {k: v for k, v in os.environ.items() if k not in SILENT} | {"PATH": f"{work / 'bin'}:{os.environ['PATH']}", "ASKED": str(u.home / "asked.txt"), "NEWEST": NEW * 3 + "bbbb", "CLAUDE_PLUGIN_DATA": str(u.home / "data"), "TMPDIR": str(u.home)}
+    r = subprocess.run(["sh", str(u.root / "hooks/guard.sh"), event], input=json.dumps({"cwd": str(folder), "session_id": "s"}), capture_output=True, text=True, env=e, timeout=20)
+    for _ in range(20):                                         # what goes on in the background
+        if (u.home / "data/newest").exists(): break
+        time.sleep(.1)
+    return r.stdout
+
+
+film, elsewhere = work / "film", work / "elsewhere"
+(film / "boards").mkdir(parents=True)
+(film / "cel").write_text("")
+elsewhere.mkdir()
+u = User("forgotten")
+said = [turn(u, elsewhere, e) for e in ("start", "end", "end")]
+ok("who does not work on a film is never told, and GitHub is never asked", not any(said) and not u.asked(), (said, u.asked()))
+u = User("at work")
+said = [turn(u, film, e) for e in ("start", "end", "end", "end")]
+ok("who works on a film is told once, at the end of a turn", [bool(x.strip()) for x in said] == [False, False, True, False] and "new version" in said[2] and len(u.asked()) == 1, (said, u.asked()))
+H = (PLUGIN / "hooks/hooks.json").read_text()
+ok("no hook of its own: nothing is said at the start of a session", "news.sh" not in H, H)
 shutil.rmtree(work, ignore_errors=True)
 print("ALL GOOD" if not bad else f"{bad} BAD")
 sys.exit(bool(bad))
