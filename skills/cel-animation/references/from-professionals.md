@@ -1,8 +1,8 @@
 # What professionals do with a whole person, and what it was worth for us
 
-Read before you draw people who are seen to the knees or more. They are the weakest pictures of code-drawn animation: in one film whole people lay 45 to 54 points behind real frames, large heads 26 to 32. Collected in December 2026 from animators, studios and papers; the counts on real frames are ours, by eye, on few figures: a direction, no law.
+Read before you draw people who are seen to the knees or more. They are the weakest pictures of code-drawn animation: in one film whole people lay 45 to 54 points behind real frames, large heads 26 to 32. Collected in December 2026 from animators, studios and papers; counts on real frames are ours, by eye, on few figures. **What is taught here is one thing, what it brought us another:** read the last table first. Only staging in depth and drawing anew were steps.
 
-Contents: [the designed body](#the-designed-body) · [weight](#weight) · [clothes](#clothes) · [shade](#shade) · [small is another drawing](#small-is-another-drawing) · [one camera](#one-camera) · [a second hand](#a-second-hand) · [the face](#the-face) · [what brought nothing](#what-brought-nothing) · [sources](#sources)
+Contents: [the designed body](#the-designed-body) · [weight](#weight) · [clothes](#clothes) · [shade](#shade) · [small is another drawing](#small-is-another-drawing) · [one camera](#one-camera) · [a second hand](#a-second-hand) · [the face](#the-face) · [what it brought](#what-it-brought) · [sources](#sources)
 
 ## The designed body
 
@@ -53,15 +53,23 @@ In studios a correction is a stage of its own: another person, early, on a sheet
 
 A face grows out of the neck. A dark patch from the ear to the jaw, closed by one unbroken jaw line, turns it into a mask. Shade there at a third of its strength; the line starts at the chin and runs out before it reaches the ear (longer and very thin on a pale face). More than half of the real heads we measured had no shade on the face at all.
 
-## What brought nothing
+## What it brought
 
-Each measured in 50 to 80 pairs, the same drawing before and after:
-- all lit without shade: -5 / -8; everything in shade: -6 / -9 (but +8 for two people in a dark room);
-- camera closer until the feet are cut: 0 (+6 for one man alone, -4 for a group);
-- cheek shade paler: 0 on average; the director's eye decided;
-- darker, thinner or straighter lines, glow, grain: 0.
+Old against new, blind judges, 24 to 80 pairs each, quality / style:
 
-A picture drawn anew: +5 to +35. So when a gain is under two points, stop polishing and draw.
+| Change | Marks |
+|---|---|
+| Two theatre shots staged in depth | **+8 to +14 / +8 to +16** |
+| A picture drawn anew | +5 to +35 |
+| Trunk answers the hips | +1 / +1 |
+| Room and person through one camera | +1 / +1 (+6 where they were 13 degrees apart) |
+| Camera closer, feet cut | 0 (+6 for one man alone) |
+| Slim limbs, one shade, fewer folds | -1 each |
+| Cheek shade paler | 0; the director's eye decided |
+| All lit without shade; all in shade | -5 / -8; -6 / -9 |
+| Darker, thinner, straighter lines, glow, grain | 0 |
+
+So ask first: is it a stage seen from row ten? Then draw. When a gain stays under two points, stop polishing.
 
 ## Sources
 
