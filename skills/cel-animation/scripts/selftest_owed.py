@@ -68,7 +68,7 @@ def page(home, station, unit, u, shots=("101",), say="something"):
     return line.order(M, S, G, next(s for s in S if s["id"] == station), unit, u, [(3, "board", "1-stop", {"say": say, "shots": list(shots)})], {})[0]
 
 
-GATES = ("clocks", "handlines", "keyposes", "necklines", "models", "lightline", "floorplan", "crowd")
+GATES = ("clocks", "handlines", "keyposes", "necklines", "models", "lightline", "floorplan", "crowd", "pictureplan", "specials", "garments")
 shot = lambda b, n: b["shots"][n - 1]
 start = lambda b, who: b["states"]["start"][who]
 try:
@@ -111,8 +111,28 @@ try:
     ok("a finished film that never had these words: nobody asks for them", not any(ask(g, finished) for g in GATES), {g: ask(g, finished) for g in GATES})
     write(plain, bare)
     R = {g: ask(g, plain) for g in GATES}
-    ok("the same plan with nothing drawn: hands, poses, necks, faces and light are missing", all(R[g] for g in ("handlines", "keyposes", "necklines", "models", "lightline")) and not R["clocks"] and not R["floorplan"] and not R["crowd"], R)
+    ok("the same plan with nothing drawn: hands, poses, necks, faces and light are missing", all(R[g] for g in ("handlines", "keyposes", "necklines", "models", "lightline", "pictureplan")) and not R["clocks"] and not R["floorplan"] and not R["crowd"], R)
     write(plain, BOARD)
+
+    print("The picture, and what only some pictures need")
+    because = lambda n, t, **more: lambda b: shot(b, n).update(because=t, **more)
+    pic = lambda b, k="D": b["setups"][k]["picture"]
+    planted("pictureplan", "nobody has said what the picture is", lambda b: b["setups"]["C"].pop("picture"), ["set-up C", "first; lightest", '"heads"'])
+    planted("pictureplan", "one head without its ground", lambda b: pic(b)["heads"].pop("ben"), ["set-up D", "heads of ben"])
+    planted("pictureplan", "two people, and nobody has said what lies between them", lambda b: pic(b).pop("gap"), "gap (how wide")
+    planted("pictureplan", "a light without hard or soft", lambda b: pic(b, "B").update(light="one, from the left, over hair and cheek"), "light")
+    planted("pictureplan", "several lights, and none leads", lambda b: pic(b, "B").update(light="several, soft: the sky, a lamp, the snow"), "light")
+    planted("pictureplan", "a shot says only what is different", because(3, "what she does matters more", picture={"first": "her hands"}), "")
+    planted("specials", "tears without a word more", because(3, "she looks at the road and her tears fall"), ["shot 103", '"tears"', "from which eye"])
+    planted("specials", "  and with it", because(3, "her tears fall", special={"tears": {"ann": "from the left eye, along the nose, gathers at the chin and falls"}}), "")
+    planted("specials", "  a letter that somebody tears up is none", because(3, "she tears the ticket up, he cries out"), "")
+    planted("specials", "they hold each other", because(4, "ann embraces ben"), ["shot 104", '"contact"', "who gives way"])
+    planted("specials", "  who holds her cup holds nobody", because(4, "ben holds her cup, and ann pushes her hair back"), "")
+    planted("specials", "one eye closes", because(2, "he winks before he looks at the watch"), '"alone"')
+    planted("specials", "wind in the hair", because(3, "she waits", wind=.8), '"hair"')
+    planted("specials", "somebody kneels", lambda b: shot(b, 1)["poses"]["ann"][0].update(pose="kneels before the bench, chin low"), '"ground"')
+    planted("garments", "a hat, and nobody knows where its shadow lies", lambda b: start(b, "ben").update(wears="a wide straw hat", garment="it sits far back and leans to the left, one sees the hair"), ["straw hat", "shadow on the face"])
+    planted("garments", "  and with it", lambda b: start(b, "ben").update(wears="a wide straw hat", garment="it leans to the left and covers the brow, its shadow lies over both eyes"), "")
 
     print("Hands")
     hand = lambda b: shot(b, 2)["hands"]["ben"]["left"]
@@ -257,6 +277,7 @@ try:
     ok("hands, poses and necks stand in it, and which side of the hand one sees", all(x in t for x in ("## What the plan says for the drawing", "- Shot 102, ben, left hand (the arm nearer to us): lifts the watch", "ONE SEES the back of the hand", "- Shot 102, ben, right hand: not in the picture (both hang below the edge of the picture).",
                                                                                                 "- Shot 102, ben, pose 2 of 2: the forearm level", "- The neck of ben: open: a shirt")), t[-3500:])
     ok("whoever stands gets no page about sitting", "How somebody sits" not in t)
+    ok("and what the picture is", "- Shot 102, the picture. One sees first: his face, then the watch." in t and "The head of ben: dark on light" in t, t[-3500:])
     t = page(plain, "drawing", "shot", "101", ["101"])
     ok("whoever sits does, once, with the nearer knee", t.count("How somebody sits") == 1 and "The right knee is nearest to us" in t, t[-3500:])
     ok("small hands and the crowd", "Small, one closed outline with a thumb" in t and "the baker: round, flour on the left sleeve; weighs everything in his hand." in t and "the way from the kerb to the sign" in t and "whole drawing with a face of their own" in t, t[-3500:])

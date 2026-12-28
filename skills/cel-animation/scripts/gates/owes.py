@@ -1,5 +1,8 @@
 """Does the storyboard say what a drawer would otherwise invent? Hands, key poses, necks, the picture behind an old hair style, the light of a place, its floor plan, the people of a crowd. What is asked: scripts/owed.py. The refusal
 carries the form, so no page has to. A finished drawing is not asked about any more: others look at it."""
+import json
+
+import composed
 import owed
 
 MOST = 14                                                      # so many places are named in one sentence
@@ -55,3 +58,18 @@ def crowd(M, P):
     return _ask(M, P, owed.crowds, "A crowd is people, and nobody has said who they are:",
                 f"At the top of the storyboard, once for the film: {owed.form('crowds')}. In the shot or its set-up: {owed.form('crowd')}. In front 1 to {owed.FRONT} whole people with a name, the same ones in every picture; behind them others, close together: twelve judges found a hall with nine well drawn people alone worse than one that was "
                 "full. Is nobody to be seen? \"crowd\": \"none: one only hears them\"")
+
+
+def picture(M, P):
+    kinds = "; ".join(f"{k} ({v})" for k, v in composed.LIGHTS.items())
+    return _ask(M, P, composed.pictures, "The plan does not say what the picture is, so whoever draws would light every head alike and fill every corner:",
+                f"In the set-up, in the shot only what is different: {json.dumps(composed.FORMS['picture'], ensure_ascii=False)}. \"heads\": which one stands light on dark, which dark on light. \"gap\" between two people or groups. \"lines\" only for a set-up that shows the whole place. "
+                f"\"light\" begins with one of these: {kinds}; then hard or soft, from where, and what it covers")
+
+
+def special(M, P):
+    return _ask(M, P, composed.specials, "The plan speaks of something that has to be said exactly:", "In the shot, or in its set-up")
+
+
+def garment(M, P):
+    return _ask(M, P, composed.garments, "Clothes that nobody can draw from their name:", f"Once for everybody, in the start of \"states\": {json.dumps(composed.FORMS['garment'], ensure_ascii=False)}")

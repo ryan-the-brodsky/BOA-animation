@@ -143,9 +143,9 @@ def shine(c, P, a, b, lit, r):
     for p, h, w in ((r.uniform(.30, .38), .26, .085), (r.uniform(.48, .54), .15, .060), (r.uniform(.62, .70), .09, .040))[:3 if wide > 22 else 1]: t0 = lit[0] + (lit[1] - lit[0]) * p + r.uniform(-.04, .04); ink(c, way(p, t0 - h * .5, t0 + h * .5), max(.8, wide * w), blend(P['hair'], P['shine'], .46), .5, .5, .03, weight=0, wob=0)
 
 
-def teeth(c, colour, a, b, begins, r):
+def teeth(c, colour, a, b, begins, r, fewer=0):
     """The part of a lock that turns away from the light: one flat shade, its edge in long teeth along the hair. Read off three stills"""
-    way = _way(a, b); m = 2 if float(np.max(np.hypot(*(b - a).T))) < 24 else 3; E = np.linspace(0, 1, 2 * m + 1); K = [(*way(p, *(lambda t: (t, min(1., t + .01)))(max(0., begins[0] + (begins[1] - begins[0]) * p - (r.uniform(.14, .26) if i % 2 else r.uniform(-.03, .03)))))[0], 1) for i, p in enumerate(E)]
+    way = _way(a, b); m = (2 if float(np.max(np.hypot(*(b - a).T))) < 24 else 3) - fewer; E = np.linspace(0, 1, 2 * m + 1); K = [(*way(p, *(lambda t: (t, min(1., t + .01)))(max(0., begins[0] + (begins[1] - begins[0]) * p - (r.uniform(.14, .26) if i % 2 else r.uniform(-.03, .03)))))[0], 1) for i, p in enumerate(E)]
     fill(c, K + [(*p, 0) for p in way(1.02, max(0., begins[1]), 1.)] + [(*p, 0) for p in way(-.02, max(0., begins[0]), 1.)[::-1]], colour)
 
 
@@ -157,7 +157,14 @@ def few(c, P, a, b, lit, r, ln, fine):
     for p in ((r.uniform(.28, .42), r.uniform(.62, .78)) if wide > 20 and fine else (r.uniform(.4, .6),)): t0 = r.choice((.06, .16, .30)); ink(c, way(p, t0, t0 + r.uniform(.30, .55)), W * r.uniform(.44, .62), blend(P['hair'], P['hair2'], .72), .3, .7, .04, weight=0)
 
 
-COMBS = dict(few=few, combed=combed, smooth=smooth, wild=wild, locks=locks)
+def blades(c, P, a, b, lit, r, ln, fine):
+    """What everybody gets: a lock is a blade with an edge and hardly anything in it. A wide one has ONE line, which comes in from the root and stops, never two side by side; the light is one lens, on the widest locks only"""
+    wide = float(np.max(np.hypot(*(b - a).T))); way = _way(a, b)
+    if lit and wide > 26: t0 = (lit[0] + lit[1]) / 2; h = r.uniform(.16, .30); ink(c, way(r.uniform(.30, .44), t0 - h * .4, t0 + h * .6), wide * r.uniform(.07, .10), blend(P['hair'], P['shine'], .46), .5, .5, .03, weight=0, wob=0)
+    if wide > 22: t0 = r.choice((.05, .14, .28)); ink(c, way(r.uniform(.56, .74), t0, t0 + r.uniform(.24, .56)), W * r.uniform(.5, .66), blend(P['hair'], P['hair2'], .80), .3, .7, .04, weight=0)
+
+
+COMBS = dict(blades=blades, few=few, combed=combed, smooth=smooth, wild=wild, locks=locks)
 
 
 def grows(c, P, masses, sway=0., at=-50., dark=False):
@@ -166,7 +173,7 @@ def grows(c, P, masses, sway=0., at=-50., dark=False):
     H, H2, HL = (P['hair'], blend(P['hair2'], P['hair'], .30), blend(P['hair_'], P['hair2'], .30)) if not dark else (blend(P['hair2'], P['hair'], .34), blend(P['hair2'], P['hair3'], .40), P['hair_']); ln = blend(H2, HL, .42); Q = dict(P, hair=H)
     if every: below = polygon(*ground(every, sway, at)); c.drawPath(below, paint(H2))
     for m in masses:
-        G, comb, flat = keep(m), COMBS[m.get('comb', 'few')], loose_(m); all_ = one(*(poly(O_) for sp, w, _, _, e, *_ in G for O_, *_ in strands(sp, w, sway, e, at))) if flat and G else None
+        name = m.get('comb') or ('blades' if new('blades') else 'few'); G, comb, flat = keep(m), COMBS[name], loose_(m); all_ = one(*(poly(O_) for sp, w, _, _, e, *_ in G for O_, *_ in strands(sp, w, sway, e, at))) if flat and G else None
         for sp, w, deep, lit, ends, *turned in G:
             S = strands(sp, w, sway, ends, at); o = one(*(poly(O_) for O_, *_ in S)); _, a, b, z = lock(sp, w, sway, at, ends == 'tied'); n = len(a)
             if below is not None and deep and not flat:
@@ -174,10 +181,10 @@ def grows(c, P, masses, sway=0., at=-50., dark=False):
             c.drawPath(o, paint(H)); below = o if below is None else one(below, o)
             with inside(c, o):
                 if flat: c.drawPath(pen.minus(all_, moved(all_, -2.2, -5.4)), paint(H2))                                  # one flat shade for all of them, along the lower side of the whole
-                if turned: teeth(c, H2, a, b, turned[0], random.Random(len(w) * 31 + int(w[0])))
+                if turned: teeth(c, H2, a, b, turned[0], random.Random(len(w) * 31 + int(w[0])), 1 if name == 'blades' else 0)
                 if not tiny:
                     comb(c, Q, a, b, lit if not dark else None, random.Random(int(deep) * 7 + len(w) + int(row(sp)[0][0])), ln, fine)
-                    [ink(c, e[int(n * (.50 + .07 * ((i + j) % 3))):-1], W * .66, ln, .7, .05, .05, weight=.1) for i, (_, *E) in enumerate(S) if len(S) > 1 for j, e in enumerate(E)]
+                    name == 'blades' or [ink(c, e[int(n * (.50 + .07 * ((i + j) % 3))):-1], W * .66, ln, .7, .05, .05, weight=.1) for i, (_, *E) in enumerate(S) if len(S) > 1 for j, e in enumerate(E)]
             last = len(S) - 1; k = W * (.84 if not tiny else 1.); half = int(n * .46)
             for i, (_, e1, e2) in enumerate(S):                                                                          # the line begins open, in the mass of the hair, and closes only at the tip
                 ink(c, e1 if i == 0 else e1[half:], k, HL, .34 if i == 0 else .5, .02, .06, weight=.12); ink(c, e2 if i == last else e2[half:], k, HL, .34 if i == last else .5, .02, .06, weight=.12)
@@ -197,7 +204,7 @@ def roots(c, P, who, sway=0., at=-50.):
     for m in who['hair']:
         if m.get('behind') or not m.get('roots', True): continue
         sp, w, *_ = m['groups'][0]; _, a, b, z = lock(sp, w, sway, at); n = len(z); e = a if a[:, 1].mean() > b[:, 1].mean() else b; t = .10
-        while t < .80:
+        while t < (.80 if not new('blades') else .46):
             i = int(t * n); j = min(n - 1, i + int(n * r.uniform(.13, .22))); out = e[i] - z[i]; l = max(1e-6, float(np.hypot(*out))); p = e[i] + out / l * r.uniform(1.2, 3.4); q_ = e[j] + (z[j] - e[j]) * .55; mid = (p + q_) / 2 + out / l * r.uniform(.4, 1.2); ink(c, [(*p, 0), (*mid, 0), (*q_, 0)], r.uniform(1.0, 1.8), colour, .75, .15, .05, weight=0, wob=0); t += r.choice((.08, .12, .17, .22))
 
 

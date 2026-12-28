@@ -827,6 +827,24 @@ def no_floor_plan(b, h):
         f.unlink()
 
 
+@fault("light look", "nobody has said which head stands light before dark, and what one sees first", by="pictureplan")
+def picture_unsaid(b, h):
+    undrawn(h, "ben-waits", "ben-reads-watch")
+    b["setups"]["C"].pop("picture")
+
+
+@fault("person touch", "she embraces him, and nobody has said how firmly and who gives way", by="specials")
+def embrace_unsaid(b, h):
+    undrawn(h, "ben-waits")
+    b["shots"][0]["because"] = "where we are: evening, and ann embraces ben"
+
+
+@fault("clothes look", "he wears a straw hat, and nobody has said where its brim throws a shadow", by="garments")
+def hat_unsaid(b, h):
+    undrawn(h, "ben-waits", "ben-reads-watch", "ben-looks-up")
+    b["states"]["start"]["ben"].update(wears="green shirt, a wide straw hat")
+
+
 @fault("person look", "a crowd waits for the bus, and nobody knows who they are", by="crowd")
 def crowd_unsaid(b, h):
     undrawn(h, "ben-waits")

@@ -20,6 +20,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 import board
+import composed
 from material import Material, Wrong, read
 
 SIX = ("up", "down", "in", "out", "front", "back")             # as the person has it. in: towards the middle of the own body; front: away from the chest
@@ -619,6 +620,7 @@ def lines(M, st, unit, u, mine):
         if unit != "person" and c.shots[i].get("whole"):
             D.append(f"- {c.name(i).capitalize()}, seen from head to foot: {said(c.shots[i]['whole'])}.")
         L += place_line(M, c, room, unit != "place")
+        D += composed.lines(M, c, i, unit) if unit != "person" else []
         if unit == "place":
             v = crowd_of(M, c, i)[0]
             L += [f"- In {c.name(i)} a crowd stands here. Free floor: {said(v['free'])}."] if isinstance(v, dict) and v.get("free") else []
@@ -629,6 +631,8 @@ def lines(M, st, unit, u, mine):
             neck, model = (F.get(who) or {}).get("neck") or told(M, c, "neck").get(who), told(M, c, "model").get(who)
             if neck:
                 N.append(f"- The neck of {who}: {said(neck)}. ({NECKS.get(first(neck), 'as the storyboard has it')})")
+            if garment := told(M, c, "garment").get(who):
+                N.append(f"- What {who} wears hangs like this: {said(garment)}.")
             if model and said(model).lower() != "plain":
                 f, name, what = picture(M, model)
                 N.append(f"- Hair, beard and headdress of {who} are taken from {f or name}: {said(what)}. Open it before you draw. Take how it sits, never the likeness.")
@@ -665,7 +669,7 @@ def main(W):
         raise Wrong(f"there is no storyboard {' '.join(W[1:])} in {M.home / 'boards'}")
     for c in C:
         print(f"\n{c.key}")
-        for name, f in (("hands", hands), ("poses", poses), ("necks", necks), ("models", models), ("light", light), ("floor plan", plans), ("crowds", crowds)):
+        for name, f in (("hands", hands), ("poses", poses), ("necks", necks), ("models", models), ("light", light), ("floor plan", plans), ("crowds", crowds), ("picture", composed.pictures), ("special", composed.specials), ("clothes", composed.garments)):
             for _, said_ in f(M, c):
                 left += 1
                 print(f"  LOOK {name}: {said_}")
