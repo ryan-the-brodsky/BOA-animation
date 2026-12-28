@@ -506,6 +506,7 @@ def mood_of(id): m = STYLE.get('mood', {}); return m.get(id, m.get(id[0]))
 # Read off a study in which one change at a time was judged blind among the same real frames (quality / style, in marks). It holds for every shot by itself; C.photo(plain=True) in its table leaves the picture as it is written.
 DARK, LIFT = 62., .38                                              # what is darker than this of 255 is raised by so much of the difference: +2 to +7 / +4 to +10 in three rounds. Raised by .6 it lost 14
 LIDS, CHIN = (.55, .84), 5.                                        # a portrait with lids between these is tired and not sad: it opens; its chin is up by so many degrees. Together with the quiet tone behind it +2.5 / +2.5, each alone about 1
+BRIGHT = .45, .58                                                  # how light a room is round the head, 0 to 1: from the first on it is dimmed less and less, from the second on not at all (30 pairs, five shots before windows and in daylight)
 SHARP, SOFTENED = [False], [False]                                 # behind a whole figure the room is sharp: +9 / +14
 _UP = (np.clip(DARK - np.arange(256, dtype=np.float32), 0, None) * LIFT).astype(np.float32)
 
@@ -516,8 +517,8 @@ def film_black(o):
 
 
 def quieted(a, at):
-    """The ground behind a head: softer, and the darker the lighter it was there. A dark room stays as it is: dimmed once more it lost 5. at: the head, in points of the frame"""
-    im = u8(a)[:, :, :3]; h, w = im.shape[:2]; k = h / H; x, y = at[0] * k, at[1] * k; r = int(330 * k); m = float(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY)[max(0, int(y) - r):int(y) + r, max(0, int(x) - r):int(x) + r].mean()) / 255; low = 1 - .36 * float(np.clip((m - .20) / .22, 0, 1))
+    """The ground behind a head: softer, and the darker the lighter it was there. A dark room stays as it is: dimmed once more it lost 5. A room full of daylight stays as well (BRIGHT): dimmed it lost 2.2 / 2.5. at: the head, in points of the frame"""
+    im = u8(a)[:, :, :3]; h, w = im.shape[:2]; k = h / H; x, y = at[0] * k, at[1] * k; r = int(330 * k); m = float(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY)[max(0, int(y) - r):int(y) + r, max(0, int(x) - r):int(x) + r].mean()) / 255; low = 1 - .36 * float(np.clip((m - .20) / .22, 0, 1)) * (1 - float(np.clip((m - BRIGHT[0]) / (BRIGHT[1] - BRIGHT[0]), 0, 1)))
     if not low < .985: return a
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); f = np.clip(low + (1 - low) * .8 * np.clip(np.hypot((xx - x) / (900 * k), (yy - y) / (700 * k)) - .5, 0, 1), low, 1); return np.ascontiguousarray(cv2.GaussianBlur(im.astype(np.float32) / 255, (0, 0), 4.5 * k) * f[..., None], dtype=np.float32)
 
