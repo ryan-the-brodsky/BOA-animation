@@ -537,6 +537,16 @@
    "how": "through",
    "gate": "",
    "allowed": true
+  },
+  "lap-unsaid": {
+   "cell": "person moves",
+   "how": "stopped",
+   "gate": "keyposes"
+  },
+  "stander-unsaid": {
+   "cell": "person moves",
+   "how": "stopped",
+   "gate": "keyposes"
   }
  }
 }

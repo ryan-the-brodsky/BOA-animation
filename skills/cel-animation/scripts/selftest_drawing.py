@@ -82,7 +82,7 @@ shutil.copy(HERE.parent / "assets" / "example-film" / "takes" / "ann-stands-up.j
 print("The cards of the example film")
 M = Material(film)
 P, d = M.pieces("person"), work / "cuts"
-for name, g, least in (("doing", doing, 6), ("seam", seam, 6), ("cuff", cuff, 6), ("twolegs", twolegs, 2), ("wholearms", wholearms, 4)):
+for name, g, least in (("doing", doing, 6), ("seam", seam, 6), ("cuff", cuff, 5), ("twolegs", twolegs, 2), ("wholearms", wholearms, 4)):      # in the last shot he is far away: nobody sees his cuffs
     C = g.cards(M, P, d)
     ok(f"{name}: {len(C)} cards, each with its picture and its piece", len(C) >= least and all(Path(c["file"]).stat().st_size > 3000 and c["piece"] in {p.key for p in P} for c in C) and len({c["key"] for c in C}) == len(C))
     if name == "twolegs":
