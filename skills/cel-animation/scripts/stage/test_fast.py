@@ -22,7 +22,7 @@ def loops(sc, buf):
             os.environ['STAGE_NUMPY'] = no; r.append(f())
         os.environ.pop('STAGE_NUMPY'); d = max(float(np.abs(np.asarray(a, float) - np.asarray(b, float)).max()) for a, b in zip(*r)); ok &= d <= small; print('  %-34s largest difference %.1e   %s' % (what, d, 'passed' if d <= small else 'NOT PASSED'))
     p = sc.people['a']; V = sc.skins['a']; both('finer skin and its normals', lambda: B.fine(p.b, V, 2)[:2], 1e-9); both('smoothing', lambda: [B.smooth(V, p.b.faces, 12)], 1e-9)
-    both('boxes', lambda: [stage.regions(buf, 200)], 0); both('two tones', lambda: [stage.two_tone(sc, buf)], 0); both('edges', lambda: [stage.contour(buf), stage.contour(buf, True)], 0)
+    both('boxes', lambda: [stage.regions(buf, stage.FOLK + 200)], 0); both('two tones', lambda: [stage.two_tone(sc, buf)], 0); both('edges', lambda: [stage.contour(buf), stage.contour(buf, True)], 0)
     q = np.random.default_rng(3).normal(size=(400, 3)) * .3 + V.mean(0); both('nearest corner', lambda: [stage.closest(V, q)], 0); both('skin on its bones', lambda: [B.skin(p.b, p.G, p.P)], 1e-9)
     a = []; both('who covers whom', lambda: a.append(stage.fronts(sc, buf['owner'], buf['far'], 1)) or [[x[2] for x in a[-1]]], 0); same = a[0] == a[1]; return ok and same
 

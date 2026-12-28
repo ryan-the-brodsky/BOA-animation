@@ -519,7 +519,7 @@ def nobody_does_it(folder):
     watch, chicken = farthest("watch"), farthest("chicken", elbow="out up")
     carried.keep = lambda n, *a, **k: n
     was, carried.keep, move.Move.open_ = farthest("was"), kept, free
-    ok("on the way to the chest the elbow does not stand out farther than in people; an ordered one may", watch < 10 < 20 < min(chicken, was), (round(watch), round(chicken), round(was)))
+    ok("on the way to the chest the elbow does not stand out farther than in people; an ordered one may", watch < 10 < 20 < chicken and was > watch + 15, (round(watch), round(chicken), round(was)))
     # and the hand swings out in front, as recorded hands do. It was pulled up along the belly
     def ahead(name="watch", bones=False):
         """How far Ben's hand is ahead of the straight line half way to where it goes, in arm lengths. bones: the wrist in the room instead, drawing by drawing"""

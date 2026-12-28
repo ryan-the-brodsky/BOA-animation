@@ -358,7 +358,7 @@ def old(d):
         with told(file, a, b): r = M.stale('proof'); say(' '.join(r) == want, f"changed: {what}. Old: {' '.join(r) or 'nothing'}", r)
     j = M.piece('102', 'proof')[1]
     with told('ladies', 'LADY = ', 'LADY = LADIES = '): t = M.spared('102', 'proof') or ''; say('nothing is filmed' in t and M.piece('102', 'proof')[1]['drawing'] == j['drawing'], 'a new program that draws the same: compared, signed, not filmed again', t)
-    p_, f_ = f'{d}/out/gate/parts/102-seams.json', f'{d}/out/gate/102.json'; was_, sure = open(p_).read(), open(f_).read(); json.dump(dict(json.loads(was_), found=[dict(kind='gap', who='lady', joint='right knee', picture=1)], **{'pass': False}), open(p_, 'w'))
+    p_, f_ = f'{d}/out/gate/parts/102-seams.json', f'{d}/out/gate/102.json'; was_, sure = open(p_).read(), open(f_).read(); json.dump(dict(json.loads(was_), found=[dict(kind='gap', who='lady', joint='right knee', picture=1)], **{'pass': False}), open(p_, 'w')); json.dump(dict(json.loads(sure), **{'pass': False}), open(f_, 'w'))      # as gate.check leaves a refused shot: the ruler and the answer both say no
     with told('ladies', 'LADY = ', 'LADY = LADIES = '), contextlib.redirect_stdout(None): t = M.spared('102', 'proof')
     open(p_, 'w').write(was_); open(f_, 'w').write(sure); say(t is None, 'the same for a shot that was refused: it is filmed again, for a cure can be a hair thin', t)
     was = ladies.LADY['hair']; ladies.LADY['hair'] = ['#4a6f9a', '#2f4f7a', '#1f355a', '#0f1a30']
