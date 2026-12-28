@@ -2,7 +2,7 @@
 
 **Guarantees:** every cut has a reason and a clearly different picture, and a scene lives from few camera places. **Form:** the storyboard, one JSON file for each scene. **Program:** `scripts/board.py`. No shot is drawn from a board with faults.
 
-The commonest fault: to cut because a picture has stood long. A picture that is too long is staged too thin: let something happen in it.
+The commonest fault: to cut because a picture has stood long. Then it is staged too thin: let something happen in it.
 
 ## How to board a scene
 
@@ -10,9 +10,12 @@ The commonest fault: to cut because a picture has stood long. A picture that is 
 2. A floor plan: who stands left, who right, on which side the camera stays (the line).
 3. The **key picture**, the one that tells the scene. Then play the scene in the wide picture, in your head, and cut only where it fails.
 4. Two people, up to two minutes: 3 to 5 **set-ups**. Three people: 4 to 6. Each has a letter and comes back as the same picture.
-5. Fill in the form, run `board.py check`, repair, and read `board.py plan` aloud. What the drawers need of you (hands, what every body does, what covers a lap, who stands with whom, necks, light) the line asks for, with its form. People stand in knots that overlap, never in a row, and in two planes: a shoulder or the back of a head at the edge.
+5. **No theatre.** Two people in a picture stand in depth: one near and large, cut by the edge, the one whose feeling it is, not the speaker; the other far, a third to a half as large, behind a thing. Whole people side by side: once in a scene, as the picture of the place. Groups stand in overlapping knots.
+6. Fill in the form, run `board.py check`, repair, and read `board.py plan` aloud. What drawers need (hands, poses, laps, necks, light) the line asks for, with its form.
 
-![The four shots of the example: three set-ups, the first one comes back](pictures/1-four-shots.jpg)
+![A stage, and the same moment in depth](pictures/1-stage-and-depth.jpg)
+
+![The example: the whole place once, two faces, then depth](pictures/1-four-shots.jpg)
 
 ## Why we cut: the closed list
 
@@ -29,18 +32,17 @@ The commonest fault: to cut because a picture has stood long. A picture that is 
 
 "Too long", "variety", "next speaker" and "easier to draw" are not on the list. Never cut round a movement because it is hard: show it, or cut ON it.
 
-![A cut on movement: she begins in the near picture and finishes in the wide one](pictures/1-cut-on-movement.jpg)
+![A cut on movement: begun in one picture, finished in the next](pictures/1-cut-on-movement.jpg)
 
 ## What the program tests
 
-It says the number and what to do. Before you plan it is good to know:
-
-- **Another picture:** the main person's head 1.5 times larger or smaller, or 1.25 times and 30 degrees round; never nearly the same piece of the same painting. Professional films stay in the same painting on 1 cut in 20: a place has a painted side for each direction (`painting`, page 5).
+- **Another picture:** the main person's head 1.5 times larger or smaller, or 1.25 times and 30 degrees round; never nearly the same piece of the same painting. Films stay in one painting on 1 cut in 20: a place has a painted side for each direction (`painting`, page 5).
+- **Depth:** whole people (heads under .17), none 1.35 times larger than the others: refused, but for one `master` shot in a scene or with `stage`. Elsewhere, close shots apart, the head of `near` is 1.35 times that of `far`. Whoever is seen to the feet does one clear thing (ACTION, `fluid`, `whole`), 2.5 seconds, in one shot of 8.
 - **Length:** on average 5 to 8 seconds in calm talk, 4 to 7 in a quarrel or comedy, 2 to 5 in action, none under 2 except LOOK, ACTION, BLOW. They differ: a 2 second look beside a 12 second talk.
 - **Homes:** over 40 seconds at least 4 of 10 cuts go back to a picture we know. No A, B, A, B, A. The whole place is seen in the first three shots.
 - **Life:** something new every 2 to 4 seconds, one thing at a time (`alive`), and not only in faces.
 - **Camera:** it stands. It moves to `follow`, to `reveal`, or for one `push` at the turn. At most one moving shot in 8. Close shots: one or two in a scene, at the turn.
-- **A body that flows** (`fluid`: a dance, a leap): 24 to 120 pictures, once in a scene, the shots beside it calm. Longer ones become two: first near and calm, then the room and the turns.
+- **A body that flows** (`fluid`: a dance, a leap): 24 to 120 pictures, once in a scene, the shots beside it calm. Longer ones become two: near and calm, then the room and the turns.
 
 ## The form
 
@@ -49,8 +51,8 @@ It says the number and what to do. Before you plan it is good to know:
 | Where | Fields |
 |---|---|
 | Scene | `scene`, `sentence`, `from the bible` (if there is one: `tone`, `drawing`, `unlike`), `kind` (talk, quarrel, comedy, action), `heat` (quiet, talk, tense, wild: how still may it be), `people` (how many), `key`, `line`, `beats` [{first, name}], `states` (page 2), `lines` [{who, first, stop, text, file, off, over}], `sounds` [{sound, how, at, for, loud, pan}], `music` [{music, from, to, hits, leave, how, loud}] (page 6); `places`, `crowds`; `meant` {words of one message: why this scene is an exception} |
-| `setups`, by letter | `place`, `painting` (its painted side, a file in `places/`; without it the place itself), `what`, `angle` on the floor plan (0 to 180 is our side of the line), `heads` {who: height of the head as a share of the picture}, `camera` [x, y, width] in the painting; `master` (whole place), `close`, `aside` (cutaway), `favours`; the rows `people`, `things`, `light`, `effects` of the film machine; `hands`, `crowd` for all its shots |
-| `shots` | `first`, `stop`, `setup`, `reason`, `because`, `alive` [[picture, what one sees]], `on`, `move`; `people` and `things`: only what differs from the set-up; `hands`, `poses`, `crowd`, `fluid` (all but the last also in a set-up) |
+| `setups`, by letter | `place`, `painting` (its painted side, a file in `places/`; without it the place itself), `what`, `angle` on the floor plan (0 to 180 is our side of the line), `heads` {who: height of the head as a share of the picture}, `camera` [x, y, width] in the painting; `master` (whole place), `close`, `aside` (cutaway), `favours`; `near`, `far`, `cut` (step 5: what cuts or covers them), `stage` (why a row is the point); the rows `people`, `things`, `light`, `effects` of the film machine; `hands`, `crowd` for all its shots |
+| `shots` | `first`, `stop`, `setup`, `reason`, `because`, `alive` [[picture, what one sees]], `on`, `move`; `people` and `things`: only what differs from the set-up; `hands`, `poses`, `crowd` (also in a set-up), `fluid`, `whole` (what somebody does who is seen to the feet) |
 
 Pictures count from the start of the scene, inside rows of `people` and `things` from the start of the shot.
 
@@ -58,8 +60,8 @@ A camera that moves: `"camera": {"kind": "push", "first": 200, "stop": 300, "per
 
 ## From board to film
 
-`board.py film FILM` puts all boards together to `film.json` and measures: are the heads as large as in the form, do people sit and stand as `states` says, are the lines as long as planned? `night.py check` and `night.py sheet` follow.
+`board.py film FILM` puts all boards into `film.json` and measures heads, postures and the length of lines against the form. `night.py check` and `night.py sheet` follow.
 
-A change of place that needs more than a cut (a drawn transition): `references/transitions.md`.
+A drawn transition: `references/transitions.md`.
 
-**Where the numbers come from:** head ratio, lengths and shares are starting values by a board supervisor, built on published rules and on seven professional films measured with one program. Theirs beside ours: `references/numbers.md`. They move the camera more, mostly in pans over a journey; for talk we stay below on purpose. Change them in `board.py`. Planted faults: `scripts/selftest_boards.py`.
+**Where the numbers come from:** a board supervisor, published rules and seven measured films (`references/numbers.md`); depth: blind rounds (`references/from-professionals.md`). Change them in `board.py`. Planted faults: `scripts/selftest_boards.py`.

@@ -33,11 +33,12 @@ def film(n=6):
     import gzip
     import shutil
     import tempfile
+    from attempts import side_by_side
     from material import Material
     home = Path(tempfile.mkdtemp(prefix="exam-film-")) / "film"
     shutil.copytree(KIT / "example-film", home, ignore=shutil.ignore_patterns("*.mp4", "out"))
-    (home / "film.json").touch()
-    table = json.loads((home / "film.json").read_text(encoding="utf-8"))
+    table = side_by_side(json.loads((home / "film.json").read_text(encoding="utf-8")))
+    (home / "film.json").write_text(json.dumps(table), encoding="utf-8")
     alone = json.loads(gzip.open(home / "takes" / "ann-stands-up.json.gz").read())      # the bench is furniture of her take: it stays where it is
     with gzip.open(home / "takes" / "ann-alone.json.gz", "wt") as f:
         json.dump({**alone, "things": []}, f)

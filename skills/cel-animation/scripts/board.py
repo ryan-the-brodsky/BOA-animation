@@ -2,7 +2,7 @@
 """The storyboard as a form, tested before anything is drawn, and turned into the table of the film machine. Nobody types it twice.
 
     board.py new NAME [FILM]          an empty form: FILM/boards/NAME.json
-    board.py check FILE or FILM ...   cuts without a reason, near-equal pictures, too many set-ups, restless cameras, dead pictures. FAULT = change it, LOOK = a person decides.
+    board.py check FILE or FILM ...   cuts without a reason, near-equal pictures, people in a row as on a stage, too many set-ups, restless cameras, dead pictures. FAULT = change it, LOOK = a person decides.
                                       check FILM 3-market, or check FILM 3: only this scene of the film
     board.py film FILM                boards/*.json in the order of their names, and about.json, become film.json. Then it measures the heads in the pictures against the form
     board.py marks FILM [PLACE ...] [movie=FILM.mp4]   what broke stays broken: all shots of one place side by side, in the order of the film, with what has to be seen written under each. FILM/out/marks.
@@ -28,10 +28,14 @@ KNEE, GROUND = 2.2, .6                             # heads over the floor; heads
 HEAD, HIGHER, LENS = .23, .3, (1.3, 11)            # metres of a head; metres somebody may stand higher or lower than the others (a kerb, a child, a hat); heads over the floor at which a camera can be, if the painting has no horizon
 SAME_SIZE, SAME_SPOT = 1.38, .35                  # two cameras of one painting: less than so many times larger, and moved by less than this part of the width
 SCENE = {'scene', 'sentence', 'kind', 'heat', 'people', 'key', 'line', 'fps', 'beats', 'setups', 'lines', 'shots', 'sounds', 'music', 'note', 'states', 'meant', 'lies', 'from the bible', 'places', 'crowds'}
-SETUP = {'place', 'painting', 'what', 'heads', 'angle', 'master', 'close', 'favours', 'aside', 'line', 'camera', 'people', 'things', 'light', 'blur', 'depth', 'state', 'effects', 'wind', 'still', 'note', 'hands', 'poses', 'crowd'}
-SHOT = {'first', 'stop', 'setup', 'reason', 'because', 'alive', 'camera', 'move', 'on', 'who', 'people', 'things', 'to', 'state', 'effects', 'light', 'wind', 'still', 'meant', 'gone', 'note', 'clip', 'hands', 'poses', 'crowd', 'fluid'}
-TOLD = 'hands', 'poses', 'crowd', 'crowds', 'places', 'fluid', 'neck', 'model'      # what the plan says for whoever draws (owed.py). The film machine never sees it, so a better word there makes no table old and asks no question about the scene again
+SETUP = {'place', 'painting', 'what', 'heads', 'angle', 'master', 'close', 'favours', 'aside', 'line', 'camera', 'people', 'things', 'light', 'blur', 'depth', 'state', 'effects', 'wind', 'still', 'note', 'hands', 'poses', 'crowd', 'near', 'far', 'cut', 'stage'}
+SHOT = {'first', 'stop', 'setup', 'reason', 'because', 'alive', 'camera', 'move', 'on', 'who', 'people', 'things', 'to', 'state', 'effects', 'light', 'wind', 'still', 'meant', 'gone', 'note', 'clip', 'hands', 'poses', 'crowd', 'fluid', 'whole'}
+TOLD = 'hands', 'poses', 'crowd', 'crowds', 'places', 'fluid', 'neck', 'model', 'near', 'far', 'cut', 'stage', 'whole'      # what the plan says for whoever draws (owed.py). The film machine never sees it, so a better word there makes no table old and asks no question about the scene again
 FLOWS = 24, 120                                    # pictures of a shot that flows
+KNEES, WHOLE, CLOSE, PLACE = .17, .125, .3, .06    # a head as a part of the picture. Smaller than this: one sees a grown-up to the knees or farther; the whole person fits in; from here on the picture ends at the waist or nearer; smaller than this: somebody belongs to the place
+DEPTH, BODY = 1.35, 7                              # so many times larger is the head of the one who is near; heads from the hair to the shoes
+STANDS, ONE_IN = 2.5, 8                            # seconds that a whole person needs to be read; one shot in so many may show somebody whole
+IDLE = set('stand stands standing wait waits waiting sit sits sitting listen listens listening watch watches watching look looks looking talk talks talking speak speaks speaking there here nothing'.split())      # no action of a body
 DANCE = re.compile(r"\b(danc\w*|waltz\w*|polka|duel\w*|fenc(?:es|ing)|somersaults?|cartwheels?|pirouettes?|acrobat\w*)\b", re.I)
 
 
@@ -348,6 +352,137 @@ def floors(home, setup, shot, states):
     return out
 
 
+def many(text):
+    return len(re.findall(r'[^\W\d_]+', str(text or '')))
+
+
+def listed(names):
+    return ', '.join(names[:-1]) + ' and ' * (len(names) > 1) + ''.join(names[-1:])
+
+
+def named_in(text, names):
+    """Who of these is named in a line of the plan? "ann, her back and the knot of her hair" is Ann."""
+    return [w for w in dict.fromkeys(names) if re.search(rf'(?<!\w){re.escape(str(w))}(?!\w)', str(text or ''), re.I)]
+
+
+def sizes(home, setup, shot):
+    """How large is everybody in this shot, as a part of the picture, in heads of a grown-up? Where the camera begins, and where it ends if it goes. Whose head is in the picture and not in the form is reckoned from the others; whoever is smaller than PLACE belongs to the place."""
+    away = {q['who'] for q in shot.get('people', ()) if q.get('out')}; cam, to = setup.get('camera'), shot.get('to')
+    H = {w: h / large(home, w)[0] for w, h in setup['heads'].items() if w not in away and isinstance(h, (int, float)) and h > 0}
+    if isinstance(cam, list):
+        rows = {q['who']: q for q in reversed(rows_of(setup, shot, 'people', 'who')) if 'stands' in q}; known = next((w for w in rows if w in H), None)
+        for w in set(rows) - set(H) if known else ():
+            q = rows[w]; h = H[known] * float(rows[known].get('away', 1)) / float(q.get('away', 1)); high = cam[2] * 9 / 16; crown = q['stands'][1] - 1.7 / HEAD * h * high
+            if abs(crown - cam[1]) < high / 2 and abs(q['stands'][0] - cam[0]) < cam[2] / 2: H[w] = h
+    out = [H] + ([{w: h * cam[2] / to[2] for w, h in H.items()}] if isinstance(cam, list) and isinstance(to, list) and len(to) > 2 else [])
+    return [{w: h for w, h in X.items() if h >= PLACE} for X in out]
+
+
+def to_the_feet(home, setup, shot, who, head):
+    """Does one see this person down to the feet? By the camera and the place of the feet if the form knows both, else whoever is small enough has room for them. A ledge of the painting may hide them, or what stands in "cut"."""
+    if head >= WHOLE or named_in(setup.get('cut'), [who]) or len(setup['heads']) == 1 and many(setup.get('cut')) > 2: return False
+    row, cam = next((q for q in rows_of(setup, shot, 'people', 'who') if q['who'] == who and 'stands' in q), None), seen_by(setup, shot)
+    if not row or not isinstance(cam, list): return True
+    return row['stands'][1] < cam[1] + cam[2] * 9 / 32 and abs(row['stands'][0] - cam[0]) < cam[2] / 2 and not behind_a_counter(home, setup, shot, who)
+
+
+def acts(text, names):
+    """Does this line say what a body does? "she stands there and waits" does not."""
+    empty = {*' '.join(map(str, names)).lower().split(), *'she he they it both all the a an and is are does do only just still simply'.split()}; W = re.findall(r'[^\W\d_]+', str(text or '').lower())
+    first = next((i for i, w in enumerate(W) if w not in empty), None)
+    return len(W) > 2 and first is not None and (W[first] not in IDLE or W[first + 1:first + 2] in (['up'], ['down']))
+
+
+def finished(home, b):
+    """The shots that are drawn and stand in film.json as they stand here: the same painting, camera and drawings. A question that came later is told about them and refuses nothing. Another camera, another take or a grey line test: somebody plans or draws them again."""
+    import gzip
+    home = Path(home); f = home / 'film.json'
+    try: table = load(f) if f.is_file() else {}
+    except Wrong: return set()                                 # somebody is writing it just now
+    key = lambda place, camera, people: json.dumps([place, camera, sorted({f"{q.get('who')} {q.get('take') or q.get('drawing')}" for q in people})], sort_keys=True)
+    def drawn(q):
+        if not q.get('take'): return bool(q.get('drawing')) or (home / 'people' / f"{q['who']}.py").is_file()
+        t = home / 'takes' / f"{q['take']}.json.gz"
+        try: return t.is_file() and b'"rough":true' not in gzip.open(t).read(4000).replace(b' ', b'')
+        except (OSError, EOFError): return False
+    there, out = {key(r.get('place'), r.get('camera'), r.get('people', ())) for r in table.get('shots', ())}, set()
+    for i, s in enumerate(b['shots']):
+        u = b['setups'][s['setup']]; people = rows_of(u, s, 'people', 'who')
+        if key(painting(u), u.get('camera'), people) in there and any((home / 'places' / f'{painting(u)}{e}').is_file() for e in ('.json', '.py', '.png')) and all(map(drawn, people)): out.add(i)
+    return out
+
+
+def depth_said(home, b):
+    """What the set-ups say about near and far has to be true, whoever drew them. Returns what is wrong, and the set-ups whose row has a reason of its own."""
+    S, bad, reasons = b['setups'], [], {}; names = sorted({str(w) for u in S.values() for w in u['heads']}, key=len, reverse=True)
+    bare = lambda t: ' '.join(w for w in re.findall(r'[^\W\d_]+', t.lower()) if w not in {n.lower() for n in names})
+    for k in dict.fromkeys(s['setup'] for s in b['shots']):
+        u = S[k]; say = lambda text: bad.append((f'set-up {k}', text)); H = sizes(home, u, {})[0]; W = {f: str(u.get(f) or '').strip() for f in ('near', 'far', 'cut', 'stage')}
+        if W['stage']:
+            twin = next((o for o, t in reasons.items() if difflib.SequenceMatcher(None, t, bare(W['stage'])).ratio() > .85), None)
+            if many(W['stage']) < 4: say(f'"stage" says in a sentence why the row itself is the point, not {W["stage"]!r}')
+            else: reasons[k] = bare(W['stage'])
+            if twin and k in reasons: say(f'the same reason for a row as in set-up {twin}. A reason belongs to one picture: what does this row tell that the other one does not? If nothing, stage it in depth')
+        who = {f: named_in(W[f], [*H, *(q['who'] for q in u.get('people', ()))]) for f in ('near', 'far')}; both = sorted(set(who['near']) & set(who['far']))
+        for f in who:
+            if W[f] and not who[f]: say(f'"{f}" names nobody who is in this picture: {W[f]!r}. There are: {listed(sorted(H)) or "nobody"}')
+        near, far = ([H[w] for w in who[f] if w in H] for f in ('near', 'far'))
+        if both: say(f'{listed(both)} cannot be near and far in one picture')
+        elif near and far and min(near) < DEPTH * max(far): say(f'by the words {listed(who["near"])} is near and {listed(who["far"])} far, by the heads it is {" against ".join(", ".join(f"{u['heads'].get(w, H[w]):.2f}" for w in who[f] if w in H) for f in ("near", "far"))}: whoever is near has a head {DEPTH} times as large and more. Which of the two is wrong?')
+        if W['cut'] and many(W['cut']) < 3: say(f'"cut" says in a line which edge or which thing cuts or covers them, not {W["cut"]!r}')
+        cam, at = u.get('camera'), {q['who']: q['stands'] for q in u.get('people', ()) if 'stands' in q}
+        for w in dict.fromkeys(w for part in re.split(r'[,;.]', W['cut']) if re.search(r'\bedge\b', part, re.I) for w in named_in(part, H) if w in at and isinstance(cam, list)):
+            (x, y), k = at[w], H[w] * cam[2] * 9 / 16             # from the hair to the shoes inside the frame: then no edge cuts anything
+            if abs(x - cam[0]) + k < cam[2] / 2 and cam[1] - cam[2] * 9 / 32 < y - BODY * k and y < cam[1] + cam[2] * 9 / 32: say(f'by "cut" an edge of the picture cuts {w}, by the camera {w} is whole in it. Go nearer, or to the side')
+    return bad, reasons
+
+
+def staging(home, b):
+    """No theatre. Two people whole, side by side and equally far away are the weakest picture one can plan. The same moment in depth, one near, large and cut by the edge, the other far behind something, won 9 to 15 points with judges who did not know
+    which was which; a camera that only goes closer won nothing. So the plan says who is near before anybody draws, and whoever is seen from head to foot does something. [(FAULT or LOOK, where, words)]"""
+    S, shots, fps = b['setups'], b['shots'], b.get('fps', 24); wrong, reasons = depth_said(home, b); out = [('FAULT', *q) for q in wrong]; free, found_, whole = None, {}, []
+    numbered = lambda I: f"shot{'s' * (len(I) > 1)} {listed([str(i + 1) for i in I])}"; level = lambda x: max(x.values()) < DEPTH * min(x.values()); pair = {}
+    for i, s in enumerate(shots):
+        k, u = s['setup'], S[s['setup']]; X = [x for x in sizes(home, u, s) if x] if not s.get('clip') and s['setup'] not in reasons else []; two = [x for x in X if len(x) > 1]
+        row = next((x for x in two if max(x.values()) < KNEES and level(x)), None)
+        flat = next((x for x in two if not (min(x.values()) >= CLOSE or u.get('close') and max(x.values()) >= CLOSE) and (level(x) or not all(str(u.get(f) or '').strip() for f in ('near', 'far', 'cut')))), None)
+        seen = next((L for x in X if max(x.values()) < WHOLE and (L := sorted(w for w in x if to_the_feet(home, u, s, w, x[w])))), None)
+        if side := next((L for x in two if not level(x) and max(x.values()) < KNEES and len(L := sorted(w for w in x if max(x.values()) < DEPTH * x[w])) > 1), None): pair.setdefault(k, side)
+        if not (row or flat or seen): continue
+        if free is None and u.get('master'): free = i; continue      # the picture that shows the place, once
+        if row or flat: found_.setdefault((k, bool(row)), (row or flat, []))[1].append(i)
+        if seen and not row: whole.append((i, seen))
+    done, told = finished(home, b) if found_ or whole else set(), {}
+    for (k, row), (x, I) in found_.items():
+        u, new, names = S[k], [i for i in I if i not in done], sorted(x); told.setdefault('a stage' if row else 'two people without near and far', []).extend(i for i in I if i in done)
+        if not new: continue
+        # who should be near: whom the shot is about, and that is seldom the one who speaks
+        speaks = {w: sum(max(0, min(q['stop'], shots[i]['stop']) - max(q['first'], shots[i]['first'])) for q in b.get('lines', ()) if q['who'] == w for i in new) for w in names}
+        a = next((w for w in (*(shots[i].get('on') for i in new), u.get('favours')) if w in x), None) or min(names, key=speaks.get); z = listed([w for w in names if w != a])
+        at = {q['who']: q['stands'][0] for q in u.get('people', ()) if 'stands' in q}; side = 'right' if any(at.get(a, 0) > at[w] for w in names if w in at) else 'left'
+        lacks = [json.dumps(f) for f in ('near', 'far', 'cut') if not str(u.get(f) or '').strip()]; heads = ', '.join(f"{w} {u['heads'].get(w, x[w]):.2f}" for w in names)
+        out.append(('FAULT', f'{new[0] + 1} {k}', (f'a stage: {listed(names)} whole, side by side and equally large ({heads})' if row else f'no depth: {listed(names)} are equally large ({heads})' if level(x) else f'no depth said: {listed(names)} are in one picture, and {listed(lacks)} {"are" if len(lacks) > 1 else "is"} missing')
+                    + (f', also in {numbered(new[1:])}' if new[1:] else '') + '. One near and large, cut by the edge of the picture: the one whose feeling the shot is about, not the one who speaks. The other far, a third to a half as large, behind a table, a wall, a door. Then the set-up says it: '
+                    + f'"near": "{a}", "far": "{z}", "cut": "the {side} edge cuts {a} at the hip, a table covers {z} to the waist", and in "heads" the near one is {DEPTH} times as large and more. '
+                    + (('The picture of the whole place may be a stage once in a scene' + (f', and that was shot {free + 1}. ' if free is not None else ' ("master"). ')) if row else f'"close" is a picture with heads of {CLOSE} and more. ' if u.get('close') else '') + 'Is the row itself the point (a parade, a joke, two who hold each other)? "stage": "why"'))
+    for i, names in whole:
+        s, t = shots[i], (shots[i]['stop'] - shots[i]['first']) / fps
+        lazy = s.get('reason') != 'ACTION' and not s.get('fluid') and not acts(s.get('whole'), [w for u in S.values() for w in u['heads']])
+        if not lazy and t >= STANDS: continue
+        if i in done: told.setdefault('somebody whole who only stands there', []).append(i); continue
+        out.append(('FAULT', f"{i + 1} {s['setup']}", f'from head to foot one sees {listed(names)}, ' + ' and '.join([f'for {t:.1f} s: a whole person needs {STANDS} s to be read'] * (t < STANDS) + ['nobody has said what the body does. One clear action: "reason": "ACTION", or "whole": "she swings the case onto the cart"' + (f', not {s["whole"]!r}' if s.get('whole') else '')] * lazy)
+                    + '. Or cut above the knee, or let something cover the legs ("cut" of the set-up says what)'))
+    if len(whole) > max(1, len(shots) / ONE_IN):
+        I = [i for i, _ in whole]; words = f'{len(I)} of {len(shots)} shots show somebody from head to foot ({numbered(I)})'
+        if set(I) <= done: told.setdefault('too many whole people', []).extend(I)
+        else: out.append(('FAULT', 'scene', f'too many whole people: {words}. One in {ONE_IN} is enough, beside one picture of the whole place. Cut the others above the knee, or let something stand before the legs: of 27 real frames of whole figures 17 show no foot'))
+    for k, names in pair.items(): out.append(('LOOK', f'set-up {k}', f'somebody is far away, but {listed(names)} still stand side by side, whole and equally large. Is one of them near enough?'))
+    rows = [i for i, s in enumerate(shots) if s['setup'] in reasons]
+    if len(rows) > max(2, len(shots) / 4): out.append(('LOOK', 'scene', f'{len(rows)} of {len(shots)} shots are a row with a reason ({numbered(rows)}). Is each of them the point, or has the scene become a stage?'))
+    if told := {k: sorted(set(I)) for k, I in told.items() if I}: out.append(('LOOK', 'scene', 'drawn before anybody asked this, so it is only said: ' + '; '.join(f'{numbered(I)}: {k}' for k, I in told.items()) + '. Planned or drawn again they are refused: stage them in depth then (systems/1-cut.md)'))
+    return out
+
+
 def seen_by(setup, shot):
     """Where the camera of a shot ends."""
     return shot.get('to') or setup.get('camera')
@@ -492,6 +627,7 @@ def found(path):
         calm.append((1 - len(on) / max(1, z - a), i, z - a))
     rest = sum(c * n for c, _, n in calm) / max(1, sum(n for *_, n in calm))
     if rest > heat['plan']: look('scene', f"by this plan nothing moves for {100 * rest:.0f} % of the time, with the heat \"{warm}\" at most {100 * heat['plan']:.0f} (professional films 4 to 14 %, a quiet talk up to 55). Stillest: " + ', '.join(f"{i + 1} {shots[i]['setup']} ({100 * c:.0f} %)" for c, i, _ in sorted(calm, reverse=True)[:3]) + '. Give people small movements with a cause (in "alive": the weight goes onto the other foot, a breath, a look), and wide pictures something of their own (wind, rain, light, somebody far away)')
+    out += staging(Path(path).resolve().parent.parent, b)
     # the scene as a whole
     total = sum(map(seconds, main)); mean = total / len(main); lo, hi = AVERAGE[b['kind']]
     stay = sum(painting(S[a['setup']]) == painting(S[z['setup']]) for a, z in zip(shots, shots[1:]) if z['reason'] != 'ACTION')
@@ -1008,7 +1144,7 @@ def new(name, home):
     f.write_text("""{"scene": "%s", "sentence": "", "kind": "talk", "people": 2, "key": "A", "line": "who stands left, who right, on which side the camera stays",
 %s "beats": [{"first": 0, "name": ""}],
  "setups": {
-  "A": {"place": "", "what": "everybody and the room", "master": true, "angle": 90, "heads": {}, "camera": [1920, 1080, 3400], "people": [], "things": []}},
+  "A": {"place": "", "what": "everybody and the room", "master": true, "angle": 90, "heads": {}, "near": "", "far": "", "cut": "", "camera": [1920, 1080, 3400], "people": [], "things": []}},
  "states": {"start": {"NAME": {"posture": "stands", "left hand": "empty", "right hand": "empty", "wears": "", "neck": "", "model": ""}},
             "changes": [], "marks": []},
  "places": {}, "lies": [],
@@ -1017,7 +1153,7 @@ def new(name, home):
  "music": [],
  "shots": [
   {"first": 0, "stop": 144, "setup": "A", "reason": "NEW", "because": "", "alive": [], "hands": {}, "poses": {}}]}
-""" % (name, f' {json.dumps(bible.PART)}: {json.dumps(dict.fromkeys(bible.ASKS, ""))},\n' if bible.first_page(home) else ''), encoding='utf-8'); print(f'{f}\nNow fill in: sentence, beats, set-ups, lies (what lies where, once, in metres: scripts/lies.py), lines, shots. What hands, bodies and necks do is asked by line.py gate. Then: board.py check {f}'); return 0
+""" % (name, f' {json.dumps(bible.PART)}: {json.dumps(dict.fromkeys(bible.ASKS, ""))},\n' if bible.first_page(home) else ''), encoding='utf-8'); print(f'{f}\nNow fill in: sentence, beats, set-ups (two people in a picture: who is near, who far, what cuts or covers them), lies (what lies where, once, in metres: scripts/lies.py), lines, shots. What hands, bodies and necks do is asked by line.py gate. Then: board.py check {f}'); return 0
 
 
 def change(home, file, write=False):

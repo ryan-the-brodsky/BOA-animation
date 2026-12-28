@@ -44,6 +44,7 @@ A figure under a third of the picture is drawn for that size: 4 to 8 fold lines,
 - Room and person through the same camera. A floor seen from 30 degrees under a person drawn from 15 makes feet float.
 - Quiet drama through 50 to 80 mm; wide angles for fights and panic.
 - Something near stands in front in two of three real pictures of whole people. People stand at different depths, not in a row.
+- Two whole people side by side, staged anew with one near and cut by the edge, the other far behind something: +9 to +11, in style +11 to +15. So the storyboard refuses the stage: `systems/1-cut.md`, step 5.
 
 ## A second hand
 

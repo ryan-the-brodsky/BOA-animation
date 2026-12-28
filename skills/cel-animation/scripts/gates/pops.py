@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 
 import moving
+from attempts import side_by_side
 from material import Material, card, read
 
 FAR = 8                                                       # pictures between two places that are looked at
@@ -68,7 +69,8 @@ def planted(folder):
     """Pairs of the example film. In the faulty ones the second picture comes from a table in which one person is changed."""
     home = Path(tempfile.mkdtemp(prefix="pops-")) / "film"
     shutil.copytree(Path(__file__).resolve().parents[2] / "assets" / "example-film", home, ignore=shutil.ignore_patterns("*.mp4", "out"))
-    table = json.loads((home / "film.json").read_text(encoding="utf-8"))
+    table = side_by_side(json.loads((home / "film.json").read_text(encoding="utf-8")))
+    (home / "film.json").write_text(json.dumps(table), encoding="utf-8")
     good = [("101", 60), ("101", 100), ("101", 30), ("102", 20), ("102", 26), ("102", 60), ("103", 40), ("103", 134), ("103", 142), ("104", 12), ("104", 24), ("104", 90)]
     bad = [("101", 100, "ben", "gone", 0, 1), ("104", 60, "ben", "gone", 0, 1), ("101", 60, "ann", "gone", 0, 1), ("102", 60, "ben", "mirror", 0, 3), ("101", 40, "ben", "mirror", 0, 3), ("103", 60, "ann", "size", 1.15, 2),
            ("102", 40, "ben", "size", 1.25, 2), ("104", 100, "ben", "move", 260, 2), ("101", 130, "ann", "move", 110, 2), ("104", 30, "ann", "mirror", 0, 3)]

@@ -9,6 +9,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from attempts import side_by_side
 from material import Material, card, sha
 
 NONE = "there is nothing of that kind"
@@ -87,7 +88,7 @@ def planted(folder):
     """Real effects of the machine in the example film, and the same pictures with something painted over them that means nothing: rings, stripes, blots."""
     home = Path(tempfile.mkdtemp(prefix="what-")) / "film"
     shutil.copytree(Path(__file__).resolve().parents[2] / "assets" / "example-film", home, ignore=shutil.ignore_patterns("*.mp4", "out"))
-    table = json.loads((home / "film.json").read_text(encoding="utf-8"))
+    table = side_by_side(json.loads((home / "film.json").read_text(encoding="utf-8")))
     good = [("101", None), ("102", None), ("103", None), ("104", dict(effect="rain", area=[0, 0, 3840, 2160], size=2.5, amount=160)), ("101", dict(effect="snow", area=[0, 0, 3840, 2160])), ("104", dict(effect="fire", at=[1900, 1800], size=2.5)),
             ("101", dict(effect="smoke", at=[1900, 1700])), ("104", dict(effect="leaves", area=[0, 0, 3840, 2160], amount=22, size=3.)), ("101", dict(effect="dust", at=[1900, 1850], size=5., frames=160)), ("103", dict(effect="rain", area=[0, 0, 4200, 3000]))]
     out = []
