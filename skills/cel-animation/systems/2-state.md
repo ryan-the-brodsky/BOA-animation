@@ -42,6 +42,18 @@ It holds in every later shot of this place, on a person everywhere, also in the 
 
 A shot says only what changes: `"things": [{"thing": "bag", "held": [["meet", "rosa left"], [96, "tobias right"], [140, {"on": "counter", "spot": [3.4, 3.7]}]]}]`. What it leaves behind holds for every later shot. What covers what follows from the metres. `"meet"`: the picture on which hand and thing are nearest. A tray: `"rosa both"`. Glasses, a hat: `"rosa hair"`, `"rosa eyes"`, `"rosa head"`. Fields: `scripts/lies.py`, `scripts/night/Night.md`.
 
+## Hands, and where the drawing goes
+
+Not a state, but the plan of every shot, before anybody draws. `cel line round` refuses a new film without it:
+
+```json
+"detail": "the hand: the letter shakes in it", "folds": {"elbow": "the arm is bent"}, "bare": "his coat and the wall",
+"hands": {"ann": {"left": {"does": "...", "for": "ben: he has asked for the letter"}, "right": "arms down"}}
+```
+
+- **One address.** One place gets the lines: the eyes, a hand, gathered cloth. The rest stays empty on purpose (`scripts/detail.py`).
+- **Quiet acting.** A hand does something for somebody in the scene, because of something in the scene. "arms down" and "hands not seen" are full answers, and mostly the better ones. Arms that fly about without a reason come as a hint.
+
 ## What the programs compare
 
 All of this: `board.py check` and `film` before the drawing, `night.py check` and the gates of `cel line list` after it. Somebody really stands on another floor? `posture` "stands on the stairs".

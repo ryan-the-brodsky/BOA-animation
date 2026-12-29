@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""How sharp are the eyes (sharp.py), and who was never asked (gate "unasked"). Draws small people, a program answers in the place of the checkers. Under a minute, calls no
+"""How sharp are the eyes (sharp.py), who was never asked (gate "unasked"), the last look before a film goes out, and a rule that goes to earlier films too. Draws small people, a program answers in the place of the checkers. Under a minute, calls no
 model, costs nothing."""
 if __name__ == "__main__":
     import right_python; right_python.go()
@@ -8,6 +8,7 @@ import csv
 import io
 import json
 import re
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -20,10 +21,11 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import cards
 import line
+import rank
 import selftest_swarm as people
 import sharp
 import swarm
-from material import read
+from material import Material, read
 
 bad = []
 
@@ -143,6 +145,14 @@ with tempfile.TemporaryDirectory() as tmp:
     q = cards.sharpness(d2, soft, book)
     ok("  a question whose fault is only a hint: whoever gives the right answer of its exam has found it", (q["planted"], q["found"]) == (2, 2), q)
 
+    print("Blind pairs")
+    im, joints = cv2.imread(str(tmp / "many" / "p0.png")), {**a, "neck": None}
+    M = SimpleNamespace(made=True, home=tmp / "films", people=lambda s, f: {"ann": {"joints": {k: {j: [v[0] * 1920 / 900, v[1] * 1920 / 900] for j, v in p.items()} if isinstance(p, dict) else [p[0] * 1920 / 900, p[1] * 1920 / 900] for k, p in a.items()}}})
+    (tmp / "rank" / "cards").mkdir(parents=True)
+    S = {f"{k:03d}": {"shot": f"{k:03d}", "n": 48} for k in range(1, 10)}
+    held = rank.controls(M, tmp / "rank", {s: tmp / "many" / "p0.png" for s in S}, S, im, "seed")
+    ok("one picture beside itself, and two beside the same one without a sleeve", [c[0] for c in held] == ["same", "sleeve", "sleeve"] and all(Path(c[2]).exists() for c in held), held)
+
     print("The three numbers")
     t = sharp.sentence(200, 3, dict(planted=12, found=9, twins=4, same=4), 5, 40, ["007"])
     ok("always all three together", all(x in t for x in ("1.5 per 100", "planted faults found: 9 of 12", "nobody was asked about: 5 of 40", "not one question: shot 007")), t)
@@ -162,5 +172,59 @@ with tempfile.TemporaryDirectory() as tmp:
     ok("  as long as the checkers have not been there it waits: their own gate is open", unasked.look(M, list(P.values())) == {})
     line.asked_in, line.asks_arms = was
 
+    print("The last look")
+    home = tmp / "films" / "now"
+    home.mkdir(parents=True)
+    p = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "gray", "-s", "320x180", "-r", "24", "-i", "-", "-pix_fmt", "yuv420p", str(home / "film.mp4")], stdin=subprocess.PIPE)
+    for v in (60, 90, 120, 150, 180):
+        p.stdin.write(np.full((180, 320), v, np.uint8).tobytes() * 24)
+    p.stdin.close()
+    p.wait()
+    table = lambda first="one": (home / "shots.csv").write_text("shot,first,stop,scene,who,says,what,place\n" + "".join(f"{i + 1:03d},{i * 24},{i * 24 + 24},{first if i < 4 else 'two'},,,,room\n" for i in range(5)), encoding="utf-8")
+    table()
+    about = lambda **k: (home / "about.json").write_text(json.dumps({"title": "now", "movie": "film.mp4", **k}), encoding="utf-8")
+    about()
+    left, f, said = line.last_look(Material(home))
+    P = {r["scene"]: r["pictures"].split() for r in csv.DictReader(open(f, encoding="utf-8"))}
+    ok("three pictures of every scene are laid out, also of a scene with one shot", left == ["one", "two"] and {k: len(v) for k, v in P.items()} == {"one": 3, "two": 3} and all((f.parent / x).exists() for v in P.values() for x in v), P)
+
+    def fill(word):
+        R = list(csv.DictReader(open(f, encoding="utf-8")))
+        with open(f, "w", encoding="utf-8", newline="") as h:
+            c = csv.DictWriter(h, R[0])
+            c.writeheader()
+            c.writerows({**r, "worst fault": word} for r in R)
+    fill("nothing")
+    ok("  \"nothing\" is no answer", line.last_look(Material(home))[0] == ["one", "two"])
+    code, old = quiet(line.done, home)
+    text = (home / "out/line/report.md").read_text(encoding="utf-8")
+    ok("  the end says who is missing, and the report has the three numbers together", "2 scenes without a last look" in old and "NOBODY HAS LOOKED YET: one, two" in text and all(x in text for x in ("Confirmed faults", "planted faults found", "nobody was asked about")), old)
+    fill("the wall behind her is empty")
+    left, _, said = line.last_look(Material(home))
+    ok("  in words it is one, and it goes into the report", left == [] and "the wall behind her is empty" in said[0], (left, said))
+    rank_was, rank.book = rank.book, lambda M: {"order": [["003", 0]]}
+    p = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(home / "film.mp4"), "-vf", "negate", "-pix_fmt", "yuv420p", str(home / "new.mp4")])
+    (home / "new.mp4").replace(home / "film.mp4")
+    left, f, _ = line.last_look(Material(home))
+    P = {r["scene"]: r["pictures"].split() for r in csv.DictReader(open(f, encoding="utf-8"))}
+    rank.book = rank_was
+    ok("  a scene that has changed is asked anew, the weakest shot of the ranking first", "one" in left and P["one"][0].startswith("one-003-"), (left, P))
+    stops = {}
+    clean = line.show, line.unanswered
+    line.show, line.unanswered = lambda *a, **k: ([], [], []), lambda F: []
+    for begun in ("", "2026-12-01", "2026-12-28"):
+        about(**({"begun": begun} if begun else {}))
+        stops[begun], _ = quiet(line.done, home)
+    line.show, line.unanswered = clean
+    ok("an old film is told, one begun since then is refused", list(stops.values()) == [0, 0, 1], stops)
+
+    print("A new rule goes to earlier work too")
+    for n, more in (("earlier", {}), ("gone", {"out": "2026-11-02"})):
+        (tmp / "films" / n).mkdir()
+        (tmp / "films" / n / "about.json").write_text(json.dumps({"title": n, **more}))
+    code, said = quiet(line.missed, home, "001", "the sleeve is missing")
+    ok("whoever keeps a remark hears which films are not out yet, and not the one that is", code == 0 and "earlier" in said and "gone" not in said, said)
+    D = {s["id"]: " ".join(s["do"]) for s in line.table()[0] if "do" in s}
+    ok("the orders of the line ask: one address, for whom a hand moves; a look on one sheet; a choice as pictures", all(x in D["plan"] for x in ('"detail"', '"folds"', '"bare"', '"for"', "arms down")) and all(x in D["people"] for x in ("ONE sheet", "every light", "side by side", "recommend")))
 print("ALL GOOD" if not bad else f"{len(bad)} BAD: {'; '.join(bad)}")
 sys.exit(bool(bad))

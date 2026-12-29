@@ -54,7 +54,7 @@ import viewers
 import wait_turn
 import worth
 from books import alone, write_mine
-from material import Material, Piece, Wrong, allowed, decided, read, sha, write
+from material import Material, Piece, Wrong, allowed, decided, newer, read, sha, write
 
 TABLES, MODES = HERE.parent / "assets" / "stations", ("sketch", "normal", "high-res")
 ARMS, JUDGE, LEAST = .35, .4, .08                              # so much of a round's tokens the first look at arms, hands and necks may take; so much more their judge costs (measured: .39); with less than this left no further step begins
@@ -318,7 +318,42 @@ def three(M, G):
     A, Q = worth.account(M, {n: g for n, g in G.items() if g["kind"] in ("narrow", "swarm")}, lambda n: results(M, n)), asked_in(M)
     P = M.pieces("person")
     silent = [s for s in dict.fromkeys(p.shots[0] for p in P) if s not in Q["shots"]]
-    return sharp.sentence(sum(q["looked"] for q in A.values()), sum(q["kept"] for q in A.values()), sharp.sums([M.home / "out" / "swarm", cards.folder(M.home)]), sum(p.key not in Q["asked"] for p in P), len(P), silent)
+    return sharp.sentence(sum(q["looked"] for q in A.values()), sum(q["kept"] for q in A.values()), sharp.sums([M.home / "out" / "swarm", cards.folder(M.home), M.out / "rank"]), sum(p.key not in Q["asked"] for p in P), len(P), silent)
+
+
+def last_look(M):
+    """Before a film goes out: three pictures of every scene at full size, and the worst fault in them is named in words. "Nothing" needs a reason. -> [scenes nobody has looked at since they changed], the table, [what was said]"""
+    import cv2
+    import filmcheck
+    film, d = printed(M), M.out / "last-look"
+    if film is None:
+        return [], None, []
+    d.mkdir(parents=True, exist_ok=True)
+    f, S = d / "worst.csv", {p.key: p for p in M.pieces("scene")}
+    try:
+        with open(f, encoding="utf-8-sig", newline="") as h:
+            said = {r["scene"]: r for r in csv.DictReader(h) if r.get("scene")}
+    except (OSError, UnicodeDecodeError):
+        said = {}
+    weak, rows, left = [q[0] for q in rank.book(M).get("order", ())], [], []
+    for n, p in S.items():
+        r = said.get(n)
+        if not r or r.get("print") != p.print:                 # the three weakest of the ranking if there is one, else the ones that stand longest
+            mine = sorted((M.shot(s) for s in p.shots), key=lambda s: (weak.index(s["shot"]) if s["shot"] in weak else 9999, -s["n"]))
+            at = [(s["shot"], s["first"] + s["n"] // 2) for s in mine[:3]]
+            for k in range(3 - len(at)):                       # a scene of one or two shots: further moments of the longest
+                at.append((mine[0]["shot"], mine[0]["first"] + mine[0]["n"] * (k + 1) // 4))
+            got = filmcheck.Source(film).grab(sorted({a for _, a in at}), 1920)
+            files = [cv2.imwrite(str(g), got[a], [cv2.IMWRITE_JPEG_QUALITY, 93]) and str(g) for s, a in at if got.get(a) is not None for g in [d / f"{n}-{s}-{a}.jpg"]]
+            r = {"scene": n, "pictures": " ".join(Path(x).name for x in files if x), "worst fault": "", "print": p.print}
+        rows.append(r)
+        if len(str(r.get("worst fault") or "").split()) < 3:
+            left.append(n)
+    with open(f, "w", encoding="utf-8", newline="") as h:
+        c = csv.DictWriter(h, ["scene", "pictures", "worst fault", "print"], extrasaction="ignore")
+        c.writeheader()
+        c.writerows(rows)
+    return left, f, [f"Scene \"{r['scene']}\": {r['worst fault'].strip()}" for r in rows if r["scene"] not in left]
 
 
 def unanswered(faults):
@@ -1015,6 +1050,8 @@ def done(home):
         T.append(f"| {g['station']} | {n} | {g['finds']} | {next((r['by'] for r in R.values()), 'nobody')} | {len(R)} | {sum(r['weight'] > 1 for r in R.values())} |")
     T += ["", "## Somebody with fresh eyes, who had no list"] + [f"- {x}" for x in viewers.state(M) + (lent(M) or ["Nobody has decided whether a model of another maker may see or hear the film."]) + rank.state(M)]
     T += ["", "## How much was asked, and how sharp the eyes were", f"- {three(M, G)}"]
+    late, table_, worst = last_look(M)
+    T += ["", "## The last look: three full pictures of each scene, and the worst fault in them"] + ([f"- {x}" for x in worst] + ([f"- NOBODY HAS LOOKED YET: {', '.join(late)}"] if late else []) or ["- there is no print yet"])
     T += ["", "## Let through by hand"] + ([f"- {k}: {v}" for k, v in {**waive, **off}.items()] or ["- nothing"])
     T += ["", "## Turned down by whoever looked at them large"] + ([f"- {v['gate']} {v['key']}: {v['claim'][:200]}" + (f". {v['why']}" if v["why"] else "") for v in {(v["gate"], v["key"]): v for v in cards.verdicts(M.home)}.values() if v["verdict"] == "no"] or ["- nothing"])
     T += ["", "## Questions that rest"] + ([f"- {say}" for n, (say, _) in cards.resting(M).items() if n in G] or ["- none"])
@@ -1034,6 +1071,9 @@ def done(home):
     left = unanswered(faults)
     stop = bool(open_) or bool(left) or any(q[0] > 1 for q in faults)
     print(three(M, G))
+    if late:                                                   # a film from before this question is only told
+        print(f"LOOK {len(late)} scene{'s' * (len(late) > 1)} without a last look ({', '.join(late[:6])}{' ...' if len(late) > 6 else ''}): open the three pictures of each at full size, name the worst fault in the column \"worst fault\" of {table_}, in three words at least")
+        stop |= newer(M, "2026-12-28")
     print(f"{'LOOK: not finished' if stop else 'OK: every gate has passed'}{f', {len(left)} hints wait for a yes, no or small: line.py hints {M.home.name}' if left else ''}. {M.out / 'report.md'}" + ("" if stop or viewers.been(M) else f". Nobody has watched it without a list of questions yet: viewers.py make {M.home.name}"))
     return int(stop)
 
@@ -1220,6 +1260,8 @@ def missed(home, shot, said):
         if new:
             c.writerow(["when", "shot", "said", "print of the shot", "gates that had looked", "which gate finds it now"])
         c.writerow([time.strftime("%Y-%m-%d %H:%M"), shot, said, next(p.print for p in M.pieces("shot", [shot])), looked, ""])
+    if more := sorted(q.name for q in M.home.parent.iterdir() if q.is_dir() and q != M.home and (q / "about.json").exists() and not str((read(q / "about.json") or {}).get("out", "")).strip()):
+        print(f"A new rule goes to the work in hand AND to what was made earlier and is not out yet: {', '.join(more[:8])}{' ...' if len(more) > 8 else ''}. Let the new gate run there too. A film that is out says so in its about.json, \"out\": the day")
     print(f"Kept in {f}. Repair the shot. Then close the hole: references/line.md, \"When the client finds something\". The last column says which gate finds it now; an empty one is work")
     return 0
 

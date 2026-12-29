@@ -76,7 +76,7 @@ After every change of a storyboard `board.py film FILM`. Never edit `film.json` 
 
 ## Ask the client only this
 
-Length, deadline, whose voices, whether paid services are allowed, how much of their allowance the swarm may use (it tells the price first), what they dislike in animation, which existing drawings are the standard. Decide everything else, and say so.
+Length, deadline, whose voices, whether paid services are allowed, how much of their allowance the swarm may use (it tells the price first), what they dislike in animation, which existing drawings are the standard. A choice is shown as pictures side by side, with your recommendation. Decide everything else, and say so.
 
 ## Other jobs
 

@@ -68,7 +68,7 @@ def page(home, station, unit, u, shots=("101",), say="something"):
     return line.order(M, S, G, next(s for s in S if s["id"] == station), unit, u, [(3, "board", "1-stop", {"say": say, "shots": list(shots)})], {})[0]
 
 
-GATES = ("clocks", "handlines", "keyposes", "necklines", "models", "lightline", "floorplan", "crowd", "pictureplan", "specials", "garments")
+GATES = ("clocks", "handlines", "keyposes", "necklines", "models", "lightline", "floorplan", "crowd", "pictureplan", "specials", "garments", "address", "quiet")
 shot = lambda b, n: b["shots"][n - 1]
 start = lambda b, who: b["states"]["start"][who]
 try:
@@ -111,7 +111,7 @@ try:
     ok("a finished film that never had these words: nobody asks for them", not any(ask(g, finished) for g in GATES), {g: ask(g, finished) for g in GATES})
     write(plain, bare)
     R = {g: ask(g, plain) for g in GATES}
-    ok("the same plan with nothing drawn: hands, poses, necks, faces and light are missing", all(R[g] for g in ("handlines", "keyposes", "necklines", "models", "lightline", "pictureplan")) and not R["clocks"] and not R["floorplan"] and not R["crowd"], R)
+    ok("the same plan with nothing drawn: hands, poses, necks, faces and light are missing", all(R[g] for g in ("handlines", "keyposes", "necklines", "models", "lightline", "pictureplan", "address")) and not R["clocks"] and not R["floorplan"] and not R["crowd"], R)
     write(plain, BOARD)
 
     print("The picture, and what only some pictures need")
@@ -150,6 +150,40 @@ try:
     planted("handlines", "nobody knows to which side he is turned", lambda b: (shot(b, 2)["hands"]["ben"].pop("turned"), shot(b, 2).pop("poses")), "to which side is ben turned")
     (plain / "places" / "stop.plan.json").write_text(json.dumps(P), encoding="utf-8")
     planted("handlines", "  the floor plan knows it", lambda b: (shot(b, 2)["hands"]["ben"].pop("turned"), shot(b, 2).pop("poses")), "")
+
+    planted("handlines", "hands not seen is a full answer", lambda b: b["setups"]["B"]["hands"].update(ann="hands not seen"), "")
+    planted("handlines", "  so is arms down, also with a thing in the hand", lambda b: (b["setups"]["B"]["hands"].update(ann="arms down"), shot(b, 3).update(things=[{"thing": "cup", "held": [[0, "ann right"]]}])), "")
+    planted("handlines", "  but nobody holds a cup in a hand that is not seen", lambda b: (b["setups"]["B"]["hands"].update(ann="hands not seen"), shot(b, 3).update(things=[{"thing": "cup", "held": [[0, "ann right"]]}])), "holds the cup")
+
+    print("For whom, and where the drawing goes")
+    planted("quiet", "a hand does something, and nobody says for whom", lambda b: hand(b).pop("for"), ["shot 102, ben left: for whom?", "arms down"])
+    planted("quiet", "  for the audience", lambda b: hand(b).update({"for": "the audience: they should see the watch"}), "is for effect")
+    planted("quiet", "  to look lively", lambda b: hand(b).update({"for": "ann: so that he looks more expressive"}), "is for effect")
+    planted("quiet", "  a name and no reason", lambda b: hand(b).update({"for": "ann"}), "needs both")
+    planted("quiet", "arms that fly about", lambda b: shot(b, 4)["poses"]["ben"][1].update(pose="throws up both arms and turns"), ["Arms fly about", "shot 104, ben", "throws up both arms"])
+    planted("quiet", "  the plan says for whom", lambda b: shot(b, 4)["poses"]["ben"][1].update({"pose": "throws up both arms and turns", "for": "ann: she walks out before the bus"}), "")
+    planted("quiet", "  in a dance nobody asks", lambda b: shot(b, 4).update(fluid="she dances for joy") or shot(b, 4)["poses"]["ann"][1].update(pose="spreads her arms, spins"), "")
+    planted("address", "no place for the drawing", lambda b: shot(b, 3).pop("detail"), ["shot 103: which one place", "Few, clear, uneven"])
+    planted("address", "  two places", lambda b: shot(b, 3).update(detail="the eyes and the hands: both matter very much"), "is not one place")
+    planted("address", "  folds because it looks richer", lambda b: shot(b, 3).update(folds={"sleeve": "it looks richer with more"}), "nothing pulls there")
+    planted("address", "  nobody says what stays empty", lambda b: shot(b, 3).pop("bare"), "what stays empty on purpose?")
+    planted("address", "  said once in the set-up for all its shots", lambda b: b["setups"]["B"].update({k: shot(b, 3).pop(k) for k in ("detail", "folds", "bare")}), "")
+    about = plain / "about.json"
+    kept = about.read_text(encoding="utf-8")
+    b = copy.deepcopy(BOARD)
+    shot(b, 3).pop("detail")
+    hand(b).pop("for")
+    shot(b, 4)["poses"]["ben"][1].update(pose="throws up both arms and turns")
+    write(plain, b)
+    heavy = lambda: [line.look(M, g, line.table()[1][g])[1]["1-stop"]["weight"] for M in [Material(plain)] for g in ("address", "quiet")]
+    was = heavy()
+    about.write_text(json.dumps({**json.loads(kept), "begun": "2026-12-28"}), encoding="utf-8")
+    ok("a film from before these questions gets hints, one that was begun since is refused", (was, heavy()) == ([1, 1], [2, 2]), (was, heavy()))
+    hand(b)["for"] = "ann: she has asked for the bus"
+    write(plain, b)
+    ok("  words about flying arms alone are never more than a hint", heavy() == [2, 1], heavy())
+    about.write_text(kept, encoding="utf-8")
+    write(plain, BOARD)
 
     print("Key poses")
     planted("keyposes", "she gets up, and nobody says how", lambda b: shot(b, 4)["poses"].pop("ann"), ["shot 104: ann acts and has no key pose", '"weight"'])
@@ -276,6 +310,7 @@ try:
     t = page(plain, "pose", "shot", "102", ["102"])
     ok("hands, poses and necks stand in it, and which side of the hand one sees", all(x in t for x in ("## What the plan says for the drawing", "- Shot 102, ben, left hand (the arm nearer to us): lifts the watch", "ONE SEES the back of the hand", "- Shot 102, ben, right hand: not in the picture (both hang below the edge of the picture).",
                                                                                                 "- Shot 102, ben, pose 2 of 2: the forearm level", "- The neck of ben: open: a shirt")), t[-3500:])
+    ok("where the drawing goes, what pulls, what stays empty, and for whom the hand does it", all(x in t for x in ("Few, clear, uneven", "- Shot 102: The drawing goes to ONE place, the hand: the watch says it", "Folds only here: elbow (the arm is bent", "Empty on purpose: his shirt", "For: ann: she has asked for the last bus")), t[-3500:])
     ok("whoever stands gets no page about sitting", "How somebody sits" not in t)
     ok("and what the picture is", "- Shot 102, the picture. One sees first: his face, then the watch." in t and "The head of ben: dark on light" in t, t[-3500:])
     t = page(plain, "drawing", "shot", "101", ["101"])

@@ -49,7 +49,7 @@ Eight readers went through every drawing of our finished film. All of them said 
 
 ## Stillness
 
-- One clear gesture for a line of dialogue at most. No gesture for most of them.
+- One clear gesture for a line of dialogue at most. No gesture for most of them. The storyboard says for whom it is and what in the scene makes it (`"for"`); both arms in the air for effect is nonsense to whoever watches.
 - Hold the pose to the end of the line. Do not go back to a neutral pose between sentences.
 - A held drawing is not dead if the eyes live: a blink every three to five seconds, one small change of direction, never on a regular beat. In conversation people blink when they turn their head and when a thought ends.
 - Nothing rocks, floats or breathes as a stiff piece. Whole-body sine waves are the mark of cut-out animation.

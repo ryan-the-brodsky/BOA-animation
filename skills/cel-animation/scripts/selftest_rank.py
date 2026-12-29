@@ -106,6 +106,10 @@ try:
     code, said = quiet(rank.main, ["run", str(film)])
     B = read(film / "out/line/rank/book.json")
     order = [q[0] for q in B["order"]]
+    held = [c for L in Q["controls"].values() for c in L]
+    q = read(film / "out/line/rank/sharp.json")
+    ok("one picture lay beside itself on these pages, and no page says so", [c[0] for c in held] == ["same"] and Path(held[0][2]).name in page and not re.search("twice|twin|same picture|control", page.partition("## The cards")[2]), held)
+    ok("  this looker was sure that one of the two is better: that is counted, and it is in no order", q == dict(planted=0, found=0, twins=1, same=0) and "0 of 1 identical pictures judged alike" in said and all(q_[0] in LIGHT_NAMES for q_ in B["order"]), (q, said))
     ok("the four dark ones lie at the bottom, the lightest ones at the top", {"002", "004", "006", "008"} <= set(order[:5]) and set(order[-3:]) & {"011", "009", "001"}, B["order"])
     R = read(film / "out/line/gates/weakest.json")
     ok("three are named, as hints, with the reason and the station that repairs it", [k for k, r in R.items() if r["weight"] and not k.startswith("place")] == order[:3] and all(r["weight"] == 1 and "grey card without a window" in r["say"] and r["back"] == "place" for k, r in R.items() if k in order[:3]), R)
@@ -149,7 +153,7 @@ Path(output).write_text(json.dumps({str(i): [q, 3, "place", "a grey card"] for i
     asked.clear()
     shutil.rmtree(third / "out")
     code, said = quiet(line.main, ["round", str(third)])
-    ok("the first round after the print makes the ranking, and shows it", len(asked) == 24 and "weakest 00" in said and "place-kitchen" in said, (len(asked), said[-900:]))
+    ok("the first round after the print makes the ranking, and shows it", len(asked) == 25 and "weakest 00" in said and "place-kitchen" in said, (len(asked), said[-900:]))
     n = len(asked)
     quiet(line.main, ["round", str(third)])
     ok("the second one asks nobody again", len(asked) == n, len(asked) - n)

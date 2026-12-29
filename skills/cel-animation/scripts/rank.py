@@ -24,6 +24,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
+import sharp
 import swarm
 from material import Material, Wrong, card, decided, read, sha, write
 
@@ -144,7 +145,8 @@ def make(M, tokens=None, again=False):
     alike = lambda a, b: view(a) == view(b) and view(a) != (None, None) and bool(view(a)[1])
     first = cv2.imread(str(next(iter(P.values()))))
     each = (2 * first.shape[1] + 42) * (first.shape[0] + 58) // 750 + 60
-    price = lambda n: round(1.05 * (math.ceil(n / PAIRS) * (swarm.SMALL + 700) + n * each), -3)
+    more = 3 if M.made or M.limbs_known() else 1               # what controls() lays between them
+    price = lambda n: round(1.05 * (math.ceil(n / PAIRS) * (swarm.SMALL + 700) + (n + more * (n >= sharp.LEAST)) * each), -3)
     looks = next((k for k in range(LOOKS, FEWER - 1, -1) if tokens is None or price(k * len(files) / 2) <= tokens), 0)
     whole, seen = len(P), book(M).get("seen", {})
     if not looks:
@@ -158,17 +160,50 @@ def make(M, tokens=None, again=False):
     L = pairs(list(P), [n for n in files if n not in P], alike, looks, sha(M.home.name, sorted(now.items()), time.time() if again else 0))
     for f in [*(d / "tasks").glob("*.md"), *(d / "answers").glob("*.json"), *(d / "cards").glob("*.jpg")]:
         f.unlink()
-    pages = {}
+    pages, held = {}, {}
+    C = controls(M, d, P, S, first, sha(M.home.name, len(L), time.time() if again else 0)) if len(L) >= sharp.LEAST else []
     for k in range(0, len(L), PAIRS):
         name, T = f"rank-{k // PAIRS + 1}", []
         for i, (a, b) in enumerate(L[k:k + PAIRS], 1):
             f = card(d / "cards" / f"{sha(name, i)[:8]}.jpg", [cv2.imread(str(files[x])) for x in (a, b)], letters=["A", "B"], tall=first.shape[0])      # a name that says nothing
             T.append(f"- {i}: {f}")
+        held[name] = C[k // PAIRS::math.ceil(len(L) / PAIRS)]  # spread over the pages
+        T += [f"- {len(T) + n}: {f}" for n, (_, _, f) in enumerate(held[name], 1)]
         (d / "tasks" / f"{name}.md").write_text(ASK.format(file=d / "answers" / f"{name}.json", cards="\n".join(T)), encoding="utf-8")
         pages[name] = L[k:k + PAIRS]
-    write(d / "book.json", {**book(M), "asked": {"pages": pages, "prints": {s: now[s] for s in P}, "measure": whose, "looks": looks, "left": [s for s in now if s not in P and s not in seen] if len(P) < whole else [], "stills": {n: str(f) for n, f in files.items()}}}, indent=0)
+    write(d / "book.json", {**book(M), "asked": {"pages": pages, "controls": held, "prints": {s: now[s] for s in P}, "measure": whose, "looks": looks, "left": [s for s in now if s not in P and s not in seen] if len(P) < whole else [], "stills": {n: str(f) for n, f in files.items()}}}, indent=0)
     print(f"OK {len(P)} {f'of {whole} ' if len(P) < whole else ''}shots{f' and the {len(best)} best of {whose}' if best else ''}, {len(L)} pairs on {len(pages)} pages, everybody is seen {looks} times. About {price(len(L)):,.0f} tokens")
     return len(pages)
+
+
+def controls(M, d, P, S, first, seed):
+    """[(what it is, the one that should win, card)]: one picture beside itself, and one or two beside the same picture with a planted fault (sharp.py). Only a film that knows its arms can have the second kind."""
+    import cv2
+    dice, out, L = random.Random(seed), [], sorted(P)
+    dice.shuffle(L)
+
+    def add(truth, good, other):
+        turn = truth != "same" and dice.random() < .5
+        f = card(d / "cards" / f"{sha('control', seed, len(out))[:8]}.jpg", [other, good] if turn else [good, other], letters=["A", "B"], tall=first.shape[0])
+        out.append([truth, "B" if turn else "A", str(f)])
+    im = cv2.imread(str(P[L[0]]))
+    add("same", im, im)
+    if M.made or M.limbs_known():
+        for s in L[1:7]:
+            if len(out) > 2:
+                break
+            im, f = cv2.imread(str(P[s])), min(S[s]["n"] - 1, int(random.Random(sha(M.home.name, s)).uniform(*WHEN) * S[s]["n"]))
+            try:
+                Q = M.people(s, f)
+            except Exception:                                  # a drawing at which somebody is at work: then without this one
+                continue
+            k = im.shape[1] / 1920
+            for q in Q.values():
+                a = {n: {j: v and [v[0] * k, v[1] * k] for j, v in p.items()} if isinstance(p, dict) else [p[0] * k, p[1] * k] if isinstance(p, (list, tuple)) else None for n, p in (q.get("joints") or {}).items() if n in ("chin", "hair_top", "left", "right")}
+                if side := next((w for w in ("left", "right") if sharp.can(a, w, im.shape[1], im.shape[0])), None):
+                    add("sleeve", im, sharp.plant(im, a, side, "sleeve"))
+                    break
+    return out
 
 
 def strengths(results):
@@ -202,6 +237,17 @@ def take(M):
             sure = int(q[1]) if str(q[1]) in ("1", "2", "3") else 1
             R.append((won, lost, sure))
             why.setdefault(lost, []).append((sure, q[2] if q[2] in KINDS else "people", " ".join(str(q[3]).split())[:140]))
+    q = dict(planted=0, found=0, twins=0, same=0)              # a looker who is sure that one of two identical pictures is better is guessing elsewhere too
+    for page, C in Q.get("controls", {}).items():
+        A = read(d / "answers" / f"{page}.json") or {}
+        for i, (truth, right, _) in enumerate(C, len(Q["pages"][page]) + 1):
+            if isinstance(a := A.get(str(i)) if isinstance(A, dict) else None, list) and len(a) > 1 and str(a[0]).strip():
+                one, two = ("twins", "same") if truth == "same" else ("planted", "found")
+                q[one] += 1
+                q[two] += str(a[1]).strip() == "1" if truth == "same" else str(a[0]).strip().upper()[0] == right
+    write(d / "sharp.json", q)
+    if say := sharp.told(q):
+        print(f"   {say}")
     if len(R) < .7 * all_:
         print(f"   only {len(R)} of {all_} pairs have an answer: no ranking. rank.py run {M.home}")
         return False
