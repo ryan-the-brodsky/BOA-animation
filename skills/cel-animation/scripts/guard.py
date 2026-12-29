@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """guard: the order of the work is kept by hooks and not by good intentions. Drawn, measured, looked at by somebody who did not draw it, repaired, looked at again, and only then printed. Page: references/guard.md
 
-Claude Code calls it by itself (hooks/hooks.json of the plugin). Where there are no hooks, night.py print and line.py done refuse the same things, and `line.py next FILM` names the step.
+Claude Code and Codex use hooks/hooks.json. Codex runs the hooks after the user trusts them. Where there are no hooks, night.py print and line.py done refuse the same things, and `line.py next FILM` names the step.
 
   guard.py start FILM      a session begins: where the film stands, and the one next step
   guard.py changed FILM    after every tool: did a drawing, a chart, a storyboard change? Then it counts as not looked at. Says so once
@@ -130,10 +130,10 @@ def list_of(faults, most=8):
 def start(F, j):
     F.now["files"] = F.drawings()
     F.keep()
-    if F.own or not (F.out / "rounds.csv").exists() and not (F.out / "gates").exists():
-        return
-    q = F.stands()
-    msg = f"The film {F.home}: {q['passed']} of {q['of']} shots have passed everything, {len(q['faults'])} faults stand, {len(q['look'])} pieces nobody has looked at. The one next step is \"{q['step']}\", because {q['why']}: {q['do']}"
+    msg = "boa-animation guard is active."
+    if not F.own and ((F.out / "rounds.csv").exists() or (F.out / "gates").exists()):
+        q = F.stands()
+        msg += f" The film {F.home}: {q['passed']} of {q['of']} shots have passed everything, {len(q['faults'])} faults stand, {len(q['look'])} pieces nobody has looked at. The one next step is \"{q['step']}\", because {q['why']}: {q['do']}"
     if is_agy(j):
         print(json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": msg}}]}, ensure_ascii=False))
     else:

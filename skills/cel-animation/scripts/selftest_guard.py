@@ -246,18 +246,48 @@ def antigravity():
     ]
 
 
+def startup():
+    """An empty film or a studio with a custom check still needs a sign of life."""
+    h = film("new film", next=STEP("repair", faults=FAULT))
+    plain = work / "ordinary folder"
+    plain.mkdir()
+    studio = work / "custom studio"
+    studio.mkdir()
+    (studio / "line.json").write_text('{"guard": {"watch": ["shots/*.py"]}}')
+    def message(path):
+        return inside(hook("start", cwd=path, source="startup"), "additionalContext")
+    notice = "boa-animation guard is active."
+    new, custom, other = message(h), message(studio), message(plain)
+    (h / "out/line/gates").mkdir()
+    known = message(h)
+    (studio / "line.json").write_text('{"guard": false}')
+    off = message(studio)
+    return [
+        ("the guard names itself in new films and custom studios", new == custom == notice, (new, custom)),
+        ("an existing film also gets its next step", known.startswith(notice) and "cel line repair" in known and len(asked(h)) == 1, known),
+        ("outside a film or switched off, no startup notice", not other and not off and not (plain / "out").exists(), (other, off)),
+    ]
+
+
 def table():
-    """What Claude Code reads."""
+    """The same five hooks must be discoverable by name in Codex and Claude Code."""
     H, me = json.loads((PLUGIN / "hooks/hooks.json").read_text()), json.loads((PLUGIN / ".claude-plugin/plugin.json").read_text())["name"]
     cmd = [h["command"] for E in H["hooks"].values() for m in E for h in m["hooks"]]
     m = H["hooks"]["SubagentStop"][0]["matcher"]
     there = {f.stem for f in (PLUGIN / "agents").glob("*.md")}
-    return [("every hook calls the guard, and with a word it knows", all(re.fullmatch(r'sh "\$\{CLAUDE_PLUGIN_ROOT\}/hooks/guard\.sh" (start|before|changed|handin|end)', c) for c in cmd) and len(cmd) == 5, cmd),
+    package = json.loads((PLUGIN / "plugin.json").read_text())
+    market = json.loads((PLUGIN / ".agents/plugins/marketplace.json").read_text())
+    root = [p["name"] for p in market["plugins"] if p["source"].get("path") == "./"]
+    path = package.get("extensions", {}).get("com.openai", {}).get("hooks")
+    labels = [h.get("statusMessage", "") for groups in H["hooks"].values() for g in groups for h in g["hooks"]]
+    return [("Codex finds the guard under boa-animation@boa-animation", package["name"] == me == market["name"] == "boa-animation" and root == [me] and path == "./hooks/hooks.json", (root, path)),
+            ("each event identifies the plugin", set(H["hooks"]) == {"SessionStart", "PreToolUse", "PostToolUse", "SubagentStop", "Stop"} and len(labels) == 5 and all(t.startswith(me + " ") for t in labels), labels),
+            ("every hook calls the guard, and with a word it knows", all(re.fullmatch(r'sh "\$\{CLAUDE_PLUGIN_ROOT\}/hooks/guard\.sh" (start|before|changed|handin|end)', c) for c in cmd) and len(cmd) == 5, cmd),
             ("the helpers of the plugin are meant, by the name Claude Code gives them", all(re.search(m, f"{me}:{w}") for w in ("drawer", "planner", "sound-maker")) and not re.search(m, f"{me}:drawing-checker") and {"drawer", "planner", "sound-maker"} <= there, (m, there))]
 
 
 with ThreadPoolExecutor(4) as pool:
-    for title, rows in zip(("Where is the film?", "What changed", "What is refused", "Handing in", "From outside", "The end of a turn", "When it breaks", "The real line", "Antigravity", "The table"), pool.map(lambda f: f(), (near, marked, refused, handed, outside, ended, broken, real, antigravity, table))):
+    for title, rows in zip(("Where is the film?", "What changed", "What is refused", "Handing in", "From outside", "The end of a turn", "When it breaks", "The real line", "Antigravity", "Session start", "The table"), pool.map(lambda f: f(), (near, marked, refused, handed, outside, ended, broken, real, antigravity, startup, table))):
         print(title)
         for r in rows:
             ok(*r)
