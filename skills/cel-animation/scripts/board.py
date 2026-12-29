@@ -542,6 +542,9 @@ def found(path):
                     far = [max(new['heads'][w] / old['heads'][w], old['heads'][w] / new['heads'][w]) for w in both]; a = abs(new['angle'] - old['angle'])
                     if all(not (r >= STEP or r >= STEP_WITH_ANGLE and a >= ANGLE) for r in far):
                         fault(n, f"nearly the same picture of {listed(sorted(both))}: at most {max(far):.2f} times, {a} degrees. The same people a little closer or from a little beside is a jump, no cut")
+            # somebody alone, and after the cut the same person alone: from another side it looks as if they had turned round (references/staging.md)
+            if s['setup'] != shots[i - 1]['setup'] and old['place'] == new['place'] and len(both) == 1 and set(new['heads']) == set(old['heads']) == both and why not in ('ACTION', 'BLOW', 'WHERE'):
+                look(n, f"from {(w := min(both))} alone to {w} alone. Can the camera follow in one shot, or can somebody or something stand between the two?")
             # the same piece of the same painting, whoever stands in it
             if s['setup'] != shots[i - 1]['setup'] and painting(old) == painting(new) and (r := same_piece(seen_by(old, shots[i - 1]), new.get('camera'))): fault(n, f"nearly the same piece of the painting {painting(new)}: {r[0]:.2f} times, moved by {r[1] * 100:.0f} percent of the width. Go clearly nearer or wider, look elsewhere, or do not cut")
             # 3 the line between the people

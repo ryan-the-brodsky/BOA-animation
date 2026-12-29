@@ -2,7 +2,7 @@
 
 **Guarantees:** every cut has a reason and a clearly different picture, and a scene lives from few camera places. **Form:** the storyboard, one JSON file for each scene. **Program:** `scripts/board.py`. No shot is drawn from a board with faults.
 
-The commonest fault: to cut because a picture has stood long. Then it is staged too thin: let something happen in it.
+**First `references/staging.md`:** which picture for which moment. Commonest fault: cutting because a picture stood long.
 
 ## How to board a scene
 
@@ -30,7 +30,7 @@ The commonest fault: to cut because a picture has stood long. Then it is staged 
 | WHERE | people have changed places | the picture shows the whole place |
 | BLOW | a cut meant to be felt | `because` says why. One a minute |
 
-"Too long", "variety", "next speaker" and "easier to draw" are not on the list. Never cut round a movement because it is hard: show it, or cut ON it.
+"Too long", "variety", "next speaker" and "easier to draw" are not on the list. Never cut round a hard movement: show it, or cut ON it. Nor from one alone to the same alone: follow.
 
 ![A cut on movement: begun in one picture, finished in the next](pictures/1-cut-on-movement.jpg)
 

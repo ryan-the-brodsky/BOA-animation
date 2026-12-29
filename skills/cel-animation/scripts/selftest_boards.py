@@ -86,6 +86,7 @@ def boards(folder):
         "a movement that does not run over the cut": (lambda b: S(b, 3).update(move=[470, 500]), "no movement runs"),
         "a reaction of the next speaker": (lambda b: b["lines"][2].update(first=314), "next speaker"),
         "nearly the same picture": (lambda b: (b["setups"]["B"]["heads"].update(ann=.15), b["setups"]["B"].update(angle=80)), "nearly the same picture"),
+        "somebody alone, then the same person alone": (lambda b: (b["setups"]["C"].update(heads={"ann": .5}, angle=30), b["setups"]["C"].pop("favours", 0)), "ann alone to ann alone"),
         "nearly the same piece of the same painting": (lambda b: b["setups"]["C"].update(painting="stop_ann", camera=[1700, 1150, 2600]), "nearly the same piece"),
         "the lower edge cuts the shoes": (lambda b: b["setups"]["A"].update(camera=[1960, 1045, 3200]), "feet"),
         "the camera crosses the line": (lambda b: b["setups"]["C"].update(angle=230), "crosses the line"),
