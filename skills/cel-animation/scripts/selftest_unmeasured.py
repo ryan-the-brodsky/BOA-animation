@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""What nobody has measured does not pass: a person drawn flat, a neck from behind, a hand without a name, or somebody the table does not know. Some minutes, no checkers, no tokens."""
+"""What nobody has measured does not pass: a person drawn flat, a neck from behind, a hand without a name, somebody the table does not know, a body that moves without a reason, a cut to the same people. Some minutes, no checkers, no tokens."""
 if __name__ == "__main__":
     import right_python; right_python.go()
 import contextlib
 import copy
+import gzip
 import io
 import json
 import os
@@ -20,7 +21,7 @@ work = Path(tempfile.mkdtemp(prefix="unmeasured-"))
 os.environ.update(STAGE_LINE=str(work / "queue"), STAGE_LOAD="0")
 import numpy as np
 
-import books, cards, gradedhands, line, swarm, undeclared, unmeasured, unruled
+import board, books, cards, gradedhands, line, swarm, undeclared, unmeasured, unnamed, unruled
 from material import Material
 
 bad = 0
@@ -327,6 +328,76 @@ ok("a drawing that is laid the other way round says so", not any(v[2].get("flip"
 f = {**F1}
 ok("other words of a question make its list old, the same words do not", cards.asked_with("handfacts", f) == cards.asked_with("handfacts", F1) != cards.asked_with("handfacts", {**f, "about": "x"}))
 ok("  and so does a program with which its cards are made", cards.asked_with("handfacts", F1) != cards.asked_with("handfacts", {**F1, "tools": F1["tools"][:1]}))
+print("Movements without a reason")
+B = json.loads((EXAMPLE / "boards" / "1-stop.json").read_text(encoding="utf-8"))
+M = Material(film("calm"))
+ok("the example film: every movement has its reason", all(r["weight"] == 0 for f, p in ((unnamed.look, "shot"), (unnamed.plan, "scene")) for r in f(M, M.pieces(p)).values()))
+
+
+def five(name, reasons, begun="2026-12-28"):
+    """The gesture of shot 102 five times, there and back, in ten seconds"""
+    d = film(name, begun=begun)
+    f = d / "takes" / "ben-reads-watch.json.gz"
+    t = json.loads(gzip.open(f).read())
+    p, n = t["people"]["ben"], len(t["people"]["ben"]["rows"])
+    order = [j if k % 2 == 0 else n - 1 - j for k in range(5) for j in range(n)]
+    p["rows"] = [48 * k + v - p["rows"][0] for k in range(5) for v in p["rows"]]
+    p["drawings"] = [copy.deepcopy(p["drawings"][j]) for j in order]
+    with gzip.open(f, "wb") as h:
+        h.write(json.dumps(t).encode())
+    b, q = copy.deepcopy(B), json.loads((d / "film.json").read_text(encoding="utf-8"))
+    b["shots"][1].update(stop=408, alive=[[176 + 48 * k, w] for k, w in enumerate(("the watch", "he listens", "the bell", "he shakes his head", "he looks up"))][:5 if reasons else 1])
+    for z in b["shots"][2:]:
+        z.update(first=z["first"] + 96, stop=z["stop"] + 96, alive=[[e[0] + 96, e[1]] for e in z["alive"]])
+    b["states"]["changes"] = []
+    next(z for z in q["shots"] if z["shot"] == "102")["frames"] = 240
+    put(d / "boards" / "1-stop.json", b)
+    put(d / "film.json", q)
+    M = Material(d)
+    return unnamed.look(M, M.pieces("shot"))["102"]
+
+
+r = five("five", False)
+ok("five movements in ten seconds, and nobody has said why: refused", r["weight"] == 2, r)
+r = five("named", True)
+ok("the same five with an event for each: fine", r["weight"] == 0, r)
+r = five("older", False, "2026-12-01")
+ok("a film that was begun before is only told", r["weight"] == 1, r)
+e = film("plan")
+b = copy.deepcopy(B)
+q = b["shots"][1]
+q["poses"] = {"ben": [{**q["poses"]["ben"][0], "pose": w} for w in ("steps to the left", "bends down", "turns round", "steps to the right", "lifts both arms and lets them fall")]}
+put(e / "boards" / "1-stop.json", b)
+M = Material(e)
+ok("five key poses and three reasons: the plan is refused before anybody draws", [r["weight"] for r in unnamed.plan(M, M.pieces("scene")).values()] == [2])
+
+print("The same people again")
+film("cut")
+
+
+def cut(heads):
+    b = copy.deepcopy(B)
+    s, t = b["shots"][0], copy.deepcopy(b["shots"][0])
+    b["setups"]["A2"] = {**copy.deepcopy(b["setups"]["A"]), "painting": "stop_ben", "heads": heads}
+    b["setups"]["A2"].pop("master", None)
+    s["stop"], s["alive"] = 90, s["alive"][:2]
+    t.update(first=90, setup="A2", reason="REACT", on="ben", because="how he takes her question", alive=[[96, "she asks"], [130, "he turns his head"]])
+    b["shots"].insert(1, t)
+    f, out = work / "cut" / "boards" / "1-stop.json", io.StringIO()
+    put(f, b)
+    with contextlib.redirect_stdout(out), contextlib.suppress(SystemExit):
+        board.check(f)
+    return "2 A2" in out.getvalue(), [z.strip() for z in out.getvalue().splitlines() if "nearly the same picture" in z and "2 A2" in z]
+
+
+H = B["setups"]["A"]["heads"]
+w = sorted(H, key=H.get)
+r = cut({k: v * 1.15 for k, v in H.items()})
+ok("two people a little closer, before another painting: refused", len(r[1]) > 0, r)
+r = cut({w[0]: H[w[0]] * 1.2, w[1]: H[w[1]] * 1.15})
+ok("  also if the other one is the larger one now", len(r[1]) > 0, r)
+r = cut({k: v * 2 for k, v in H.items()})
+ok("twice as close is a cut", r[0] and not r[1], r)
 
 print("The exams of the new questions")
 for g, n in ((unmeasured, 8), (undeclared, 4), (gradedhands, 8), (HF, 8), (UR, 6)):

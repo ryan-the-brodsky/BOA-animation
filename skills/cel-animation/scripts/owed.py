@@ -5,7 +5,7 @@ Asked is only what nobody has drawn yet: a finished drawing is looked at by othe
 
     owed.py FILM [SCENE ...]      what is still missing, and for every hand of the plan which side of it one sees
 
-Where it stands in the storyboard: "hands", "poses", "crowd" and "fluid" in a shot ("hands", "poses" and "crowd" in a set-up hold for all its shots), "neck" and "model" of everybody in the start of "states", "places" and "crowds" at the top.
+Where it stands in the storyboard: "detail", "folds", "bare" (detail.py), "hands", "poses", "crowd" and "fluid" in a shot (all but "fluid" in a set-up hold for all its shots), "neck" and "model" of everybody in the start of "states", "places" and "crowds" at the top.
 What each of them looks like: FORMS, below. The refusal shows it too. What was said once for a person, a place or a crowd holds for all later scenes. Ends with 0 = nothing is missing, 1 = something is, 2 = CANNOT RUN."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()
@@ -21,6 +21,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 import board
 import composed
+import detail
 from material import Material, Wrong, read
 
 SIX = ("up", "down", "in", "out", "front", "back")             # as the person has it. in: towards the middle of the own body; front: away from the chest
@@ -33,8 +34,9 @@ STANDS, FRONT, LONG = 5, 9, 4.                                 # things in a pla
 SHOTS = 2                                                      # a place with more shots than this needs a floor plan
 NECKS = {"shut": "stands and is closed, tight round the neck", "lies": "a collar that lies on the coat or runs down to the shoulder", "open": "stands open, and each side ends in a clear corner that points outwards", "none": "no collar: a neckline"}
 FORMS = {
-    "hands": {"hands": {"ben": {"turned": -40, "left": {"does": "turns the watch to his face, as every evening: it says what he will not say", "touch": "touches nothing; the thumb lies on the first finger, the others hang", "palm": "back", "points": "in",
+    "hands": {"hands": {"ben": {"turned": -40, "left": {"does": "turns the watch to his face, as every evening: it says what he will not say", "for": "ann: she has asked for the bus", "touch": "touches nothing; the thumb lies on the first finger, the others hang", "palm": "back", "points": "in",
                                                         "arm": "from the lower right, the elbow at the ribs", "fingers": "loose and bent, the little finger a little off"}, "right": "none: it hangs below the edge of the picture"}}},
+    "address": {"detail": "the hand: the letter shakes in it", "folds": {"elbow": "the arm is bent and holds the letter up"}, "bare": "his coat, the sleeves and the wall"},
     "poses": {"poses": {"ann": [{"pose": "sunk together on the bench, chin low", "weight": "on the seat, the feet carry nothing", "turned": [40, 55], "elbows": "left on the thigh, right against the ribs", "seat": "the thighs lie level and flat, the skirt pulls over both knees", "lap": "covered: her bag stands on it, both hands on the clasp"},
                                 {"pose": "half up, nose over the toes", "weight": "on both feet, the heels just off", "turned": [40, 30], "elbows": "behind the back, pushing off"}]}},
     "neck": {"states": {"start": {"ben": {"neck": "open: a shirt without a tie, two corners as far as the collarbone"}}}},
@@ -224,6 +226,13 @@ def holds(c, i, who):
     return out
 
 
+def full(v):
+    """An answer that is whole in two words: "hands not seen" ("out"), "arms down" ("down"). A hand that does nothing is the usual case and needs no excuse. "" = no such answer"""
+    if not isinstance(v, str):
+        return ""
+    return "out" if none(v) or re.match(r"\s*(both )?((hands?|arms?) )?not (to be )?seen\b", v, re.I) else "down" if re.match(r"\s*(both )?((hands?|arms?) )?(hangs? )?down\b", v, re.I) else ""
+
+
 def none(v):
     """Is this a hand that is not in the picture, with the reason?"""
     return isinstance(v, str) and bool(re.match(r"\s*none\b", v, re.I)) and many(v) > 3
@@ -242,9 +251,9 @@ def hands(M, c):
                 out.append(([c.names[i]], f"{n}: nobody has said what the {' and the '.join(lost)} hand{'s' * (len(lost) > 1)} of {who} {'do' if len(lost) > 1 else 'does'}"))
             for k, v in H.items():
                 if isinstance(v, str):
-                    if not none(v):
-                        out.append(([c.names[i]], f"{n}, {who} {k}: \"{v[:60]}\" is no line. A hand that is not in the picture: \"none: and why\""))
-                    elif k in held:
+                    if not full(v):
+                        out.append(([c.names[i]], f"{n}, {who} {k}: \"{v[:60]}\" is no line. A hand that is not in the picture: \"none: and why\" or \"hands not seen\"; one that hangs and does nothing: \"arms down\""))
+                    elif k in held and full(v) == "out":
                         out.append(([c.names[i]], f"{n}, {who} {k}: there is no such hand, says the plan, but it holds the {held[k]}, and that is in the picture"))
                     continue
                 bad = [x for x, least in (("does", 5), ("touch", 4), ("arm", 3), ("fingers", 2)) if many(v.get(x)) < least] if isinstance(v, dict) else ["everything"]
@@ -258,6 +267,59 @@ def hands(M, c):
                 if bad:
                     out.append(([c.names[i]], f"{n}, {who} {k}: {'; '.join(bad)}"))
     return out
+
+
+WILD = re.compile(r"\b(fl[iu]ngs?|flinging|flails?|flailing|flaps?|flapping|gesticulat\w*|gestures? (?:wildly|widely|broadly|a lot)|waves?|waving|windmills?|(?:chops?|slices?|cuts?|saws?) the air|(?:throws?|spreads?|stretches|raises?|lifts?) (?:up |out )?(?:both |his |her |their |the )*(?:arms|hands)(?: up| out| wide| apart)?|(?:arms|hands) (?:fly|flying|thrown|spread|outstretched|wide|high|up in the air))\b", re.I)
+SHOW = re.compile(r"\b(effect|emphasis|emphasi[sz]\w*|expressive\w*|expression|livel\w+|dynamic\w*|dramatic\w*|interesting|underlin\w*)\b", re.I)      # that is for us, and not for anybody in the scene
+US = re.compile(r"\b(audience|viewers?|camera|us|nobody|no one|effect)\b", re.I)
+
+
+def purpose(t):
+    """"for" of a hand: whom in the scene it is for, a colon, and what in the scene makes it. -> what is wrong with it, or "" """
+    who, _, why = str(t or "").partition(":")
+    if not str(t or "").strip():
+        return "for whom? It does not say"
+    if not who.strip() or many(why) < 3:
+        return f'"{str(t)[:50]}" needs both: for whom, a colon, and what in the scene makes the hand do it'
+    return f'"{str(t)[:50]}" is for effect. A gesture comes out of the scene, for somebody in it; else the arms are down' if US.search(who) or SHOW.search(why) else ""
+
+
+def purposes(M, c):
+    """[(shots, what is wrong)]: every hand that does something does it for somebody, out of the scene. Hands that are not seen and arms that hang are whole answers."""
+    out = []
+    for i in range(len(c.shots)):
+        for who in sorted(c.seen(i)):
+            size = large(M, c, i, who)
+            if size is not None and size < LARGE or not waits(M, c, i, who):
+                continue
+            out += [([c.names[i]], f"{c.name(i)}, {who} {k}: {bad}") for k, v in hands_of(c, i, who).items() if isinstance(v, dict) and (bad := purpose(v.get("for")))]
+    return out
+
+
+def flying(M, c):
+    """[(shots, words)]: arms that fly about in the plan, and nothing says for whom. Only a hint: words can be meant otherwise. A dance or a fight ("fluid") is not asked."""
+    out = []
+    for i in range(len(c.shots)):
+        for who in sorted(c.seen(i)) if not c.shots[i].get("fluid") else ():
+            if not waits(M, c, i, who):
+                continue
+            H = [v for v in hands_of(c, i, who).values() if isinstance(v, dict)]
+            said_so = any(v.get("for") and not purpose(v["for"]) for v in H)
+            T = [str(v.get(x) or "") for v in H for x in ("does", "arm") if purpose(v.get("for"))] + [str(p.get(x) or "") for p in poses_of(c.shots[i], who) or poses_of(c.setup(i), who) for x in ("pose", "elbows") if not said_so and purpose(p.get("for"))]
+            if m := next((m for t in T if (m := WILD.search(t))), None):
+                out.append(([c.names[i]], f"{c.name(i)}, {who}: \"{m[0]}\""))
+    return out
+
+
+# ---------------------------------------------------------------- where does the drawing go?
+def address_of(c, i):
+    """detail, folds and bare as the plan has them: the set-up, and over it the shot"""
+    return {k: v for k in ("detail", "folds", "bare") if (v := c.shots[i].get(k) or c.setup(i).get(k))}
+
+
+def address(M, c):
+    """[(shots, what is wrong)]: every shot with somebody in it whom nobody has drawn yet names the one place that gets the drawing, what pulls the folds, and what stays empty (detail.py)"""
+    return [([c.names[i]], f"{c.name(i)}: {'; '.join(F)}") for i in range(len(c.shots)) if any(waits(M, c, i, w) for w in c.seen(i)) and (F := detail.faults(address_of(c, i), True))]
 
 
 # ---------------------------------------------------------------- bodies that act
@@ -572,12 +634,14 @@ CROWD = ("Everybody named here is a whole drawing with a face of their own, hand
 
 def hand_line(M, c, i, who, k, v):
     if isinstance(v, str):
+        if full(v) == "down":
+            return f"- {c.name(i).capitalize()}, {who}, {k} hand: the arm hangs down and is quiet. It does nothing else."
         why = said(re.sub(r"^\s*none[\s:,.]*", "", v, flags=re.I))
-        return f"- {c.name(i).capitalize()}, {who}, {k} hand: not in the picture ({why})."
+        return f"- {c.name(i).capitalize()}, {who}, {k} hand: not in the picture{f' ({why})' if none(v) else ''}."
     t = turned(M, c, i, who)
     near, sees = side(k, t, v["palm"], v["points"]) if t is not None and v.get("palm") in SIX and v.get("points") in SIX else (None, "")
     arm = "" if near is None else " (the arm nearer to us)" if near else " (the far arm)"
-    return f"- {c.name(i).capitalize()}, {who}, {k} hand{arm}: {said(v.get('does', ''))}." + (f" ONE SEES {sees}." if sees else "") + "".join(f" {name}: {said(v[x])}." for x, name in (("touch", "Touch"), ("arm", "Forearm"), ("fingers", "Fingers")) if v.get(x))
+    return f"- {c.name(i).capitalize()}, {who}, {k} hand{arm}: {said(v.get('does', ''))}." + (f" ONE SEES {sees}." if sees else "") + "".join(f" {name}: {said(v[x])}." for x, name in (("for", "For"), ("touch", "Touch"), ("arm", "Forearm"), ("fingers", "Fingers")) if v.get(x))
 
 
 def pose_line(M, c, i, who, k, p, of):
@@ -608,7 +672,7 @@ def lines(M, st, unit, u, mine):
     """The part of an order that the storyboard has written: for whoever draws a person, a pose, a movement or a place. Nothing for the planner, whose words they are."""
     if st["who"] != "drawer" or not M.made or unit == "film":
         return []
-    C, H, P, W, N, L, D, small, seat, known = {}, [], [], [], [], [], [], {}, False, set()
+    C, H, P, W, N, L, D, A, small, seat, known = {}, [], [], [], [], [], [], [], {}, False, set()
     for s in mine:
         c = C.setdefault(s["scene"], scene(M, s["scene"]))
         if not c.ok or s["shot"] not in c.names:
@@ -626,6 +690,7 @@ def lines(M, st, unit, u, mine):
             L += [f"- In {c.name(i)} a crowd stands here. Free floor: {said(v['free'])}."] if isinstance(v, dict) and v.get("free") else []
             continue
         W += crowd_lines(M, c, i, known)
+        A += [f"- {c.name(i).capitalize()}: {'. '.join(q)}." for q in [detail.lines(address_of(c, i))] if q and unit != "person"]
         F = c.states(c.shots[i]["first"] + 2)
         for who in sorted(c.seen(i)) if unit != "person" else [u]:
             neck, model = (F.get(who) or {}).get("neck") or told(M, c, "neck").get(who), told(M, c, "model").get(who)
@@ -649,7 +714,7 @@ def lines(M, st, unit, u, mine):
                 H += [hand_line(M, c, i, who, k, v) for k, v in hands_of(c, i, who).items()]
         if c.shots[i].get("fluid"):
             P.append(f"- {c.name(i).capitalize()} flows ({said(c.shots[i]['fluid'])}): a new drawing on every second picture without a stop, wide steps, and only at the quickest place four to twelve pictures with a drawing on each. The shots beside it are calm.")
-    T = []
+    T = [f"Where the drawing goes. {detail.RULE}", *A] if A else []
     if H or small:
         T += ["Hands. Left is always the person's own left. What is not named here is not in the picture, and nobody draws it:", *H] + ["- Small, one closed outline with a thumb and no gaps between the fingers: " + "; ".join(f"{w} in {', '.join(n)}" for w, n in small.items()) + "."] * bool(small)
     if P:
@@ -669,7 +734,7 @@ def main(W):
         raise Wrong(f"there is no storyboard {' '.join(W[1:])} in {M.home / 'boards'}")
     for c in C:
         print(f"\n{c.key}")
-        for name, f in (("hands", hands), ("poses", poses), ("necks", necks), ("models", models), ("light", light), ("floor plan", plans), ("crowds", crowds), ("picture", composed.pictures), ("special", composed.specials), ("clothes", composed.garments)):
+        for name, f in (("where the drawing goes", address), ("hands", hands), ("for whom", purposes), ("arms that fly about", flying), ("poses", poses), ("necks", necks), ("models", models), ("light", light), ("floor plan", plans), ("crowds", crowds), ("picture", composed.pictures), ("special", composed.specials), ("clothes", composed.garments)):
             for _, said_ in f(M, c):
                 left += 1
                 print(f"  LOOK {name}: {said_}")

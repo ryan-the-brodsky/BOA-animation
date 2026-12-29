@@ -1,5 +1,5 @@
-"""How sharp are the eyes that judge this film? Every judging round holds, unnamed, two identical pictures and a few planted faults that somebody has put in on purpose. Nobody has to order that: swarm.py (arms, hands, necks) and cards.py (the
-narrow questions) put them in by themselves, and the report of the line names three numbers together (sentence): confirmed faults per 100 pieces, planted faults found, people nobody was asked about.
+"""How sharp are the eyes that judge this film? Every judging round holds, unnamed, two identical pictures and a few planted faults that somebody has put in on purpose. Nobody has to order that: swarm.py (arms, hands, necks), cards.py (the
+narrow questions) and rank.py (blind pairs) put them in by themselves, and the report of the line names three numbers together (sentence): confirmed faults per 100 pieces, planted faults found, people nobody was asked about.
 One of them alone says nothing: "no fault" from eyes that find one planted fault of four is no praise, and whoever nobody was asked about is not in the first number at all.
 
 Planted for arms, into the film's own drawings:

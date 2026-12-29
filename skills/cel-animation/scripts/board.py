@@ -28,9 +28,9 @@ KNEE, GROUND = 2.2, .6                             # heads over the floor; heads
 HEAD, HIGHER, LENS = .23, .3, (1.3, 11)            # metres of a head; metres somebody may stand higher or lower than the others (a kerb, a child, a hat); heads over the floor at which a camera can be, if the painting has no horizon
 SAME_SIZE, SAME_SPOT = 1.38, .35                  # two cameras of one painting: less than so many times larger, and moved by less than this part of the width
 SCENE = {'scene', 'sentence', 'kind', 'heat', 'people', 'key', 'line', 'fps', 'beats', 'setups', 'lines', 'shots', 'sounds', 'music', 'note', 'states', 'meant', 'lies', 'from the bible', 'places', 'crowds'}
-SETUP = {'place', 'painting', 'what', 'heads', 'angle', 'master', 'close', 'favours', 'aside', 'line', 'camera', 'people', 'things', 'light', 'blur', 'depth', 'state', 'effects', 'wind', 'still', 'note', 'hands', 'poses', 'crowd', 'near', 'far', 'cut', 'stage', 'picture', 'special'}
-SHOT = {'first', 'stop', 'setup', 'reason', 'because', 'alive', 'camera', 'move', 'on', 'who', 'people', 'things', 'to', 'state', 'effects', 'light', 'wind', 'still', 'meant', 'gone', 'note', 'clip', 'hands', 'poses', 'crowd', 'fluid', 'whole', 'picture', 'special'}
-TOLD = 'hands', 'poses', 'crowd', 'crowds', 'places', 'fluid', 'neck', 'model', 'near', 'far', 'cut', 'stage', 'whole', 'picture', 'special', 'garment'      # what the plan says for whoever draws (owed.py). The film machine never sees it, so a better word there makes no table old and asks no question about the scene again
+SETUP = {'place', 'painting', 'what', 'heads', 'angle', 'master', 'close', 'favours', 'aside', 'line', 'camera', 'people', 'things', 'light', 'blur', 'depth', 'state', 'effects', 'wind', 'still', 'note', 'hands', 'poses', 'crowd', 'near', 'far', 'cut', 'stage', 'picture', 'special', 'detail', 'folds', 'bare'}
+SHOT = {'first', 'stop', 'setup', 'reason', 'because', 'alive', 'camera', 'move', 'on', 'who', 'people', 'things', 'to', 'state', 'effects', 'light', 'wind', 'still', 'meant', 'gone', 'note', 'clip', 'hands', 'poses', 'crowd', 'fluid', 'whole', 'picture', 'special', 'detail', 'folds', 'bare'}
+TOLD = 'hands', 'poses', 'crowd', 'crowds', 'places', 'fluid', 'neck', 'model', 'near', 'far', 'cut', 'stage', 'whole', 'picture', 'special', 'garment', 'detail', 'folds', 'bare'      # what the plan says for whoever draws (owed.py). The film machine never sees it, so a better word there makes no table old and asks no question about the scene again
 FLOWS = 24, 120                                    # pictures of a shot that flows
 KNEES, WHOLE, CLOSE, PLACE = .17, .125, .3, .06    # a head as a part of the picture. Smaller than this: one sees a grown-up to the knees or farther; the whole person fits in; from here on the picture ends at the waist or nearer; smaller than this: somebody belongs to the place
 DEPTH, BODY = 1.35, 7                              # so many times larger is the head of the one who is near; heads from the hair to the shoes
@@ -538,6 +538,10 @@ def found(path):
                     r = new['heads'][p] / old['heads'][p]; r = max(r, 1 / r); a = abs(new['angle'] - old['angle'])
                     if not (r >= STEP or (r >= STEP_WITH_ANGLE and a >= ANGLE)):
                         fault(n, f'nearly the same picture of {p}: {r:.2f} times, {a} degrees')
+                elif set(new['heads']) == set(old['heads']) and min(new['heads'].values()) > 0 < min(old['heads'].values()):      # the same people again, and only the one who is a little larger has changed: that made it look like another picture
+                    far = [max(new['heads'][w] / old['heads'][w], old['heads'][w] / new['heads'][w]) for w in both]; a = abs(new['angle'] - old['angle'])
+                    if all(not (r >= STEP or r >= STEP_WITH_ANGLE and a >= ANGLE) for r in far):
+                        fault(n, f"nearly the same picture of {listed(sorted(both))}: at most {max(far):.2f} times, {a} degrees. The same people a little closer or from a little beside is a jump, no cut")
             # the same piece of the same painting, whoever stands in it
             if s['setup'] != shots[i - 1]['setup'] and painting(old) == painting(new) and (r := same_piece(seen_by(old, shots[i - 1]), new.get('camera'))): fault(n, f"nearly the same piece of the painting {painting(new)}: {r[0]:.2f} times, moved by {r[1] * 100:.0f} percent of the width. Go clearly nearer or wider, look elsewhere, or do not cut")
             # 3 the line between the people
@@ -1152,7 +1156,7 @@ def new(name, home):
  "sounds": [],
  "music": [],
  "shots": [
-  {"first": 0, "stop": 144, "setup": "A", "reason": "NEW", "because": "", "alive": [], "hands": {}, "poses": {}}]}
+  {"first": 0, "stop": 144, "setup": "A", "reason": "NEW", "because": "", "alive": [], "detail": "", "folds": {}, "bare": "", "hands": {}, "poses": {}}]}
 """ % (name, f' {json.dumps(bible.PART)}: {json.dumps(dict.fromkeys(bible.ASKS, ""))},\n' if bible.first_page(home) else ''), encoding='utf-8'); print(f'{f}\nNow fill in: sentence, beats, set-ups (two people in a picture: who is near, who far, what cuts or covers them), lies (what lies where, once, in metres: scripts/lies.py), lines, shots. What hands, bodies and necks do is asked by line.py gate. Then: board.py check {f}'); return 0
 
 

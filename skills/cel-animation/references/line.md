@@ -22,6 +22,8 @@ cel line done FILM           may it be handed over? And the report of what was c
 
 **A finished film that is repaired:** `cel line orders FILM by=kind`: one page for all faults of one kind instead of one for every shot (on a film of 202 shots 62 faults became eight jobs), and `by=drawing`: one page for all faults of one drawing, wherever it stands, if the register says what draws whom. Ask before you hand out: the pages for single shots go away.
 
+**The last look.** Before a film goes out `cel line done` lays out three pictures of every scene at full size (`out/line/last-look`), the weakest shots first, and wants the worst fault of each scene in words. "Nothing" needs a reason.
+
 Go on until `cel line done` says OK. An empty film works too: its first orders are the storyboards. `cel line next FILM` names the one next step, and in Claude Code hooks keep the order: `guard.md`.
 
 **The weakest first.** The first round after a print of the whole film ranks the shots: one picture of each, in blind pairs, four looks each, and the best few of an earlier film among them as the measure (`cel rank FILM`; about 2,700 tokens a shot, out of those of the round). The weakest tenth are hints, and a place that drags all its shots down is one of its own: one badly painted room made four shots the weakest of a film while everybody was looking for faults in people. Answer them before you hand out the second round. When a third of the film is new, it is ranked again.
@@ -59,7 +61,7 @@ That is the dearest check there is, so it must not be needed twice. `cel line mi
 
 1. Repair the shot. **Which station should have stopped it?** There is a gate for this? Then it was too weak: look at the card it saw. Too small, wrong moment, a question that lets one say yes?
 2. No gate: write an attempt for it in `scripts/attempts.py` and see it get through (`cel evals try`, `systems/0-elements.md`). Can a tool make it impossible? Can a number find it? A program. Otherwise one question with letters.
-3. Let the new gate run over the whole film: the same habit made others.
+3. Let the new gate run over the whole film: the same habit made others. And over every earlier film that is not out yet: `line missed` names them. One that is out says so in its `about.json`, `"out"`.
 4. **Films begun before a question came are only told.** `"begun"` in `about.json` is written by `start.py`; a gate asks `material.newer(M, DAY)` and gives an older film a hint, never a refusal.
 
 Never answer a remark with a longer list for the drawer to remember.

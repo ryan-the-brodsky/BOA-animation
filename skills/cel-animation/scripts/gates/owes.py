@@ -3,23 +3,26 @@ carries the form, so no page has to. A finished drawing is not asked about any m
 import json
 
 import composed
+import detail
 import owed
+from material import newer
 
 MOST = 14                                                      # so many places are named in one sentence
 
 
-def _ask(M, P, find, head, tail):
-    out = {}
+def _ask(M, P, find, head, tail, day=""):
+    """day: when this question came. A film that was begun before is only told (weight 1), and nothing is refused in retrospect."""
+    out, heavy = {}, 2 if newer(M, day) else 1
     for p in P:
         try:
             c = owed.scene(M, p.key)
             R = find(M, c) if c.ok else ()                     # a storyboard without shots is named by the gate "board"
         except (KeyError, TypeError, ValueError, AttributeError, IndexError) as e:      # these are asked whenever somebody looks, so one slip of the pen must not stop the line
-            out[p.key] = {"weight": 2, "say": f"A field of the storyboard has another form than it should ({type(e).__name__}: {e}), so nobody could ask what it says for whoever draws. board.py check says where. {tail}"}
+            out[p.key] = {"weight": heavy, "say": f"A field of the storyboard has another form than it should ({type(e).__name__}: {e}), so nobody could ask what it says for whoever draws. board.py check says where. {tail}"}
             continue
         if R:
             shots = [s["shot"] for s in M.shots() if any(s["shot"] in S for S, _ in R)]      # of a person or a place all of them in the film: nobody draws a face of which the plan says nothing
-            out[p.key] = {"weight": 2, "units": [p.key], "say": f"{head} {'; '.join(t for _, t in R[:MOST])}{f'; and {len(R) - MOST} more' if len(R) > MOST else ''}. {tail}", "numbers": {"missing": len(R)}, "shots": shots}
+            out[p.key] = {"weight": heavy, "units": [p.key], "say": f"{head} {'; '.join(t for _, t in R[:MOST])}{f'; and {len(R) - MOST} more' if len(R) > MOST else ''}. {tail}", "numbers": {"missing": len(R)}, "shots": shots}
     return out
 
 
@@ -27,6 +30,20 @@ def hands(M, P):
     return _ask(M, P, owed.hands, "Hands that are larger than a twelfth of the picture have no line, or not a whole one:",
                 f"In the shot, or in the set-up for all its shots: {owed.form('hands')}. \"touch\": thumb, first finger, the others, and what bears the weight. \"palm\" (where it faces) and \"points\" (the fingers) as the person has them: {', '.join(owed.SIX)}; in is towards the middle "
                 "of the own body, front away from the chest. Which side of the hand one sees is worked out from that: cel owed FILM. \"both\" for two hands that do one thing. A hand that tells nothing is better not in the picture, and then the plan says so")
+
+
+def address(M, P):
+    return _ask(M, P, owed.address, "Nobody has said where the drawing goes:",
+                f"In the shot, or in the set-up for all its shots: {owed.form('address')}. \"detail\": ONE place that gets the drawing (the eyes, a hand, gathered cloth), a colon, and why there. \"folds\": what pulls ({', '.join(detail.PULLS)}) and why, or \"none: one sees only her head\". \"bare\": what stays empty on purpose. {detail.RULE}", "2026-12-28")
+
+
+def quiet(M, P):
+    """For whom does a hand do what it does? And a hint where arms fly about."""
+    out = _ask(M, P, owed.purposes, "A hand does something, and nobody has said for whom:",
+               "In its line: \"for\": \"ann: she has asked for the bus\": somebody in the scene (himself counts), a colon, and what in the scene makes it. Small and quiet, never for effect. Nothing to do? \"both\": \"arms down\" or \"hands not seen\" are full answers, and mostly the better ones", "2026-12-28")
+    for k, r in _ask(M, P, owed.flying, "Arms fly about in the plan, and nothing says why:", "Does the scene make them do it? Then \"for\" in the hand or in the pose says for whom and because of what. If not: arms down, and the face does it", "9999").items():
+        out[k] = {**out[k], "say": f"{out[k]['say']}. {r['say']}", "shots": list(dict.fromkeys(out[k]["shots"] + r["shots"]))} if k in out else r
+    return out
 
 
 def poses(M, P):

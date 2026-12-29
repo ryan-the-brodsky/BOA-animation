@@ -46,11 +46,11 @@
   "thing changed": {"real": 59, "impossible": "what lies somewhere is written down once (\"lies\", in metres), and it is in every shot that shows the spot", "measured by": ["goeson", "world", "itself", "board"], "asked in": ["cut", "stillthere"]},
   "person size": {"real": 56, "measured by": ["asked", "board", "body", "natural"], "asked in": ["space", "shelf"]},
   "hand size": {"real": 38, "impossible": "the hands of the stage are cut out of a solid, twenty with names", "measured by": ["body", "handform"], "asked in": ["swarm", "gradedhands"]},
-  "hand read": {"real": 31, "measured by": ["asked", "handlines"], "asked in": ["doing", "doinggrey", "deed"]},
+  "hand read": {"real": 31, "measured by": ["asked", "handlines", "quiet"], "asked in": ["doing", "doinggrey", "deed"]},
   "thing cause": {"real": 31, "measured by": ["itself"], "asked in": ["why", "whatisthis"]},
   "person still": {"real": 28, "measured by": ["board", "alive", "stands", "asked"], "asked in": ["staging"]},
   "face read": {"real": 25, "measured by": ["faces"], "asked in": ["feeling", "oneface"]},
-  "person cause": {"real": 25, "measured by": ["idle", "parts"], "asked in": ["staging", "why", "whyseen"]},
+  "person cause": {"real": 25, "measured by": ["idle", "parts", "unnamed", "reasons"], "asked in": ["staging", "why", "whyseen"]},
   "shot pace": {"real": 24, "measured by": ["visible", "board", "glimpse", "timing"], "asked in": ["retell"]},
   "light look": {"real": 22, "measured by": ["patches", "lightline", "pictureplan"], "asked in": []},
   "thing size": {"real": 18, "impossible": "with a \"spot\" a thing is as large as things are there", "measured by": ["asked", "goeson"], "asked in": []},
@@ -107,7 +107,7 @@
   "clothes moves": {"real": 0, "in another film": "hair and cloth hang like wire on a body that turns", "measured by": [], "asked in": []}
  },
  "other checks": {
-  "the work itself": ["scenes", "table", "handbook", "frombible", "client", "cast", "charts", "places", "voices", "lost", "stray", "ranges", "unfound", "unasked", "undeclared"],
+  "the work itself": ["scenes", "table", "handbook", "frombible", "client", "cast", "charts", "places", "voices", "lost", "stray", "ranges", "unfound", "unasked", "undeclared", "address"],
   "sound": ["voice", "words", "heard", "music", "clearer", "speaks", "stands_where", "wants", "mix", "outsider"],
   "the whole film": ["viewers", "watched", "notes", "toomuch", "drawings", "weakest"]
  }
