@@ -3,6 +3,8 @@ import gzip
 import json
 import sys
 from functools import lru_cache
+from importlib.util import module_from_spec, spec_from_file_location
+from pathlib import Path
 
 import numpy as np
 
@@ -41,10 +43,16 @@ def take(home, name):
     return _open(f, f.stat().st_mtime_ns)
 
 
+@lru_cache(maxsize=1)
 def figure():
+    """figure.py of the kit. assets/natural has one too, and in a process that has drawn exam people "import figure" gives that one."""
     if str(KIT) not in sys.path:
         sys.path.insert(0, str(KIT))
     import figure as tool
+    if Path(tool.__file__).resolve().parent != KIT.resolve():
+        at = spec_from_file_location("figure_of_the_kit", KIT / "figure.py")
+        tool = module_from_spec(at)
+        at.loader.exec_module(tool)
     return tool
 
 

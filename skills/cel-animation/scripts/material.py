@@ -73,6 +73,28 @@ def sha(*what):
     return h.hexdigest()[:16]
 
 
+def newer(M, day):
+    """Was this film begun after a question came into the line? start.py writes the day into about.json, "begun". An older film has none, or an earlier one: what is new is only said to it and refuses nothing."""
+    return str(M.about.get("begun") or "") >= day
+
+
+def excused(M, s, who, word):
+    """Has the shot said that this is meant: "meant": {"hand ANN": "why"}, or {"hand": "why"} for everybody? For arms, hands and necks. The sentence belongs to the drawing about which it was written: when the person is drawn anew, or gets another take, it
+    falls, and somebody looks again and writes a new one. It had held for ever, and let through whatever was drawn afterwards. out/line/excuses.json remembers which drawing it was."""
+    m = s["row"].get("meant") or {}
+    k = next((k for k in (f"{word} {who}", word) if k in m), None)
+    if k is None:
+        return False
+    name, why = f"{s['shot']}|{who}|{k}", " ".join(str(m[k]).split())
+    looks = sha([M._content(M.take_file(t)) for w, t in s["every"] if w == who], M._own_drawings(s, who), {n: q for p in s["row"].get("people", ()) if p.get("who") == who for n, q in p.items() if n in ("drawing", "state", "mirror", "take")}) if M.made else M._content(M.home / "register" / f"{s['shot']}.json")
+    old = (read(M.out / "excuses.json") or {}).get(name) or {}
+    if old.get("why") == why:
+        return old["print"] == looks
+    from books import write_mine
+    write_mine(M.out / "excuses.json", {name: old} if old else {}, {name: {"why": why, "print": looks}})
+    return True
+
+
 def decided(home, key):
     """What a film need not be asked if it is said once for the whole series: its own about.json goes first, whatever stands there; then "about" in the nearest line.json from its folder upwards, the file that switches on the hooks (references/guard.md).
     -> (the answer, the file in which it stands), or (None, None)"""
@@ -304,7 +326,22 @@ class Material:
         row = {k: v for k, v in s["row"].items() if k not in ("note", "meant", "says", "sounds", "music")}
         files = [self.home / "places" / f"{s['place']}{e}" for e in (".json", ".py")] + sorted((self.home / "places").glob(f"{s['place']}.*.png")) + [self.take_file(t) for _, t in s["every"]]
         files += [self.home / "things" / f"{q.get('thing')}.py" for q in s["row"].get("things", ())]
-        return sha(row or [s["n"], s["setup"], s["because"]], [self._content(f) for f in files])
+        return sha(row or [s["n"], s["setup"], s["because"]], [self._content(f) for f in files], *([own] if (own := self._own_drawings(s)) else []))
+
+    def _own_drawings(self, s, who=None):
+        """What is in the files of people/ that draw somebody in this shot (or one of them): without a take (NAME.py, "drawing"), or by the "by" of the cast file on the bones of a take. Without it somebody who was drawn anew there was still the
+        old one for every gate, with the old answers. What nobody is named after (people/own.py) belongs to all of them."""
+        d = self.home / "people"
+        if not d.is_dir():
+            return []
+        by = lambda w: (read(self.home / "cast" / f"{w}.json") or {}).get("by")
+        if "_brushes" not in self.__dict__:
+            rows = [q for z in self.shots() for q in z["row"].get("people", ())]
+            named = {str(n) for q in rows for n in (q.get("drawing", q.get("who")), by(q.get("who"))) if n}
+            self._brushes = [f for f in sorted(d.rglob("*.py")) if f.stem not in named and "__pycache__" not in f.parts]
+        names = {str(n) for q in s["row"].get("people", ()) if who in (None, q.get("who")) for n in ([by(q["who"])] if q.get("take") else [q.get("drawing", q.get("who"))]) if n}
+        mine = [f for f in sorted(d.iterdir()) if f.is_file() and f.name.partition(".")[0] in names]
+        return [self._content(f) for f in [*mine, *self._brushes]] if mine else []
 
     def recording(self, name):
         """The file in sounds/ that is meant, or None. The name may have its ending or not, as in the film machine."""
@@ -348,7 +385,7 @@ class Material:
                     continue
                 for who in dict.fromkeys(s["people"]):
                     row, mine = [p for p in s["row"].get("people", ()) if p.get("who") == who], [t for w, t in s["every"] if w == who]
-                    out.append(Piece(f"{s['shot']}-{who}", [s["shot"]], sha(row, [self._content(self.take_file(t)) for t in mine] or self._shot_print(s)), s["n"] / self.fps, {"who": who, "takes": mine}))
+                    out.append(Piece(f"{s['shot']}-{who}", [s["shot"]], sha(row, [self._content(self.take_file(t)) for t in mine] or self._shot_print(s), *([own] if (own := self._own_drawings(s, who)) else [])), s["n"] / self.fps, {"who": who, "takes": mine}))
         elif per == "take":
             for t, who in {t: w for s in S for w, t in s["every"]}.items():
                 mine = [s for s in S if any(t == x for _, x in s["every"])]

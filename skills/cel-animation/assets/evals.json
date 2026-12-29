@@ -1,5 +1,5 @@
 {
- "on": "2026-12-28",
+ "on": "2026-12-29",
  "attempts": {
   "person-gone": {
    "cell": "person changed",
@@ -379,6 +379,11 @@
    "how": "stopped",
    "gate": "limbs"
   },
+  "own-arm-sleeve-lost": {
+   "cell": "arm loose",
+   "how": "hint",
+   "gate": "limbs"
+  },
   "own-three-arms": {
    "cell": "arm count",
    "how": "stopped",
@@ -562,6 +567,38 @@
    "cell": "clothes look",
    "how": "stopped",
    "gate": "garments"
+  },
+  "own-arm-step": {
+   "cell": "arm loose",
+   "how": "hint",
+   "gate": "ownlimbs"
+  },
+  "own-arm-across": {
+   "cell": "arm covered",
+   "how": "hint",
+   "gate": "ownlimbs"
+  },
+  "own-arm-wrong-side": {
+   "cell": "arm covered",
+   "how": "hint",
+   "gate": "ownlimbs"
+  },
+  "own-arm-before": {
+   "cell": "arm loose",
+   "how": "through",
+   "gate": "",
+   "allowed": true
+  },
+  "own-neck-long": {
+   "cell": "neck size",
+   "how": "hint",
+   "gate": "ownlimbs"
+  },
+  "own-neck-right": {
+   "cell": "neck size",
+   "how": "through",
+   "gate": "",
+   "allowed": true
   }
  }
 }

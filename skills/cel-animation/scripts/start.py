@@ -7,7 +7,7 @@
     start.py where FOLDER       what this film has already, and what comes next
 
 Any Python 3 can run this file."""
-import json, os, shutil, subprocess, sys
+import json, os, shutil, subprocess, sys, time
 from pathlib import Path
 import bible, mode, right_python
 
@@ -118,7 +118,7 @@ def film(folder, title):
         return 1
     for name in FOLDERS:
         (f / name).mkdir(parents=True, exist_ok=True)
-    (f / "about.json").write_text(json.dumps({"title": title, "voices": {}, "rooms": {}, "beds": [], "mode": "normal", "checkers": CHECKERS}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    (f / "about.json").write_text(json.dumps({"title": title, "voices": {}, "rooms": {}, "beds": [], "mode": "normal", "checkers": CHECKERS, "begun": time.strftime("%Y-%m-%d")}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     done = subprocess.run([sys.executable, str(HERE / "board.py"), "new", "1-first", str(f)], capture_output=True, text=True)
     print((done.stdout + done.stderr).strip())
     (f / "cel").write_text(CEL % (HERE, sys.executable, os.environ.get("PYTHONPATH", "")), encoding="utf-8")

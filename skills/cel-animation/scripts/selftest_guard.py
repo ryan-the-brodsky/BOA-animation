@@ -24,6 +24,7 @@ fake = work / "plugin"
 (fake / "skills/cel-animation/scripts").mkdir(parents=True)
 shutil.copytree(PLUGIN / "hooks", fake / "hooks")
 shutil.copy(HERE / "guard.py", fake / "skills/cel-animation/scripts")
+shutil.copy(HERE / "books.py", fake / "skills/cel-animation/scripts")
 (fake / "skills/cel-animation/scripts/line.py").write_text('''import json, sys
 from pathlib import Path
 what, home = sys.argv[1], Path(sys.argv[2])

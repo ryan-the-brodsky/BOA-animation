@@ -2,7 +2,7 @@
 
 Read when you extend this plugin, or when a tool does something strange and you want to know whether that is known. Most of it was met by thirty agents who made one cartoon of five and a half minutes. Not every point was measured again. Whoever cures one takes its line away in the same commit.
 
-Contents: [hands and arms](#hands-and-arms) · [charts](#charts) · [held things, and who is in front](#held-things-and-who-is-in-front) · [storyboards](#storyboards) · [the film machine](#the-film-machine) · [the cartoon look](#the-cartoon-look) · [faces](#faces) · [checks that are still missing](#checks-that-are-still-missing) · [many helpers](#many-helpers) · [self-tests that are red](#self-tests-that-are-red)
+Contents: [hands and arms](#hands-and-arms) · [charts](#charts) · [held things, and who is in front](#held-things-and-who-is-in-front) · [storyboards](#storyboards) · [the film machine](#the-film-machine) · [the cartoon look](#the-cartoon-look) · [faces](#faces) · [checks that are still missing](#checks-that-are-still-missing) · [what a drawing says about itself](#what-a-drawing-says-about-itself) · [many helpers](#many-helpers) · [self-tests that are red](#self-tests-that-are-red)
 
 ## Hands and arms
 
@@ -84,6 +84,25 @@ Each of them was made by hand, or by eye, for one film. Most need no painting, o
 - An arm ends in the air beside its shoulder. `toon/one_piece.py` asks whether a person is one piece, not whether each arm begins at the trunk. One goal for an elbow, a third of a metre too far forward, had turned the arm over for two pictures.
 - Two painted views of one place do not agree. In the wide one a sign hung on the right, in the near one on the left, because two people had painted them. The lettering of all views could be compared by its side.
 - A figure's hand lies on the picture of a sheet that has to be read. A glove held a drawing exactly where the drawn sleeve ended, and looked like the hand of that arm. Every finger was right, so no check for hands said anything, and two readers could not see what was wrong with the drawing. Wanted: `board.py check` asks about it.
+
+## What a drawing says about itself
+
+A sleeve can be missing, hand and cuff float, and a check that measures where the drawing says its sleeve is passes it. A check may believe the finished picture only. These still believe a report:
+
+| Check | Believes | What it would take |
+|---|---|---|
+| `limbs` | the points of `c.arm`. Since then also the paint between shoulder and wrist (`gap()` in `register.py`), but an arm before its own body has paint under it in any case | the paint of the arm by itself (`ownlimbs` has it) against that of the trunk |
+| `limbs`, `visible`, `chance`, `patches` in a film with a machine of its own | its register | `"alone"` in the register, a picture of each person alone, is asked by `limbs`; the others could use it too |
+| `handform` | the block `c.hand`: the paint of this hand, not whether an arm carries it | a way of paint of the same person from the hand to the trunk |
+| `handflip`, the length of forearm and neck in `swarm.py` | reported joints | once for each take: does skin lie where the wrist is said to be? |
+| `body`, `natural`, `movement`, `jump`, `path`, `swing`, `living`, `rotoscope`, `busy` | the bones of the take | `gap()` on the paint of the stage, once for each drawing. It asks the bones because it asks about bones; that the ink follows them nobody measures |
+| `cloth` | paint, but only against the drawings beside it: a sleeve that is missing in all of them passes | the same |
+| `world`, `itself`, `goeson`, `arrive` | the storyboard and the metres of its plan | a look at the print: `stillthere` for films made here too |
+| `things_seen` | the box of a thing and not its paint | the masks of the register |
+| `unfound` | `joints.json` against the register, two reports | a finder of people on the print |
+| `ownlimbs` | that `c.arm`, `c.neck` and `lies` stand where the limb is painted; where an arm bends by more than 40 degrees it follows only the outer edge | the crook of the elbow |
+
+`ownlimbs` measures drawings of your own only. The neck of the people of the stage from behind has no ruler, `unruled` waits for a sentence there. Hands of the stage between two sampled pictures are not looked at one by one: a hand that goes on by a third of a head is another moment, what lies between is not.
 
 ## Many helpers
 

@@ -23,6 +23,9 @@ import traceback
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from books import write_mine
+
 WATCH = ("boards/**/*.json", "charts/**/*.json", "cast/**/*.json", "people/**/*", "places/**/*", "things/**/*", "takes/*", "stage/**/*")      # what a drawing is made of
 HELPERS = re.compile(r"(^|:)(drawer|planner|sound-maker)$")
 PAGE = re.compile(r"(/[^\s\"'`]*?/out/line/orders/([^\s\"'`/]+?)\.md)")
@@ -36,14 +39,13 @@ class Film:
         s.on = s.rules is not False
         s.rules = s.rules if isinstance(s.rules, dict) else {}
         s.file = s.out / "guard.json"
-        s.now = read(s.file, {})
+        s.now, s.was = read(s.file, {}), read(s.file, {})
         s.own = not (s.home / "boards").is_dir()               # a machine of its own
 
     def keep(s):
         s.out.mkdir(parents=True, exist_ok=True)
-        new = s.file.with_suffix(f".{time.time_ns()}")
-        new.write_text(json.dumps(s.now, ensure_ascii=False), encoding="utf-8")
-        new.replace(s.file)
+        write_mine(s.file, s.was, s.now)                       # several helpers draw at once, and each has hooks of its own
+        s.was = json.loads(json.dumps(s.now))
 
     def drawings(s):
         """{file: mark} of everything a drawing is made of. Some hundred files take a few milliseconds."""

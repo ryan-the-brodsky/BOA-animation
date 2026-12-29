@@ -271,9 +271,9 @@ def ends(c, p, side, hand="relaxed", **how):
             hands.ends(c, q["d"], q["own"], q["palm"], p.skin)
 
 
-def _told(c, q):
+def _told(c, q, behind=False):
     """The film machine writes down what is drawn, and whose arm it is: so the checks know it without searching. A canvas that only paints does not ask."""
-    return c.arm(q["own"], *(tuple(map(float, q[k])) for k in "SEW")) if hasattr(c, "arm") else contextlib.nullcontext()
+    return c.arm(q["own"], *(tuple(map(float, q[k])) for k in "SEW"), lies="behind" if behind else "before") if hasattr(c, "arm") else contextlib.nullcontext()
 
 
 def arm(c, p, side, hand="relaxed", held=None, between=None, rests=False, behind=False, **how):
@@ -287,7 +287,7 @@ def arm(c, p, side, hand="relaxed", held=None, between=None, rests=False, behind
     bare = np.array(SKIN) * p.arm_width
     g = _outline(q, full) if sleeve > 0 else None
     b = _outline(q, bare, q["turn"]) if sleeve < 2 else None
-    with p.place(c), _told(c, q):
+    with p.place(c), _told(c, q, behind):
         if rests:
             dx, dy = 5, 13                                    # the shadow under a hand and a forearm that lie on something
             a = math.radians(q["angle"])

@@ -149,7 +149,7 @@ def table():
     print(f"{'what, and what is wrong with it':28} {'real':>5}  who stops it")
     for cell, c in E["cells"].items():
         tried = sorted(by.get(cell, ()))
-        asked = [f"{f} (finds {forms[f]['measured']['found'].split(':')[0]})" if forms.get(f, {}).get("measured") else f for f in c["asked in"]]
+        asked = [f"{f} (finds {forms[f]['measured']['found'].split(':')[0]})" if forms.get(f, {}).get("measured", {}).get("found") else f for f in c["asked in"]]
         level = "nobody" if tried and not tried[0][0] and not asked else {3: "impossible", 2: "measured", 1: "hint"}.get(tried[0][0], "asked") if tried else "asked" if asked else "measured, not tried" if c["measured by"] else "impossible, not tried" if c.get("impossible") else "nobody"
         n[level] += c["real"]
         print(f"{cell:28} {c['real']:5}  {level}" + (f": {', '.join(sorted({q['gate'] for _, _, q in tried}))}" if tried else f": {', '.join(c['measured by'][:4])}" if level == "measured, not tried" else "") + (f". Asked: {'; '.join(asked[:3])}" if asked else ""))

@@ -1,0 +1,31 @@
+{
+ "id": "unringed",
+ "title": "Is there a hand that nobody has named?",
+ "station": "drawing",
+ "per": "shot",
+ "class": "a",
+ "from": "normal",
+ "needs": ["takes", "table"],
+ "own films only": true,
+ "never rests": true,
+ "each": true,
+ "tools": ["gates/unmeasured.py", "gates/armsseen.py", "swarm.py"],
+ "many": 10,
+ "finds": "a hand that is in the picture and in no list: in a mirror or a window, at the edge, a third one; and a hand that is in the list and not in the picture",
+ "reader": {"model": "opus", "effort": "medium"},
+ "about": "Every picture is one whole picture out of a drawn film. A red ring with a number lies round every hand that is in the list of the film; how many there are stands behind the name of the picture. A ring may lie on a thing or a person that covers the hand: that is all right. A glove is a hand, a fist is a hand, an arm that ends in a sleeve is none. Go through the picture from left to right, along the edges too, and count the hands yourself.",
+ "sees": "how many hands you count, and where each one without a ring is, at most 14 words",
+ "ask": [
+  {"id": "extra", "ask": "Is there a hand or a glove without a ring?", "answers": [
+   ["no, every hand has its ring", 0],
+   ["yes, in a mirror, a window, water or something else that reflects", 2, "a reflected hand is in the picture and in no list, so nobody has measured it. It is the same hand from the other side: draw it as a person (people/NAME.py, c.hand) and name it"],
+   ["yes, one that belongs to somebody in the picture, or that comes in at the edge", 2, "a hand is in the picture and in no list, so nobody has measured it: name it with c.arm and c.hand, or take it out"],
+   ["only on a painting, a statue or a doll, or on people so far away that one sees no fingers", 0],
+   ["cannot tell", 1, "nobody can tell whether a hand has no ring. Look at the picture large"]]},
+  {"id": "empty", "ask": "Is there a ring in which one sees no hand, and nothing that could cover one?", "answers": [
+   ["no: in every ring is a hand, or something that lies over it", 0],
+   ["yes", 2, "the list names a hand, and at that place is none and nothing that covers it"],
+   ["cannot tell", 1, "nobody can tell whether a hand is in every ring. Look at the picture large"]]}
+ ],
+ "measured": {"tried": "6 of 6 planted", "wolf": "0 of 6 planted", "model": "opus medium", "on": "2026-12-29", "note": "twelve pictures with the exam people. No \"found\": on real films nobody has counted yet, so it makes remarks, and each wants a sentence"}
+}

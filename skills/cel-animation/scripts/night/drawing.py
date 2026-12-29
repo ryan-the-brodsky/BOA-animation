@@ -14,6 +14,9 @@ What the canvas knows beyond skia:
                                    from them. Draw the head upright and tilt the canvas: then the tool knows the tilt too
     with c.part("face"): ...       what this belongs to. PARTS below says what each part does
     with c.arm("left", (150, 365), (240, 480), (300, 610)): ...      an arm, and where it begins, bends and ends. Draw it however you like: only so do the checks know it is there. c.arm("right") alone: one does not see it
+                                   lies="before" or "behind" (its own trunk), or two words, one for the upper arm and one for the forearm: wherever arm and trunk lie over each other the gate "ownlimbs" compares it with the paint
+    with c.neck((0, 80), (0, 200), seen="behind"): ...      a neck: the middle under the skull, the pit between the collar bones (from behind: where the shoulders begin), and from where one sees it (front, side, behind). Its skin is drawn under it: then a ruler can say how long and
+                                   how wide it is. c.neck(seen="covered"): hair, a collar or a scarf hides it
     c.hand(arm, side, fingers, thumb)      for the gate: whose hand is it, does the thumb sit on the right side?
     with c.hand("left", "back", (0, 1), (1, .2), kind="rests on an edge", wrist=(x, y), joints={"index": [(x, y), ...], ...}): ...      and what is drawn under it is this hand: then a ruler can say whether anybody has such a hand
     c.feet((x, y), ...)            where the feet stand. A person without feet must be cut by the frame or hidden by a table
@@ -110,9 +113,14 @@ class Canvas:
         """How much farther from us than the middle is this point? More than nothing: on the far side, there the head may hide it."""
         return float(np.array((right, down, deep), float) @ np.array(self.axes, float)[:, 2])
 
-    def arm(self, side, begins=None, bends=None, ends=None):
+    def arm(self, side, begins=None, bends=None, ends=None, lies=None):
         """side: "left" or "right" of the person; whoever has more of them gives them names ("third", "tentacle 2"). Then the points of shoulder, elbow and wrist. Without them this arm is not to be seen.
-        What is drawn under `with` belongs to the arm, the rest is trunk: so it can be measured whether the arm begins at the edge of the trunk or in the middle of the chest."""
+        What is drawn under `with` belongs to the arm, the rest is trunk: so it can be measured whether the arm begins at the edge of the trunk or in the middle of the chest.
+        lies: "before" or "behind" the own trunk, or a word for the upper arm and one for the forearm, ("before", "behind")."""
+        two = (lies, lies) if lies is None or isinstance(lies, str) else tuple(lies)
+        if len(two) != 2 or set(two) - {None, "before", "behind"}:
+            raise ValueError(f'c.arm("{side}", lies={lies!r}): "before" or "behind", or two of these words, for the upper arm and the forearm')
+        self.places.setdefault("lies", {})[str(side)] = two
         if begins is not None and (bends is None or ends is None):
             raise ValueError(f'c.arm("{side}", ...) needs three points: where the arm begins, bends and ends')
         self.places.setdefault("arms", {})[str(side)] = None if begins is None else {k: self._spot(p) for k, p in (("shoulder", begins), ("elbow", bends), ("wrist", ends))}
@@ -132,6 +140,13 @@ class Canvas:
         spots = {f: [None if p is None else self._spot(p) for p in P] for f, P in (joints or {}).items()}
         self.places.setdefault("hands", []).append(dict(arm=arm, side=side, fingers=self._spot(fingers) - o, thumb=self._spot(thumb) - o, at=None if at is None else self._spot(at), kind=kind, wrist=None if wrist is None else self._spot(wrist), joints=spots))
         return self._limb(f"{arm} hand", arm)
+
+    def neck(self, skull=None, pit=None, seen="front"):
+        """skull: the middle of the neck where it goes under the skull. pit: where it ends between the shoulders. seen: "front", "side", "behind", or "covered" without points. What is drawn under `with` is its skin."""
+        if seen not in ("front", "side", "behind", "covered") or (seen != "covered") != (skull is not None and pit is not None):
+            raise ValueError('c.neck((x, y) under the skull, (x, y) between the shoulders, seen="front", "side" or "behind"), or c.neck(seen="covered")')
+        self.places["neck"] = None if seen == "covered" else dict(skull=self._spot(skull), pit=self._spot(pit), seen=seen)
+        return self._limb("neck")
 
     def feet(self, *spots):
         self.places["feet"] = [self._spot(p) for p in spots]

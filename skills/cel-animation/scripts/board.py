@@ -891,7 +891,7 @@ def one_after_the_other(r):
     return out
 
 
-HELPERS = ('checkers', 'mode', 'modes', 'approved', 'scenes', 'watch', 'ears', 'screening', 'about', 'special', 'movie', 'style', 'bible', 'plan', 'from the bible')      # settings in about.json, and words of a storyboard, for those who work on the film. The film machine does not know them
+HELPERS = ('checkers', 'begun', 'mode', 'modes', 'approved', 'scenes', 'watch', 'ears', 'screening', 'about', 'special', 'movie', 'style', 'bible', 'plan', 'from the bible')      # settings in about.json, and words of a storyboard, for those who work on the film. The film machine does not know them
 
 
 UNREAD = 'cannot be read'

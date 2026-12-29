@@ -1,0 +1,26 @@
+{
+ "id": "undeclared",
+ "title": "Is somebody in a picture that names nobody?",
+ "station": "drawing",
+ "per": "shot",
+ "class": "a",
+ "from": "normal",
+ "needs": ["table"],
+ "never rests": true,
+ "each": true,
+ "tools": ["gates/armsseen.py"],
+ "many": 10,
+ "finds": "somebody painted into a place, or a hand drawn as a thing, in a shot whose table names nobody: neither neck nor hand would ever be measured",
+ "reader": {"model": "opus", "effort": "medium"},
+ "about": "Every picture is one whole picture out of a drawn film. By the list of the film nobody is in it. Look whether that is true.",
+ "sees": "the largest human body or part of a body that you see, and where, at most 14 words; if there is none: nobody",
+ "ask": [
+  {"id": "who", "ask": "Is a human being in this picture, or a part of one?", "answers": [
+   ["nobody: a place, things, animals", 0],
+   ["only a picture, a statue or a doll of somebody, a shadow, or people so far away that one sees no hands", 0],
+   ["somebody whose head, neck, arms or hands one can see", 2, "somebody is in this picture whom the table does not name, so nobody has measured neck, arms and hands. Draw them as a person (people/NAME.py or a take) and name them under \"people\""],
+   ["only a hand, an arm or legs of somebody", 2, "a part of a body is in this picture, and the table names nobody. Draw it in a file of people/ with c.arm and c.hand and name it under \"people\", so that it is measured"],
+   ["cannot tell", 1, "nobody can tell whether somebody is in this picture. Look at it large"]]}
+ ],
+ "measured": {"found": "6 of 6 planted", "wolf": "0 of 6", "model": "opus medium", "on": "2026-12-29"}
+}

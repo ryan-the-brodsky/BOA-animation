@@ -19,6 +19,7 @@ A claim is only a remark until you have looked at it: line.py verdict FILM viewe
 Everything lies in FILM/out/line/viewers. Ends with 0 = OK, 1 = LOOK, 2 = CANNOT RUN."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()
+import copy
 import json
 import os
 import re
@@ -40,7 +41,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 import cards
 import swarm
-from desk import alone
+from books import alone, write_mine
 from material import Material, Piece, Wrong, card, read, sha, write
 
 SECONDS, SHOTS = (120, 150, 180), (25, 48)                     # one part: at least, best, at most; with many short shots so many of them
@@ -70,7 +71,20 @@ def folder(home):
 
 def book(home):
     """views: every page that was made: its round, its shots, the fingerprint of each shot as the viewer sees it, when it was answered. claims: what they said. same: what you have said about two claims, "" is: they are not the same."""
-    return read(Path(home) / "out" / "line" / "viewers" / "book.json") or {"views": {}, "claims": {}, "same": {}}
+    f = Path(home) / "out" / "line" / "viewers" / "book.json"
+    B = read(f) or {"views": {}, "claims": {}, "same": {}}
+    _was[str(f.resolve())] = copy.deepcopy(B)
+    return B
+
+
+_was = {}                                                      # the book as this program has read it last
+
+
+def keep(home, B):
+    """Only what was changed here since it was read: somebody else may enter answers or "same" meanwhile"""
+    f = (Path(home) / "out" / "line" / "viewers" / "book.json").resolve()
+    write_mine(f, _was.get(str(f)), B, indent=0)
+    _was[str(f)] = copy.deepcopy(B)
 
 
 def gate(name):
@@ -426,7 +440,7 @@ def _make(home, W):
         known = {(s, p) for v in watched_ for s, p in v["prints"].items()}
         Q, number_ = [q for q in parts(S, fps) if any((s["shot"], now[s["shot"]]) not in known for s in q)], 1
     if not Q:
-        write(d / "book.json", B, indent=0)
+        keep(M.home, B)
         print(f"OK somebody has {'read all these faces' if faces else 'watched all of it'} as it is now. What they said: viewers.py list {home}" + ("" if faces else f". Other viewers for the same parts: viewers.py make {home} again"))
         return 0
     if faces:
@@ -450,7 +464,7 @@ def _make(home, W):
             tokens += TOKENS + EACH * len(R)
         B["views"][n] = {"round": number_, "shots": [s["shot"] for s in q], "prints": {s["shot"]: "an older drawing" if s["shot"] in old else now[s["shot"]] for s in q}, "film": mark, "made": time.strftime("%Y-%m-%d %H:%M"), "answered": "", **({"who": T[i][0]} if faces else {})}
         print(f"  {n}: shots {q[0]['shot']} to {q[-1]['shot']}, {len(q)} shots, {clock(sum(s['n'] for s in q) / fps)}, {len(files)} sheets")
-    write(d / "book.json", B, indent=0)
+    keep(M.home, B)
     if old:                                                    # only what is in the file is seen: such a claim stands on the list, but it is no claim about the film as it is now
         print(f"LOOK {len(old)} shots were drawn anew since the print, and viewers will see the old ones: {', '.join(sorted(old)[:12])}. What they say about those does not count for the line. Better first: night.py print {home}")
     if not any(s["says"] for q in Q for s in q):
@@ -594,7 +608,7 @@ def take(M):
             B["claims"][k] = new[k] = {**c, "view": n, "round": v["round"], "prints": {s: v["prints"].get(s) or now.get(s, "") for s in c["shots"]}}      # as the viewer has seen it, also if it was drawn anew meanwhile
     if now:
         proof(M, B, new)
-        write(d / "book.json", B, indent=0)
+        keep(M.home, B)
         enter(M, B)
     return B
 
@@ -751,7 +765,7 @@ def same(home, a, b, no=False):
     B["same"][b] = "" if no else a
     if not no:
         B["same"].update({k: a for k, q in B["same"].items() if q == b})
-    write(folder(home) / "book.json", B, indent=0)
+    keep(M.home, B)
     enter(M, B)
     if not no and V[b] and not V[a] and not old(a):            # what you have said about the one that goes holds for the one that stays
         import line

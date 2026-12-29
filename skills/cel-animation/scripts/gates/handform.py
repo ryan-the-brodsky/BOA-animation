@@ -10,6 +10,7 @@ from pathlib import Path
 import cv2
 
 import register
+from material import excused
 from stylekit import handforms as F
 
 SMALL = 60                                                     # points in a picture 1080 high: a smaller hand is a wedge with a gap for the thumb, and nobody sees its fingers
@@ -29,11 +30,6 @@ def picture(M, name):
     return next((cv2.imread(str(p), 0) for p in (Path(name), M.home / "register" / name, M.home / name) if p.is_file()), None)
 
 
-def _meant(s, who):
-    m = s["row"].get("meant", {})
-    return "hand" in m or f"hand {who}" in m
-
-
 def look(M, P):
     out, R, asked = {}, None, False
     for p in P:
@@ -41,7 +37,7 @@ def look(M, P):
         for r in register.rows(M, p.key):
             parts = {k: q for k, q in (r.get("parts") or {}).items() if q} if r["kind"] == "person" and r["by"] not in ("stage", "a stand-in") else {}
             H = {k: q for k, q in parts.items() if k.endswith(" hand")}
-            if not parts or _meant(s, r["id"]):
+            if not parts or excused(M, s, r["id"], "hand"):
                 continue
             if not asked:
                 R, asked = scale(M), True

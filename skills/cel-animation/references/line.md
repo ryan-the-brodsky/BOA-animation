@@ -15,7 +15,7 @@ cel line done FILM           may it be handed over? And the report of what was c
 
 1. `cel line round FILM`. The programs look first; they cost nothing. What they let through is cut into cards, and small checkers answer one narrow question each. What one names goes to a second one, among healthy cards, and what both name to a **judge**, a stronger reader: small checkers stumble over mirrors, wipes, twins and changes of place. Something odd is meant ("the sisters look exactly alike")? Into `about.json`, `"special"`, for the judge.
 2. It writes **orders**: one page for one helper, for the first station at which a piece is stopped, with everything they need.
-3. **Look at the claims large, in the running film, say `verdict` to each, then hand out:** of sixty that a judge had kept, about half were wrong. A "no" is off the list and the order until the piece changes, a "small" may stay. **Hints too:** `line done` refuses while one has no answer (page 0).
+3. **Look at the claims large, in the running film, say `verdict` to each, then hand out:** of sixty that a judge had kept, about half were wrong. A "no" is off the list and the order until the piece changes, a "small" may stay. **Hints too:** `line done` refuses while one has no answer (necks that no ruler has measured and hands with 5 to 7 of 10 stand on sheets, one sentence for each) (page 0).
 4. Give every order to a helper of its own with nothing but *"Read PAGE and do exactly what it says."* In Claude Code: the agents `drawer`, `planner`, `sound-maker` of this plugin. Elsewhere: any model with a shell; which one, says `cel mode FILM`. Alone: do the pages yourself.
 5. Whoever hands in: `cel line back`. Their shots are measured, and what comes next for them is written at once. What is out with somebody is not handed out twice. They say a gate is wrong? Look, often it is.
 6. When nobody is out any more, the next round. What was drawn anew opens its gates by itself, nothing else is paid for twice.
@@ -60,6 +60,7 @@ That is the dearest check there is, so it must not be needed twice. `cel line mi
 1. Repair the shot. **Which station should have stopped it?** There is a gate for this? Then it was too weak: look at the card it saw. Too small, wrong moment, a question that lets one say yes?
 2. No gate: write an attempt for it in `scripts/attempts.py` and see it get through (`cel evals try`, `systems/0-elements.md`). Can a tool make it impossible? Can a number find it? A program. Otherwise one question with letters.
 3. Let the new gate run over the whole film: the same habit made others.
+4. **Films begun before a question came are only told.** `"begun"` in `about.json` is written by `start.py`; a gate asks `material.newer(M, DAY)` and gives an older film a hint, never a refusal.
 
 Never answer a remark with a longer list for the drawer to remember.
 

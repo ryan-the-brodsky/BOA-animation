@@ -8,10 +8,11 @@ import secrets
 import sys
 import threading
 import time
-from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import quote, unquote
+
+from books import alone
 
 PAGE = Path(__file__).resolve().parent.parent / "assets" / "desk.html"
 KINDS = {".mp4": "video/mp4", ".jpg": "image/jpeg"}
@@ -33,18 +34,6 @@ def page(title, intro, body, look, kept=None):
 def answer(choices):
     """The buttons and the note under a card."""
     return f'<div class="choice" role="group" aria-label="Your decision">' + "".join(f'<button type="button" data-choice="{k}" aria-pressed="false">{text(v)}</button>' for k, v in choices.items()) + "</div><label>A note, if you like<textarea rows=\"2\"></textarea></label>"
-
-
-@contextmanager
-def alone(file, wait=True):
-    """One program after the other. wait=False: whoever comes second gets BlockingIOError. The system lets go of it when a program ends, however it ends."""
-    with open(file, "w") as h:
-        try:
-            import fcntl
-            fcntl.flock(h, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
-        except ImportError:
-            pass
-        yield
 
 
 def change(file, turn, empty=dict):

@@ -1,0 +1,98 @@
+{
+ "id": "gradedhands",
+ "title": "How well are these hands drawn?",
+ "station": "drawing",
+ "per": "person",
+ "class": "a",
+ "from": "normal",
+ "needs": [
+  "takes",
+  "table"
+ ],
+ "never rests": true,
+ "each": true,
+ "tools": ["gates/handform.py", "gates/unmeasured.py", "gates/armsseen.py", "swarm.py"],
+ "known": true,
+ "many": 18,
+ "example": "hands-standard.jpg",
+ "example says": "The standard: four sound hands. Look at them first",
+ "finds": "a hand that no checker was shown, graded from 0 to 10: tubes, pegs, a comb, a lump, a flat plank",
+ "reader": {
+  "model": "opus",
+  "effort": "medium"
+ },
+ "about": "Every picture shows one hand out of a drawn film, large, and mostly beside it the person it belongs to. They come from several sources. You are a strict animation director who pauses the film on each hand. The style, the thickness of the lines, blur and the size of the picture do not count; how well the hand is drawn does. For every hand count the fingers, then look for its weakest thing, then give the grade. Look at: the shape of each finger (does it taper and bend at joints, or is it a tube, a peg, a spike?), whether the fingers differ from one another, the root of the thumb, the palm as a body with thickness, the wrist running into the arm, the weight of the hand for its person, how it touches the thing it holds.",
+ "sees": "how many fingers without the thumb you can count for certain, then the weakest thing about the drawing of this hand, in at most eight words: there is always one, say it, even if it is small",
+ "ask": [
+  {
+   "id": "hand",
+   "grade": true,
+   "refused": 4,
+   "open": 7,
+   "ask": "A grade from 0 to 10 for how well this hand is drawn against the standard: 10 as good as the standard, 7 a small weakness nobody would stop at, 5 a viewer who pauses would find it odd, 3 clearly wrong, 0 no human would draw it. Use the whole scale. Is no hand to be seen at all: \"none\".",
+   "answers": [
+    [
+     "0",
+     2,
+     "0 of 10: draw it anew. Palm with thickness, fingers of different length that taper and bend at joints, a thumb with a root of its own, the wrist running into the arm"
+    ],
+    [
+     "1",
+     2,
+     "1 of 10: draw it anew. Palm with thickness, fingers of different length that taper and bend at joints, a thumb with a root of its own, the wrist running into the arm"
+    ],
+    [
+     "2",
+     2,
+     "2 of 10: draw it anew. Palm with thickness, fingers of different length that taper and bend at joints, a thumb with a root of its own, the wrist running into the arm"
+    ],
+    [
+     "3",
+     2,
+     "3 of 10: draw it anew. Palm with thickness, fingers of different length that taper and bend at joints, a thumb with a root of its own, the wrist running into the arm"
+    ],
+    [
+     "4",
+     2,
+     "4 of 10: draw it anew. Palm with thickness, fingers of different length that taper and bend at joints, a thumb with a root of its own, the wrist running into the arm"
+    ],
+    [
+     "5",
+     1,
+     "5 of 10: something is odd about it. Repair what is named, or say in a sentence of your own why it may stay"
+    ],
+    [
+     "6",
+     1,
+     "6 of 10: something is odd about it. Repair what is named, or say in a sentence of your own why it may stay"
+    ],
+    [
+     "7",
+     1,
+     "7 of 10: a small weakness. Look at it enlarged and say in a sentence of your own why it may stay, or repair it"
+    ],
+    [
+     "8",
+     0,
+     "8 of 10"
+    ],
+    [
+     "9",
+     0,
+     "9 of 10"
+    ],
+    [
+     "10",
+     0,
+     "10 of 10"
+    ],
+    [
+     "none",
+     0,
+     "no hand is to be seen where the drawing says that there is one. Look at the picture itself"
+    ]
+   ]
+  }
+ ],
+ "measured": {"found": "8 of 8 planted", "wolf": "0 of 8 refused, 6 open", "model": "opus medium", "on": "2026-12-29", "note": "planted and sound hands of the exam people. A grade is not steady from one reader to the next: what counts is that 7 waits for a sentence"}
+}

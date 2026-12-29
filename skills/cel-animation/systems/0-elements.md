@@ -11,7 +11,8 @@ A check that has to *find* an arm in a picture misses the one that looks least l
 | What | It says |
 |---|---|
 | a person | who, a take or a drawing, where; in `states` posture, both hands, clothes |
-| an arm | the stage and the people of the kit say it by themselves. In a drawing of your own: `with c.arm("left", shoulder, elbow, wrist):` and then draw it |
+| an arm | the stage and the people of the kit say it by themselves. In a drawing of your own: `with c.arm("left", shoulder, elbow, wrist, lies="before"):` and then draw it. `lies`: before or behind the own trunk |
+| a neck, a hand | the same: `with c.neck(under_the_skull, pit, seen="behind"):`, `with c.hand("left", "back", ...):`. Hidden: `c.neck(seen="covered")` |
 | eyes | `"look": "ben"`. The machine works out where Ben is, also when he is outside the picture |
 | a thing | one file, however many shots. `lies` at the top of the storyboard says its spot once, in metres, and it is in every shot that shows this spot (page 2). A shot says what changes: `held`, `worn`, a `path` |
 | a place | `place` is the real one, `painting` one view of it. All views from one floor plan (page 5) |
@@ -42,7 +43,7 @@ A creature with four arms, a hand that turns into smoke, a room painted by hand:
 
 - **Your own figure:** draw what you like, and name each arm. More than two get names of their own: `c.arm("third", ...)`. An arm one does not see: `c.arm("right")`.
 - **Your own view of a place:** no number can compare it, so you are asked to lay it beside the others and look.
-- **A rule that does not fit your idea:** `"meant": {"elsewhere ben": "he is a ghost"}` in the shot. The sentence stands in the report.
+- **A rule that does not fit your idea:** `"meant": {"elsewhere ben": "he is a ghost"}` in the shot. The sentence stands in the report. About arms, hands and necks it falls when that person is drawn anew.
 
 Refused is only what says nothing about itself. A check that forbids an idea is a fault like any other: tell it (`evals`, below).
 

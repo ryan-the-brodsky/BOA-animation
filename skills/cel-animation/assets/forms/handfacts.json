@@ -1,0 +1,44 @@
+{
+ "id": "handfacts",
+ "title": "What can be counted about these hands",
+ "station": "drawing",
+ "per": "person",
+ "class": "a",
+ "from": "normal",
+ "needs": ["takes", "table"],
+ "never rests": true,
+ "each": true,
+ "tools": ["gates/gradedhands.py", "gates/handform.py", "gates/unmeasured.py", "gates/armsseen.py", "swarm.py"],
+ "worked out": true,
+ "many": 12,
+ "finds": "a hand that no checker was shown with a finger too many or too few, the thumb on the wrong side, a hand that belongs to nobody or to the neighbour, a thing that is not in the hand that is said to hold it",
+ "reader": {"model": "opus", "effort": "medium"},
+ "about": "Every picture shows one hand out of a drawn film, large on the right, and on the left the person it belongs to with a thin red box round this hand. A glove is a hand: count its fingers. Say what is drawn, not what is probably meant. If two people are near, follow the arm from the hand to its shoulder before you say whose it is.",
+ "sees": "the fingers you can count one by one, and where the thumb is, at most 12 words",
+ "ask": [
+  {"id": "fingers", "ask": "Count the fingers without the thumb, one after the other.", "answers": [
+   ["4, or fewer and one sees what hides the others: they are rolled in, lie behind one another because one sees the hand from its edge, are behind a thing or outside the picture", 0],
+   ["fewer than 4, and nothing hides the others", 2, "a finger is missing and nothing hides it"],
+   ["5 or more", 2, "there is a finger too many"],
+   ["none: a lump, a mitten, a stump or lines on a flat piece", 2, "the hand has no fingers of its own"],
+   ["no hand to be seen: a sleeve, a pocket or a thing covers it", 0],
+   ["cannot tell", 1, "nobody can count the fingers of this hand. Look at it large"]]},
+  {"id": "faces", "ask": "Which side of the hand do we see most of? (Back: nails, knuckles. Palm: creases, the ball of the thumb.)", "answers": [["back", 0], ["palm", 0], ["the edge of the hand", 0], ["no hand to be seen", 0], ["cannot tell", 0]]},
+  {"id": "points", "ask": "From the wrist to the knuckles: which way does the hand point in the large picture?", "answers": [["up", 0], ["down", 0], ["to the left edge of the picture", 0], ["to the right edge of the picture", 0], ["towards us or away from us", 0], ["cannot tell", 0]]},
+  {"id": "thumb", "ask": "On which side of the hand does the thumb begin?", "answers": [["up", 0], ["down", 0], ["to the left edge of the picture", 0], ["to the right edge of the picture", 0], ["not to be seen", 0], ["cannot tell", 0]]},
+  {"id": "holds", "ask": "Is a thing in this hand, and how does it lie there?", "answers": [
+   ["the hand holds nothing, or it rests on something, pushes it or points at it", 0],
+   ["the thing lies between the thumb and the fingers, in the closed fist, on the open palm, or it hangs from the fingers", 0],
+   ["the thing lies before or behind the hand, and no finger goes round it: it would fall", 2, "nothing holds the thing: it lies between the thumb and the fingers, the fingers before it and the palm behind it"],
+   ["a line of the thing runs through the fingers, or a finger runs through the thing", 2, "hand and thing go through each other"],
+   ["cannot tell", 1, "nobody can tell whether this hand holds the thing. Look at it large"]]},
+  {"id": "whose", "ask": "Follow the arm from this hand to its shoulder. Whose is it?", "answers": [
+   ["it goes to a shoulder of the person on the left picture, as far as nothing covers it", 0],
+   ["the arm is covered by a thing or somebody else, or it goes out of the picture", 0],
+   ["it goes to the shoulder of somebody else", 2, "the hand belongs to somebody else than the table says"],
+   ["it goes nowhere: hand and sleeve do not meet, or the hand lies beside its sleeve, and nothing covers the place", 2, "no arm leads to this hand"],
+   ["cannot tell", 1, "nobody can tell whose hand this is. Look at the whole picture"]]}
+ ],
+ "against": [["fingers", ["no hand to be seen: a sleeve, a pocket or a thing covers it"], "holds", ["the thing lies between the thumb and the fingers, in the closed fist, on the open palm, or it hangs from the fingers"]]],
+ "measured": {"tried": "8 of 8 planted, twice", "wolf": "1 of 8 planted", "model": "opus medium", "on": "2026-12-29", "note": "wolf: a hand from the side of which one sees three fingers. Side of the thumb, worked out from three answers: 0 of 8 sound hands called wrong; on the other arm 6 of the 8 would have been named, of the other two one does not see the thumb. No \"found\", so it makes remarks, and each wants a sentence"}
+}

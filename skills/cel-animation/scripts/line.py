@@ -26,6 +26,7 @@ at a film without a shot; "beside": its work need not wait for the drawings; "an
 Ends with 0 = everything passed, 1 = something is open, 2 = CANNOT RUN."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()
+import copy
 import csv
 import json
 import os
@@ -47,10 +48,12 @@ import cards
 import mode
 import owed
 import rank
+import sharp
 import swarm
 import viewers
 import wait_turn
 import worth
+from books import alone, write_mine
 from material import Material, Piece, Wrong, allowed, decided, read, sha, write
 
 TABLES, MODES = HERE.parent / "assets" / "stations", ("sketch", "normal", "high-res")
@@ -69,7 +72,7 @@ def table():
     if twice := [n for n, k in Counter([g["id"] for t in T for g in t.get("gates", ())] + list(cards.forms())).items() if k > 1]:
         raise Wrong(f"two gates have the same name: {', '.join(twice)}")
     for n, q in cards.forms().items():
-        G[n] = {"id": n, "kind": "narrow", "station": q["station"], "per": q["per"], "class": q.get("class", ""), "finds": q["finds"], "back": q.get("back", q["station"]), "from": q.get("from", "normal"), "needs": q.get("needs", []), "ear": q.get("ear", False), **{k: q[k] for k in ("own films only", "foreign films only") if k in q}}
+        G[n] = {"id": n, "kind": "narrow", "station": q["station"], "per": q["per"], "class": q.get("class", ""), "finds": q["finds"], "back": q.get("back", q["station"]), "from": q.get("from", "normal"), "needs": q.get("needs", []), "ear": q.get("ear", False), "ask": q["ask"], "each": q.get("each", False), **{k: q[k] for k in ("own films only", "foreign films only") if k in q}}
     order = [s["id"] for s in S]
     for g in G.values():
         for k in "station", "back":
@@ -191,7 +194,7 @@ def shown(M, s):
         T = sorted((M.home / "out" / "strips").glob(f"{s}_*.txt"), key=lambda t: t.stat().st_mtime)
         same = bool(T) and T[-1].stat().st_mtime <= f.stat().st_mtime + 2 and T[-1].read_text() == M.machine.stamp(M.machine.shot(s), int(T[-1].stem.rpartition("_")[2]))
         known[s] = [k, same or _alike(M, s, f)]
-        write(M.out / "shown.json", known)
+        write_mine(M.out / "shown.json", {k: r for k, r in known.items() if k != s}, known)
     return known[s][1]
 
 
@@ -218,8 +221,15 @@ def mark(M, g, p):
         more.append(M.__dict__.setdefault("_gates", {}).setdefault(p_.name, sha(p_.read_bytes())))      # a gate that was improved looks again
     if g["kind"] == "program" and M.made and set(g.get("needs", ())) & {"takes", "table", "places", "print"}:      # what the film machine makes of the table: a machine that was repaired is measured anew, and so is a room that got another sound
         more.append(M.__dict__.setdefault("_engine", sha([f.read_bytes() for f in [HERE / "register.py", *sorted((HERE / "night").glob("*.py"))] if "test" not in f.name], [M.about.get(k) for k in ("rooms", "beds", "music")])))
+    if g["kind"] == "program" and g.get("tools"):              # what it measures with lies in other files: a ruler that was repaired there measures anew too
+        more.append(M.__dict__.setdefault("_tools", {}).setdefault(g["id"], sha([(HERE / f).read_bytes() for f in g["tools"]])))
+    if g.get("drawn") and M.made:                              # the drawings themselves, and what the shot excuses: the print of a "cast" is its file in cast/ and nothing else, so a person drawn anew in people/ had kept the old result
+        more.append([[s, M._own_drawings(M.shot(s), p.about.get("who")), M.shot(s)["row"].get("meant")] for s in p.shots])
     if g.get("register") and not M.made:
         more.append([M._content(M.home / "register" / f"{s}.json") for s in p.shots])
+    if g.get("hears"):                                         # what others were asked about this shot, and whether they have been there
+        A = asked_in(M)
+        more.append([A["any"], [[s in A["shots"], sorted(A["been"] & {q.key for q in M.pieces("person", [s])})] for s in p.shots]])
     if g["kind"] == "program" and g.get("with") == "film":
         more.append(M.__dict__.setdefault("_whole", [q.print for q in M.pieces("shot")]))
     return sha(p.print, more) if more else p.print
@@ -252,7 +262,63 @@ def heard(M, n, g):
             R = {**R, k: {**r, "weight": 0 if v["verdict"] == "no" else min(1, r["weight"]), "answered": v["why"] or v["verdict"]}}
         elif v["verdict"] == "yes" and (r := R.get(k)) and r["weight"] == 1 and now.get(k) == v["print"] and (g["kind"] == "program" or r["say"] == v["claim"]):      # a hint that is right is a fault
             R = {**R, k: {**r, "weight": 2, "answered": v["why"] or "yes"}}
+    if V:
+        R = {k: _parts(r, V) if r.get("parts") and now.get(k) == r.get("print") else r for k, r in R.items()}
     return R
+
+
+def _parts(r, V):
+    """A piece with an answer for each of its parts (the hands of one person): it is answered when all of them are"""
+    Q = {}
+    for k, q in r["parts"].items():
+        v = V.get(k)
+        if v and v["print"] == r["print"] and v["claim"] == q["say"] and q["weight"] == 1:
+            q = {**q, "weight": {"yes": 2, "small": 1, "no": 0}[v["verdict"]], "answered": v["why"] or v["verdict"]}
+        Q[k] = q
+    if not (some := [q for q in Q.values() if "answered" in q]):
+        return r
+    left = [q for q in Q.values() if q["weight"] == 1 and "answered" not in q]
+    worst = max(q["weight"] for q in Q.values())
+    say = "; ".join(dict.fromkeys(q["say"] for q in (Q.values() if worst < 1 else [q for q in Q.values() if q["weight"] == worst and (worst > 1 or not left or q in left)])))[:600]
+    return {**{x: y for x, y in r.items() if x != "answered"}, "parts": Q, "weight": worst, "say": say, **({} if left else {"answered": "; ".join(q["answered"] for q in some)})}
+
+
+def asks_arms(M):
+    """Do the checkers of arms, hands and necks look at this film at all?"""
+    return "swarm" in wanted(M, table()[1], words([])[0]) and bool(swarm.ROUNDS[swarm.settings(M.home, [])[0]["level"]])
+
+
+def asked_in(M):
+    """About whom has somebody been asked? {"been": people whom the swarm has gone through, "asked": those of them about whom a checker has answered, "shots": shots with one question at least about whoever is in them, "any": has any narrow question been answered in this film}"""
+    F = sorted((M.out / "gates").glob("*.json"))
+    stamp = [(f.name, f.stat().st_mtime_ns) for f in F]
+    if M.__dict__.get("_asked_in", (None,))[0] != stamp:
+        G, P = table()[1], {p.key: p for p in M.pieces("person")}
+        R = {k: r for k, r in results(M, "swarm").items() if k in P and r.get("print") == P[k].print and not r.get("open")}
+        by = lambda r: "checker" in str(r.get("by"))
+        asked, any_, shots = {k for k, r in R.items() if by(r)}, False, set()
+        shots |= {P[k].shots[0] for k in asked}
+        for n, g in G.items():
+            if g["kind"] != "narrow" or n + ".json" not in {f.name for f in F}:
+                continue
+            for k, r in results(M, n).items():
+                if not by(r):
+                    continue
+                any_ = True
+                if g["per"] in ("person", "shot", "take"):     # a question about a cut, a line or a scene is none about the people of a shot
+                    shots |= set(r.get("shots", ()))
+                if g["per"] == "person" and k in P:
+                    asked.add(k)
+        M.__dict__["_asked_in"] = stamp, {"been": set(R), "asked": asked, "shots": shots, "any": any_}
+    return M.__dict__["_asked_in"][1]
+
+
+def three(M, G):
+    """The three numbers that belong together, in one sentence (sharp.py): confirmed faults per 100, planted faults found, people nobody was asked about"""
+    A, Q = worth.account(M, {n: g for n, g in G.items() if g["kind"] in ("narrow", "swarm")}, lambda n: results(M, n)), asked_in(M)
+    P = M.pieces("person")
+    silent = [s for s in dict.fromkeys(p.shots[0] for p in P) if s not in Q["shots"]]
+    return sharp.sentence(sum(q["looked"] for q in A.values()), sum(q["kept"] for q in A.values()), sharp.sums([M.home / "out" / "swarm", cards.folder(M.home)]), sum(p.key not in Q["asked"] for p in P), len(P), silent)
 
 
 def unanswered(faults):
@@ -270,9 +336,10 @@ def one(home, name, shots):
     """One program gate, in a process of its own: what has changed since it looked is measured again."""
     M = Material(home)
     g = table()[1][name]
+    was = read(M.out / "gates" / f"{name}.json") or {}
     todo, R = look(M, name, g, shots)
     keep = {p.key for p in pieces(M, g)}
-    write(M.out / "gates" / f"{name}.json", {k: r for k, r in R.items() if k in keep}, indent=0)
+    write_mine(M.out / "gates" / f"{name}.json", was, {k: r for k, r in R.items() if k in keep}, indent=0)
     return len(todo)
 
 
@@ -350,6 +417,21 @@ class Purse:
 
 
 def checkers(M, G, shots, W, purse=None):
+    """One round after the other: the swarm has one folder for each film, and two rounds in it at once would take each other's pictures and answers away."""
+    if "swarm" not in G:
+        return
+    f = M.out / "swarm.lock"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with alone(f, wait=False):
+            return _checkers(M, G, shots, W, purse)
+    except BlockingIOError:
+        print("   another round is looking at arms, hands and necks of this film: this one waits for it", flush=True)
+    with alone(f):
+        return _checkers(M, G, shots, W, purse)
+
+
+def _checkers(M, G, shots, W, purse=None):
     """The swarm: arms, hands and necks of everybody whose drawings nobody has looked at yet. Its faults.csv becomes the results of the gate "swarm"."""
     purse = purse or Purse(M, W)
     if "swarm" not in G:
@@ -371,6 +453,11 @@ def checkers(M, G, shots, W, purse=None):
         else:                                                  # the film has a machine of its own, and that has written down where the joints are
             import who
             who.to_swarm(M, names)
+    was = dict(R)
+    if not swarm.read(d / "joints.json") and M.made:           # everybody here is drawn flat: there is nothing to cut out. They are asked about whole (gate unmeasured), and the round goes on
+        R.update(swarm.told(d, todo, g["back"]))
+        keep = {p.key for p in pieces(M, g)}
+        return write_mine(M.out / "gates" / "swarm.json", was, {k: r for k, r in R.items() if k in keep}, indent=0)
     swarm.make(d, {**s, "tokens": int(purse.left() * (ARMS if any(g["kind"] == "narrow" for g in G.values()) else 1 / (1 + JUDGE)))})
     if any(read(d / "answers" / f"{f.stem}.json") is None for f in (d / "tasks").glob("*.md")):
         swarm.run(d, s)
@@ -381,7 +468,7 @@ def checkers(M, G, shots, W, purse=None):
             swarm.judge(d)
     R.update(swarm.told(d, todo, g["back"]))
     keep = {p.key for p in pieces(M, g)}
-    write(M.out / "gates" / "swarm.json", {k: r for k, r in R.items() if k in keep}, indent=0)
+    write_mine(M.out / "gates" / "swarm.json", was, {k: r for k, r in R.items() if k in keep}, indent=0)
 
 
 def questions(M, G, shots, W, purse=None):
@@ -424,14 +511,16 @@ def kept(M, G, shots):
     if "swarm" in G and read(d / "asked.json") and (d / "faults.csv").exists():
         R, P, f = results(M, "swarm"), [p for p in pieces(M, G["swarm"]) if there(M, G["swarm"], p)], d / "prints.json"
         told = {k: r for k, r in swarm.told(d, P, G["swarm"]["back"]).items() if not r["by"].startswith("nobody")}      # whom nobody was asked about stays open
-        then, last = read(f) or {}, max([a.stat().st_mtime for a in (d / "answers").glob("*.json")] or [0])
+        before, last = read(f) or {}, max([a.stat().st_mtime for a in (d / "answers").glob("*.json")] or [0])
+        then = dict(before)
         if not f.exists() or f.stat().st_mtime < last:         # new answers hold for the pictures that lie there now. What is drawn anew afterwards is open again, whatever was said about it before
             here = {r["picture"] for r in swarm.rows(d)}
             now = {(n.rpartition("_")[0], b["person"]) for b in read(d / "asked.json") if b["picture"] in here for n in (b["picture"], *b["also"])}
             then.update({p.key: p.print for p in P if p.key in told and (p.key not in then or (p.shots[0], p.about["who"]) in now)})
-            write(f, then)
+            write_mine(f, before, then)
+        was = dict(R)
         R.update({p.key: told[p.key] for p in P if p.key in told and then.get(p.key) == p.print and R.get(p.key, {}).get("print") != p.print and (not shots or p.shots[0] in shots)})
-        write(M.out / "gates" / "swarm.json", R, indent=0)
+        write_mine(M.out / "gates" / "swarm.json", was, R, indent=0)
 
 
 def enter(M, G, mine, ready):
@@ -449,6 +538,8 @@ def enter(M, G, mine, ready):
             q.update(print=p.print, shots=p.shots, back=G[n]["back"], by=r["by"])
             q["cards"] += 1
             q["open"] += r["ok"] is None
+            if r["weight"] and G[n].get("each") and any(a.get("grade") for a in G[n]["ask"]):      # two hands are two answers
+                q.setdefault("parts", {})[k] = {x: r[x] for x in ("weight", "say", "picture")}
             if r["weight"] >= max(1, q["weight"]):
                 q.update(weight=r["weight"], picture=r["picture"], say=r["say"] if r["weight"] > q["weight"] else f"{q['say']}; {r['say']}"[:600])
         for c in book.get(n, {}).values() if n not in rest else ():      # some cards of this piece were answered and others not, they did not fit into the tokens or their answer was missing: it has not passed yet
@@ -460,7 +551,8 @@ def enter(M, G, mine, ready):
                 R[p.key].update(print=p.print, shots=p.shots, back=G[n]["back"], by="nothing to ask")
             elif G[n].get("ear") and p.key not in R and p.key in asked:
                 R[p.key].update(print=p.print, shots=p.shots, back=G[n]["back"], by="nobody", open=f"{EARS}: {cards.folder(M.home) / 'listen.html'}")
-        write(M.out / "gates" / f"{n}.json", {**{k: v for k, v in results(M, n).items() if k in prints[n]}, **R}, indent=0)
+        was = read(M.out / "gates" / f"{n}.json") or {}
+        write_mine(M.out / "gates" / f"{n}.json", was, {**{k: v for k, v in was.items() if k in prints[n]}, **R}, indent=0)
 
 
 # -------------------------------------------------------------------- where everything stands
@@ -615,6 +707,7 @@ def orders(M, S, G, by="", instead=False):
     d = M.out / "orders"
     d.mkdir(parents=True, exist_ok=True)
     given, busy = read(d / "given.json") or {}, out_now(M)
+    was_given = copy.deepcopy(given)
     if instead and (gone := [n for n, o in busy.items() if not o.get("kind") or o.get("whole")]):
         print(f"   {len(gone)} orders for single pieces are gone, their faults stand on the pages by kind now. Has a helper got one already? Call them back: {', '.join(gone)}")
         busy = {n: o for n, o in busy.items() if n not in gone}
@@ -676,7 +769,7 @@ def orders(M, S, G, by="", instead=False):
         shots = [s["shot"] for s in M.shots() if any(s["shot"] in r["shots"] for *_, r in F)]
         given[name] = {"since": time.time(), "minutes": minutes, "who": S[i]["who"], "station": S[i]["id"], "shots": shots, "faults": len(F), "times": given.get(name, {}).get("times", 0) + 1, **({"kind": [[g, k] for _, g, k, _ in F]} if unit in ("kind", "film", "drawing") else {}), **({"whole": True} if unit == "film" else {})}
         made.append((d / f"{name}.md", S[i]["who"], u, len(F)))
-    write(d / "given.json", given, indent=0)
+    write_mine(d / "given.json", was_given, given, indent=0)
     for n, o in busy.items():
         print(f"  in work: {n}, since {(time.time() - o['since']) / 60:.0f} of {o['minutes']} minutes")
     if made:
@@ -712,8 +805,9 @@ def back(home, name, said=""):
     if name not in given:
         raise Wrong(f"there is no order {name}. Out now: {', '.join(out_now(M)) or 'none'}")
     o = given[name]
+    was = {**given, name: dict(o)}
     o["back"] = time.time()
-    write(f, given, indent=0)
+    write_mine(f, was, given, indent=0)
     t, new = M.out / "hands.csv", not (M.out / "hands.csv").exists()
     with open(t, "a", encoding="utf-8", newline="") as h:
         c = csv.writer(h)
@@ -867,6 +961,8 @@ def round_(home, W):
         purse = Purse(M, rest)
         checkers(M, G, shots, rest, purse)
         questions(M, G, shots, rest, purse)
+        if after := {n: g for n, g in G.items() if g.get("hears") and not g.get("quick")}:      # they speak only when the checkers have been there
+            broken += [n for n in programs(M, after, shots) if n not in broken]
         if not (shots or w["only"] or w["station"] or w["until"]) and rank.in_a_round(M, rest, purse.left()):      # the first print, or a third of it is new: which shots are the weakest? Before the orders are written
             M, G = Material(home), wanted(M, table()[1], w)
         if purse.used():
@@ -874,6 +970,8 @@ def round_(home, W):
     elif M.shots():
         kept(M, G, shots)
     rows, faults, open_ = show(M, S, G)
+    if not w["free"] and M.shots():
+        print(three(M, G))
     made = orders(M, S, G, w["by"])
     f, new = M.out / "rounds.csv", not (M.out / "rounds.csv").exists()
     with open(f, "a", encoding="utf-8", newline="") as h:
@@ -916,6 +1014,7 @@ def done(home):
         R = heard(M, n, g)
         T.append(f"| {g['station']} | {n} | {g['finds']} | {next((r['by'] for r in R.values()), 'nobody')} | {len(R)} | {sum(r['weight'] > 1 for r in R.values())} |")
     T += ["", "## Somebody with fresh eyes, who had no list"] + [f"- {x}" for x in viewers.state(M) + (lent(M) or ["Nobody has decided whether a model of another maker may see or hear the film."]) + rank.state(M)]
+    T += ["", "## How much was asked, and how sharp the eyes were", f"- {three(M, G)}"]
     T += ["", "## Let through by hand"] + ([f"- {k}: {v}" for k, v in {**waive, **off}.items()] or ["- nothing"])
     T += ["", "## Turned down by whoever looked at them large"] + ([f"- {v['gate']} {v['key']}: {v['claim'][:200]}" + (f". {v['why']}" if v["why"] else "") for v in {(v["gate"], v["key"]): v for v in cards.verdicts(M.home)}.values() if v["verdict"] == "no"] or ["- nothing"])
     T += ["", "## Questions that rest"] + ([f"- {say}" for n, (say, _) in cards.resting(M).items() if n in G] or ["- none"])
@@ -934,6 +1033,7 @@ def done(home):
     accounts(M)
     left = unanswered(faults)
     stop = bool(open_) or bool(left) or any(q[0] > 1 for q in faults)
+    print(three(M, G))
     print(f"{'LOOK: not finished' if stop else 'OK: every gate has passed'}{f', {len(left)} hints wait for a yes, no or small: line.py hints {M.home.name}' if left else ''}. {M.out / 'report.md'}" + ("" if stop or viewers.been(M) else f". Nobody has watched it without a list of questions yet: viewers.py make {M.home.name}"))
     return int(stop)
 
@@ -952,12 +1052,42 @@ def hints(home):
     if not left:
         return print("OK no hint waits for an answer") or 0 if not own else 1
     f.parent.mkdir(parents=True, exist_ok=True)
+    rows = [x for _, n, k, r in left for x in ([(n, part, q) for part, q in r["parts"].items() if q["weight"] == 1 and "answered" not in q] if r.get("parts") else [(n, k, r)])]
     with open(f, "w", encoding="utf-8", newline="") as h:
         c = csv.writer(h)
-        c.writerows([["gate", "key", "verdict", "why", "claim", "picture"], *([n, k, "", "", r["say"], r.get("picture", "")] for _, n, k, r in left)])
+        c.writerows([["gate", "key", "verdict", "why", "claim", "picture"], *([n, k, "", "", r["say"], r.get("picture", "")] for n, k, r in rows)])
+    single = sorted({n for _, n, _, _ in left if G[n].get("each")})
     print(f"LOOK {len(left)} hints wait for an answer: " + ", ".join(f"{n} {x}" for n, x in Counter(n for _, n, _, _ in left).most_common()) + f"\n  {f}\n  Look at each one large. In the column \"verdict\": yes (it is right, repair it), small (seen, it may stay), no (it is "
-          f"not so), and one sentence in \"why\". Then: line.py verdict {M.home.name} {f}\n  All of one gate at once: line.py verdict {M.home.name} GATE \"*\" small \"WHY\"")
+          f"not so), and one sentence in \"why\". Then: line.py verdict {M.home.name} {f}\n  All of one gate at once: line.py verdict {M.home.name} GATE \"*\" small \"WHY\""
+          + (f". Not {', '.join(single)}: there every person gets an answer of their own, and every hand" if single else ""))
+    for n in single:
+        if files := sheets(M, n, [(k, r) for g, k, r in rows if g == n]):
+            print(f"  {n}, all beside each other, with the names of the rows: {' '.join(files)}")
     return 1
+
+
+def sheets(M, name, rows, across=2, down=4):
+    """What waits for a sentence, all beside each other, each with the name of its row: a minute for a film instead of a picture after the other. -> the files"""
+    import cv2
+    import numpy as np
+    d, out, wide, high = M.out / "sheets", [], 940, 470
+    d.mkdir(parents=True, exist_ok=True)
+    for f in d.glob(f"{name}-*.jpg"):
+        f.unlink()
+    rows = [(k, r, p) for k, r in rows if r.get("picture") and (p := cv2.imread(r["picture"])) is not None]
+    for a in range(0, len(rows), across * down):
+        cells = []
+        for k, r, p in rows[a:a + across * down]:
+            z = min(wide / p.shape[1], high / p.shape[0])
+            p = cv2.resize(p, None, fx=z, fy=z, interpolation=cv2.INTER_AREA if z < 1 else cv2.INTER_CUBIC)
+            p = cv2.copyMakeBorder(p, 34, high - p.shape[0] + 8, 4, wide - p.shape[1] + 8, cv2.BORDER_CONSTANT, value=(255, 255, 255))
+            cv2.putText(p, k + (f"   {m[1]} of 10" if (m := re.search(r"hand, (\d+) of 10", r["say"])) else ""), (6, 24), cv2.FONT_HERSHEY_SIMPLEX, .7, (30, 30, 230), 2, cv2.LINE_AA)
+            cells.append(p)
+        cells += [np.full_like(cells[0], 255)] * (-len(cells) % across)
+        file = d / f"{name}-{a // (across * down) + 1}.jpg"
+        cv2.imwrite(str(file), np.vstack([np.hstack(cells[i:i + across]) for i in range(0, len(cells), across)]), [cv2.IMWRITE_JPEG_QUALITY, 90])
+        out.append(str(file))
+    return out
 
 
 def verdict(home, W):
@@ -973,6 +1103,9 @@ def verdict(home, W):
         if not rows or not {"gate", "key", "verdict"} <= set(rows[0]):
             raise Wrong(f"{W[0]} needs the columns gate,key,verdict,why and at least one row")
         rows = [q for q in rows if str(q["verdict"] or "").strip()]      # a row of hints.csv that nobody has filled in yet
+    each = {n for n, g in G.items() if g.get("each")}
+    if bulk := sorted({n for q in rows if q["key"] == "*" and (n := q["gate"].rpartition("/")[2]) in each}):
+        raise Wrong(f"{', '.join(bulk)}: here is no answer for all at once. These are people whom no program could measure, so somebody looks at every single one: line.py verdict FILM {bulk[0]} KEY small|no \"what you have seen\"")
     if any(q["key"] == "*" for q in rows):
         S = table()[0]
         refresh(M, G)
@@ -980,7 +1113,7 @@ def verdict(home, W):
         rows = [x for q in rows for x in ([{**q, "key": k} for _, n, k, _ in left if n == q["gate"].rpartition("/")[2]] if q["key"] == "*" else [q])]
     if not rows:
         raise Wrong("no hint waits there for an answer" if len(W) > 1 else f"nobody has filled in the column verdict of {W[0]} yet")
-    new = []
+    new, before = [], cards.verdicts(M.home)
     for q in rows:
         n, k, said = (str(q[x] or "").strip() for x in ("gate", "key", "verdict"))
         n = n.rpartition("/")[2]                               # as the list prints it: motion/pops
@@ -988,17 +1121,31 @@ def verdict(home, W):
             raise Wrong(f"there is no gate {n!r}. line.py list")
         if said not in ("yes", "no", "small"):
             raise Wrong(f"{n} {k}: the verdict is yes, no or small, not {said!r}")
+        if n in each and said != "yes":
+            why = " ".join(str(q.get("why") or "").split()).lower()
+            if len(why.split()) < 3:
+                raise Wrong(f"{n} {k}: with words of its own, at least three: what do you see there?")
+            if other := next((x[2] for x in new if x[1] == n and x[4] != "yes" and " ".join(x[5].split()).lower() == why), None) or next((v["key"] for v in before if v["gate"] == n and v["key"] != k and v["verdict"] != "yes" and " ".join(v["why"].split()).lower() == why), None):
+                raise Wrong(f"{n} {k}: the same words as for {other}. One answer for each person, after a look at each")
         if G[n].get("answered with"):
             raise Wrong(f"{n} {k}: whoever wrote this reads the answer, so there is no verdict about it: {G[n]['answered with']} FILM NOTE done|meant \"WORDS\"")
         if G[n].get("quick") and n not in M.__dict__.get("fresh", {}):
             refresh(M, {n: G[n]})
-        p, r = next((p for p in pieces(M, G[n]) if p.key == k), None), results(M, n).get(k)
+        piece = next((x for x, r in results(M, n).items() if k in r.get("parts", ())), k)
+        p, r = next((p for p in pieces(M, G[n]) if p.key == piece), None), results(M, n).get(piece)
+        if p is not None and r and r.get("parts") and r.get("print") == mark(M, G[n], p):
+            if piece == k and len(r["parts"]) > 1:
+                raise Wrong(f"{n} {k}: one sentence for each hand, and there are {len(r['parts'])}: {', '.join(r['parts'])}. All beside each other: line.py hints {M.home.name}")
+            k = next(iter(r["parts"])) if piece == k else k
+            r = {**r, **r["parts"][k]}
         if p is None or r is None or r.get("print") != mark(M, G[n], p) or not r["weight"]:
             raise Wrong(f"{n} claims nothing about {k!r}" + (" as it is now" if r else "") + f". What stands, with its names: line.py {M.home.name}")
+        if n in each and said != "yes" and r["weight"] > 1 and any(q.get("grade") for q in G[n].get("ask", ())):
+            raise Wrong(f"{n} {k}: {r['say'][:200]}. So low a grade is drawn anew. An answer in words is for the ones between")
         new.append([time.strftime("%Y-%m-%d %H:%M"), n, k, p.print, said, str(q.get("why") or "").strip(), r["weight"], r["say"]])
     f = M.out / "verdicts.csv"
-    first = not f.exists()
-    with open(f, "a", encoding="utf-8", newline="") as h:
+    with alone(f.with_suffix(".lock")), open(f, "a", encoding="utf-8", newline="") as h:
+        first = not f.stat().st_size
         c = csv.writer(h)
         c.writerows(([["when", "gate", "key", "print", "verdict", "why", "weight", "claim"]] if first else []) + new)
     print(f"OK {len(new)} kept: " + ", ".join(f"{x} {w}" for w, x in Counter(r[4] for r in new).items()) + f". {f}")

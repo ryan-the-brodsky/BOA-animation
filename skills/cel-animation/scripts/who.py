@@ -14,6 +14,7 @@ line.py does make, run and read by itself for a film that was not made with this
 Ends with 0 = OK, 1 = LOOK, 2 = CANNOT RUN."""
 if __name__ == "__main__":                                     # the Python that has the packages
     import right_python; right_python.go()
+import copy
 import re
 import sys
 from pathlib import Path
@@ -25,6 +26,7 @@ import cv2
 import numpy as np
 import cards                                                   # noqa: F401  it finds the gates
 import swarm
+from books import write_mine
 from material import Material, Wrong, read, write
 
 WIDE, MANY, MOST = 720, 14, 6                                  # width of a picture on a page, pictures on a page, people in a picture: more than six are a crowd
@@ -77,6 +79,7 @@ def make(m, shots=(), at=(.5,), tokens=300000):
         raise Wrong("the skill has made this film: it knows where everybody is")
     d, J = folder(m), read(m.home / "joints.json") or {}
     book = read(d / "book.json") or {}
+    was = copy.deepcopy(book)
     S = [s for s in m.shots() if not shots or s["shot"] in shots]
     if lost := set(shots) - {s["shot"] for s in S}:
         raise Wrong(f"there is no shot {', '.join(sorted(lost))}")
@@ -104,7 +107,7 @@ def make(m, shots=(), at=(.5,), tokens=300000):
             book[key] = {"print": pr, "page": name, "id": f"{name[4:]}{chr(97 + i)}", "shot": x, "f": f, "k": 1920 / P[x, f].shape[1]}
         (d / "tasks" / f"{name}.md").write_text("\n".join([*ABOUT, f"Write this one JSON object with the Write tool into {d / 'answers' / (name + '.json')}. Then reply with one line: how many pictures.", "", "## Pictures", *L]) + "\n", encoding="utf-8")
         names.append(name)
-    write(d / "book.json", book)
+    write_mine(d / "book.json", was, book)
     print(f"OK {len(names)} pages with {min(len(todo), len(names) * MANY)} pictures. About {spent:,} tokens")
     return 0
 
@@ -130,6 +133,7 @@ def take(m):
     """The answers -> joints.json of the film. What somebody has written there by hand stays."""
     d = folder(m)
     J, book, left, n = read(m.home / "joints.json") or {}, read(d / "book.json") or {}, 0, 0
+    was = copy.deepcopy((J, book))
     now = {s["shot"]: s["print"] for s in m.shots()}
     for key, b in book.items():
         if now.get(b["shot"]) != b["print"]:                   # this shot is another one now
@@ -146,8 +150,8 @@ def take(m):
         P = sorted(filter(None, (person(q, b["k"]) for q in A[b["id"]] if isinstance(q, list))), key=lambda q: q["box"][0] + q["box"][2])
         J[key] = {f"p{i}": q for i, q in enumerate(P, 1)}
         b["read"], n = True, n + 1
-    write(m.home / "joints.json", J, indent=0)
-    write(d / "book.json", book)
+    write_mine(m.home / "joints.json", was[0], J, indent=0)
+    write_mine(d / "book.json", was[1], book)
     called(m, d)
     lost = unseen(m, J)
     print(f"{'OK' if not left and not lost else 'LOOK'} {n} pictures read, {sum(len(v) for v in J.values())} people in {len(J)} pictures" + (f". {left} pictures have no answer yet" if left else "")

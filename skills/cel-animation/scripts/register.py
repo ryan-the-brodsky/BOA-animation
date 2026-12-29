@@ -14,6 +14,8 @@ sees, how large and for how long. The checks take their list from here and do no
               how much), cut (how much of it lies outside the picture)
     touches   of a person: whose edge lies just on the face, by chance: [{"what", "share" of the face, "at" picture, "weight"}]
     trunk     of a drawing of your own: how far inside the trunk each arm begins, in heads. undrawn: arms that are told and under which nothing is drawn
+    bare      of a person: where an arm is told and the finished figure has no paint: {"left arm": .4}, so much of the way from the shoulder to the wrist in one piece. Measured on the paint and not on what the drawing says about itself. A film with a
+              machine of its own gives the paint instead: "alone": the file of a grey picture of the whole frame, white where this person alone is painted
     held      by whom a thing is held or worn; worn: "rose hair"
     writing   of a thing with letters on it: how high they are, against the height of the picture
     patches   of a person: something see-through with a hard edge lies on them: a beam, a veil, a shadow that does not bend over a body. [{"what", "long" (the edge, in heads), "at" picture}]
@@ -48,6 +50,7 @@ TOUCH = .002, .10                                              # so much of a fa
 THIN = {"smoke", "steam", "flame", "fire", "dust", "rain", "snow", "splash", "sparks", "bits", "leaves", "gust", "iris"}      # one sees through these by nature, and they have edges
 PATCH = .5                                                     # heads: so long an edge across somebody is seen
 TIMES = 9                                                      # moments of a shot, besides those at which something comes, goes or changes
+SHOULDER, NEAR = .15, .04                                      # of the way from shoulder to wrist: where the arm has surely left the trunk; so far beside the line paint still counts
 FINE = 420                                                     # points: so large is the small picture of a hand
 
 
@@ -83,6 +86,59 @@ def _inside(d):
     H, W = deep.shape
     at = lambda v: deep[int(np.clip((v[1] - b.top()) * k + 4, 0, H - 1)), int(np.clip((v[0] - b.left()) * k + 4, 0, W - 1))]
     return {f"{n} arm": round(float(at(a["shoulder"])), 2) for n, a in d.places["arms"].items() if a}
+
+
+def gap(painted, a):
+    """How much of the way shoulder, elbow, wrist lies in one piece without paint, 0 to 1. painted: a point -> is something there, None = outside the picture. A drawing that has lost its sleeve still says where the sleeve was; the paint does not."""
+    P = [np.array(a[j], float) for j in ("shoulder", "elbow", "wrist")]
+    long = [float(np.hypot(*(q - p))) for p, q in zip(P, P[1:])]
+    if sum(long) < 1e-6:
+        return 0.
+    n, run, most = 60, 0, 0
+    for i in range(int(SHOULDER * n), n + 1):                  # the shoulder itself lies in the trunk
+        t = i / n * sum(long)
+        p = P[0] + (P[1] - P[0]) * t / long[0] if t <= long[0] and long[0] else P[1] + (P[2] - P[1]) * (t - long[0]) / max(1e-6, long[1])
+        near = [painted(p + sum(long) * NEAR * np.array(v)) for v in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))]      # a joint may lie a little beside its sleeve
+        run = run + 1 if near[0] is not None and not any(near) else 0
+        most = max(most, run)
+    return round(most / n, 2)
+
+
+def _bare(d, inside):
+    """Of a drawing of your own with c.arm: the whole figure is painted once by itself, as it is seen, and asked whether there is anything between shoulder and wrist. An arm that lies before the own body has paint under it in any case:
+    there this measure sees nothing. inside: does this point of the drawing lie in the picture?"""
+    import skia as sk
+    from night import drawing
+    arms = {n: a for n, a in (d.places.get("arms") or {}).items() if a}
+    if not arms:
+        return {}
+    X = np.array([a[j] for a in arms.values() for j in ("shoulder", "elbow", "wrist")], float)
+    lo, k = X.min(0) - .5 * d.head, 60 / d.head
+    w, h = ((X.max(0) + .5 * d.head - lo) * k).astype(int) + 1
+    im = sk.Surface(int(w), int(h))
+    c = im.getCanvas()
+    c.scale(k, k)
+    c.translate(*(-lo).tolist())
+    drawing.play(c, [*d.ops, *d.front])
+    A = im.toarray()[..., 3] > 127
+
+    def painted(p):
+        x, y = ((p - lo) * k).astype(int)
+        return None if not inside(p) else bool(0 <= x < w and 0 <= y < h and A[y, x])
+    return {f"{n} arm": gap(painted, a) for n, a in arms.items()}
+
+
+def _alone(home, r):
+    """The same for the register of a film with a machine of its own, out of the picture of this person alone that it names"""
+    im = cv2.imread(str(home / str(r["alone"])), cv2.IMREAD_GRAYSCALE)
+    if im is None:
+        raise Wrong(f"the register names the picture {r['alone']} of {r['id']} alone, and it is not there")
+    k = im.shape[1] / 1920
+
+    def painted(p):
+        x, y = (np.asarray(p) * k).astype(int)
+        return bool(im[y, x] > 127) if 0 <= x < im.shape[1] and 0 <= y < im.shape[0] else None
+    return {n: gap(painted, dict(shoulder=a["begins"], elbow=a["bends"], wrist=a["ends"])) for n, a in (r.get("parts") or {}).items() if n.endswith("arm") and a and not any(a.get(x) is None or isinstance(a[x], str) for x in ("begins", "bends", "ends"))}
 
 
 def _hands(d, spot, k, file):
@@ -183,6 +239,9 @@ def _rows(M, name):
         if not taken:
             d = p.first[0]
             e["trunk"], mine = _inside(d), {o.block for o in [*d.ops, *d.front]}
+            on, cam_ = p.matrix(d), s.camera.matrix(p.away, s.camera.u((a + z) // 2))
+            inside = lambda v: (lambda q: 0 < q.x() < M.machine.w and 0 < q.y() < M.machine.h)((lambda q: cam_.mapXY(q.x(), q.y()))(on.mapXY(float(v[0]), float(v[1]))))
+            e["bare"] = _bare(d, inside)
             e["undrawn"] = [n for n, a in d.places.get("arms", {}).items() if a and d.places.get("drawn", {}).get(n) not in mine]
     for t in s.things:
         who_ = t.holder or getattr(t, "wearer", None)          # in a hand, or on a head
@@ -302,7 +361,7 @@ def rows(M, name):
     f = M.out / "register" / f"{name}.json"
     if not M.made:                                             # the film has a machine of its own, or somebody has read it out of the pictures
         n = M.shot(name)["n"]
-        return [{"by": "", "there": [0, n], "row": {}, "rows": 1, "held": [], "parts": None, "seen": {}, **r, "where": {"place": M.shot(name)["room"] or "", "painting": "", "at": None, **(r.get("where") or {})}} for r in read(M.home / "register" / f"{name}.json") or ()]
+        return [{"by": "", "there": [0, n], "row": {}, "rows": 1, "held": [], "parts": None, "seen": {}, **r, **({"bare": _alone(M.home, r)} if r.get("alone") else {}), "where": {"place": M.shot(name)["room"] or "", "painting": "", "at": None, **(r.get("where") or {})}} for r in read(M.home / "register" / f"{name}.json") or ()]
     if str(name) not in {str(q.get("shot")) for q in (read(M.home / "film.json") or {}).get("shots", ())}:
         return []                                              # the storyboard is newer than the table (gate "table"): nothing is laid out yet
     stamp = sha(M._shot_print(M.shot(name)), Path(__file__).read_text(encoding="utf-8"))

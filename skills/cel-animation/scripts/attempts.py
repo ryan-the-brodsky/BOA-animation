@@ -679,6 +679,49 @@ def own_arm_undrawn(b, h):
     f.write_text(f.read_text(encoding="utf-8") + f"    c.arm({', '.join(map(repr, LEFT))})\n", encoding="utf-8")
 
 
+@fault("arm loose", "an own drawing that says where its arm is, and paints only the hand: the sleeve is missing", by="limbs")
+def own_arm_sleeve_lost(b, h):
+    guest(b, h, [(*RIGHT, True)], f"    with c.arm({', '.join(map(repr, LEFT))}): c.drawCircle(330, 640, 34, P(0xd49b74))\n")
+
+
+@fault("arm loose", "an own drawing whose forearm sits beside the end of the upper arm: a step at the elbow", by="ownlimbs")
+def own_arm_step(b, h):
+    guest(b, h, [(*RIGHT, True)], f"    with c.arm({', '.join(map(repr, LEFT))}):\n        limb(c, (170, 210), (270, 420)); limb(c, (312, 404), (372, 624))\n")
+
+
+ACROSS = ("left", (170, 210), (230, 400), (-20, 460))
+
+
+@fault("arm covered", "an own drawing with a forearm across the belly, and nobody says which lies in front", by="ownlimbs")
+def own_arm_across(b, h):
+    guest(b, h, [(*ACROSS, True), (*RIGHT, True)])
+
+
+@fault("arm covered", "an arm that is said to lie behind the back, and is painted over the belly", by="ownlimbs")
+def own_arm_wrong_side(b, h):
+    guest(b, h, [(*RIGHT, True)], f"    with c.arm({', '.join(map(repr, ACROSS))}, lies='behind'): limb(c, {', '.join(map(repr, ACROSS[1:]))})\n")
+
+
+@allowed("arm loose", "a forearm across the belly, and the drawing says that it lies before the body")
+def own_arm_before(b, h):
+    guest(b, h, [(*RIGHT, True)], f"    with c.arm({', '.join(map(repr, ACROSS))}, lies='before'): limb(c, {', '.join(map(repr, ACROSS[1:]))})\n")
+
+
+def own_neck(b, h, long):
+    """The guest with a neck that is named: so many points of skin under the chin (a head has 226)"""
+    guest(b, h, [(*LEFT, True), (*RIGHT, True)], f"    with c.neck((0, 80), (0, {113 + long})): c.drawRect([-45, 113, 45, {113 + long}], P(0xd49b74))\n")
+
+
+@fault("neck size", "an own drawing with a neck nearly as long as its head", by="ownlimbs")
+def own_neck_long(b, h):
+    own_neck(b, h, 200)
+
+
+@allowed("neck size", "the same neck, a third of a head long")
+def own_neck_right(b, h):
+    own_neck(b, h, 70)
+
+
 @fault("arm count", "an own drawing with three arms, and nothing says so", by="limbs")
 def own_three_arms(b, h):
     guest(b, h, [(*LEFT, False), (*RIGHT, False), ("third", (170, 420), (300, 500), (420, 520), False)])

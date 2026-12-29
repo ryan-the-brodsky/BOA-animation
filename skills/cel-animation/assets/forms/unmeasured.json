@@ -1,0 +1,38 @@
+{
+ "id": "unmeasured",
+ "title": "Neck, collar and arms of one person",
+ "station": "drawing",
+ "per": "person",
+ "class": "a",
+ "from": "normal",
+ "needs": ["takes", "table"],
+ "never rests": true,
+ "each": true,
+ "tools": ["gates/armsseen.py", "swarm.py"],
+ "many": 10,
+ "finds": "a neck, a shoulder or an arm that no program could measure and no checker was shown: somebody drawn flat, from behind, without joints",
+ "reader": {"model": "opus", "effort": "medium"},
+ "about": "Every picture shows on the left one whole picture out of a drawn film, with a red frame round ONE person, and on the right this person again, large. Only this person counts. Look at the neck first, then at the collar, then go down both arms. Hands do not count here. The person may be seen from the front, from the side or from behind. Simple faces, thick outlines and flat colours are the style of the film; necks and arms that no body has are not. Say what is drawn, not what is probably meant.",
+ "sees": "the worst thing you see at this neck and these arms, at most 14 words; if nothing is wrong: fine",
+ "ask": [
+  {"id": "neck", "ask": "How do head and trunk belong together? From the front measure from the chin to the cloth, from behind from the edge of the hair to the cloth.", "answers": [
+   ["a neck stands under the head, and less than half a head of skin is to be seen between the head and the cloth", 0],
+   ["the neck is not to be seen: hair, a beard, a closed collar, a hand or a thing covers it, or it lies outside the picture", 0],
+   ["the neck is too long: half a head or more of bare neck", 2, "the neck is too long. Between chin (from behind: hair) and cloth lies less than half a head: bring the head down, not the collar up"],
+   ["the neck is as thin as a stick or as wide as the head, or it is missing and the head lies on the trunk", 2, "the neck has no human width: from about a third of the height of the head to a little more than half of it"],
+   ["the head stands beside the neck, or neck and head do not meet", 2, "head and neck do not belong together: the neck goes up from between the shoulders to below the ears"],
+   ["cannot tell", 1, "nobody can tell whether this neck is right. Look at it large"]]},
+  {"id": "collar", "ask": "The edge of the clothes round the neck.", "answers": [
+   ["it goes round the neck like cloth, or it is not to be seen", 0],
+   ["it is a hard band, a ring or a flat strip that does not go round the neck, or one looks into it past the neck", 2, "the collar does not go round the neck. It is cloth: it touches the neck at the sides and goes on behind it"],
+   ["it is in pieces, or body, neck and cloth have a hole between them", 2, "the edge of the clothes at the neck is torn or has a hole"],
+   ["cannot tell", 1, "nobody can tell what lies at this neck. Look at it large"]]},
+  {"id": "arms", "ask": "Shoulders and arms: follow each arm that is in the picture.", "answers": [
+   ["every arm one can see begins at a shoulder, bends at an elbow and is as long as it should be", 0],
+   ["no arm is to be seen, or a thing, somebody else or the edge covers what is missing", 0],
+   ["an arm begins somewhere else than at a shoulder, or one is missing and nothing covers the place", 2, "an arm does not come out of a shoulder"],
+   ["an arm is far too short or too long, a tube without an elbow, or broken", 2, "an arm has not the length or not the elbow of an arm: upper arm and forearm are about equally long"],
+   ["cannot tell", 1, "nobody can tell what these arms do. Look at them large"]]}
+ ],
+ "measured": {"tried": "8 of 8 planted", "wolf": "2 of 11 planted", "model": "opus medium", "on": "2026-12-29", "note": "no \"found\", so it only makes remarks: on necks of real drawings a checker's \"fine\" was often wrong. It lets no neck pass: unruled"}
+}

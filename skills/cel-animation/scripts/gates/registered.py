@@ -11,7 +11,7 @@ import re
 import numpy as np
 
 import register
-from material import read
+from material import excused, newer, read
 
 LITTLE = .15                                                   # less than this of something is to be seen: nobody sees it
 SHOWN, HIGH = 24, .03                                          # what an event names has to be seen for a second, and so large (its longer side, against the height of the picture): the ticket that the story hung on stood there for five pictures
@@ -23,6 +23,7 @@ SHOWS = re.compile(r"\b(read|reads|reading|shows?|showing|holds? up|held up|says
 WEATHER = {"rain", "snow", "leaves", "gust", "birds", "petals"}      # they need no cause
 LETTERS = .022                                                 # of the height of the picture: smaller ones nobody reads on a telephone
 CHEST = .45                                                    # heads: so far inside the trunk no arm begins
+BARE = .25                                                     # of the way from shoulder to wrist without any paint: the sleeve is missing, whatever the drawing says about it
 RATIO = .5, 2.                                                 # upper arm : forearm in a drawing. Outside of it a viewer stumbles (real arms: .9 to 1.3, foreshortened ones go further)
 
 
@@ -289,7 +290,7 @@ def limbs(M, P):
         who, bad, lost = p.about["who"], [], []
         for name in p.shots:
             r = next((r for r in register.rows(M, name) if r["kind"] == "person" and r["id"] == who), None)
-            if r is None or M.made and not str(r["by"]).startswith("people/") or r.get("take") or _meant(M.shot(name), r, "arms"):
+            if r is None or M.made and not str(r["by"]).startswith("people/") or r.get("take") or excused(M, M.shot(name), r["id"], "arms"):
                 continue
             arms = {n: a for n, a in (r["parts"] or {}).items() if not n.endswith(" hand")}      # the hands are asked by handform.py
             if r["parts"] is None or not arms and len(r["parts"]):
@@ -299,6 +300,9 @@ def limbs(M, P):
                 continue
             for n in r.get("undrawn", ()):
                 bad.append((2, name, f"{r['by']} says where the {n} arm of {who} is, and draws nothing under it. The lines that draw the arm stand indented under `with c.arm(\"{n}\", ...):`. Else they belong to the trunk, and nobody can tell them apart."))
+            for n, much in (r.get("bare") or {}).items():
+                if much >= BARE and n.removesuffix(" arm") not in r.get("undrawn", ()):
+                    bad.append((2 if newer(M, "2026-12-28") else 1, name, f"The {n} of {who}: the drawing says where it is, but on {100 * much:.0f} % of the way from the shoulder to the wrist nothing is painted: the sleeve is missing and the hand floats. Look at the finished picture, large."))
             for n, a in arms.items():
                 if not a or not n.startswith(("left", "right")):
                     continue
