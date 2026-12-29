@@ -16,8 +16,8 @@ CEL = """#!/bin/sh
 here=$(cd "$(dirname "$0")" && pwd)
 kit="%s"
 if [ ! -f "$kit/cel.py" ]; then           # an update puts the kit into a new folder: take the newest copy there is
-  c="${CLAUDE_CONFIG_DIR:-$HOME/.claude}" x="${CODEX_HOME:-$HOME/.codex}"
-  new=$(ls -t "$c"/plugins/cache/*/*/*/skills/anime-elegant/film/cel.py "$c"/skills/anime-elegant/film/cel.py "$x"/skills/anime-elegant/film/cel.py "$HOME"/.agents/skills/anime-elegant/film/cel.py 2>/dev/null | head -1)
+  c="${CLAUDE_CONFIG_DIR:-$HOME/.claude}" x="${CODEX_HOME:-$HOME/.codex}" g="$HOME/.gemini/config"
+  new=$(ls -t "$c"/plugins/cache/*/*/*/skills/anime-elegant/film/cel.py "$x"/plugins/cache/*/*/*/skills/anime-elegant/film/cel.py "$g"/plugins/*/skills/anime-elegant/film/cel.py "$c"/skills/anime-elegant/film/cel.py "$x"/skills/anime-elegant/film/cel.py "$HOME"/.agents/skills/anime-elegant/film/cel.py 2>/dev/null | head -1)
   [ -n "$new" ] || { echo "the kit anime-elegant is no longer in $kit. Write its folder film into $0"; exit 2; }
   kit=${new%%/cel.py}
 fi

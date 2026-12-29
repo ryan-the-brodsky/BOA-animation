@@ -107,6 +107,14 @@ def read(f, other=None):
         return other
 
 
+def is_agy(j):
+    return "conversationId" in j
+
+
+def sid(j):
+    return j.get("session_id") or j.get("conversationId") or ""
+
+
 def answer(event, **what):
     """hookSpecificOutput for everything that belongs to one event; decision, reason and systemMessage stand beside it."""
     top = {k: what.pop(k) for k in ("decision", "reason", "systemMessage") if k in what}
@@ -125,7 +133,11 @@ def start(F, j):
     if F.own or not (F.out / "rounds.csv").exists() and not (F.out / "gates").exists():
         return
     q = F.stands()
-    answer("SessionStart", additionalContext=f"The film {F.home}: {q['passed']} of {q['of']} shots have passed everything, {len(q['faults'])} faults stand, {len(q['look'])} pieces nobody has looked at. The one next step is \"{q['step']}\", because {q['why']}: {q['do']}")
+    msg = f"The film {F.home}: {q['passed']} of {q['of']} shots have passed everything, {len(q['faults'])} faults stand, {len(q['look'])} pieces nobody has looked at. The one next step is \"{q['step']}\", because {q['why']}: {q['do']}"
+    if is_agy(j):
+        print(json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": msg}}]}, ensure_ascii=False))
+    else:
+        answer("SessionStart", additionalContext=msg)
 
 
 def changed(F, j):
@@ -134,13 +146,15 @@ def changed(F, j):
     if old is None or new:
         F.now["files"] = now
     if new:
-        who = j.get("session_id", "")
+        who = sid(j)
         t = F.now.setdefault("turns", {}).setdefault(who, {})
         t["prompt"], t["since"], t["what"] = j.get("prompt_id") or t.get("prompt", ""), time.time(), sorted(set(t.get("what", [])) | set(new))[:60]
         told, t["told"] = t.get("told"), True
         F.now["turns"] = dict(sorted(F.now["turns"].items(), key=lambda x: x[1].get("since", 0))[-8:])
         if not told and not HELPERS.search(j.get("agent_type") or ""):
             F.keep()
+            if is_agy(j):
+                return print("{}")
             return answer("PostToolUse", additionalContext=f"Changed in the film: {', '.join(new[:4])}{' ...' if len(new) > 4 else ''}. It counts as not measured and not looked at until the line has seen it. The order is fixed: draw, measure (line.py gate), "
                           f"let others look (line.py round), repair, look again, then print. When this turn ends, what has changed is measured by itself.")
     if old is None or new:
@@ -148,20 +162,30 @@ def changed(F, j):
 
 
 def before(F, j):
-    tool, what, who = j.get("tool_name", ""), j.get("tool_input") or {}, j.get("agent_type") or ""
-    no = lambda d, why: (F.note("before", d, why), answer("PreToolUse", permissionDecision=d, permissionDecisionReason=why))
+    agy = is_agy(j)
+    if agy:
+        tc = j.get("toolCall") or {}
+        tool, what, who = tc.get("name") or "", tc.get("args") or {}, ""
+        is_shell, is_read = tool == "run_command", tool == "read_file"
+        file_path, said = what.get("Path") or "", what.get("CommandLine") or ""
+        no = lambda d, why: (F.note("before", d, why), print(json.dumps({"decision": d, "reason": why}, ensure_ascii=False)))
+    else:
+        tool, what, who = j.get("tool_name", ""), j.get("tool_input") or {}, j.get("agent_type") or ""
+        is_shell, is_read = tool == "Bash", tool == "Read"
+        file_path, said = what.get("file_path") or "", what.get("command", "")
+        no = lambda d, why: (F.note("before", d, why), answer("PreToolUse", permissionDecision=d, permissionDecisionReason=why))
     if "files" not in F.now:                                   # what there was before the very first change
         F.now["files"] = F.drawings()
         F.keep()
-    if (t := F.now.get("turns", {}).get(j.get("session_id", ""), {})).get("held", {}).get("still"):
+    if (t := F.now.get("turns", {}).get(sid(j), {})).get("held", {}).get("still"):
         t["held"]["still"] = False                             # after a reminder something is being done
         F.keep()
-    if tool != "Bash":
+    if not is_shell:
         try:
-            f = str(Path(what.get("file_path") or "").resolve().relative_to(F.home))
+            f = str(Path(file_path).resolve().relative_to(F.home))
         except ValueError:
             return
-        if tool == "Read":
+        if is_read:
             if (m := re.fullmatch(r"out/line/orders/(.+)\.md", f)) and HELPERS.search(who) and j.get("agent_id"):
                 F.now["pages"] = {**dict(list(F.now.get("pages", {}).items())[-30:]), j["agent_id"]: m[1]}
                 F.keep()
@@ -171,7 +195,6 @@ def before(F, j):
         if f == "line.json" and HELPERS.search(who):
             return no("deny", "A helper does not change what a gate lets through. Repair the cause, or say in your report that the gate is wrong and why.")
         return
-    said = what.get("command", "")
     if HELPERS.search(who) and re.search(r"line(\.py)? +verdict\b", said):
         return no("deny", "Whoever drew it does not judge it. Say in your report that the gate is wrong and why.")
     if "--anyway" in said and re.search(r"night(\.py)?[\"']? +(print|join)\b", said):
@@ -219,11 +242,15 @@ def handin(F, j):
 
 
 def end(F, j):
-    t = F.now.get("turns", {}).get(j.get("session_id", ""), {})
-    if not t.get("what") or j.get("background_tasks"):         # nothing has changed, or helpers are still at work and will wake the session
+    agy, who = is_agy(j), sid(j)
+    t = F.now.get("turns", {}).get(who, {})
+    if not t.get("what") or j.get("background_tasks") or j.get("fullyIdle") is False or j.get("terminationReason") in ("USER_CANCELED", "ERROR", "MAX_INVOCATIONS", "MAX_FORCED_INVOCATIONS", "MAX_TOKEN_BUDGET_EXCEEDED"):
         return
-    prompt = j.get("prompt_id") or t.get("prompt", "")
-    held = t["held"] = t["held"] if t.get("held", {}).get("prompt") == prompt else {"prompt": prompt, "times": 0}
+    if agy:
+        held = t["held"] = t.get("held", {"prompt": "", "times": 0}) if j.get("continuationActive") else {"prompt": "", "times": 0}
+    else:
+        prompt = j.get("prompt_id") or t.get("prompt", "")
+        held = t["held"] = t["held"] if t.get("held", {}).get("prompt") == prompt else {"prompt": prompt, "times": 0}
     q = F.stands(t["what"])
     if q and q["step"] == "measure":                           # what costs nothing is done here and now
         F.ask("gate", F.home, *q["shots"])
@@ -231,7 +258,7 @@ def end(F, j):
         if q and q["step"] == "measure":                       # a gate that cannot run must not hold up anybody
             q["step"] = "repair" if q["faults"] else "look" if q["look"] else "answer" if q.get("hints") else "print"
     if not q or q["step"] not in ("repair", "look", "answer"):
-        F.now["turns"].pop(j.get("session_id", ""), None)
+        F.now["turns"].pop(who, None)
         F.note("end", "let go", q["step"] if q else "nothing measures this film")
         return F.keep()
     mine = {"repair": q["why"] if F.own else f"{len(q['faults'])} faults stand", "answer": f"{len(q.get('hints', ()))} hints stand to which nobody has said yes, no or small"}.get(q["step"], f"{len(q['look'])} pieces have not been looked at by anybody who did not draw them")
@@ -240,12 +267,16 @@ def end(F, j):
         held["times"], held["still"] = held["times"] + 1, True
         F.keep()
         F.note("end", "goes on", f"{q['step']}: {mine}{names}")
-        return answer("Stop", decision="block", reason=f"What you changed in {F.home.name} in this turn is not finished: {mine}{names}.\n{list_of(q['faults'] or q.get('hints', ()))}\nThe one next step: {q['do']}\n"
-                      "Do this step now. If the person has to decide something first, or asked you only for a part, then stop, but say in plain words what is drawn and what nobody has looked at yet. Do not call it finished.")
-    F.now["turns"].pop(j.get("session_id", ""), None)
+        why = (f"What you changed in {F.home.name} in this turn is not finished: {mine}{names}.\n{list_of(q['faults'] or q.get('hints', ()))}\nThe one next step: {q['do']}\n"
+               "Do this step now. If the person has to decide something first, or asked you only for a part, then stop, but say in plain words what is drawn and what nobody has looked at yet. Do not call it finished.")
+        if agy:
+            return print(json.dumps({"decision": "continue", "reason": why}, ensure_ascii=False))
+        return answer("Stop", decision="block", reason=why)
+    F.now["turns"].pop(who, None)
     F.keep()
     F.note("end", "let go with open work", f"{q['step']}: {mine}{names}")
-    answer("Stop", systemMessage=f"{F.home.name} is not finished: {mine}{names}. Next: {q['do']}")
+    if not agy:
+        answer("Stop", systemMessage=f"{F.home.name} is not finished: {mine}{names}. Next: {q['do']}")
 
 
 def log(F):

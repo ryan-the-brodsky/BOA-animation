@@ -1,8 +1,20 @@
 ---
 name: drawer
 description: "Draws or repairs one piece of a film made with the cel-animation skill: a timing chart, a person in ink, a movement, a place. Give it one page from FILM/out/line/orders (written by the skill's scripts/line.py) and nothing else: \"Read PAGE and do exactly what it says.\" One page, one drawer; start several at once for several pages."
-tools: Read, Write, Edit, Bash, Glob, Grep
-model: sonnet
+tools:
+  - Read
+  - Write
+  - Edit
+  - Bash
+  - Glob
+  - Grep
+  - read_file
+  - write_file
+  - edit_file
+  - run_command
+  - manage_task
+  - send_message
+model: inherit
 effort: high
 ---
 

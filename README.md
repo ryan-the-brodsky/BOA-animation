@@ -26,6 +26,14 @@ claude plugin marketplace add ryan-the-brodsky/BOA-animation && claude plugin in
 codex plugin marketplace add ryan-the-brodsky/BOA-animation && codex plugin add boa-animation@boa-animation
 ```
 
+**Antigravity (Gemini)**
+
+```
+agy plugin install https://github.com/ryan-the-brodsky/BOA-animation
+```
+
+For the `anime-elegant` style kit as well: `agy plugin install https://github.com/ryan-the-brodsky/BOA-animation/tree/main/kits/anime-elegant`.
+
 ### Stay up to date
 
 This plugin changes often, and marketplaces like this one do not update by themselves until you say so.

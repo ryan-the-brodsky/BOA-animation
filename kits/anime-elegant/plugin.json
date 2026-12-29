@@ -1,0 +1,24 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "anime-elegant",
+  "version": "1.0.0",
+  "description": "A style kit for BOA Animation: films and stills in the manner of elegant adult television anime. A film machine that turns a table of shots into a film with sound, heads with speaking mouths, posed people with necks, hands and two sets of clothes, the measured numbers of the style, and a gate that refuses what falls out of it. Needs boa-animation.",
+  "author": { "name": "ryan-the-brodsky", "url": "https://github.com/ryan-the-brodsky" },
+  "homepage": "https://github.com/ryan-the-brodsky/BOA-animation/tree/main/kits/anime-elegant",
+  "repository": "https://github.com/ryan-the-brodsky/BOA-animation",
+  "license": "MIT",
+  "keywords": ["animation", "anime", "style", "2d", "drawing", "skia"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Anime, elegant",
+        "shortDescription": "Style kit for BOA Animation: elegant adult television anime",
+        "longDescription": "A film machine that turns a table of shots into a film with sound, heads with speaking mouths, posed people with necks, hands and two sets of clothes, the measured numbers of the style, and a gate that refuses what falls out of it. Needs boa-animation.",
+        "developerName": "ryan-the-brodsky",
+        "category": "Creativity",
+        "capabilities": ["Read", "Write"],
+        "websiteURL": "https://github.com/ryan-the-brodsky/BOA-animation/tree/main/kits/anime-elegant"
+      }
+    }
+  }
+}

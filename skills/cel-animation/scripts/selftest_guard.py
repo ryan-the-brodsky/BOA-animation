@@ -213,6 +213,39 @@ def real():
     return out
 
 
+def antigravity():
+    """What Antigravity (Gemini) sends and reads: root hooks.json, camelCase payloads."""
+    def agy_hook(event, cwd="/", **j):
+        r = subprocess.run(["sh", str(fake / "hooks/guard.sh"), event], input=json.dumps({"cwd": str(cwd), "conversationId": f"c-{Path(str(cwd)).name}", **j}), capture_output=True, text=True, cwd="/", env={**os.environ, "TMPDIR": str(work / "tmp"), "PYTHONDONTWRITEBYTECODE": "1"})
+        try:
+            return json.loads(r.stdout) if r.stdout.strip() else {}
+        except ValueError:
+            return {"not json": r.stdout + r.stderr}
+
+    H = json.loads((PLUGIN / "hooks.json").read_text())["boa-guard"]
+    cmds = [h["command"] for k in ("SessionStart", "Stop") for h in H[k]] + [h["command"] for k in ("PreToolUse", "PostToolUse") for g in H[k] for h in g["hooks"]]
+    h = film("agy", next=STEP("repair", faults=FAULT))
+    (h / "out/line/rounds.csv").write_text("round\n")
+    st = agy_hook("start", cwd=h)
+    deny = agy_hook("before", cwd=h, toolCall={"name": "write_file", "args": {"Path": str(h / "out/line/gates/seam.json")}})
+    ask = agy_hook("before", cwd=h, toolCall={"name": "run_command", "args": {"CommandLine": "./cel night print . --anyway 'wait'"}})
+    (h / "charts/ann.json").write_text('{"a": 1}')
+    ch = agy_hook("changed", cwd=h, toolCall={"name": "edit_file", "args": {"Path": str(h / "charts/ann.json")}})
+    busy = agy_hook("end", cwd=h, fullyIdle=False, continuationActive=False, terminationReason="NO_TOOL_CALL")
+    canceled = agy_hook("end", cwd=h, fullyIdle=True, continuationActive=False, terminationReason="USER_CANCELED")
+    cont = agy_hook("end", cwd=h, fullyIdle=True, continuationActive=False, terminationReason="NO_TOOL_CALL")
+    done_after = agy_hook("end", cwd=h, fullyIdle=True, continuationActive=True, terminationReason="NO_TOOL_CALL")
+    return [
+        ("root hooks.json calls guard.sh for all four Antigravity events", all(re.fullmatch(r"sh \./hooks/guard\.sh (start|before|changed|end)", c) for c in cmds) and len(cmds) == 4, cmds),
+        ("SessionStart injects a systemMessage step", "1 faults stand" in (st.get("injectSteps", [{}])[0].get("systemMessage", {}).get("systemMessage", "")), st),
+        ("PreToolUse denies manual gate edits", deny.get("decision") == "deny" and "measured" in deny.get("reason", ""), deny),
+        ("PreToolUse asks on --anyway when faults stand", ask.get("decision") == "ask" and "1 faults" in ask.get("reason", ""), ask),
+        ("PostToolUse records changes and returns empty object", ch == {}, ch),
+        ("Stop stays silent while background tasks run or user cancels", not busy and not canceled, (busy, canceled)),
+        ("Stop continues when faults stand, then lets go if nothing was done", cont.get("decision") == "continue" and "like a sticker" in cont.get("reason", "") and not done_after, (cont, done_after)),
+    ]
+
+
 def table():
     """What Claude Code reads."""
     H, me = json.loads((PLUGIN / "hooks/hooks.json").read_text()), json.loads((PLUGIN / ".claude-plugin/plugin.json").read_text())["name"]
@@ -224,7 +257,7 @@ def table():
 
 
 with ThreadPoolExecutor(4) as pool:
-    for title, rows in zip(("Where is the film?", "What changed", "What is refused", "Handing in", "From outside", "The end of a turn", "When it breaks", "The real line", "The table"), pool.map(lambda f: f(), (near, marked, refused, handed, outside, ended, broken, real, table))):
+    for title, rows in zip(("Where is the film?", "What changed", "What is refused", "Handing in", "From outside", "The end of a turn", "When it breaks", "The real line", "Antigravity", "The table"), pool.map(lambda f: f(), (near, marked, refused, handed, outside, ended, broken, real, antigravity, table))):
         print(title)
         for r in rows:
             ok(*r)

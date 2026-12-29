@@ -1,7 +1,19 @@
 ---
 name: planner
 description: "Plans or repairs the storyboard of one scene of a film made with the cel-animation skill: what the audience sees, in which order, how long, why the picture changes, who has something to do. Give it one page from FILM/out/line/orders (written by the skill's scripts/line.py) and nothing else: \"Read PAGE and do exactly what it says.\""
-tools: Read, Write, Edit, Bash, Glob, Grep
+tools:
+  - Read
+  - Write
+  - Edit
+  - Bash
+  - Glob
+  - Grep
+  - read_file
+  - write_file
+  - edit_file
+  - run_command
+  - manage_task
+  - send_message
 model: inherit
 ---
 

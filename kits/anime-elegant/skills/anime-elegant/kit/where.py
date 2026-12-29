@@ -52,8 +52,11 @@ def found():
         raise SystemExit(f"BOA_SKILL says {own}, and there is no scripts/stage/stage.py in it.")
     here = KIT.parents[4] / "skills" / "cel-animation"                                                           # kits/anime-elegant/skills/anime-elegant/kit -> the repository, or the main plugin that has this kit inside
     if good(here): return here, f"the one in which this kit lies, {KIT.parents[4].name}"
+    beside = KIT.parents[3] / "boa-animation" / "skills" / "cel-animation"                                       # sibling plugin installed beside this one (Antigravity: ~/.gemini/config/plugins/)
+    if good(beside): return beside, f"installed beside this kit, {KIT.parents[3].name}"
     for p, v in installed(): return p, f"version {v}, installed in Claude Code"
-    x = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex"); there = [p for d in (*homes(), x / "plugins") for p in d.glob("cache/*/*/*/skills/cel-animation") if good(p)] + [p for p in (x / "skills" / "cel-animation", Path.home() / ".agents" / "skills" / "cel-animation") if good(p)]
+    x = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex"); g = Path.home() / ".gemini" / "config" / "plugins"
+    there = [p for d in (*homes(), x / "plugins") for p in d.glob("cache/*/*/*/skills/cel-animation") if good(p)] + [p for p in (g / "boa-animation" / "skills" / "cel-animation", x / "skills" / "cel-animation", Path.home() / ".agents" / "skills" / "cel-animation") if good(p)]
     if not there: raise SystemExit(MISSING)
     p = max(there, key=lambda p: (p / "scripts" / "stage" / "stage.py").stat().st_mtime); return p, f"version {p.parents[1].name}, the newest of {len(there)} copies, for nobody has written down which one is in use"
 

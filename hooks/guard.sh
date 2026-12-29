@@ -23,7 +23,9 @@ named() {      # the first of these paths that lies in a film
 IFS='
 '
 cwd=$(value cwd)
-found=$(film "$(value file_path)") || {
+fp=$(value file_path)
+[ -n "$fp" ] || fp=$(value Path)
+found=$(film "$fp") || {
   # a command that goes into a film first: cd /somewhere/film; python3 press.py print
   case $in in *'cd '*) found=$(named $(printf '%s' "$in" | grep -oE '(["( ;&|]|\\n)cd +(\\")?[^ "\\;|&()<>]+' | sed -E 's/^.*cd +(\\")?//' | head -4)) ;; esac
   [ -n "$found" ] || found=$(film "$cwd") ||
@@ -31,7 +33,9 @@ found=$(film "$(value file_path)") || {
   found=$(named $(printf '%s' "$in" | grep -oE '[^] "'"'"'\\;|&()<>$*?=[]*/(cel|line\.json|charts|boards|cast|places|things|takes|out/line)([^A-Za-z0-9_][^ "\\;|&()<>]*)?' | head -12)) || found=
 }
 # A session may stand elsewhere and work in a film from there. At the end of its turn nothing in the call names the film any more, so what it has touched is kept: one path on each line
-session=$(value session_id | tr -cd 'A-Za-z0-9_-')
+session=$(value session_id)
+[ -n "$session" ] || session=$(value conversationId)
+session=$(printf '%s' "$session" | tr -cd 'A-Za-z0-9_-')
 seen=${TMPDIR:-/tmp}/cel-guard-$(id -u)/$session
 if [ -n "$session" ]; then
   case $event in
@@ -50,6 +54,7 @@ for f in $found; do
 done
 # Somebody works on a film, and the guard has nothing to say at the end of the turn: the moment for a word about a new version, once for each
 [ "$event" = end ] || exit 0
+case $in in *'"conversationId"'*) exit 0 ;; esac
 sh "$here/news.sh" tell
 sh "$here/news.sh" ask > /dev/null 2>&1 < /dev/null &
 exit 0
