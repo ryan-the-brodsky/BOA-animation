@@ -17,7 +17,7 @@ Before the first drawing read `STYLE.md`, then `python3 SKILLS/stylekit.py show 
 4. `./cel gate film` asks the film as a whole, `./cel hand_over` puts it on the production line of the `cel-animation` skill, and `./cel line round .` lets small checkers look who have not drawn it. `./cel line_state` says at any time what is still open and what comes next.
 5. `./cel reel make out/last.mp4` joins the finished film, and only when nothing is open.
 
-**The time is the style.** The `cel-animation` skill asks for 12 new drawings a second from whoever moves and for a preparation and an aftermath of every gesture. Here that is wrong: a body moves for about a third of the time, with four drawings to a movement, and rests as long. Where the two disagree, `profile.json` wins. A dance, a run or a leap may be the one treat of a scene: [when a body may move more](film/fluid.md).
+**The time is the style.** The `cel-animation` skill asks for 12 new drawings a second from whoever moves and for a preparation and an aftermath of every gesture. Here that is wrong: a body moves for about a third of the time, with four drawings to a movement, and rests as long. Where the two disagree, `profile.json` wins, and `limited.py` of that skill asks it before drawing, after filming and before anything is joined, shown or sent ([how](film/README.md#does-it-move-like-this-style)). Say in each storyboard how much its bodies move: `"moves": "quiet"` for a dinner, `talk`, `lively`, `action`. A dance, a run or a leap may be the one treat of a scene: [when a body may move more](film/fluid.md).
 
 ## A still
 

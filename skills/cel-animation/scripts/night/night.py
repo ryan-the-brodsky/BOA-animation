@@ -143,6 +143,7 @@ def printing(a, names=(), wide=None):
 
 def joining(a, F, wide, looked, first=None, last=None):
     """The strips become the film. looked: what each shot is like, as press.py has seen it. -> its file, and what there is to say about it"""
+    moving(F, wide, first, last)
     file = F.join(wide, first, last, a.sound and Path(a.sound).resolve(), a.final, dict(looked))
     q, own = F.joined, f"sound: {a.sound}, as it is" if a.sound else sound.heard()
     notes = q["notes"][:8] + [f"and so on, {len(q['notes'])} in all"] * (len(q["notes"]) > 8)      # a film that is still grey has one for every shot
@@ -151,6 +152,24 @@ def joining(a, F, wide, looked, first=None, last=None):
     from night import whatsnew
     new = whatsnew.make(F, file, wide) if first is None and last is None else ""
     return file, new + "".join(f"\n   {v}" for v in lines) + "".join(f"\nLOOK {v}" for v in notes) + "".join(f"\nLOOK {n} at {f} [sound] {text}" for n, f, text in (() if a.sound else sound.last.said)) + "\nLOOK " * bool(seen) + "\n   ".join(seen)
+
+
+def moving(F, wide, first=None, last=None):
+    """A film whose style has measured its own movement: every strip has to move like it before it is joined. "--anyway" does not help here: only a story reason in the storyboard does, and it is said every time (limited.py)."""
+    import limited
+    R = limited.style(F.home)
+    if not R:
+        return
+    names = [s.name for s in F.shots]
+    a, z = names.index(str(first)) if first else 0, names.index(str(last)) + 1 if last else len(names)
+    strips = [p for n in names[a:z] if (p := F.out / "strips" / f"{n}_{wide}.mp4").exists()]
+    q = limited.several(F.home, strips, R)
+    for t in limited.meant_in(q):
+        print(f"MEANT movement, {t}")
+    for t in limited.asked(q):
+        print(f"ASKED movement, shot {t}")
+    if not q["pass"]:
+        raise film.Wrong(f"the movement is not that of {R['name']}, so nothing is joined:\n  " + "\n  ".join(limited.short(q, 8)) + f"\n  All of it, picture by picture: limited.py shots {F.home}")
 
 
 def clip(F, a):
@@ -332,7 +351,7 @@ def life(F, s, small=None):
 
 def dull(F, r):
     """What is wrong with the life of one shot, in words. Limits: scripts/heat.py."""
-    s, warm = r["shot"], heat.of(r["shot"].row.get("heat"))
+    s, warm = r["shot"], heat.near(F.home, r["shot"].row.get("heat"))
     out = []
     if r["longest"] > warm["stop"] * F.fps:
         out.append(f"nothing moves for {r['longest'] / F.fps:.1f} s from picture {r['at']}, at most {warm['stop']:g} s in a scene of this heat")
@@ -397,8 +416,10 @@ def alive(F, a):
         for text in dull(F, r):
             print(f"LOOK shot {r['shot'].name}: {text}, or \"heat\": \"quiet\" if the scene is meant so")
     n = sum(r["shot"].n for r in rows)
-    low, high = (sum(heat.of(r["shot"].row.get("heat"))[k] * r["shot"].n for r in rows) / n * m for k, m in (("drawings", 1), ("film", 100)))      # every shot counts by its length and its heat
+    low, high = (sum(heat.near(F.home, r["shot"].row.get("heat"))[k] * r["shot"].n for r in rows) / n * m for k, m in (("drawings", 1), ("film", 100)))      # every shot counts by its length and its heat
     a_, b_ = sum(sum(r["new"]) for r in rows) / n * F.fps, 100 * sum(sum(r["still"]) for r in rows) / n
+    import limited
+    low *= limited.style(F.home) is None                       # limited animation: few drawings are the style
     low_life = not a.shot and (a_ < low or b_ > high)
     print(f"{'LOOK' if said or low_life else 'OK'} all together {a_:.1f} new drawings a second and nothing moves for {b_:.0f} % of the time. Professional films: 16 to 20, and 4 to 14 %. By the heat of the scenes aim at {low:.0f} or more, and {high:.0f} % or less.")
     if said or low_life:

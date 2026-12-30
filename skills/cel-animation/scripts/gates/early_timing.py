@@ -5,6 +5,7 @@ from pathlib import Path
 def look(m, P):
     import bend
     import chart
+    import limited_plan
     out = {}
     for p in P:
         f = Path(p.about["chart"])
@@ -17,7 +18,7 @@ def look(m, P):
                 bad = bend.check(c)
             else:
                 chart.walked(c, m.home)
-                bad = [b for q in [c, *c.get("and", ())] for b in chart.check(q)]
+                bad = [b for q in [c, *c.get("and", ())] for b in chart.check(q, style=limited_plan.of_take(m.home, p.key))]
         except chart.Wrong as e:
             bad = [str(e)]
         except (KeyError, TypeError, ValueError, AttributeError) as e:

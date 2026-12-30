@@ -2,7 +2,9 @@
 
 **Guarantees:** a movement is a row of different poses with weight, not one drawing on its way. **Form:** the timing chart, `charts/NAME.json`. **Programs:** `scripts/chart.py` before the drawing, `scripts/movement.py` after it.
 
-What separates us from a studio is not the number of drawings in a second. It is what lies between the good poses: they are blended there, and in a studio they are planned.
+A studio plans what lies between the good poses; we blend it.
+
+**Has the style measured its own movement** (`"motion"` in its `profile.json`)? Then `references/limited.md` replaces the five rules.
 
 Dance, stunt, fight, fall: `systems/8-dance-stunt-fight-fall.md`.
 

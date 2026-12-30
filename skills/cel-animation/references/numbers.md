@@ -37,6 +37,8 @@
 | Nothing new, seconds | 6 | 4 | 3 | 2 |
 | Hand at chin, glasses, hip, seconds | free | 2 | 2 | 2 |
 
+**Limited animation:** `references/limited.md`.
+
 **How sure is this?** Cuts and life: seven films with little talk. Movement: 23 to 33, nearly all from one series of 1941. The fall: one. Drawings by kind: teachers, recordings. People: 36 recordings. Sound: one film.
 
 **Measure any film:** `python scripts/filmstats.py FILM --name X --out FOLDER --sheet`.

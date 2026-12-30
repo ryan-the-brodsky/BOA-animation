@@ -5,7 +5,7 @@ Claude Code calls it by itself (hooks/hooks.json of the plugin). Where there are
 
   guard.py start FILM      a session begins: where the film stands, and the one next step
   guard.py changed FILM    after every tool: did a drawing, a chart, a storyboard change? Then it counts as not looked at. Says so once
-  guard.py before FILM     before a command: printing although something stands ("--anyway") is asked of the person; what the film locks (below) waits until everything has passed; a helper changes no limit and no result
+  guard.py before FILM     before a command: printing although something stands ("--anyway") is asked of the person; what the film locks (below) waits until everything has passed; a movie that does not move like the style of the film is not joined, shown or sent; a helper changes no limit and no result
   guard.py handin FILM     a helper wants to hand in: the gate of the page is run. Faults go back to them, twice, then the page goes to somebody else
   guard.py end FILM        the session wants to stop and has changed something: it is measured now. Faults, and drawings nobody has looked at, keep it at work, three times in one turn, as long as it does something about it. Then it may stop, and the person reads what is open
   guard.py log FILM        how often it has spoken, and how often it was right
@@ -13,6 +13,7 @@ Claude Code calls it by itself (hooks/hooks.json of the plugin). Where there are
 FILM/line.json: {"guard": false} switches it off. {"guard": {"times": 3, "watch": ["shots/*.py"], "locked": ["press.py print", "upload"], "measure": "python3 check.py {film}"}} for a film with a machine of its own: which files are drawings,
 which commands hand over (parts of a command), what measures it (0 = passed; its last lines are the faults; CEL_EVENT is "before" or "end", CEL_COMMAND the command that waits, CEL_CHANGED the files of this turn, one on each line). It never breaks the work: if the guard itself fails, everything goes on, and out/line/guard.log says why."""
 import csv
+import glob
 import json
 import os
 import re
@@ -29,6 +30,7 @@ from books import write_mine
 WATCH = ("boards/**/*.json", "charts/**/*.json", "cast/**/*.json", "people/**/*", "places/**/*", "things/**/*", "takes/*", "stage/**/*")      # what a drawing is made of
 HELPERS = re.compile(r"(^|:)(drawer|planner|sound-maker)$")
 PAGE = re.compile(r"(/[^\s\"'`]*?/out/line/orders/([^\s\"'`/]+?)\.md)")
+WAIT = 100                                                     # seconds for measuring a movie inside a hook, which may take 120 (hooks.json)
 TIMES, BACK = 3, 2                                             # so often the end of one turn is held up; so often a page goes back to the same helper
 
 
@@ -147,6 +149,78 @@ def changed(F, j):
         F.keep()
 
 
+# ---- movement: a movie of a film whose style has measured how it moves is joined, shown and sent only if it moves like that (limited.py)
+MOVIE = r"[^\s\"'`;|&<>()=,]*\.(?:mp4|mov|m4v|webm|mkv|gif)\b"
+JOINS = re.compile(r"\bconcat\b|\bxfade\b|\bmkvmerge\b|\bMP4Box\b.*-cat|\bconcatenate_videoclips\b")
+SHOWS = re.compile(r"(^|[\s;|&(/])(open|xdg-open|vlc|mpv|ffplay|qlmanage|scp|sftp|rsync|rclone|curl|wrangler|aws|gsutil|gh|cp|mv|ln|ditto|osascript|upload\S*|publish\S*|send\S*|share\S*|screening\.py|deploy\S*)(?=[\s\"']|$)|\b\w*(upload|publish|deploy|send)\w*\.(py|sh|js|mjs|ts)\b", re.M)
+MOVES = re.compile(r"^\s*(cp|mv|ln|ditto|rsync)\s")
+GIVES = re.compile(r"publish|upload|send|file|artifact|attach|asset|share|deliver|video|media|copy", re.I)      # tools of others that hand something over, by their names. To mention a movie in a note is no showing
+WATCHED = {"Bash", "Write", "Edit", "MultiEdit", "Read"}
+
+
+def movies(F, text, at, inside=True):
+    """The movies in FILM/out that these words name. A list for ffmpeg and a page are opened too; a variable is read as "whatever stands there"."""
+    known = dict(re.findall(r"(?:^|[\s;&])([A-Za-z_]\w*)=[\"']?([^\s\"';&|]+)", text))
+    out, words = [], re.findall(MOVIE, text, re.I)
+    for f in re.findall(r"[^\s\"'`;|&<>()=,]+\.(?:txt|ffconcat|html?)\b", text) if inside else ():
+        p = Path(at, os.path.expanduser(f))
+        if p.is_file() and p.stat().st_size < 5e6:
+            out += [m for m in movies(F, p.read_text(encoding="utf-8", errors="replace"), p.parent, False)]
+    for w in words:
+        for _ in range(4):
+            w = re.sub(r"\$\{?(\w+)\}?", lambda m: known.get(m[1], "*"), w)
+        w = os.path.expanduser(w)
+        w = w if os.path.isabs(w) else os.path.join(at, w)
+        for f in sorted(glob.glob(w)) if re.search(r"[*?\[]", w) else [w]:
+            f = Path(f).resolve()
+            if f.is_file() and f.is_relative_to(F.home / "out"):
+                out.append(f)
+    return list(dict.fromkeys(out))
+
+
+def hands_over(F, j):
+    """Does this call join, show or send a movie of the film? -> the movies"""
+    tool, what, at = j.get("tool_name", ""), j.get("tool_input") or {}, j.get("cwd") or str(F.home)
+    if tool != "Bash":
+        return movies(F, json.dumps(what, ensure_ascii=False).replace("\\n", "\n"), at) if tool not in WATCHED and GIVES.search(tool) else []
+    said, out = re.sub(r"\\\n", " ", what.get("command", "")), []
+    for m in re.finditer(r"(?:^|[\s;&|(])cd\s+[\"']?([^\s\"';&|)]+)", said):
+        at = os.path.join(at, os.path.expanduser(m[1]))
+    if JOINS.search(said):                                     # what is joined, and not the name it gets
+        out = movies(F, said, at)
+    for part in re.split(r"&&|\|\||[;\n|]", said):
+        if SHOWS.search(part) and not re.search(r"\bcurl\b(?!.*(-T|-F|--upload-file|--data-binary|--form)\b)", part):
+            words = part.split()
+            to = os.path.join(at, os.path.expanduser(words[-1].strip("\"'"))) if MOVES.match(part) and len(words) > 2 else ""
+            if to and Path(to).resolve().is_relative_to(F.home):      # it stays in the film
+                continue
+            names = "\n".join(f"{k}={v}" for k, v in re.findall(r"(?:^|[\s;&])([A-Za-z_]\w*)=[\"']?([^\s\"';&|]+)", said))
+            out += movies(F, names + "\n" + part, at) if "$" in part else movies(F, part, at)
+    return list(dict.fromkeys(out))
+
+
+def moves_right(F, j):
+    """-> None (nothing to ask), ("deny", why) or ("said", the reasons that are meant so)"""
+    if not (found := hands_over(F, j)):
+        return None
+    import limited
+    if not (R := limited.style(F.home)):
+        return None
+    python, env = F.python()
+    all_ = f"limited.py check {found[0]} {F.home}"
+    try:
+        r = subprocess.run([python, "-B", str(HERE / "limited.py"), "pass", str(F.home), *map(str, found)], capture_output=True, text=True, timeout=WAIT, env=env)
+    except subprocess.TimeoutExpired:
+        return "deny", f"{len(found)} movies are measured for their movement before they are joined, shown or sent, and that takes longer than a hook may. Run it first, then come back: limited.py pass {F.home} {' '.join(map(str, found[:6]))}"
+    L = r.stdout.strip().splitlines()
+    if r.returncode == 0:
+        return ("said", "\n".join(L)) if L else None
+    if r.returncode == 1 and L:
+        return "deny", (f"This does not move like {R['name']}, so it is not joined, shown or sent. What to change:\n" + "\n".join(x[:420] for x in sorted(L, key=lambda x: not x.startswith("REFUSED"))[:8]) + f"\nPicture by picture: {all_}\n"
+                        "There is no word that goes around this. If the story needs it, the storyboard says so and it is printed every time: \"meant\": {\"motion\": \"why\"} in a shot that glides on purpose, \"moves\": {\"is\": \"talk\", \"meant\": \"why\"} for a whole scene that moves so much.")
+    return "deny", f"The movement of {found[0].name} could not be measured, and what nobody has measured is not handed over: {(L or r.stderr.strip().splitlines() or ['no answer'])[-1][:300]}\nTry: {all_}"
+
+
 def before(F, j):
     tool, what, who = j.get("tool_name", ""), j.get("tool_input") or {}, j.get("agent_type") or ""
     no = lambda d, why: (F.note("before", d, why), answer("PreToolUse", permissionDecision=d, permissionDecisionReason=why))
@@ -156,6 +230,11 @@ def before(F, j):
     if (t := F.now.get("turns", {}).get(j.get("session_id", ""), {})).get("held", {}).get("still"):
         t["held"]["still"] = False                             # after a reminder something is being done
         F.keep()
+    if (q := moves_right(F, j)) and q[0] == "deny":
+        return no("deny", q[1])
+    if q:
+        F.note("before", "meant", q[1])
+        return answer("PreToolUse", systemMessage=f"The movement is meant so, by the storyboard:\n{q[1]}")
     if tool != "Bash":
         try:
             f = str(Path(what.get("file_path") or "").resolve().relative_to(F.home))
@@ -166,7 +245,7 @@ def before(F, j):
                 F.now["pages"] = {**dict(list(F.now.get("pages", {}).items())[-30:]), j["agent_id"]: m[1]}
                 F.keep()
             return
-        if f.startswith(("out/line/gates/", "out/line/guard")):
+        if f.startswith(("out/line/gates/", "out/line/guard", "out/motion/")):
             return no("deny", "A result is measured, never written by hand. If a gate is wrong about a piece: line.py verdict FILM GATE KEY no \"why\", or a \"waive\" with a reason in line.json.")
         if f == "line.json" and HELPERS.search(who):
             return no("deny", "A helper does not change what a gate lets through. Repair the cause, or say in your report that the gate is wrong and why.")

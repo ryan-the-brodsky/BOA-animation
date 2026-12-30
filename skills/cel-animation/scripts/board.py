@@ -17,6 +17,7 @@ if __name__ == "__main__":                                     # the Python that
 import ast, difflib, hashlib, json, math, os, re, sys
 from pathlib import Path
 from heat import HEAT
+import limited
 
 REASONS = ('NEW', 'SEE', 'LOOK', 'REACT', 'TURN', 'ACTION', 'WHERE', 'BLOW')
 AVERAGE = {'talk': (5, 8), 'quarrel': (4, 7), 'comedy': (4, 7), 'action': (2, 5)}  # seconds a shot
@@ -27,10 +28,10 @@ SMALL_MOVE = 14                                    # pictures that a small event
 KNEE, GROUND = 2.2, .6                             # heads over the floor; heads of floor that must be seen under the middle of a shoe
 HEAD, HIGHER, LENS = .23, .3, (1.3, 11)            # metres of a head; metres somebody may stand higher or lower than the others (a kerb, a child, a hat); heads over the floor at which a camera can be, if the painting has no horizon
 SAME_SIZE, SAME_SPOT = 1.38, .35                  # two cameras of one painting: less than so many times larger, and moved by less than this part of the width
-SCENE = {'scene', 'sentence', 'kind', 'heat', 'people', 'key', 'line', 'fps', 'beats', 'setups', 'lines', 'shots', 'sounds', 'music', 'note', 'states', 'meant', 'lies', 'from the bible', 'places', 'crowds'}
+SCENE = {'scene', 'sentence', 'kind', 'heat', 'people', 'key', 'line', 'fps', 'beats', 'setups', 'lines', 'shots', 'sounds', 'music', 'note', 'states', 'meant', 'lies', 'from the bible', 'places', 'crowds', 'moves'}
 SETUP = {'place', 'painting', 'what', 'heads', 'angle', 'master', 'close', 'favours', 'aside', 'line', 'camera', 'people', 'things', 'light', 'blur', 'depth', 'state', 'effects', 'wind', 'still', 'note', 'hands', 'poses', 'crowd', 'near', 'far', 'cut', 'stage', 'picture', 'special', 'detail', 'folds', 'bare'}
-SHOT = {'first', 'stop', 'setup', 'reason', 'because', 'alive', 'camera', 'move', 'on', 'who', 'people', 'things', 'to', 'state', 'effects', 'light', 'wind', 'still', 'meant', 'gone', 'note', 'clip', 'hands', 'poses', 'crowd', 'fluid', 'whole', 'picture', 'special', 'detail', 'folds', 'bare'}
-TOLD = 'hands', 'poses', 'crowd', 'crowds', 'places', 'fluid', 'neck', 'model', 'near', 'far', 'cut', 'stage', 'whole', 'picture', 'special', 'garment', 'detail', 'folds', 'bare'      # what the plan says for whoever draws (owed.py). The film machine never sees it, so a better word there makes no table old and asks no question about the scene again
+SHOT = {'first', 'stop', 'setup', 'reason', 'because', 'alive', 'camera', 'move', 'on', 'who', 'people', 'things', 'to', 'state', 'effects', 'light', 'wind', 'still', 'meant', 'gone', 'note', 'clip', 'hands', 'poses', 'crowd', 'fluid', 'whole', 'picture', 'special', 'detail', 'folds', 'bare', 'strong', 'around'}
+TOLD = 'hands', 'poses', 'crowd', 'crowds', 'places', 'fluid', 'neck', 'model', 'near', 'far', 'cut', 'stage', 'whole', 'picture', 'special', 'garment', 'detail', 'folds', 'bare', 'moves', 'strong', 'around'      # what the plan says for whoever draws (owed.py). The film machine never sees it, so a better word there makes no table old and asks no question about the scene again
 FLOWS = 24, 120                                    # pictures of a shot that flows
 KNEES, WHOLE, CLOSE, PLACE = .17, .125, .3, .06    # a head as a part of the picture. Smaller than this: one sees a grown-up to the knees or farther; the whole person fits in; from here on the picture ends at the waist or nearer; smaller than this: somebody belongs to the place
 DEPTH, BODY = 1.35, 7                              # so many times larger is the head of the one who is near; heads from the hair to the shoes
@@ -198,6 +199,7 @@ def shape(b, path):
         if not b.get(k) and not (k == 'people' and b.get(k) == 0): bad.append(f'{k!r} is empty')      # nobody at all: a street, a page of the credits
     bad += nameless(b, path)
     if b.get('heat', 'talk') not in HEAT: bad.append(f"\"heat\" says how warm the scene is: {', '.join(HEAT)}")
+    if 'moves' in b and (q := b['moves'].get('is') if isinstance(b['moves'], dict) else b['moves']) not in limited.KINDS: bad.append(f"\"moves\" says how much the bodies of this scene move, in a style of limited animation: {', '.join(limited.KINDS)}")
     if b.get('kind') and b['kind'] not in AVERAGE: bad.append(f"kind is one of {', '.join(AVERAGE)}")
     for i, s in enumerate(b['shots']):
         if s.get('setup') not in b['setups']: bad.append(f"shot {i + 1}: there is no set-up {s.get('setup')!r}")
@@ -511,7 +513,7 @@ def found(path):
     fault = lambda where, text: out.append(('FAULT', where, text))
     look = lambda where, text: out.append(('LOOK', where, text))
     lines = b.get('lines', []); main = [s for s in shots if not S[s['setup']].get('aside')]
-    seconds = lambda s: (s['stop'] - s['first']) / fps; stood = set(); warm = b.get('heat', 'talk'); heat = HEAT[warm]
+    seconds = lambda s: (s['stop'] - s['first']) / fps; stood = set(); warm = b.get('heat', 'talk'); heat = HEAT[warm]; calm_style = limited.style(Path(path).resolve().parent.parent)
 
     for i, s in enumerate(shots):
         n = f"{i + 1} {s['setup']}"; new = S[s['setup']]; at = s['first']; t = seconds(s)
@@ -569,7 +571,8 @@ def found(path):
         # 7 is it alive, and one thing at a time
         ev = [at] + sorted(e[0] for e in s.get('alive', [])) + [s['stop']]
         if any(not at <= e <= s['stop'] for e in ev): fault(n, 'an event lies outside the shot')
-        gap = max(y - x for x, y in zip(ev, ev[1:])) / fps
+        heard_too = sorted([*ev, *(min(s['stop'], max(at, l[k])) for l in lines for k in ('first', 'stop') if l['stop'] > at and l['first'] < s['stop'])]) if calm_style else ev      # limited animation: while somebody talks, everything else may stand
+        gap = max(y - x for x, y in zip(heard_too, heard_too[1:])) / fps
         if gap > heat['gap']: fault(n, f"nothing new for {gap:.1f} s, with the heat \"{warm}\" at most {heat['gap']}")
         if any(y - x < fps // 3 for x, y in zip(ev[1:], ev[2:-1])): look(n, 'two events within 8 pictures')
         # a body that flows is a treat: short, once in a scene, and the shots beside it are calm
@@ -633,7 +636,10 @@ def found(path):
         for x, y in ([s['move'][:2]] if s.get('move') else []) + [(e[0], e[0] + SMALL_MOVE) for e in s.get('alive', [])] + [(l['first'], l['stop']) for l in lines if l['who'] in seen] + ([(s['camera']['first'], s['camera']['stop'])] if {'first', 'stop'} <= set(s.get('camera') or {}) else []): on |= set(range(max(a, int(x)), min(z, int(y))))
         calm.append((1 - len(on) / max(1, z - a), i, z - a))
     rest = sum(c * n for c, _, n in calm) / max(1, sum(n for *_, n in calm))
-    if rest > heat['plan']: look('scene', f"by this plan nothing moves for {100 * rest:.0f} % of the time, with the heat \"{warm}\" at most {100 * heat['plan']:.0f} (professional films 4 to 14 %, a quiet talk up to 55). Stillest: " + ', '.join(f"{i + 1} {shots[i]['setup']} ({100 * c:.0f} %)" for c, i, _ in sorted(calm, reverse=True)[:3]) + '. Give people small movements with a cause (in "alive": the weight goes onto the other foot, a breath, a look), and wide pictures something of their own (wind, rain, light, somebody far away)')
+    if calm_style:
+        import limited_plan
+        out += limited_plan.board(b, Path(path).resolve().parent.parent, calm_style)
+    elif rest > heat['plan']: look('scene', f"by this plan nothing moves for {100 * rest:.0f} % of the time, with the heat \"{warm}\" at most {100 * heat['plan']:.0f} (professional films 4 to 14 %, a quiet talk up to 55). Stillest: " + ', '.join(f"{i + 1} {shots[i]['setup']} ({100 * c:.0f} %)" for c, i, _ in sorted(calm, reverse=True)[:3]) + '. Give people small movements with a cause (in "alive": the weight goes onto the other foot, a breath, a look), and wide pictures something of their own (wind, rain, light, somebody far away)')
     out += staging(Path(path).resolve().parent.parent, b)
     # the scene as a whole
     total = sum(map(seconds, main)); mean = total / len(main); lo, hi = AVERAGE[b['kind']]
@@ -937,7 +943,7 @@ LIVES = 1.                      # seconds in the picture from which on somebody 
 
 
 def film(home):
-    home = Path(home); files = sorted((home / 'boards').glob('*.json')); about = load(home / 'about.json') if (home / 'about.json').exists() else {}
+    home = Path(home); files = sorted((home / 'boards').glob('*.json')); calm_style = limited.style(home); about = load(home / 'about.json') if (home / 'about.json').exists() else {}
     about = {k: v for k, v in about.items() if k not in HELPERS}
     if not files: raise Wrong(f'there are no boards in {home / "boards"}')
     faults, before = sum(check(f) for f in files), None
@@ -962,7 +968,7 @@ def film(home):
             if n < 2 * b.get('fps', 24) and s['reason'] in ('LOOK', 'ACTION', 'BLOW'): row['meant'] = {'quick': s['reason'], **row.get('meant', {})}
             for k, id_ in ('people', 'who'), ('things', 'thing'):
                 v = rows_of(u, s, k, id_)
-                if k == 'people': v = [{'lives': True, **q} if 'take' in q and n >= LIVES * table.get('fps', 24) and not row.get('still') else q for q in v]      # whoever is seen may answer and breathe in before the words, unless the storyboard says "lives": false (somebody dead, a picture that stands still)
+                if k == 'people': v = [{'lives': True, **q} if not calm_style and 'take' in q and n >= LIVES * table.get('fps', 24) and not row.get('still') else q for q in v]      # whoever is seen may answer and breathe in before the words, unless the storyboard says "lives": false (somebody dead, a picture that stands still)
                 if k == 'people': v = [{**q, 'posture': how} if (how := ledger(b)[1](at + 2).get(q['who'], {}).get('posture')) and ('take' in q or 'stands' in q) else q for q in v]
                 if v: row[k] = v
             c = s.get('camera')

@@ -8,7 +8,8 @@ import re
 import numpy as np
 import skia as sk
 
-import heat                                                    # of scripts/, as night.py has set the path
+import heat
+import limited                                                 # of scripts/, as night.py has set the path
 from .effects import AREA
 from . import by, gate, plan, sound, takes
 from .drawing import plate
@@ -1001,11 +1002,15 @@ def pace_of(s, large):
     out, fps, film = [], s.film.fps, s.film
     e = events(s)
     gap, at = max((b - a, a) for a, b in zip(e, e[1:]))
-    for line, start in film.lines_in(s):                       # who speaks for long moves with head, shoulders and hand, and then rests
+    calm = limited.style(film.home)
+    if calm:                                                   # limited animation: while somebody talks, everything else may stand
+        e = sorted({*e, *(max(0, min(s.n, int(x))) for line, start in film.lines_in(s) for x in (start, start + max(b for _, b in line["parts"])))})
+        gap, at = max((b - a, a) for a, b in zip(e, e[1:]))
+    for line, start in () if calm else film.lines_in(s):       # who speaks for long moves with head, shoulders and hand, and then rests
         a, z = max(0, start), min(s.n, start + max(b for _, b in line["parts"]))
         if z - a > 3.5 * fps and large.get(line["who"], 0) > .12 * film.h and not any(a <= x < z for x in moves_of(s, line["who"])):
             out.append(Finding(s.name, a, "mouth", f"{line['who']} speaks for {(z - a) / fps:.1f} seconds and only the mouth moves. Give the most important word a movement of head, shoulders or hand"))
-    if gap > heat.of(s.row.get("heat"))["gap"] * fps:
+    if gap > heat.near(film.home, s.row.get("heat"))["gap"] * fps:
         out.append(Finding(s.name, at, "still", f"nothing new for {gap / fps:.1f} seconds. Let something happen IN the picture: a look, a hand, a step, somebody who listens. This is no reason to cut"))
     if s.n < 2 * fps:
         out.append(Finding(s.name, 0, "quick", f"{s.n / fps:.1f} seconds. Shorter than 2 only for a look, a movement that goes over the cut, or a blow"))

@@ -149,11 +149,11 @@ def winged(found):
     return out
 
 
-def check(c, made=None):
-    """What is wrong with a chart, in words. made: points of the finished take, to test path, weight and slipping."""
+def check(c, made=None, style=None):
+    """What is wrong with a chart, in words. made: points of the finished take, to test path, weight and slipping. style: limited animation (limited_plan.of_take). Then the rules of full animation are not asked, and those of the style are."""
     if "rubber" in c or "smear" in c:
         from night import rubber
-        return rubber.wrong(c) + check({k: v for k, v in c.items() if k not in ("rubber", "smear")}, made)
+        return rubber.wrong(c) + check({k: v for k, v in c.items() if k not in ("rubber", "smear")}, made, style)
     if "+" in str(c.get("kind", "")) and c.get("drawings") and all(isinstance(r.get("at"), (int, float)) for r in c["drawings"]):
         try:
             parts = strokes(c)
@@ -162,7 +162,7 @@ def check(c, made=None):
         if made and "still" in made and any(0 <= q["drawings"][-1]["at"] - made["still"][0] <= 16 for q in parts[:-1]):
             made = {k: v for k, v in made.items() if k not in ("still", "after")}      # the pause after it is meant
         only = {k: v for k, v in (made or {}).items() if k not in ("still", "after", "largest", "trunk", "card", "hang", "hop", "sunk", "pierced")} or None      # these are measured once, over the whole
-        return list(dict.fromkeys(b if b.startswith(("'because'", "'leaves'", "no field", "\"seen\"")) else f"{q['kind']}: {b}" for i, q in enumerate(parts) for b in check(q, only if i else made)))
+        return list(dict.fromkeys(b if b.startswith(("'because'", "'leaves'", "no field", "\"seen\"")) else f"{q['kind']}: {b}" for i, q in enumerate(parts) for b in check(q, only if i else made, style)))
     bad = []
     say = bad.append
     for k in sorted(set(c) - FIELDS):
@@ -220,6 +220,10 @@ def check(c, made=None):
             say(f"{k!r} is empty. " + ("What makes the person move? A cause the viewer can see or hear" if k == "because" else "What is different afterwards? The next shot begins with it"))
     kind, known, without, lim = c.get("kind"), table(), c.get("without") or {}, limits_()
     meant = lambda k: str(without.get(k, "")).strip()
+    if style:
+        import limited_plan
+        bad += limited_plan.chart(c, style)[0]
+        without = {**{k: f"limited animation, {style['name']}" for k in limited_plan.MEANT}, **{k: v for k, v in without.items() if str(v).strip()}}
     if kind not in known and kind not in ("wheel", "machine", "other"):
         say(f"\"kind\" {kind!r} is not in the table. There are: {', '.join(known)}, or wheel, machine, other")
     words = set(c.get("follows") or {}) | set(c.get("stops") or {}) | {c.get("leads")}
@@ -235,7 +239,7 @@ def check(c, made=None):
         way, first, last = rows[a + 1:b], rows[a], rows[b]
         where, long = f"way from {first['at']} to {last['at']}", last["at"] - first["at"]
         downs = [r for r in way if r["is"] == "breakdown"]
-        if long > (lim["breakdown_settle"] if first["is"] in ("over", "extreme", "contact") and last["is"] == "rest" else lim["breakdown"]) and not downs and kind not in EVEN and "curves" not in c:
+        if long > (lim["breakdown_settle"] if first["is"] in ("over", "extreme", "contact") and last["is"] == "rest" else lim["breakdown"]) and not downs and not style and kind not in EVEN and "curves" not in c:
             say(f"{where}: {long} pictures and no breakdown. Add the drawing that says what is ahead and what drags")
         for r in downs:
             if .45 <= r.get("share", 0) <= .55 and "pose" not in r and not str(r.get("name", "")).strip():
@@ -265,6 +269,8 @@ def check(c, made=None):
         say("every way has the same steps. A blow, a slow reach and a settling do not have the same spacing")
     for k in ("follows", "stops"):
         v = c.get(k) or {}
+        if style:
+            continue
         if k == "follows" and len(v) < 2 and kind in known and len(parts_of(known[kind]["follows"])) > 1:
             say("\"follows\" is missing or too short: which parts come later, and how many pictures?")
         elif len(v) >= 3 and len(set(v.values())) < 3 and kind not in EVEN:
@@ -657,7 +663,9 @@ def make(file, quick=False, bones=False, only=False, whole_way=None):
     """quick: the line test. bones: no strip and no clip, and nobody is painted whom the film paints by itself. only: measure the bodies and draw nothing.
     whole_way: a function that gets the bodies themselves, which know their pose on every picture and not only on the drawings (proof.py)."""
     import numpy as np
-    if not only and not whole_way:                             # studio quality is no extra: what a fast stretch still needs is put in before anything is drawn
+    import limited_plan
+    limited_ = limited_plan.of_take(Path(file).resolve().parent.parent, Path(file).stem)
+    if not only and not whole_way and not limited_:            # studio quality is no extra: what a fast stretch still needs is put in before anything is drawn
         import proof
         try:
             proof.settle(file)
@@ -666,7 +674,7 @@ def make(file, quick=False, bones=False, only=False, whole_way=None):
     c, file = load(file), Path(file).resolve()
     home, name = file.parent.parent, file.stem
     all_, ways = [c] + list(c.get("and", ())), walked(c, home)
-    bad = [b for q in all_ for b in check(q)]
+    bad = [b for q in all_ for b in check(q, style=limited_)]
     if bad and only:
         raise Wrong("; ".join(bad))
     if bad and not whole_way:                                  # a proof shows a bad plan too: that is what it is for
@@ -766,8 +774,8 @@ def make(file, quick=False, bones=False, only=False, whole_way=None):
             print("  -", b)
         return 1
     union = sorted({r["at"] for q in all_ for r in q["drawings"]})
-    late = list(range(union[-1] + 2, union[-1] + _Swing.LONG + 1, 2)) if len(union) > 1 else []
-    pauses = [[t for t in range(r["at"] + 2, min(r["at"] + _Swing.LONG, z["at"] - 2) + 1, 2) if t not in union] for q in all_ if not {"curves", "walk"} & set(q) for r, z in zip(q["drawings"], q["drawings"][1:]) if r.get("hold")]      # a rest inside the chart
+    late = list(range(union[-1] + 2, union[-1] + _Swing.LONG + 1, 2)) if len(union) > 1 and not limited_ else []      # limited animation stops dead
+    pauses = [] if limited_ else [[t for t in range(r["at"] + 2, min(r["at"] + _Swing.LONG, z["at"] - 2) + 1, 2) if t not in union] for q in all_ if not {"curves", "walk"} & set(q) for r, z in zip(q["drawings"], q["drawings"][1:]) if r.get("hold")]      # a rest inside the chart
     got = {}
     for n, q in zip(names, all_):
         m = people[n]
@@ -777,7 +785,7 @@ def make(file, quick=False, bones=False, only=False, whole_way=None):
                 when[end] = when[r["at"]]                      # so long it really rests
         ts = sorted(when)
         if isinstance(m, M.Move):
-            m = people[n] = _Swing(m, when, q, B, np) if q["kind"] not in EVEN and not q.get("air") else _Still(m, when, np)
+            m = people[n] = _Swing(m, when, q, B, np) if q["kind"] not in EVEN and not q.get("air") and not limited_ else _Still(m, when, np)
         got[n] = {t: m.at(t) if callable(getattr(m, "at", None)) else m for t in sorted({*union, *late, *(t for p in pauses for t in p)})}
     about = _fly(c, got[names[0]], np)
     hang = {n: _hanging(got[n], np) for n in names}
@@ -806,7 +814,7 @@ def make(file, quick=False, bones=False, only=False, whole_way=None):
     sc.look()
     times = lambda q: sorted({r["at"] for r in q["drawings"]} | set(tail) | swings)
     out["points"] = {w: {str(t): _points(got[n][t], here, o, size[n]) for t in every} for n, w in zip(names, who)}
-    said = {q["who"]: check(q, {**out["points"][q["who"]], "air": about, **_alive([got[n][t] for t in times(q)], times(q), tail, size[n], here, np, eye, [r["at"] for r in q["drawings"] if "pose" in r])}) for n, q in zip(names, all_)}
+    said = {q["who"]: check(q, {**out["points"][q["who"]], "air": about, **_alive([got[n][t] for t in times(q)], times(q), tail, size[n], here, np, eye, [r["at"] for r in q["drawings"] if "pose" in r])}, limited_) for n, q in zip(names, all_)}
     keys = {q["who"]: [r["at"] for r in q["drawings"] if r["is"] in KEYS] for q in all_}
     behind = lambda m, T: {s: L for s in ("left", "right") if (L := [[t, round(x, 3)] for t in T if (x := m.left(t)[s]) > .025])} if isinstance(m, _Swing) else {}
     out["notes"] = {"seen": 2, **({"behind": {w: behind(people[n], times(q)) for n, w, q in zip(names, who, all_)}} if only else {}), "said": said, "never": never, "poses": {w: {str(t): _joints_3d(got[n][t]) for t in keys[w]} for n, w in zip(names, who)}}
@@ -1825,6 +1833,10 @@ def main(a):
             look = json.loads(cast.read_text(encoding="utf-8"))
             height = _height(look) / (by.stands(look)[1] if "by" in look else 1)      # of the body: a drawn head stands higher
         c = new(rest[0], rest[2], height)
+        import limited
+        if limited.style(file.parent.parent):
+            import limited_plan
+            c = limited_plan.form(c)
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text(text(c), encoding="utf-8")
         print(f"{file}\nNow fill in " + ("the pose" if is_pose(c) else "because and leaves. The drawings are finished" if {"curves", "walk", "run"} & set(c) else "because, leaves, every \"pose\" that is {} and every \"name\"") + ". Then: chart.py test FILE")
@@ -1872,11 +1884,16 @@ def main(a):
         old = json.loads(gzip.decompress(t.read_bytes())) if fresh else {}
         if t.exists() and not fresh:
             print(f"  ({Path(f).name} has changed since it was drawn: only the chart is judged. The movement itself: chart.py test {f})")
+        import limited_plan
+        style = limited_plan.of_take(t.parent.parent, t.name.split(".")[0])
         for q in [c] + list(c.get("and", ())):
-            bad = check(q, {**old.get("points", {}).get(q.get("who"), {}), "air": old.get("air")})
+            bad = check(q, {**old.get("points", {}).get(q.get("who"), {}), "air": old.get("air")}, style)
+            see = [t for x in ([q] if "+" not in str(q.get("kind", "")) else strokes(q) if not bad else []) for t in limited_plan.chart(x, style)[1]] if style and q.get("drawings") and not bad else []
             print(f"{'LOOK' if bad else 'OK'} {Path(f).name}" + (f" ({q['who']})" if c.get("and") else ""))
             for b in bad:
                 print("  -", b)
+            for b in see:
+                print("  look:", b)
             worst = max(worst, int(bool(bad)))
     return worst
 

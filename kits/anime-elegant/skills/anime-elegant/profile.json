@@ -4,6 +4,109 @@
  "one_line": "Elegant adult drama in the manner of Japanese television anime: thin brown line, one hard shadow tone, held drawings, a body that rests two thirds of the time.",
  "locked": "elegant: thin red-brown line, one shadow tone, calm narrow eyes, soft grounds in one hue. See sub-styles.json",
  "measured": "2026-12-25",
+ "motion": {
+  "about": "How this style moves, for scripts/limited.py of the cel-animation skill. A film with this style is asked before drawing (board.py, chart.py), after filming and before joining, showing or sending.",
+  "kinds": {
+   "quiet": {
+    "body": [
+     0.19,
+     0.31
+    ],
+    "nothing": [
+     0.5,
+     0.35
+    ],
+    "basis": "Borrowed: aim = about the calmest of four series, limit = the middle of all ordinary talk. Nobody has measured quiet scenes by themselves"
+   },
+   "talk": {
+    "body": [
+     0.31,
+     0.42
+    ],
+    "nothing": [
+     0.35,
+     0.24
+    ],
+    "basis": "Measured: 44 shots of ordinary talk, 161 s, 5 series. The limit of the body is that of a whole film; one of the four series (.49) lies above it"
+   },
+   "lively": {
+    "body": [
+     0.42,
+     0.49
+    ],
+    "nothing": [
+     0.24,
+     0.15
+    ],
+    "basis": "Body measured, the liveliest of the four series; the .15 is a guess"
+   },
+   "action": {
+    "basis": "Not measured yet. Nothing is refused, and the program says so"
+   }
+  },
+  "heat": {
+   "quiet": "quiet",
+   "talk": "talk",
+   "tense": "talk",
+   "wild": "lively"
+  },
+  "move": {
+   "pictures": 18,
+   "drawings": 10.5,
+   "middle": [
+    12,
+    4
+   ],
+   "rare": [
+    57,
+    18
+   ],
+   "rest": 6,
+   "longest": 75,
+   "basis": "Measured: 18 and 10.5 are the middle movement of the liveliest series, no limit of a single one (half of 29 real talking shots hold a longer one), so alone it is only a look. Of 35 real movements in talk one in twenty lasts longer than 57 pictures or has more than 18 drawings: that is refused in a chart. 75 pictures without a rest: 1 of 29"
+  },
+  "steps": {
+   "longer": 0.2,
+   "of": 8,
+   "evenly": 0.95,
+   "evenly of": 12,
+   "asked": [
+    "quiet",
+    "talk"
+   ],
+   "basis": "Only the clock of even twos refuses, the share of threes is a look. Measured: in 29 shots of television talk 67 % of the drawings stand for 3 pictures; one shot has less than a fifth on 3 or longer. Everything on even twos: none of 29, and 1 of 56 with acting and bodies"
+  },
+  "shot": {
+   "still": 0.04,
+   "body": 0.714,
+   "basis": "Only looks. Measured: 1 of 29 talking shots stands still for less than .04 of its time; nine tenths of the time of 44 shots lie under .714, which is only a look"
+  },
+  "around": {
+   "parts": 7,
+   "largest": 0.65,
+   "basis": "Only a question to whoever drew it. Flames, feathers, machines: of 12 such shots 8 were named, and 2 of 26 shots of moving bodies too. Not good enough to decide, so the storyboard or the machine of the film has to say it"
+  },
+  "window": {
+   "seconds": 30,
+   "least": 15,
+   "wider": 0.08,
+   "lower": 0.06,
+   "glides": 0.5,
+   "row": 3,
+   "basis": "Shots that glide or never stop may fill half of a window; one or two are only asked about, three are a row (a guess: a long shot with one bad gesture would else fill it alone). The half is a guess between two ends: 2 of 29 real talking shots do it, and of 20,000 stretches of 30 s drawn from them one in a hundred has more than .29, one in a thousand more than .40; in a strip that was refused by eye all six shots do it. A window may lie .08 over the limit of the film, and .06 under it when nothing moves. From 29 real talking shots (97 s, 6 works), drawn at random to 30 s, 20,000 times: one stretch in twenty has more than .50 of the body moving. That is thin: with other shots it would be anything from .37 to .63, no work gives 30 s in a row, and neighbours are drawn as if they knew nothing of each other. The .06, and both numbers for quiet and lively scenes, are guesses after it. Decided by the owner of the first film: one shot may move as it likes, 30 seconds and the film may not. 30 is his number. A stretch under 15 seconds, or one shot alone under 30, is only a hint: the measured works were compared from 15 seconds on"
+  },
+  "snap": {
+   "drawn": 1.5,
+   "share": 0.22,
+   "of": 4,
+   "basis": "In a chart: the widest gap of 21 real turns and gestures is at least .23 of the way (measured). In the pictures: 1.5 times the middle change is a guess, so only a look"
+  },
+  "plan": {
+   "order": 3,
+   "at once": 3,
+   "basis": "Guesses out of what directors and scholars write (one thing moves at a time, then it stops dead): parts arrive at most 3 pictures apart, two bodies move together for at most 3 pictures"
+  }
+ },
  "measures": [
   {"id": "film.body", "what": "a body moves", "unit": "share of the time", "low": 0.189, "mid": 0.312, "high": 0.494, "n": 44, "of": "shots of ordinary talk, 161 s, 5 television series; low and high are the calmest and the liveliest of the four with more than 15 s", "error": null, "tool": "bodyshare.py", "rule": "refuse", "error_note": "46 of 47 drawings of two shots found, counted by eye", "limit": [null, 0.42], "limit_why": "a film in this style was refused at .67 and accepted at .42; the middle of real work is .31, and that is the aim"},
   {"id": "film.face", "what": "only a face moves", "unit": "share of the time", "low": 0.18, "mid": 0.274, "high": 0.324, "n": 44, "of": "shots of ordinary talk, 161 s, 5 television series; low and high are the calmest and the liveliest of the four with more than 15 s", "error": null, "tool": "bodyshare.py", "rule": "look"},

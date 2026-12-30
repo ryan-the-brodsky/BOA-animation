@@ -21,7 +21,7 @@ PLAIN = dict(joints=[('', 'a joint is bent too far')], movement=[('not fluid', '
     handform=[('too long:', 'fingers too long'), ('too short', 'fingers too short'), ('thin thumb', 'a thumb is too thin'), ('swapped.* right hand', 'a left hand on the right arm'), ('swapped', 'a right hand on the left arm'), ('thumb is as long', 'a thumb is too long'), ('sausages', 'fingers like sausages'), ('comb|gaps are alike', 'fingers like a comb'), ('noodles', 'fingers like noodles'), ('patches of light', 'light on the knuckles'),
         ('long lines|line across', 'too many lines on a hand'), ('hardly touches|reach round', 'a hand does not hold its thing'), ('fingers and a thumb', 'a hand has too many fingers'), ('', 'a hand looks wrong')],
     traced=[('posed body', 'a flat figure without a body under it'), ('turntable', 'turns like a figure on a turntable'), ('', 'moves like somebody who was filmed')], holes=[('two pieces', 'somebody is in two pieces'), ('head floats', 'a head floats above its body'), ('lock of hair', 'a lock of hair lies on a hat'), ('', 'one sees the room through somebody')], twice=[('', 'a drawing jumps when it comes back')], collars=[('pillow', 'a collar bulges like a pillow'), ('', 'a collar stands too far off its neck')], facelight=[('', 'a face is lit like a mask')], few=[('', 'the same stroke again and again')], address=[('', 'nobody planned where the drawing goes')])
-LINE = [('stands in the storyboard, but', 'something planned is not in the picture'), ('^has not been before the gate', 'nobody has checked it yet')]      # sentences of others whose first words alone say too little
+LINE = [('stands in the storyboard, but', 'something planned is not in the picture'), ('^has not been before the gate', 'nobody has checked it yet'), ('^glides: ', 'this does not move like the style')]      # sentences of others whose first words alone say too little
 
 
 def plain(w, k=None):
@@ -52,11 +52,24 @@ def labelled(no, d, tmp):
     with ThreadPoolExecutor(3) as p: return dict(p.map(one, no))
 
 
+def glides(d, W):
+    """limited.py of the main plugin over all pieces: does each shot, and each scene, move like this style? -> ({shot: [words]}, [words about a scene]). What meant.json allows ("motion 103": why) is printed every time"""
+    r = subprocess.run([sys.executable, '-B', str(where.skill() / 'scripts/limited.py'), 'pass', M.FILM, *(f'{d}/{i}.mp4' for i in W)], capture_output=True, text=True); one, all_ = {}, []
+    for w in r.stdout.splitlines():
+        if w.startswith('MEANT '): print('  moves so on purpose,', w[6:])
+        elif w.startswith('ASKED '): print('  glides, look at it:', w[6:])
+        elif q := re.match(r'REFUSED shot (\S+), (.*)', w): one.setdefault(q[1], []).append('glides: ' + q[2])
+        elif w.startswith('REFUSED '): all_.append(w[8:])
+    if r.returncode not in (0, 1): all_.append('nobody could measure how it moves: ' + (r.stdout + r.stderr).strip()[-200:])
+    return one, all_
+
+
 def main():
     import gate; M.load(); kind, out = sys.argv[1:3]; d = f'{M.OUT}/{"cuts" if kind == "make" else kind}'; ORDER = [i for i in M.ORDER if len(sys.argv) < 5 or i[0] in sys.argv[4]]; miss = [i for i in ORDER if not os.path.exists(f'{d}/{i}.mp4')]
     if kind not in ('proof', 'make'): sys.exit('a draft is not joined to a film: it has not been before the gate')
     if miss: sys.exit('not made yet: ' + ' '.join(miss))
     J = {i: gate.released(i, kind) for i in ORDER}; no = {i: w for i, (ok, w) in J.items() if not ok}; F = gate.film(kind) if len(sys.argv) < 5 else None
+    one, stiff = glides(d, ORDER); [no.__setitem__(i, (no.get(i) or []) + w) for i, w in one.items() if i in J]
     k = f'{M.FILM}/known.json'; [no.__setitem__(i, ['known: ' + w] + (no.get(i) or [])) for i, w in (json.load(open(k, encoding='utf-8')) if os.path.exists(k) else {}).items() if i in J]
     import line_state; L = line_state.state()                # the line of the main plugin: what its programs and its checkers have found and nobody has repaired, and what nobody has been asked
     for i, q in L['shots'].items():
@@ -67,8 +80,8 @@ def main():
     for i, w in wait.items(): print(f'  waits for a second look {i}:', '; '.join(w[:2])[:150])
     json.dump(dict(shots=len(ORDER), faults=bad, waiting=wait), open(os.path.splitext(out)[0] + '-open.json', 'w'), indent=0)
     if F: [print('  the whole film:', w) for w in F['why']]
-    [print('  the line:', w) for w in L['film']]
-    if kind == 'make' and (no or F and F['why'] or L['film']): sys.exit(f'NOT RELEASED: {len(no)} of {len(ORDER)} shots are refused, by this gate or by the line of the main plugin')
+    [print('  the movement:', w) for w in stiff]; [print('  the line:', w) for w in L['film']]
+    if kind == 'make' and (no or stiff or F and F['why'] or L['film']): sys.exit(f'NOT RELEASED: {len(no)} of {len(ORDER)} shots are refused, by this gate or by the line of the main plugin')
     new = labelled(bad, d, d + '/labelled') if bad else {}; snd = sys.argv[3] if len(sys.argv) > 3 else M.OUT + '/sound.wav'
     open(d + '/list.txt', 'w').write(''.join(f"file '{new.get(i) or d + '/' + i + '.mp4'}'\n" for i in ORDER))
     if len(sys.argv) < 4: subprocess.run([sys.executable, '-B', where.source('sound'), snd], check=True)

@@ -47,7 +47,7 @@ class Film:
         return f"{t // q // 60}:{t // q % 60:02d}+{t % q:02d}"
 
     def heat(self, s):
-        return heat.of(self.M.shot(s)["row"].get("heat")) if self.M.made else None
+        return heat.near(self.M.home, self.M.shot(s)["row"].get("heat")) if self.M.made else None
 
     def look(self, gate, key, F, boxes=None, across=0):
         """The pictures of the print that show it. F: [(shot, picture)]; boxes: {number in F: [x0, y0, x1, y1] in points of a picture 1920 wide}"""

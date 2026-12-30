@@ -26,6 +26,13 @@ def stop(share):
     return R[-1][1]
 
 
+def near(home, word):
+    """The row for a film whose style has measured its movement (limited.py). A warm scene there asks nobody to move more: only its limits for standing still count, and they are those of a calmer row."""
+    import limited
+    R = limited.style(home)
+    return of(word) if not R else HEAT[{"quiet": "quiet", "talk": "talk", "lively": "talk", "action": "tense"}[R["heat"].get(word or "talk", "talk")]]
+
+
 def of(word):
     """The row of a word. ValueError says which words there are."""
     if (word or "talk") not in HEAT:

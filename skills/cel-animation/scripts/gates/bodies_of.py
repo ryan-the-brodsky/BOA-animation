@@ -83,6 +83,7 @@ def painted(got, take, c):
 def notes(m, P, kinds, title, rest=False):
     """rest: also what no gate has claimed. Remarks that only a body can cause were printed and nobody was held to them: in the example film a woman hopped 17 cm while she got up."""
     import chart
+    import limited_plan
     out = {}
     for p in P:
         got = of(m, p)
@@ -93,7 +94,7 @@ def notes(m, P, kinds, title, rest=False):
         known = set()
         if rest and any(k == "chart" for k, _, _ in said):     # the gate timing says what the chart alone can tell
             c = chart.load(p.about["chart"])
-            known = {t for q in [c, *(c.get("and") or ())] for t in chart.check(q)}
+            known = {t for q in [c, *(c.get("and") or ())] for t in chart.check(q, style=limited_plan.of_take(m.home, p.key))}
         mine = [(k, f"{w}: {t}" if w else t) for k, w, t in said if k in kinds or rest and k == "chart" and t not in known]
         if mine:
             out[p.key] = {"weight": 2, "say": f"{title} {p.key}: " + "; ".join(t for _, t in mine), "numbers": {"kinds": sorted({k for k, _ in mine})}, "picture": str(q) if (q := m.home / "takes" / f"{p.key}.jpg").exists() else ""}

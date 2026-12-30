@@ -11,6 +11,7 @@ In Claude Code the plugin keeps the order of the work by itself. Nobody has to r
 | it stops all the same | the person reads what is open |
 | a drawer, planner or sound maker hands in | the gate of the page is run. What fails goes back to them, twice; then the page goes to somebody else, and the third one hears "another staging" |
 | somebody prints with `--anyway` | the person is asked |
+| a movie of the film is joined, opened, copied out, uploaded or sent, with whatever tool | it is measured first, if the style of the film has measured its movement (`limited.py`). 30 seconds with too much movement, or more than half full of shots that glide (three or more), are refused; one shot that glides is only named. Only a reason in the storyboard lets it through, and it is said every time |
 | somebody writes a result by hand, or a helper changes a limit | refused |
 
 `cel line next FILM` names the one next step at any time. **Without hooks** (Codex, other agents) the programs hold the same line: `night.py print` refuses while a fault stands, and a film in full size of which not every piece has been looked at is called `preview_…`.

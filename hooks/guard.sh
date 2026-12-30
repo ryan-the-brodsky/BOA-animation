@@ -30,12 +30,20 @@ found=$(film "$(value file_path)") || {
   # or one that names it: /somewhere/film/cel line round /somewhere/film
   found=$(named $(printf '%s' "$in" | grep -oE '[^] "'"'"'\\;|&()<>$*?=[]*/(cel|line\.json|charts|boards|cast|places|things|takes|out/line)([^A-Za-z0-9_][^ "\\;|&()<>]*)?' | head -12)) || found=
 }
+# A movie that is joined, shown or sent may belong to another film than the one we stand in: every path of such a call is asked, one film on each line
+case $event$in in before*.mp4*|before*.mov*|before*.m4v*|before*.webm*|before*.mkv*|before*.gif*|before*.html*)
+  for p in $(printf '%s' "$in" | grep -oE '(~|/)[^] "'"'"'\\;|&()<>$*?=,`[]+' | awk '!had[$0]++' | head -24); do
+    case $p in "~"*) p=$HOME${p#"~"} ;; esac
+    q=$(film "$p") || continue
+    case $IFS$found$IFS in *"$IFS$q$IFS"*) ;; *) found=${found:+$found$IFS}$q ;; esac
+  done ;;
+esac
 # A session may stand elsewhere and work in a film from there. At the end of its turn nothing in the call names the film any more, so what it has touched is kept: one path on each line
 session=$(value session_id | tr -cd 'A-Za-z0-9_-')
 seen=${TMPDIR:-/tmp}/cel-guard-$(id -u)/$session
 if [ -n "$session" ]; then
   case $event in
-    before|changed) [ -z "$found" ] || grep -qxF "$found" "$seen" 2>/dev/null || { mkdir -p "${seen%/*}" && printf '%s\n' "$found" >> "$seen"; } 2>/dev/null ;;
+    before|changed) for f in $found; do grep -qxF "$f" "$seen" 2>/dev/null || { mkdir -p "${seen%/*}" && printf '%s\n' "$f" >> "$seen"; } 2>/dev/null; done ;;
     end|handin) [ ! -f "$seen" ] || found=$( { [ -z "$found" ] || printf '%s\n' "$found"; cat "$seen"; } | awk '!had[$0]++') ;;
   esac
 fi

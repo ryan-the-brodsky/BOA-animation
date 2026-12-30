@@ -17,6 +17,7 @@ hands     "go" with the body, or "stay" where they lie: on a table, a rail, a kn
 """
 import gzip, hashlib, json, math, re, sys
 from pathlib import Path
+import limited
 
 HERE = Path(__file__).resolve().parent
 MOST = dict(lean=.06, down=.15, side=.15, tip=6, nod=12, shrug=.14, breath=.04)     # beyond this the drawing shows that it is only bent. Tried on three people, a guess for others
@@ -176,7 +177,7 @@ def make(file, quick=False):
         loose = bool(hair) and max(((q - b.head) @ b.down).max() for q in hair if len(q)) > .7 * b.T
         if loose: end += 8                                     # long hair comes to rest later than the head
         way = [(b.go(b.head, bent(t))[0, 0] - b.head[0]) / b.T for t in range(end + 1)]; fly = follow(way, np) if loose else [0.] * (end + 1); at = []; last = None
-        for t in [*range(0, end, 2), end]:
+        for t in [*range(0, end, 3 if limited.style(home) else 2), end]:
             m = {**bent(t), "sway": float(fly[t])}
             if last and t < end and all(abs(m[q] - last[q]) <= .004 * MOST.get(q, 1) for q in m): continue      # nothing has moved: the drawing before is held
             last = m; at.append(t); made.append(drawing(d, m, c.get("hands") == "stay", np) if any(m.values()) else d)
