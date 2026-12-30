@@ -292,6 +292,18 @@ else:
                              ("a film without the style", "Bash", dict(command=f"open {movie(plain / 'out/a.mp4', [(96, GLIDES)])}"))):
         d, why = hook(tool, **args)
         ok(f"{what}: nobody stops it", d == "", (d, why))
+    # Antigravity (Gemini) calls the same tools by other names and reads another answer
+    def agy(command, cwd="/"):
+        env = {**os.environ, "TMPDIR": str(work), "PATH": f"{Path(sys.executable).parent}:{os.environ['PATH']}"}
+        r = subprocess.run(["sh", str(PLUGIN / "hooks/guard.sh"), "before"], input=json.dumps({"cwd": str(cwd), "conversationId": "a", "toolCall": {"name": "run_command", "args": {"CommandLine": command}}}), capture_output=True, text=True, env=env, cwd="/")
+        q = json.loads(r.stdout) if r.stdout.strip() else {}
+        return q.get("decision", ""), q.get("reason", "") or r.stderr
+    d, why = agy(f"open {wrong}")
+    ok("Antigravity shows it: refused", d == "deny" and "does not move like" in why, (d, why))
+    d, why = agy(f"ffmpeg -f concat -i {home}/out/list.txt -c copy {home}/out/all.mp4")
+    ok("Antigravity joins it: refused", d == "deny" and "does not move like" in why, (d, why))
+    d, why = agy(f"open {good}")
+    ok("Antigravity shows a good one: nobody stops it", d == "", (d, why))
     ok("a result is not written by hand", hook("Write", file_path=str(home / "out/motion/x.json"), content="{}")[0] == "deny")
     b = copy.deepcopy(old)
     b["moves"] = {"is": "talk", "meant": "the sewing machine runs without end"}

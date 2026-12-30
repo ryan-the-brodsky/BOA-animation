@@ -17,8 +17,8 @@ CEL = """#!/bin/sh
 here=$(cd "$(dirname "$0")" && pwd)
 skill="%s"
 if [ ! -f "$skill/start.py" ]; then       # an update puts the skill into a new folder: take the newest copy there is
-  c="${CLAUDE_CONFIG_DIR:-$HOME/.claude}" x="${CODEX_HOME:-$HOME/.codex}"
-  new=$(ls -t "$c"/plugins/cache/*/*/*/skills/cel-animation/scripts/start.py "$x"/plugins/cache/*/*/*/skills/cel-animation/scripts/start.py "$c"/skills/cel-animation/scripts/start.py "$x"/skills/cel-animation/scripts/start.py "$HOME"/.agents/skills/cel-animation/scripts/start.py 2>/dev/null | head -1)
+  c="${CLAUDE_CONFIG_DIR:-$HOME/.claude}" x="${CODEX_HOME:-$HOME/.codex}" g="$HOME/.gemini/config"
+  new=$(ls -t "$c"/plugins/cache/*/*/*/skills/cel-animation/scripts/start.py "$x"/plugins/cache/*/*/*/skills/cel-animation/scripts/start.py "$g"/plugins/*/skills/cel-animation/scripts/start.py "$c"/skills/cel-animation/scripts/start.py "$x"/skills/cel-animation/scripts/start.py "$HOME"/.agents/skills/cel-animation/scripts/start.py 2>/dev/null | head -1)
   [ -n "$new" ] || { echo "the cel-animation skill is no longer in $skill. Write its scripts folder into $0"; exit 2; }
   skill=${new%%/start.py}
 fi

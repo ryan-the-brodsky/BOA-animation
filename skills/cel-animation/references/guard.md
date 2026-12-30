@@ -1,6 +1,8 @@
 # The guard: hooks keep the order
 
-In Claude Code the plugin keeps the order of the work by itself. Nobody has to remember it, and nobody gets past it by saying "done":
+The plugin checks each step as you work. In Codex, review the five hooks under `boa-animation@boa-animation` in **Settings → Hooks** or `/hooks`. Each one calls the plugin’s `hooks/guard.sh`. A hook listed under a project folder belongs to that project. Trust only the hooks you have reviewed.
+
+When a session starts in a film folder, the guard tells the agent “boa-animation guard is active.” Where a film already has measurements it also names the next step.
 
 **draw → measure → let others look → repair → look again → print → look at the print → hand over**
 
@@ -14,7 +16,7 @@ In Claude Code the plugin keeps the order of the work by itself. Nobody has to r
 | a movie of the film is joined, opened, copied out, uploaded or sent, with whatever tool | it is measured first, if the style of the film has measured its movement (`limited.py`). 30 seconds with too much movement, or more than half full of shots that glide (three or more), are refused; one shot that glides is only named. Only a reason in the storyboard lets it through, and it is said every time |
 | somebody writes a result by hand, or a helper changes a limit | refused |
 
-`cel line next FILM` names the one next step at any time. **Without hooks** (Codex, other agents) the programs hold the same line: `night.py print` refuses while a fault stands, and a film in full size of which not every piece has been looked at is called `preview_…`.
+`cel line next FILM` names the one next step at any time. **Without hooks**, the programs still check the work. `night.py print` refuses while a fault stands, and a film in full size of which not every piece has been looked at is called `preview_…`.
 
 **Stop only for a reason, and say it.** The person asked for a part, or has to decide first? Then stop, and write plainly what is drawn and what nobody has looked at. "Finished" is what `cel line done` says, nobody else.
 
@@ -32,7 +34,7 @@ The session may stand in another folder: a command that goes into the film first
 
 **Several films in one folder?** Its `line.json` may also hold what is decided once for all of them: `"about": {"watch": ..., "ears": ..., "bible": "BIBLE.md"}`, who outside may see and hear them (`outside-viewer.md`), and their bible (`project-folder.md`). What a film says in its own `about.json` goes first.
 
-**Let the program that prints ask as well.** Hooks run only in Claude Code, and only if the plugin is installed: the skill folder alone has none. In one day we forgot three checks. Now our press asks them itself, and going on without them costs a written reason.
+**Let the program that prints ask as well.** Install the plugin to get the hooks. Copying the skill folder alone leaves them out. In one day we forgot three checks. Now our press asks them itself, and going on without them costs a written reason.
 
 ## Why it is there
 

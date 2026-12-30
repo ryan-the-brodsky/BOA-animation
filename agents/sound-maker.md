@@ -1,7 +1,19 @@
 ---
 name: sound-maker
 description: "Makes or repairs the sound of one scene of a film made with the cel-animation skill: voices and their distance, the tone of the room, steps, cloth, blows, music. Give it one page from FILM/out/line/orders (written by the skill's scripts/line.py) and nothing else: \"Read PAGE and do exactly what it says.\""
-tools: Read, Write, Edit, Bash, Glob, Grep
+tools:
+  - Read
+  - Write
+  - Edit
+  - Bash
+  - Glob
+  - Grep
+  - read_file
+  - write_file
+  - edit_file
+  - run_command
+  - manage_task
+  - send_message
 model: inherit
 ---
 

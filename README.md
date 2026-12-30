@@ -26,6 +26,16 @@ claude plugin marketplace add ryan-the-brodsky/BOA-animation && claude plugin in
 codex plugin marketplace add ryan-the-brodsky/BOA-animation && codex plugin add boa-animation@boa-animation
 ```
 
+In Codex, open **Settings → Hooks** or type `/hooks` in the CLI. Review the five hooks from `boa-animation@boa-animation` and trust them if you approve. They all run the plugin’s own `hooks/guard.sh`. Open a new session in a film folder to see the guard start. If a hook changes, Codex asks you to review it again.
+
+**Antigravity (Gemini)**
+
+```
+agy plugin install https://github.com/ryan-the-brodsky/BOA-animation
+```
+
+For the `anime-elegant` style kit as well: `agy plugin install https://github.com/ryan-the-brodsky/BOA-animation/tree/main/kits/anime-elegant`.
+
 ### Stay up to date
 
 This plugin changes often, and marketplaces like this one do not update by themselves until you say so.
@@ -77,7 +87,7 @@ Nobody judges their own drawing. A film goes through stations, from the storyboa
 
 It was built from 252 remarks of one client. Then two old versions of the films went through it blind: it named 22 of 42 and 7 of 15 of the client's complaints by itself. That is a lot less than all, so look at your film once yourself.
 
-**Nobody can skip it.** In Claude Code hooks keep the order: draw, measure, let others look, repair, look again, print. What was changed is measured when a turn ends, a helper whose gate still fails gets the page back, and a film of which not every piece has been looked at is called a preview. In other projects the hooks end after some milliseconds. How they work, and how to switch them off: [`references/guard.md`](skills/cel-animation/references/guard.md).
+**The guard** checks the work in Claude Code and in Codex once you trust the hooks. At the end of a turn it measures what changed and asks for another pair of eyes. A helper gets back any page that fails its checks. Until every piece has been reviewed, the film is marked as a preview. See [how the guard works](skills/cel-animation/references/guard.md).
 
 ## How much is drawn
 

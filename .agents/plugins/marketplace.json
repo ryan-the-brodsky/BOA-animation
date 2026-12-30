@@ -7,6 +7,12 @@
       "source": { "source": "local", "path": "./" },
       "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
       "category": "Creativity"
+    },
+    {
+      "name": "anime-elegant",
+      "source": { "source": "local", "path": "./kits/anime-elegant" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Creativity"
     }
   ]
 }

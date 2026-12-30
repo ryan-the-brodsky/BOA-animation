@@ -1,0 +1,42 @@
+{
+  "boa-guard": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "sh ./hooks/guard.sh start",
+        "timeout": 60
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "run_command|write_file|edit_file|read_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh ./hooks/guard.sh before",
+            "timeout": 120
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "run_command|write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh ./hooks/guard.sh changed",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "sh ./hooks/guard.sh end",
+        "timeout": 600
+      }
+    ]
+  }
+}
